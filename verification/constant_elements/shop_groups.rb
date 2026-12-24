@@ -40,6 +40,7 @@ Array.new(3) do
         found = real.scan(/^REAL (\S+) (.*)/)
         out << "   nothing ran: #{real.lines.first(2).join[0, 200]}" if found.empty?
         found.each { |m, value| out << "   #{m.ljust(22)} #{value.ljust(44)} #{rows.dig(m, "type") || "untyped (#{rows.dig(m, "reason").to_s[0, 90]})"}" }
+        JSON.parse(File.read(file))["parameters"].select { |r| files.each_value.any? { |x| x.match?(/class #{r["owner"].delete_prefix("::")}\b/) } }.each { |r| out << "   given #{r["owner"]}##{r["method"] || r["name"]}(#{r["parameter"]}) #{r["type"] || "untyped (#{r["reason"].to_s[0, 110]})"}" } if File.exist?(file)
         command(dir, "check").lines.grep(/#{files.keys.map { Regexp.escape(_1) }.join("|")}/).each { out << "      #{_1.strip[0, 210]}" }
         puts out
       end

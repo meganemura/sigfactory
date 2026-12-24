@@ -1,13 +1,16 @@
 # Names that a library sends from its own settings
 
-Unfinished. `names_run.rb` lets Ruby run each form, which ends with a send of the computed name `load`, and says whether `LibraryCalls` of CHECKOUT sees that call (`found`) or not (`MISSED`).
+`names_run.rb` lets Ruby run each form, which ends with a send of the computed name `load`, and says whether `LibraryCalls` of CHECKOUT sees that call (`found`) or not (`MISSED`):
 
-First run, at 0ac92c5d5 beside d89c79e1c. Missed by the new rule and found before it:
+```
+CHECKOUT=<a checkout of sigfactory> bundle exec ruby names_run.rb
+```
 
-- a namesake of the path, read and filled: `Pager::DEFAULT` in a module whose own `Pager` inherits the constant, beside a `Pager::DEFAULT` at the top;
-- a class of a path in a module: `module Foo; class Kit::Pager; DEFAULT = { search: pick }`;
-- a block that fills the hash it is handed (`each_with_object(DEFAULT) { |(key, _), all| all[key] = pick }`).
+At 0ac92c5d5 ten of 22 forms are missed that d89c79e1c finds:
 
-The other missed forms are missed before the rule too. The forms of `answers` do not show a difference yet: they send what a parameter answers, which was never seen, and need a constant or a global at the start of the chain.
+1. **The path of a constant.** `Pager::DEFAULT` in a module whose own `Pager` inherits the constant is taken for the `Pager::DEFAULT` at the top, read and filled, and `module Foo; class Kit::Pager; DEFAULT = { search: pick }` for a constant of `Foo::Kit::Pager`.
+2. **A read with a block that gets the hash.** `DEFAULT.each_with_object(DEFAULT) { |(key, _), all| all[key] = pick }`.
+3. **A method that answers under a name that no text spells whole.** `define_singleton_method("#{n}_method")`, `method_missing`, and the methods of Ruby's own objects (`to_sym`, `original_name`).
+4. **The app's own text**, which is not among the texts that are read: a computed name put in the library's hash, and a class of the app, or an OpenStruct, with a method of the name.
 
-Next: those forms again with `Kit.handler.should_method`; a method of Ruby's own under the name (`to_sym`, `original_name`); an app's own text that fills the library's hash or defines the method by a computed name.
+Missed at both: a method that gives the hash (`def self.options = DEFAULT`), a second constant that holds it, `const_get` and `const_set` by a name from a loop, and `fetch` with a default whose key no text writes.
