@@ -3,7 +3,6 @@
 
 require "prism"
 require_relative "shape"
-require_relative "../trees"
 
 module Sigfactory
   module DataShapes
@@ -30,7 +29,7 @@ module Sigfactory
       #: () -> Hash[String, Shape::t]
       def shapes
         found = {} #: Hash[String, Shape::t]
-        nodes = [Trees.parse(@text).value] #: Array[Prism::Node]
+        nodes = [Prism.parse(@text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           next unless node.is_a?(Prism::ConstantWriteNode) || node.is_a?(Prism::ConstantPathWriteNode)
