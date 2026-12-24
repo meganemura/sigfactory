@@ -78,6 +78,7 @@ class EveryValueTest < Minitest::Test
     "another string" => "\"nil? is a method\"\n",
     "a string of code with a name written elsewhere" => "class Order\n  def self.make(name) = class_eval(\"def \#{name} = 3\")\n  make :size\nend\n",
     "a call by a name written elsewhere" => "def call(name, given) = Order.public_send(name, given)\ncall(:sum, 1)\n",
+    "a string of bytes" => "BYTES = [\"\\xff\\xfe\", \"A\\xff\"]\nOpenStruct.new(a: 1)\n",
     "a struct beside an ENV and a hash that a constant names" => "ROWS = {}\nOpenStruct.new(a: 1)\nENV[key] ||= key\nROWS[key] = 1\n",
     "a struct with its names" => "OpenStruct.new(a: 1)\ncounts = Hash.new { |hash, key| hash[key] = 0 }\ncounts[key] = 1\n",
     "a factory" => "FactoryBot.define do\n  factory :order do\n    number { nil }\n    sequence(:name) { |n| n }\n    after(:create) { |order, held| order.save if held.nil? }\n    trait(:paid) { paid { true } }\n  end\nend\n"

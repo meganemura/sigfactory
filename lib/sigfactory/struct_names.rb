@@ -142,7 +142,7 @@ module Sigfactory
           when Prism::ConstantPathTargetNode then node.name&.then { other << _1 }
           when Prism::ClassNode, Prism::ModuleNode then other << node.name
           # `const_set(:ENV, made)` gives a constant by its name.
-          when Prism::SymbolNode, Prism::StringNode then node.unescaped.match?(/\A[A-Z]\w*\z/) && other << node.unescaped.to_sym
+          when Prism::SymbolNode, Prism::StringNode then (name = node.unescaped).valid_encoding? && name.match?(/\A[[:upper:]][[:word:]]*\z/) && other << name.to_sym
           else (name = KeptObjects.written(node)) && other << name
           end
         end
