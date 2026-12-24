@@ -1,0 +1,65 @@
+# Generated from lib/sigfactory/constant_elements.rb with RBS::Inline
+
+module Sigfactory
+  # Which lists and tables under a constant keep the elements of their
+  # literal, as `COLORS` does where the texts only write `COLORS[index]`. It
+  # is pure: the trees of the app's Ruby texts and the texts of its other
+  # code in, the names of such constants out. It knows Prism and nothing of
+  # Steep, Rails, or files, and LiteralConstants says what the elements are.
+  #
+  # The list itself has to stay where it is: code that holds it may add to it,
+  # and code that holds a copy with the type of the elements may add another
+  # value there, which the checker would refuse. So every place that writes
+  # the name must be one of the two forms below, whatever object it is on.
+  # - The receiver of a call of READS, or of WALKS with a block. Each gives an
+  #   element, a value of its own, or a new list, and hands the list to nobody.
+  # - The value of a splat, which copies.
+  # One that is not frozen can be reached by its name as well: see `asked`.
+  module ConstantElements
+    # `to_a` of a list and `to_h` of a table give the receiver itself, and so
+    # does `each`: none of them is here.
+    READS: Array[Symbol]
+
+    # With no block each of these gives an enumerator, which holds the list.
+    WALKS: Array[Symbol]
+
+    # The calls that give the value of a constant by a name, or any object.
+    LOOKUPS: Array[Symbol]
+
+    # What the code may call on such a value: a list and a table answer none
+    # of these, so the value was a class.
+    ON_CLASSES: Array[Symbol]
+
+    SPELLED: Regexp
+
+    # The names that keep their elements. frozen are the names whose every
+    # write freezes the literal, answered the calls that a definition of the
+    # texts may answer in place of Ruby's.
+    # @rbs names: Array[String]
+    # @rbs trees: Array[Prism::Node]
+    # @rbs texts: Array[String]
+    # @rbs frozen: ^(String) -> bool
+    # @rbs answered: ^(String) -> bool
+    # : (Array[String], Array[Prism::Node], Array[String], frozen: ^(String) -> bool, answered: ^(String) -> bool) -> Array[String]
+    def self.kept: (Array[String], Array[Prism::Node], Array[String], frozen: ^(String) -> bool, answered: ^(String) -> bool) -> Array[String]
+
+    # @rbs node: Prism::Node
+    # @rbs parent: Prism::Node?
+    # : (Prism::Node, ?Prism::Node?) { (Prism::Node, Prism::Node?) -> void } -> void
+    def self.each_with_parent: (Prism::Node, ?Prism::Node?) { (Prism::Node, Prism::Node?) -> void } -> void
+
+    # @rbs node: Prism::Node
+    # @rbs parent: Prism::Node?
+    # @rbs answered: ^(String) -> bool
+    # : (Prism::Node, Prism::Node?, ^(String) -> bool) -> bool
+    def self.read?: (Prism::Node, Prism::Node?, ^(String) -> bool) -> bool
+
+    # The name that a lookup asks for, "" where the text does not show it, and
+    # nil where the code calls on the value what a class alone answers.
+    # @rbs node: Prism::CallNode
+    # @rbs parent: Prism::Node?
+    # @rbs answered: ^(String) -> bool
+    # : (Prism::CallNode, Prism::Node?, ^(String) -> bool) -> String?
+    def self.asked: (Prism::CallNode, Prism::Node?, ^(String) -> bool) -> String?
+  end
+end

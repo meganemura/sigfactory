@@ -3187,6 +3187,29 @@ module Sigfactory
       # : (Set[String], Set[String], Set[String]?) -> Array[Hash[Symbol, untyped]]
       def views: (Set[String], Set[String], Set[String]?) -> Array[Hash[Symbol, untyped]]
 
+      # The view Action View makes for a test. Its controller stands right
+      # below Action Controller's base, so it holds what Rails gives every such
+      # class: the helpers of the base and, where the app includes all of them,
+      # each helper of its folders (ActionController::Railties::Helpers). The
+      # test class may not be loaded here, so the modules are put together as
+      # that hook does, on a module of our own. RSpec puts ApplicationHelper on
+      # the view where there is one. nil where another def than Rails' own
+      # makes the view of the base.
+      # @rbs helpers: Set[String]
+      # @rbs own: Set[String]
+      # @rbs declared: Set[String]?
+      # : (Set[String], Set[String], Set[String]?) -> Hash[Symbol, untyped]?
+      def tested_view: (Set[String], Set[String], Set[String]?) -> Hash[Symbol, untyped]?
+
+      # What a view answers whose helper module has these ancestors.
+      # @rbs owner: String
+      # @rbs ancestors: Array[untyped]
+      # @rbs helpers: Set[String]
+      # @rbs own: Set[String]
+      # @rbs declared: Set[String]?
+      # : (String, Array[untyped], Set[String], Set[String], Set[String]?) -> Hash[Symbol, untyped]
+      def view_row: (String, Array[untyped], Set[String], Set[String], Set[String]?) -> Hash[Symbol, untyped]
+
       # Whether the name is a class or module the process holds by it.
       # @rbs name: String
       # : (String) -> bool

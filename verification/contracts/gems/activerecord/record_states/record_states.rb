@@ -97,7 +97,8 @@ module Contracts
     # A caller of either says itself what new_record? gives.
     FILLERS = %w[init_with_attributes init_with].freeze
     READERS.each do |reader, variable|
-      gives reader, TYPE, by: [reader, FIRST, *WRITERS.fetch(variable)].uniq, keeps: variable, calls: [FIRST, *COPIED[variable]], kept_names: BUILDERS,
+      reloads, by = WRITERS.fetch(variable).partition { _1.end_with?("#reload") }
+      gives reader, TYPE, by: [reader, FIRST, *by].uniq, writers_by: reloads, keeps: variable, calls: [FIRST, *COPIED[variable]], kept_names: BUILDERS,
         writers: variable == "@new_record" ? FILLERS : []
     end
     # `!` gives true or false whatever the variables hold.

@@ -86,6 +86,41 @@ module Contracts
       gives "ActionController::Parameters##{name}", type,
         by: [name, "new_instance_with_inherited_permitted_status"].map { "ActionController::Parameters##{_1}" }
     end
+    # to_s is the hash's own, which Ruby writes. Parameters hands the call on.
+    stands_on "actionpack", "lib/action_controller/metal/strong_parameters.rb" => [
+      "ActionController::Parameters#initialize: @parameters = parameters.with_indifferent_access",
+      "ActionController::Parameters#initialize_copy: @parameters = @parameters.dup",
+      "ActionController::Parameters#deep_transform_keys!: @parameters = _deep_transform_keys_in_object(@parameters, &block).to_unsafe_h",
+      "ActionController::Parameters#init_with: @parameters, @permitted = coder.map[\"parameters\"], coder.map[\"permitted\"]"
+    ]
+    PARAMETERS_WRITERS = %w[initialize initialize_copy deep_transform_keys! init_with].map { "ActionController::Parameters##{_1}" }.freeze
+    stands_on "activesupport",
+      "lib/active_support/core_ext/module/delegation.rb" => ["Module#delegate: def delegate(*methods, to: nil, prefix: nil, allow_nil: nil, private: nil)"],
+      "lib/active_support/delegation.rb" => ["ActiveSupport::Delegation::<<self#generate: owner.module_eval(method_def.join(\";\"), file, line)"]
+    gives "ActionController::Parameters#to_s", "() -> ::String",
+      defined_by: "delegate :keys, :empty?, :exclude?, :include?,\n      :as_json, :to_s, to: :@parameters", shape: "(*untyped, **untyped)", core: ["Hash#to_s"], variables: ["@parameters"],
+      by: [*PARAMETERS_WRITERS, "Module#delegate", "ActiveSupport::Delegation::<<self#generate"]
+    # include? hands the call to the same hash, whose own method Ruby writes,
+    # and key?, has_key?, and member? are second names of it. The hash
+    # answers include? with an alias of its key?, so a class below it that
+    # writes either name takes the types away. to_h builds a
+    # hash of its own from that hash, or raises where nothing was permitted.
+    stands_on "activesupport", "lib/active_support/hash_with_indifferent_access.rb" => ["ActiveSupport::HashWithIndifferentAccess#key?: super(convert_key(key))"],
+      "lib/active_support/core_ext/hash/indifferent_access.rb" => ["Hash#with_indifferent_access: ActiveSupport::HashWithIndifferentAccess.new(self)"]
+    %w[include? key? has_key? member?].each do |name|
+      gives "ActionController::Parameters##{name}", "(untyped) -> bool", alias_of: (name == "include?" ? nil : "include?"),
+        defined_by: "delegate :keys, :empty?, :exclude?, :include?,\n      :as_json, :to_s, to: :@parameters", shape: "(*untyped, **untyped)", core: ["Hash#key?", "Hash#include?"], variables: ["@parameters"],
+        core_as: { "Hash#include?" => "ActiveSupport::HashWithIndifferentAccess#key?" },
+        by: [*PARAMETERS_WRITERS, "Module#delegate", "ActiveSupport::Delegation::<<self#generate", "ActiveSupport::HashWithIndifferentAccess#key?"]
+    end
+    stands_on "actionpack", "lib/action_controller/metal/strong_parameters.rb" => [
+      "ActionController::Parameters#to_h: convert_parameters_to_hashes(@parameters, :to_h, &block)",
+      ["ActionController::Parameters#convert_parameters_to_hashes: (block_given? ? transformed.to_h(&block) : transformed).with_indifferent_access",
+        "ActionController::Parameters#convert_parameters_to_hashes: (block_given? ? transformed.to_h(&block) : transformed).nested_under_indifferent_access"]
+    ]
+    gives "ActionController::Parameters#to_h", "() ?{ (untyped, untyped) -> untyped } -> ::ActiveSupport::HashWithIndifferentAccess", variables: ["@parameters"],
+      by: [*PARAMETERS_WRITERS, "ActionController::Parameters#to_h", "ActionController::Parameters#convert_parameters_to_hashes", "Hash#with_indifferent_access"],
+      calls: ["ActionController::Parameters#convert_parameters_to_hashes"]
     PERMIT = "(*untyped) -> ::ActionController::Parameters"
     # The type itself reads permit, permit_filters, and permit!. The call
     # shapes stand on this member, so it also names the methods they read:
@@ -120,6 +155,8 @@ module Contracts
       probe.refuses "p[:value]", p: PARAMETERS, as: "::ActionController::scalar_parameter"
       probe.refuses "v.presence", v: "::String", as: "::String"
       probe.refuses "p.permit(:note)", p: PARAMETERS, as: "::String"
+      probe.accepts "p.to_s", p: PARAMETERS, as: "::String"
+      probe.accepts "p.key?(:note)", p: PARAMETERS, as: "bool"
     end
 
     def self.write(page)
@@ -162,6 +199,7 @@ module Contracts
           def compact: #{PARTS.fetch("compact")}
           def slice: #{PARTS.fetch("slice")}
           def except: #{PARTS.fetch("except")}
+          def key?: (untyped) -> bool
         end
         class ::ActionController::Base
           def params: #{PARAMS}

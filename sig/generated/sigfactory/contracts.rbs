@@ -439,6 +439,10 @@ module Sigfactory
     # instances answer the app's route helpers through method_missing, as
     # ActionDispatch::IntegrationTest does: only where such a contract
     # stands does the gem give a test of a subclass the route helpers.
+    # tested_views names the modules of a library for spec groups whose
+    # `helper` gives the view that Action View makes for a test, as RSpec's
+    # HelperExampleGroup does: only where such a contract stands does the gem
+    # type `helper` with that view (Facts#tested_view).
     #
     # keeps_self names the methods of the library, as `Owner#name`, that
     # keep the block they are given, and the blocks given to the calls on
@@ -478,6 +482,8 @@ module Sigfactory
 
       attr_reader routed_tests(): Array[String]
 
+      attr_reader tested_views(): Array[String]
+
       attr_reader keeps_self(): Array[String]
 
       attr_reader raises(): Array[String]
@@ -486,12 +492,12 @@ module Sigfactory
 
       attr_reader withdrawn(): String?
 
-      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed, bool string_ids, Array[String] forwards, Array[String] spec_shared, Hash[String, String] spec_groups, Hash[String, String] spec_folders, Array[String] renders, Array[String] writes, Array[Answered] answered, Array[String] helper_tests, Array[String] routed_tests, Array[String] keeps_self, Array[String] raises, Array[LibraryPlaces::Place] places, String? withdrawn) -> instance
-                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], string_ids: bool, forwards: Array[String], spec_shared: Array[String], spec_groups: Hash[String, String], spec_folders: Hash[String, String], renders: Array[String], writes: Array[String], answered: Array[Answered], helper_tests: Array[String], routed_tests: Array[String], keeps_self: Array[String], raises: Array[String], places: Array[LibraryPlaces::Place], withdrawn: String?) -> instance
+      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed, bool string_ids, Array[String] forwards, Array[String] spec_shared, Hash[String, String] spec_groups, Hash[String, String] spec_folders, Array[String] renders, Array[String] writes, Array[Answered] answered, Array[String] helper_tests, Array[String] routed_tests, Array[String] tested_views, Array[String] keeps_self, Array[String] raises, Array[LibraryPlaces::Place] places, String? withdrawn) -> instance
+                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], string_ids: bool, forwards: Array[String], spec_shared: Array[String], spec_groups: Hash[String, String], spec_folders: Hash[String, String], renders: Array[String], writes: Array[String], answered: Array[Answered], helper_tests: Array[String], routed_tests: Array[String], tested_views: Array[String], keeps_self: Array[String], raises: Array[String], places: Array[LibraryPlaces::Place], withdrawn: String?) -> instance
 
-      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed, :string_ids, :forwards, :spec_shared, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests, :keeps_self, :raises, :places, :withdrawn ]
+      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed, :string_ids, :forwards, :spec_shared, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests, :tested_views, :keeps_self, :raises, :places, :withdrawn ]
 
-      def members: () -> [ :name, :premises, :typed, :guards, :assumed, :string_ids, :forwards, :spec_shared, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests, :keeps_self, :raises, :places, :withdrawn ]
+      def members: () -> [ :name, :premises, :typed, :guards, :assumed, :string_ids, :forwards, :spec_shared, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests, :tested_views, :keeps_self, :raises, :places, :withdrawn ]
     end
 
     class Contract
@@ -510,12 +516,13 @@ module Sigfactory
       # @rbs answered: Array[Answered]
       # @rbs helper_tests: Array[String]
       # @rbs routed_tests: Array[String]
+      # @rbs tested_views: Array[String]
       # @rbs keeps_self: Array[String]
       # @rbs raises: Array[String]
       # @rbs places: Array[LibraryPlaces::Place]
       # @rbs withdrawn: String?
-      # : (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?keeps_self: Array[String], ?raises: Array[String], ?places: Array[LibraryPlaces::Place], ?withdrawn: String?) -> void
-      def initialize: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?keeps_self: Array[String], ?raises: Array[String], ?places: Array[LibraryPlaces::Place], ?withdrawn: String?) -> void
+      # : (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?tested_views: Array[String], ?keeps_self: Array[String], ?raises: Array[String], ?places: Array[LibraryPlaces::Place], ?withdrawn: String?) -> void
+      def initialize: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?tested_views: Array[String], ?keeps_self: Array[String], ?raises: Array[String], ?places: Array[LibraryPlaces::Place], ?withdrawn: String?) -> void
     end
 
     # The methods of one file of a gem that the booted app is asked about.

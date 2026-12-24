@@ -348,6 +348,7 @@ def self.check_scripts = @check_scripts
       # routes load, as Devise's `user_signed_in?`.
       helpers_of_routes = route_helpers
       view_classes = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
+      tested_view = reader.tested_view(helpers, namespaces.to_set { _1[:name] }, declared)
       compiled = templates(root, views)
       # The checker reads the templates only where the app turns them on,
       # and only then does a class a template alone names need a skeleton.
@@ -373,7 +374,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 136,
+        sigfactory: 137,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -393,7 +394,7 @@ def self.check_scripts = @check_scripts
         required: ignored & ran,
         outside: declared && reader.outside(namespaces, declared, (held.values.uniq - Namespaces::PLAIN.map(&:name)) + (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } - untyped_constants +
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
-                                                                    view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
+                                                                    [*view_classes, tested_view].compact.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
                                                                     typed + enclosing + expanded_classes(expansions) + named_classes(asked["named_classes"]) + [*object&.fetch(:superclass)] + endpoint_classes(endpoints) +
                                                                     value_classes([{ attributes: (forms || []).flat_map { _1.fetch(:attributes) }, virtual_attributes: [] }]) + graphql_values(graphql) + graphql_definitions),
@@ -414,6 +415,7 @@ def self.check_scripts = @check_scripts
         class_named: class_named(root),
         association_targets: association_targets(models),
         views: view_classes,
+        tested_view: tested_view,
         controllers: controllers(root),
         templates: compiled,
         answers: answers,
@@ -7719,30 +7721,70 @@ def self.check_scripts = @check_scripts
       #: (Set[String], Set[String], Set[String]?) -> Array[Hash[Symbol, untyped]]
       def views(helpers, own, declared)
         holders = helped
-        generated = Set.new.compare_by_identity #: Set[untyped]
-        holders.each { generated << _1._helpers }
-        gem = ->(name) { declared && !own.include?(name) && !declared.include?(name) && !name.start_with?("Sigfactory::") }
         # Rails mixes the app's helpers into a gem's controller too, as
         # into any class that inherits from ActionController::Base, but the
         # gem's templates call none of them, so only the app's own classes
         # say what a helper's views answer.
         holders.filter_map { (name = MODULE_NAME.bind_call(_1)) && app_module?(name) ? [name, _1] : nil }.map do |owner, klass|
-          ancestors = klass._helpers.ancestors
-          # The helper modules Rails makes for helper_method are told by
-          # their methods below, not as a gem's. The helpers keep the order
-          # Ruby looks them up in, nearest first: where two define a name,
-          # the view answers the nearer one's.
-          names = ancestors.filter_map do |mod|
-            name = MODULE_NAME.bind_call(mod)
-            name if name && (helpers.include?(name) || (!generated.include?(mod) && gem.(name)))
-          end.uniq
-          methods = ancestors.select { generated.include?(_1) }.flat_map do |mod|
-            Reflect.ask(mod, :public_instance_methods, false).map { Reflect.method_fact(_1, false, "public", Reflect.ask(mod, :instance_method, _1)) }
-          end
-          { owner: "::#{owner}", helpers: names, helper_methods: methods.uniq { _1[:name] }.sort_by { _1[:name] } }
+          view_row("::#{owner}", klass._helpers.ancestors, helpers, own, declared)
         end.sort_by { _1[:owner] }
       rescue StandardError, ScriptError
         []
+      end
+
+      # The view Action View makes for a test. Its controller stands right
+      # below Action Controller's base, so it holds what Rails gives every such
+      # class: the helpers of the base and, where the app includes all of them,
+      # each helper of its folders (ActionController::Railties::Helpers). The
+      # test class may not be loaded here, so the modules are put together as
+      # that hook does, on a module of our own. RSpec puts ApplicationHelper on
+      # the view where there is one. nil where another def than Rails' own
+      # makes the view of the base.
+      # @rbs helpers: Set[String]
+      # @rbs own: Set[String]
+      # @rbs declared: Set[String]?
+      #: (Set[String], Set[String], Set[String]?) -> Hash[Symbol, untyped]?
+      def tested_view(helpers, own, declared)
+        return nil unless Object.const_defined?(:ActionController) && Object.const_defined?(:ActionView)
+
+        base = Object.const_get(:ActionController).const_get(:Base) #: untyped
+        return nil unless ControllerHelpers.plain?(base)
+
+        paths = Object.const_get(:ActionController).const_get(:Helpers).helpers_path #: untyped
+        mixed = base.include_all_helpers ? base.modules_for_helpers(base.all_helpers_from_path(paths)) : [] #: Array[untyped]
+        mixed += [Object.const_get(:ApplicationHelper)] if Object.const_defined?(:ApplicationHelper)
+        held = Module.new
+        [base._helpers, *mixed].each { held.include(_1) unless held.include?(_1) }
+        # Each module of the app's own that is there, also one that no view of
+        # a controller or a mailer of the app holds.
+        view_row("::ActionView::TestCase::TestController", held.ancestors, helpers | own, own, declared)
+      rescue StandardError, ScriptError
+        nil
+      end
+
+      # What a view answers whose helper module has these ancestors.
+      # @rbs owner: String
+      # @rbs ancestors: Array[untyped]
+      # @rbs helpers: Set[String]
+      # @rbs own: Set[String]
+      # @rbs declared: Set[String]?
+      #: (String, Array[untyped], Set[String], Set[String], Set[String]?) -> Hash[Symbol, untyped]
+      def view_row(owner, ancestors, helpers, own, declared)
+        generated = Set.new.compare_by_identity #: Set[untyped]
+        helped.each { generated << _1._helpers }
+        gem = ->(name) { declared && !own.include?(name) && !declared.include?(name) && !name.start_with?("Sigfactory::") }
+        # The helper modules Rails makes for helper_method are told by
+        # their methods below, not as a gem's. The helpers keep the order
+        # Ruby looks them up in, nearest first: where two define a name,
+        # the view answers the nearer one's.
+        names = ancestors.filter_map do |mod|
+          name = MODULE_NAME.bind_call(mod)
+          name if name && (helpers.include?(name) || (!generated.include?(mod) && gem.(name)))
+        end.uniq
+        methods = ancestors.select { generated.include?(_1) }.flat_map do |mod|
+          Reflect.ask(mod, :public_instance_methods, false).map { Reflect.method_fact(_1, false, "public", Reflect.ask(mod, :instance_method, _1)) }
+        end
+        { owner: owner, helpers: names, helper_methods: methods.uniq { _1[:name] }.sort_by { _1[:name] } }
       end
 
       # Whether the name is a class or module the process holds by it.
