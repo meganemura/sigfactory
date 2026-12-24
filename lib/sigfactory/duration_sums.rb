@@ -177,9 +177,9 @@ module Sigfactory
       receiver = node.receiver
       return false if receiver.nil? || receiver.equal?(part) || (node.respond_to?(:name) && KEEPS_NONE.include?(node.name))
 
-      nodes = [receiver] #: Array[Prism::Node]
+      nodes = [root(receiver)] #: Array[Prism::Node]
       nodes.any? do |each|
-        nodes.concat(each.compact_child_nodes)
+        nodes.concat(each.compact_child_nodes) unless each.is_a?(Prism::CallNode)
         case each
         when Prism::CallNode then each.receiver.nil? && each.arguments.nil? && each.block.nil?
         when Prism::ConstantReadNode, Prism::ConstantPathNode then !each.name.to_s.match?(/[a-z]/)
@@ -188,6 +188,12 @@ module Sigfactory
       end
     end
     private_class_method :kept_by?
+
+    # What a chain of calls starts from: `@days` of `@days.first.hours`.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Prism::Node
+    def self.root(node) = node.is_a?(Prism::CallNode) && (on = node.receiver) ? root(on) : node
+    private_class_method :root
 
     # Whether the statement writes a local, or holds a block that takes a
     # value.

@@ -3688,7 +3688,7 @@ module Sigfactory
             found[[helper, name]] =
               if owners.empty? || owners.any? { |one, side| side || outside?(one) || @declared.answers?(one, :instance, name) } ||
                  above_all.any? { instance_method?(_1, name) } || others.any? { |one, side| side ? @declared.answers?(one, :singleton, name) : instance_method?(one, name) } ||
-                 places.any? { |one, _| any_name?(one, above_all) } || overrides.unlisted(name, places, ->(one, side) { listed.(one, side, name) }, ran) || (open && overrides.anywhere(name))
+                 places.any? { |one, _| any_name?(one, above_all) } || overrides.unlisted(MISSING, places, ->(_, _) { false }, ran) || overrides.unlisted(name, places, ->(one, side) { listed.(one, side, name) }, ran) || (open && overrides.anywhere(name))
                 nil
               else
                 owners.map(&:first).sort
@@ -3748,7 +3748,7 @@ module Sigfactory
               owner = name.end_with?("_path") ? ROUTE_PATHS : ROUTE_URLS
               type = ROUTE_TYPE if name.end_with?("_path", "_url")
             end
-            type = nil if space&.self_type != VIEW || beside_in_views(helper).any? { (!above.include?(_1) && instance_method?(_1, name)) || any_name?(_1, above) }
+            type = nil if space&.self_type != VIEW || beside_in_views(helper).any? { !above.include?(_1) && instance_method?(_1, name) }
             from = Set[[owner.to_s, false]] #: Set[[String, bool]]
             type = nil if type && ahead.(helper, false, name, from, false)
             found[[helper, name]] = owner && type ? [owner, type] : nil

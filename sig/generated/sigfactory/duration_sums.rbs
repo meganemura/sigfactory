@@ -98,6 +98,11 @@ module Sigfactory
     # : (Prism::Node, Prism::Node) -> bool
     def self.kept_by?: (Prism::Node, Prism::Node) -> bool
 
+    # What a chain of calls starts from: `@days` of `@days.first.hours`.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Prism::Node
+    def self.root: (Prism::Node) -> Prism::Node
+
     # Whether the statement writes a local, or holds a block that takes a
     # value.
     # @rbs statement: Prism::Node
