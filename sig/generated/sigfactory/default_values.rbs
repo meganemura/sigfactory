@@ -12,9 +12,14 @@ module Sigfactory
   # holds nothing else gives the expression the same names. What could tell the
   # two apart is left out: a local (another parameter), a block that the
   # method takes, `super`, an instance variable, which a call from
-  # `initialize` may read before its write, and a def that stands in a block or
-  # in another def. The page is read like a template's (PageHolds), so a value that the
+  # `initialize` may read before its write, and a def that stands in another
+  # def. The page is read like a template's (PageHolds), so a value that the
   # checker may be wrong about, a list, a hash, and `self` have no type.
+  #
+  # A def in a block, as in a concern's `class_methods do`, is a method of an
+  # object that the text does not say. Ruby still finds a constant by the
+  # classes that the text stands in, so such a default has a type where it asks
+  # nothing of self, as `Current.user` does.
   #
   # A parameter still takes the default only where a call leaves it out, and
   # its type is the union with what the other calls pass.
@@ -73,6 +78,11 @@ module Sigfactory
     # @rbs value: Prism::Node
     # : (Prism::Node) -> bool
     def alone?: (Prism::Node) -> bool
+
+    # Whether the expression reads self, by its name or by a call on it.
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> bool
+    def of_self?: (Prism::Node) -> bool
 
     # The text of a heredoc stands apart from the expression.
     # @rbs node: Prism::Node
