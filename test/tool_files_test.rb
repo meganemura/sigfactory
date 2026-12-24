@@ -79,7 +79,7 @@ class ToolFilesTest < Minitest::Test
     ["Shop::Order.new.mark(1)", "def go = Order.new.mark(1)", "run 'Order.new.mark(1)'", "sh 'bin/mark Order now'", "run 'Order if late'", "run 'Order now.\#{go}'", "find(:Order)", "Rates.new(1)", "<% Order.new.mark(1) %>"].each do |text|
       ["docs/late/first.rb", "cleanup", "lib/capistrano/first.rb"].each { |path| assert_empty apart(app.merge(path => "#{text}\n")), "#{path} #{text}" }
     end
-    ["# Order.new.mark(1)\nrun(1)", "Backup::Model.new(:order) { send(name) }", "BigOrder.new", "set :application, 'order'", "desc 'Order the files again'"].each do |text|
+    ["# Order.new.mark(1)\nrun(1)", "Backup::Model.new(:backup) { send(name) }", "BigOrder.new", "set :application, 'the order'", "desc 'Order the files again'"].each do |text|
       ["docs/late/first.rb", "cleanup", "lib/capistrano/first.rb"].each { |path| assert_equal [path], apart(app.merge(path => "#{text}\n")), "#{path} #{text}" }
     end
     # A constant of a module is reached by the module's name, and a computed
@@ -88,6 +88,13 @@ class ToolFilesTest < Minitest::Test
     assert_equal ["cleanup"], apart(nested.merge("cleanup" => "Order.new.mark(1)\n"))
     assert_equal ["cleanup"], apart("app/models/more.rb" => "base.class_eval { const_set(:TYPES, [Order]) }\n", "cleanup" => "Order.new.mark(1)\n")
     ["class Order::Line\nend", "module Shop\n  class ::Order\n  end\nend", "module Shop\n  ::Order = 1\nend", "Object.const_set(:Order, Class.new)", "Object.send(:const_set, 'Order', Class.new)", "Order, Line = made", "Order ||= 1", "if late\n  class Order\n  end\nend"].each { |text| assert_empty apart("app/models/more.rb" => "#{text}\n", "cleanup" => "Order.new.mark(1)\n"), text }
+    # The name in lower case, as a factory and Active Support take it.
+    lower = { "app/models/order.rb" => "class Order\nend\nclass LineItem\nend\nclass Category\nend\n" }
+    [":order.to_s.classify.constantize.new.mark(1)", "create(:line_item)", "'line_items'.classify", "find(:categories)", "find('order/late')", "%w[order].each { go(_1) }"].each do |text|
+      ["docs/late/first.rb", "cleanup"].each { |path| assert_empty apart(lower.merge(path => "#{text}\n")), "#{path} #{text}" }
+      ["config/deploy.rb", "docs/capistrano/deploy.rb"].each { |path| assert_equal [path], apart(lower.merge(path => "#{text}\n")), "#{path} #{text}" }
+    end
+    [":border", "'an order, late'", "order(1)", "'the_order'"].each { |text| assert_equal ["cleanup"], apart(lower.merge("cleanup" => "#{text}\n")), text }
     # The file that counts names the folder of the others, as any text does.
     files = { "docs/late/first.rb" => "Order.new\n", "docs/late/second.rb" => "run(1)\n" }
     assert_equal ["docs/late/second.rb"], apart(app.merge(files))
