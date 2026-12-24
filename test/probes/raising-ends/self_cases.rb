@@ -68,4 +68,6 @@ CASES = [
   ["RS56 a list of words handed on", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  words = %w[tip raise]\n  STDERR.sync = \"a \#{words.join}\".empty?\n  words.each { given(_1) }\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
   ["RS57 a word that a format gives alone", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  words = %w[raise]\n  s = words.join\n  given(\"%s\#{s}\" % \"\")\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
   ["RS58 a list read through a binding", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  words = %w[raise]\n  STDERR.sync = \"a \#{words.join}\".empty?\n  binding.local_variable_get(:words).each { given(_1) }\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
+  ["RS59 a word taken back out of a longer text", "require \"minitest/spec\"\nwords = %w[raise]\nclass Q\n  def ctx = self\n  def target = 1\n  def taken(*) = 5\n  #{RAISING}\nend\nQ.infect_an_assertion(:taken, \" \#{words.first}\".strip, true)\n", "Q.new.get", "Q#get"],
+  ["RS60 a line of a text that begins with a sentence", "require \"tmpdir\"\nmodule M\n  #{RAISING}\nend\nclass Own\n  include M\nend\nDir.mktmpdir do |dir|\n  File.write(\"\#{dir}/a.rb\", \"sorts 2 orders here\\nThread.include(M)\".lines.last)\n  require \"\#{dir}/a.rb\"\nend\n", "Thread.new { sleep }.get", "M#get"],
 ].freeze

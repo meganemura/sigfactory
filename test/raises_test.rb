@@ -5,18 +5,13 @@ require "test_helper"
 # Raises reads texts: whose def a call of raise stands in, and whether a
 # text gives the name to anything.
 class RaisesTest < Minitest::Test
-  # A list of words that ends up in sentences names no method. Any other way
-  # to the list, or to a word of it, may.
-  def test_a_word_of_a_list_that_goes_into_sentences_names_no_method
-    words = "words = %w[tip raise fill]\ns = words.sample(3).join(\" \")\nputs \"%04d \#{s}\" % n\nputs 1\n"
-    free = ->(text) { Sigfactory::Raises.free({ "a.rb" => text }).include?("raise") }
-
-    assert free.(words)
-    ["words = [\"raise\"]", "attr_reader(*words)", "s = words.first\nattr_reader s", "words = other", "list.each { |words| go(words) }", "send(s)", "go(\"\#{s}\")", "go(\"%s\#{s}\" % \"\")",
-     "go(\"% d\#{s}\" % 1)", "go(\"%{a b}\#{s}\" % row)", "go(\"%<a b>s\#{s}\" % row)", "go(\"a\#{s}\")", "words << name", "words.each { attr_reader _1 }", "words.sort { |a, b| go(a) }", "words", "go(binding)", "eval(code)", "go(:binding)"].each do |more|
-      refute free.("#{words}#{more}\n"), more
+  # A word of a list counts wherever the list goes: what splits a sentence
+  # again, or takes a part of it, gives the word to a method that writes one.
+  def test_a_word_of_a_list_that_goes_into_sentences_may_name_a_method
+    words = "words = %w[tip raise fill]\n"
+    ["", "puts \"a \#{words.join(\" \")}\"\n", "Order.infect_an_assertion(:taken, \" \#{words[1]}\".strip)\n"].each do |more|
+      refute_includes Sigfactory::Raises.free({ "a.rb" => "#{words}#{more}" }), "raise", more
     end
-    refute free.("words = %w[tip raise]\n")
   end
 
   # A module that a text gives to an object may end on a Thread, whose raise
@@ -46,6 +41,8 @@ class RaisesTest < Minitest::Test
       "Loud.refinements.each { |made| made.send(:\"import_\#{word}\", Loud) }" => nil,
       "it(\"sorts 2 orders and does include them\") { 1 }" => [],
       "it(\"sorts 2 orders and does include them\") { eval(code) }" => nil,
+      "File.write(\"a.rb\", \"sorts 2 orders and does so\\nThread.include(Loud)\".lines.last)" => ["Loud"],
+      "ERB.new(\"sorts 2 orders here <% Thread.include(Loud) %>\").result" => ["Loud"],
       "it(\"does include order\") { 1 }" => nil,
       "raise Invalid, \"The order's lines must include sku\"" => [],
       "job.instance_eval \"eval'include loud\" + \"'\"" => nil,
