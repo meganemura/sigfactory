@@ -756,8 +756,11 @@ module Sigfactory
       keys = last.is_a?(Prism::KeywordHashNode) && last.elements.any? { _1.is_a?(Prism::AssocNode) }
       receiver = node.receiver
       apart = !receiver.nil? && !@types.key?([@path, node.location.start_line, name]) && @reach.apart?(@path, receiver)
+      # `shop.name = value` gives the value on its right wherever it stands,
+      # to Ruby and to the checker, and never what `name=` returns.
+      fate = node.attribute_write? ? "dropped" : how
       on.each do |place|
-        note(name, how, frame.line, place, counts: counts, keys: keys, open: !node.receiver.nil? && !node.receiver.is_a?(Prism::SelfNode), apart: apart)
+        note(name, fate, frame.line, place, counts: counts, keys: keys, open: !node.receiver.nil? && !node.receiver.is_a?(Prism::SelfNode), apart: apart)
       end
       hands_on(node, name, given, how, on, frame)
       walk(node.receiver, "read", frame)

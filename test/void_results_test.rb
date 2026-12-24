@@ -42,6 +42,20 @@ class VoidResultsTest < Minitest::Test
     ].each { refute record(_1), _1 }
   end
 
+  def test_an_assignment_gives_its_right_side_and_not_what_the_writer_returns
+    writer = ->(body) { dropped("class Shop\n  def name=(value) = tick(value)\n#{body}\nend\n", "name=") == ["name="] }
+    [
+      "def go\n self.name = 1\n 1\nend", "def go = self.name = 1", "def go\n a = (self.name = 1)\n a\nend", "def go = say(shop.name = 1)", "def go = shop&.name = 1", "def go\n return self.name = 1\nend"
+    ].each { assert writer.(_1), _1 }
+    [
+      "def go = send(:name=, 1).to_s", "def go = public_send(\"name=\", 1)", "def go = method(:name=)", "def go = self.name = 1\ndef name=(value) = super.to_s", "alias call name="
+    ].each { refute writer.(_1), _1 }
+
+    item = ->(body) { dropped("class Shop\n  def []=(key, value) = tick(value)\n#{body}\nend\n", "[]=") == ["[]="] }
+    assert item.("def go = (self[1] = 2).to_s")
+    refute item.("def go = self.[]=(1, 2).to_s")
+  end
+
   def test_a_name_that_something_may_run_reads_it
     [
       "def go\n method(:run)\n 1\nend", "def go\n send(\"run\")\n 1\nend", "def go\n list.map(&:run)\n 1\nend",
