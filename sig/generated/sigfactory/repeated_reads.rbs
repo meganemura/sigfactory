@@ -81,39 +81,19 @@ module Sigfactory
 
     # The reads of the steady results (SteadyResults) that the checker took as
     # not nil after a test, where a node between the two may give another
-    # value. The checker refuses each call on such a read with no mark on the
-    # method, so what cannot be read counts here too: the mark takes away the
-    # refusals that are false for sure and no other. Of a read that is passed
-    # on, or given back, it may have refused nothing, so there only a node
-    # that names the object counts. read_only names the methods that change
-    # nothing.
+    # value: it writes a variable that the reader's body reads, in the text or
+    # through the project's own methods (NamedWrites). Any call that cannot be
+    # read counted before, as it does for a type (of), and then
+    # `return unless note` held for nothing past a `log("sent")`. Of a read
+    # that is passed on, or given back, the checker may have refused nothing,
+    # so there only a node that names the object counts. read_only names the
+    # methods that change nothing.
     # @rbs texts: Hash[String, String]
     # @rbs calls: Array[Parameters::Call]
     # @rbs steady: Set[String]
     # @rbs read_only: Set[String]
     # : (Hash[String, String], Array[Parameters::Call], Set[String], Set[String]) -> Array[ChangedReads::Read]
     def self.unsure: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String]) -> Array[ChangedReads::Read]
-
-    # The names of the defs that change an object their text shows: one that
-    # writes a variable, a writer called on self, a change in place of what a
-    # variable of the object holds, or a call of another such name on self or
-    # on an argument.
-    # `@note ||= ""` takes no value away. By the name alone, since Ruby asks
-    # an object for to_s with no call that the checker typed.
-    # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Set[Symbol]
-    def self.changing: (Hash[String, String]) -> Set[Symbol]
-
-    # What a call changes that no `!` and no `=` says, on self or on what a
-    # variable holds.
-    TAKES: Set[Symbol]
-
-    # @rbs node: Prism::Node
-    # : (Prism::Node) -> bool
-    def self.changes?: (Prism::Node) -> bool
-
-    # : (Prism::Node?) -> bool
-    def self.own?: (Prism::Node?) -> bool
 
     # What the rounds of a run withhold. A def without its type can take the
     # types away that showed its read, and get its own back in the next
@@ -296,24 +276,23 @@ module Sigfactory
 
     # One file's reads of the results that are steady by their bodies.
     class Bodies < Code
-      @changing: Set[Symbol]
+      @locals: Hash[Symbol, Set[String]]
+
+      @reads: Set[String]
+
+      @named: NamedWrites
+
+      @told: bool
 
       @object: String?
 
       # @rbs defined: Names
       # @rbs raises: bool
-      # @rbs changing: Set[Symbol] -- the names whose defs change an object (RepeatedReads.changing)
-      # : (Names, bool, Set[Symbol]) -> Array[ChangedReads::Read]
-      def unsure: (Names, bool, Set[Symbol]) -> Array[ChangedReads::Read]
+      # @rbs named: NamedWrites
+      # : (Names, bool, NamedWrites) -> Array[ChangedReads::Read]
+      def unsure: (Names, bool, NamedWrites) -> Array[ChangedReads::Read]
 
       private
-
-      # Reads of Ruby's own collections that run nothing but their block.
-      LISTS: Set[Symbol]
-
-      COLLECTIONS: Set[String]
-
-      LITERALS: Array[singleton(Prism::Node)]
 
       # What holds code of its own.
       SCOPES: Array[singleton(Prism::Node)]
@@ -340,12 +319,47 @@ module Sigfactory
       # : (Prism::CallNode) -> bool
       def test?: (Prism::CallNode) -> bool
 
-      # A body reads any variable and any text, so a write of each may change
-      # what it gives.
+      # The variables that a read stands on: those of its reader's body, and of
+      # each reader on the way to it.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> Set[String]
+      def read_by: (Prism::Node?) -> Set[String]
+
+      # Whether the node writes what the read stands on, by what the project's
+      # own methods show, or hands the object to a method that no text and no
+      # signature shows.
       # @rbs node: Prism::Node
       # @rbs key: String
       # : (Prism::Node, String) -> bool
       def may_change?: (Prism::Node, String) -> bool
+
+      # @rbs written: Set[String]
+      # : (Set[String]) -> bool
+      def hit?: (Set[String]) -> bool
+
+      # Whether a def of the project by one of the names writes what the read
+      # stands on.
+      # : (Array[Symbol]) -> bool
+      def asked_hit?: (Array[Symbol]) -> bool
+
+      # Whether the call hands the object of the read to a method that nothing
+      # shows.
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def unread?: (Prism::CallNode) -> bool
+
+      # Whether a library's method that the call reached runs one of the
+      # project's: each for map, <=> for `<`, to_proc for `&one`, a method by
+      # its name for `&:drop`, and method_missing for a name with no def.
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def behind?: (Prism::CallNode) -> bool
+
+      # What a list asks its elements for, by the list's method.
+      OF_ELEMENTS: Hash[Symbol, Array[Symbol]]
+
+      # A literal's type, as the checker prints it.
+      PLAIN_TYPE: Regexp
 
       # What Ruby's own methods ask an argument for, of CONVERSIONS: a name
       # such as call or each is one that the app calls by itself.
@@ -353,8 +367,8 @@ module Sigfactory
 
       # A refusal that a method's own mark takes away is false but where such
       # a call changes the object, and most texts hold one: `check` stays
-      # quiet but where the app's def of the asked name changes something, as
-      # a to_s that clears the note does in `"#{self}"`.
+      # quiet but where the project's def of the asked name writes what the
+      # read stands on, as a to_s that clears the note does in `"#{self}"`.
       # @rbs node: Prism::Node
       # : (Prism::Node) -> bool
       def asks?: (Prism::Node) -> bool
@@ -378,10 +392,6 @@ module Sigfactory
       # @rbs node: Prism::CallNode
       # : (Prism::CallNode) -> bool
       def names?: (Prism::CallNode) -> bool
-
-      # @rbs node: Prism::CallNode
-      # : (Prism::CallNode) -> bool
-      def changes_nothing?: (Prism::CallNode) -> bool
     end
   end
 end

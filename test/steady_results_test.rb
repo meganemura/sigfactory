@@ -345,6 +345,147 @@ class SteadyResultsTest < Minitest::Test
     end
   end
 
+  # A call between the two counts where the project's own methods show that it
+  # writes what the reader reads, whatever way it goes, and no other does.
+  def test_only_a_call_that_writes_what_the_reader_reads_is_refused
+    text = <<~'APP'
+      class Desk
+        attr_reader :note
+
+        def initialize(size)
+          @note = ("a b" if size > 1)
+          @name = "a b"
+          @out = $stdout
+        end
+
+        def last = @name.split.first
+        def lines = @name
+        def log(text) = @out.puts("[#{Time.now}] #{text}")
+        def heading(text, level) = "#{"#" * level} #{text.to_s.strip}"
+        def add(line) = @name.replace("b")
+        def check! = (raise ArgumentError if @name.empty?)
+        def lock = @lock ||= Mutex.new
+        def collect(out) = out << 1
+        def drop = @note = nil
+        def far = heading(near, 1)
+        def near = (drop; 1)
+        def swap(desk) = desk.drop
+        def cut(list) = list.clear
+        alias toss drop
+
+        def ok_helpers
+          return "" unless note
+
+          log("x")
+          title = heading("x", 2)
+          add("x")
+          check!
+          collect([])
+          Shelf.new(2).items.each { |item| log(item) }
+          note.upcase + title
+        end
+
+        def ok_block
+          return "" unless note
+
+          lock.synchronize { note.upcase }
+        end
+
+        def ok_new
+          return "" unless note
+
+          File.write("x", note)
+          shelf = Shelf.new(1)
+          shelf.fill
+          note.upcase
+        end
+
+        def ok_other_list
+          return "" unless last
+
+          cut(+"b")
+          last.upcase
+        end
+
+        def bad_add
+          return "" unless last
+
+          add("x")
+          last.upcase
+        end
+
+        def bad_far
+          return "" unless note
+
+          far
+          note.upcase
+        end
+
+        def bad_alias
+          return "" unless note
+
+          toss
+          note.upcase
+        end
+
+        def bad_argument
+          return "" unless note
+
+          swap(self)
+          note.upcase
+        end
+
+        def bad_send
+          return "" unless note
+
+          send(:drop)
+          note.upcase
+        end
+
+        def bad_list
+          return "" unless last
+
+          cut(@name)
+          last.upcase
+        end
+
+        def bad_reader
+          return "" unless last
+
+          lines.clear
+          last.upcase
+        end
+
+        def bad_local
+          held = @name
+          return "" unless last
+
+          held.clear
+          last.upcase
+        end
+
+        def bad_inspect
+          return "" unless note
+
+          [self].inspect
+          note.upcase
+        end
+
+        def inspect = drop.to_s
+      end
+
+      class Shelf
+        attr_reader :items
+
+        def initialize(count) = @items = Array.new(count) { "a" }
+        def fill = @items.push("b")
+      end
+    APP
+    run_on(text) do |_, refused, output|
+      assert_equal %w[bad_add bad_alias bad_argument bad_far bad_inspect bad_list bad_local bad_reader bad_send], refused, output
+    end
+  end
+
   # An object of the class may be one of the subclass, whose method answers.
   def test_an_override_that_changes_takes_the_mark_away
     text = <<~'APP'
