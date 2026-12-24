@@ -367,24 +367,28 @@ module Sigfactory
     end
 
     # @rbs!
-    #   self.@kept: Hash[[String, String], Array[RBS::AST::Declarations::t]]?
+    #   self.@kept: Hash[String, Array[RBS::AST::Declarations::t]]?
 
     # How many texts `kept` holds: twice what the rounds of a small app ask
     # about, so a run finds each again and a long process does not grow.
     KEPT = 2_000 #: Integer
     private_constant :KEPT
 
-    # The declarations of a text, parsed once for a name and a text. The
-    # rounds ask several questions, one after the other, of the same
-    # signatures, and most of these change in no round. The list is the
-    # caller's own, which some empty as they read it. The declarations in it
-    # are everyone's, and nothing changes one.
+    # The declarations of a text, parsed once however many readers ask and
+    # under whatever name. The rounds ask several questions, one after the
+    # other, of the same signatures, and most of these change in no round.
+    # The name is for the error alone: a place in a declaration names the
+    # file that asked first, so a caller that needs places parses the file
+    # itself. The list is the caller's own, which some empty as they read it.
+    # The declarations in it are everyone's, and nothing changes one. The
+    # text that nobody asked about for the longest time goes first.
     # @rbs name: String
     # @rbs text: String
     #: (String, String) -> Array[RBS::AST::Declarations::t]
     def self.kept(name, text)
-      kept = @kept ||= {} #: Hash[[String, String], Array[RBS::AST::Declarations::t]]
-      found = kept[[name, text]] ||= parse(RBS::Buffer.new(name: Pathname(name), content: text)).last
+      kept = @kept ||= {} #: Hash[String, Array[RBS::AST::Declarations::t]]
+      found = kept.delete(text) || parse(RBS::Buffer.new(name: Pathname(name), content: text)).last
+      kept[text] = found
       kept.shift if kept.size > KEPT
       found.dup
     end
