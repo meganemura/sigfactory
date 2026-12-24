@@ -375,17 +375,9 @@ any value
 
 **Sora**: Five have an `interface`, four have the type of the place they go to, and three more can be anything.
 
-**Haru**: The types from the calls need only `infer_types`.
-The `interface`, and the rules that look at where the value goes, are still an experiment. We sometimes find code where it asks for too much, and fix that.
+**Haru**: The `interface`, and the rules that look at where the value goes, are still an experiment. We sometimes find code where it asks for too much, and fix that.
 
-**Haru**: They are off by default. They run only with `infer_types` on, and with this in front of the command.
-
-```
-$ SIGFACTORY_INTERFACES=1 \
-    bundle exec sigfactory check
-```
-
-**Haru**: Put it in front of `rbs` and `stats` too. A run without it takes every `interface` away again.
+**Haru**: Both come with `infer_types`, as the types from the calls do. It is off by default. Turn it off again, and every `interface` goes away.
 
 ::: summary What Sora learned
 - When sigfactory finds every call in the app, an argument gets the type of what the calls pass.

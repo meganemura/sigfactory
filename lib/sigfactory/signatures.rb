@@ -1410,6 +1410,7 @@ module Sigfactory
       # @rbs @facts: Facts
       # @rbs @models: Hash[String, Model]
       # @rbs @shared: Hash[String, Array[String]]
+      # @rbs @nil_names: Set[String]?
       # @rbs @model_class_methods: Array[[String, String]]?
       # @rbs @before_enumerable: Hash[String, Array[[String, String]]]
       # @rbs @asked: Hash[String, Array[String]]
@@ -3081,7 +3082,7 @@ module Sigfactory
                      end
             Parameters::Method.new(owner: "::#{owner}", name: name, parameters: method.parameters,
                                    callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [], unfollowed: {},
-                                   unasked: (callers.find { unasked?(_1) } if every))
+                                   unasked: (callers.find { unasked?(_1) && !never_run?(method.name, _1) } if every))
           end
         end + (every ? own_class_publics(own, kept) : [])
       end
@@ -3154,6 +3155,12 @@ module Sigfactory
       UNASKED = %w[ActionCable::Channel::TestCase ActionCable::Connection::TestCase ActionController::Base ActionController::API ActionController::Metal ActionController::TestCase ActionDispatch::IntegrationTest ActionDispatch::SystemTestCase
                    ActionMailer::TestCase ActionView::TestCase ActiveJob::TestCase ActiveSupport::TestCase Minitest::Test RSpec::Core::ExampleGroup].freeze #: Array[String]
 
+      # The classes of Minitest's tests. Of the methods that no text names,
+      # it runs those alone whose name starts with `test_`, and hands them
+      # nothing.
+      TESTS = %w[ActionCable::Channel::TestCase ActionCable::Connection::TestCase ActionController::TestCase ActionDispatch::IntegrationTest ActionDispatch::SystemTestCase
+                 ActionMailer::TestCase ActionView::TestCase ActiveJob::TestCase ActiveSupport::TestCase Minitest::Test].freeze #: Array[String]
+
       # Whether an own class inherits from such a class. Ruby refuses such a
       # run of a method that needs an argument before its body, and an
       # optional one takes its default (Parameters::Method#unasked).
@@ -3162,6 +3169,16 @@ module Sigfactory
       def unasked?(owner)
         above = superclasses(owner).find { |name| outside?(name) || @facts.namespaces.none? { |space| space.name == name } }
         UNASKED.include?(above)
+      end
+
+      # Whether such a class runs no method of the name: Minitest runs the
+      # methods whose name starts with `test_`, and those alone.
+      # @rbs name: String
+      # @rbs owner: String
+      #: (String, String) -> bool
+      def never_run?(name, owner)
+        above = superclasses(owner).find { |found| outside?(found) || @facts.namespaces.none? { |space| space.name == found } }
+        TESTS.include?(above) && !name.start_with?("test")
       end
 
       # The library's class that an own class inherits from first, where it
@@ -3338,7 +3355,7 @@ module Sigfactory
       # @rbs callers: Array[String]
       #: (String, String, Array[String]) -> String?
       def overridden(owner, name, callers)
-        above = ancestors_of(owner, false).find { |ancestor, _| answers?(ancestor, :instance, name) }&.first
+        above = ancestors_of(owner, false).find { |ancestor, _| ancestor != owner && answers?(ancestor, :instance, name) }&.first
         return "it overrides #{above}##{name}" if above
         overridden_below(owner, name, callers)
       end
@@ -3782,15 +3799,16 @@ module Sigfactory
       # @rbs owner: String
       # @rbs singleton: bool
       # @rbs method: String
-      #: (String, bool, String) -> bool
-      def library_above?(owner, singleton, method)
+      # @rbs but: Array[String] -- the classes and modules that do not count
+      #: (String, bool, String, ?but: Array[String]) -> bool
+      def library_above?(owner, singleton, method, but: [])
         side = singleton ? :singleton : :instance #: Symbol
         held = holders.fetch([owner, side], Set.new).to_a
         outer = singleton ? [] : mixed_outside(owner) #: Array[[String, Symbol]]
         return true if !singleton && namespace_named(owner)&.kind == "module" && outer.empty? && held.none? { |name, kind| kind == :singleton || namespace_named(name)&.kind != "module" }
 
         above = [[owner, side], *held].uniq.flat_map { |name, kind| ancestors_of(name, kind == :singleton) } + outer.flat_map { |name, kind| [[name, kind], *ancestors_of(name, kind == :singleton)] } #: Array[[String, Symbol]]
-        above.uniq.any? { |name, kind| outside?(name) && answers?(name, kind, method) }
+        above.uniq.any? { |name, kind| !but.include?(name) && outside?(name) && answers?(name, kind, method) }
       end
 
       # The class named with what else its objects answer from.
@@ -3851,8 +3869,9 @@ module Sigfactory
       # @rbs apart: Array[String]
       #: (String, Array[String]) -> bool
       def handed_whole?(name, apart)
+        return false if apart.any? { meet?(name, _1, :instance) }
         return true if @facts.model(name)
-        return false if namespace_named(name)&.kind != "class" || outside?(name) || apart.any? { meet?(name, _1, :instance) }
+        return false if namespace_named(name)&.kind != "class" || outside?(name)
 
         # What a library mixes into every object cannot answer `to_ary`: no
         # block would take any value whole.
@@ -4267,6 +4286,14 @@ module Sigfactory
       #: (String, String) -> bool
       def reported?(owner, name)
         outside?(owner) && namespace_of(owner).defined_methods.any? { !_1.singleton && _1.name == name && _1.visibility == "public" }
+      end
+
+      # Whether a column of the name reads nil in some model.
+      # @rbs attribute: Facts::Attribute
+      #: (Facts::Attribute) -> bool
+      def nil_somewhere?(attribute)
+        names = @nil_names ||= @facts.models.flat_map(&:attributes).select { Signatures.reads_nil?(_1) }.to_set(&:name)
+        names.include?(attribute.name) || Signatures.reads_nil?(attribute)
       end
 
       # Whether two or more models include the module named, and nothing
@@ -6449,6 +6476,10 @@ module Sigfactory
       #: (Facts::Method) -> bool
       def pure_reader?(method) = @writer.pure_reader?(@name, method)
 
+      # @rbs attribute: Facts::Attribute
+      #: (Facts::Attribute) -> bool
+      def nil_somewhere?(attribute) = @writer.nil_somewhere?(attribute)
+
       # The methods a contract gives a class Active Record made for a
       # model, or the model's own object, with their types
       # (Writer#answered).
@@ -8324,7 +8355,10 @@ module Sigfactory
             next written if answered_otherwise?(attribute.name)
 
             @unsaved[attribute.name] = Signatures.optional(reads) if held
-            Signatures.reads_nil?(attribute) && reads != "untyped" ? Signatures.pure(written) : written
+            # The self of a module that several models include is any of them,
+            # and a checker keeps a test of such a value only where each reader
+            # is pure, that of a column with no nil too.
+            reads != "untyped" && @skeleton.nil_somewhere?(attribute) ? Signatures.pure(written) : written
           end
         end
       end

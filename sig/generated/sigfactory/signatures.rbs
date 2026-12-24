@@ -885,6 +885,8 @@ module Sigfactory
 
       @shared: Hash[String, Array[String]]
 
+      @nil_names: Set[String]?
+
       @model_class_methods: Array[[ String, String ]]?
 
       @before_enumerable: Hash[String, Array[[ String, String ]]]
@@ -914,8 +916,6 @@ module Sigfactory
       @controller_tests: Set[String]
 
       @tested_routes: Array[String]?
-
-      @booted: Set[String]
 
       @mixing: Hash[String, Array[Facts::Namespace]]?
 
@@ -952,6 +952,8 @@ module Sigfactory
       @library: Hash[String, Facts::Outside]
 
       @facts: Facts
+
+      @booted: Set[String]
 
       @column_tags: Hash[bool, Hash[String, Integer]]
 
@@ -1886,12 +1888,24 @@ module Sigfactory
       # a controller an action, a test case a test.
       UNASKED: Array[String]
 
+      # The classes of Minitest's tests. Of the methods that no text names,
+      # it runs those alone whose name starts with `test_`, and hands them
+      # nothing.
+      TESTS: Array[String]
+
       # Whether an own class inherits from such a class. Ruby refuses such a
       # run of a method that needs an argument before its body, and an
       # optional one takes its default (Parameters::Method#unasked).
       # @rbs owner: String
       # : (String) -> bool
       def unasked?: (String) -> bool
+
+      # Whether such a class runs no method of the name: Minitest runs the
+      # methods whose name starts with `test_`, and those alone.
+      # @rbs name: String
+      # @rbs owner: String
+      # : (String, String) -> bool
+      def never_run?: (String, String) -> bool
 
       # The library's class that an own class inherits from first, where it
       # may run the methods of its objects by names from elsewhere.
@@ -2147,8 +2161,9 @@ module Sigfactory
       # @rbs owner: String
       # @rbs singleton: bool
       # @rbs method: String
-      # : (String, bool, String) -> bool
-      def library_above?: (String, bool, String) -> bool
+      # @rbs but: Array[String] -- the classes and modules that do not count
+      # : (String, bool, String, ?but: Array[String]) -> bool
+      def library_above?: (String, bool, String, ?but: Array[String]) -> bool
 
       # The class named with what else its objects answer from.
       # @rbs name: String
@@ -2435,6 +2450,11 @@ module Sigfactory
       # @rbs name: String
       # : (String, String) -> bool
       def reported?: (String, String) -> bool
+
+      # Whether a column of the name reads nil in some model.
+      # @rbs attribute: Facts::Attribute
+      # : (Facts::Attribute) -> bool
+      def nil_somewhere?: (Facts::Attribute) -> bool
 
       # Whether two or more models include the module named, and nothing
       # else does.
@@ -3316,6 +3336,10 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (Facts::Method) -> bool
       def pure_reader?: (Facts::Method) -> bool
+
+      # @rbs attribute: Facts::Attribute
+      # : (Facts::Attribute) -> bool
+      def nil_somewhere?: (Facts::Attribute) -> bool
 
       # The methods a contract gives a class Active Record made for a
       # model, or the model's own object, with their types

@@ -26,6 +26,14 @@ class DefaultValuesTest < Minitest::Test
     ], lines(text)
   end
 
+  # A block may run on another object, and a constant is found by the classes
+  # around the text whoever runs it.
+  def test_a_default_in_a_block_that_asks_nothing_of_self
+    text = "module Crate::Read\n  class_methods do\n    def rows(user: Current.user, limit: make, box: self, size: Shelf.size(make)) = user\n    def self.open(on = Date.current) = on\n  end\nend\n"
+    assert_equal ['module Crate::Read; def sigfactory_default = ::Kernel.format("", (Current.user)); end',
+                  'module Crate::Read; def sigfactory_default = ::Kernel.format("", (Date.current)); end'], lines(text)
+  end
+
   # The page has no such parameter, block, or place to run in.
   def test_a_default_that_reads_more_than_its_object_is_left_out
     ["def rows(size, limit = size + 1) = limit", "def rows(limit = (@size = make)) = limit", "def rows(limit = (made = make)) = made", "def rows(size, limit = size.then { |size| size }) = limit", "def rows(limit = @limit) = limit", "def rows(limit = pick(@limit)) = limit", "def rows(limit = yield) = limit", "def rows(limit = super()) = limit",
