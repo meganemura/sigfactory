@@ -103,6 +103,7 @@ Shapes that gave real gains before:
 - A question about a class and the classes around it, asked again for each of its methods (`Signatures::Writer#own_methods`, 45% of a run on an app with many classes). Keep the answer per class for the time of the call: 4.6 s to 1.7 s on Campfire.
 - An app where any call may define a method, as one with `mailer.send(name, self, *args)`: each of its calls is then a definition with no name (27,175 in place of 1,304 on Campfire), and a rule that takes the first one for each name reads them all. A rule that tells them by their owner, side, or text alone needs the first of each kind (`Overrides#first_ones`, `ClosedWorld.first_unnamed`).
 - What a rule says of one file, worked out again for each set of files that holds it. `Trees.once` keeps it with the tree: `Redefined.analyze` runs 14 times on nearly the same files before the first round.
+- The same text under a new String object in each round. `Trees.of` knows a text by its object, so a reader that reads the file again (`Project#own_text`) or writes the same notes again (`GenericTails.rewrite`) gives the object it gave before while the text is the same. With that, and `Trees.of` in the dozen rules of the rounds that still called `Prism.parse`, a whole run on Campfire went from 885 s to 748 s, both side by side on 4 cores.
 
 Measure each change alone. Drop one that does not move the number, even if it looks faster.
 
