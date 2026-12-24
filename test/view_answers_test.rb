@@ -69,6 +69,20 @@ class ViewAnswersTest < Minitest::Test
     assert_nil answers.("link_to", Set[])
   end
 
+  # Turbo's helpers include TagHelper, so the views of an app with Turbo mix
+  # it in once more, ahead of the one every view has.
+  def test_a_helper_of_rails_that_a_view_mixes_in_again_gives_what_it_gave
+    of_rails = "ActionView::Helpers::TagHelper"
+    views = lambda do |modules|
+      facts = Shop.facts.with(views: Shop.facts.views.map { _1.with(helpers: _1.helpers + modules) })
+      writer = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, Shop.outlines, Sigfactory::Contracts.shipped)
+      ->(name) { writer.view_answers(name, Set["ReceiptsHelper"])[["::ReceiptsHelper", name]]&.then { [_1.home, _1.type, _1.bare] } }
+    end
+    again = views.([of_rails])
+    assert_equal [nil, nil, "::#{of_rails}::TagBuilder"], again.("tag")
+    assert_equal [nil, "::ActiveSupport::SafeBuffer", nil], again.("content_tag")
+  end
+
   private
 
   def of(text) = V.of(text)&.then { [_1.type, _1.bare] }

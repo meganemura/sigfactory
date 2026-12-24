@@ -2247,9 +2247,11 @@ module Sigfactory
         return if [helper, VIEW, *views.map(&:owner)].any? { late(_1, false, name) }
 
         mixed = views.map { view_helpers(_1) }
-        homes = mixed.reduce(:|).to_a.select { defines?(_1, false, name) }
-        return if [helper, *homes, VIEW].any? { @declared.answers?(_1, :instance, name) && !outside?(_1) }
         above = ancestors_of(VIEW, false).map(&:first)
+        # A gem's helper can mix a module of Rails in again, as Turbo's does
+        # with TagHelper: the def stays the one that every view has.
+        again, homes = mixed.reduce(:|).to_a.select { defines?(_1, false, name) }.partition { above.include?(_1) && outside?(_1) }
+        return if [helper, *homes, VIEW].any? { @declared.answers?(_1, :instance, name) && !outside?(_1) }
         return unless view_like?(helper, name, homes + [VIEW] + above)
 
         if homes.any?
@@ -2261,8 +2263,8 @@ module Sigfactory
           reached = name.end_with?("_url") ? !urls.nil? : name.end_with?("_path") && urls == "paths"
           return reached && !route_helper_declared?(name) ? ViewAnswers::Answer.new(home: nil, type: "::String", bare: nil) : nil
         end
-        text = above.filter_map { @contracted[[_1, name]] }.first or return
-        ViewAnswers.of(text)
+        owner = above.find { @contracted.key?([_1, name]) }
+        ViewAnswers.of(@contracted.fetch([owner, name])) if owner && again.all?(owner)
       end
 
       # Whether each class that holds the helper module, as a test of it
