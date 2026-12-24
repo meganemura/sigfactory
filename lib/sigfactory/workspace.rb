@@ -135,6 +135,7 @@ require_relative "ends/memo_ends"
 require_relative "yielded_values"
 require_relative "doubts/misread_forms"
 require_relative "doubts/spread_blocks"
+require_relative "doubts/spec_views"
 require_relative "doubts/view_assigns"
 require_relative "class_state"
 require_relative "placed"
@@ -5092,10 +5093,27 @@ module Sigfactory
       placed = Placed.scan(every_text, hierarchy, templates: facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h, second: seconds, booted: facts.read_from == "text" ? Set.new : facts.namespaces.to_set(&:name), known: shown)
       reached_hosts = Placed.loosened(Workspace.patched(hierarchy, facts), placed, mixins)
       class_named = Workspace.class_named(every_text, facts, hierarchy, late.reject { at_boot.(_1) }, booted, reached_hosts)
+
+      apart_texts = apart.merge(texts)
+      silent = Set.new #: Set[String]
+      if SpecViews.assigns?(apart_texts)
+        silent = SpecViews.still(apart_texts, Redefined.definitions(apart_texts)) do |one|
+          facts.views.any? { Receivers.lands?(reached_hosts, "#{Templates::VIEWS}#{_1.owner}".delete_prefix("::"), one.delete_prefix("::")) }
+        end
+      end
+      on_views = ViewAssigns.written(apart_texts.reject { |path, _| silent.include?(path) })
+      # What a spec gives a view that renders nothing is read by the methods
+      # of the helpers, and by no page.
+      off_pages = [{}, nil, ViewAssigns.written(apart_texts.select { |path, _| silent.include?(path) }).to_h { |name, place| [["::#{Receivers::VIEW}", name], place] }] #: [Hash[String, String], String?, Hash[[String, String?], String]]
+      with_specs = lambda do |held|
+        next held if off_pages[2].empty?
+
+        pages, others = held.partition { _1.owner.start_with?(Templates::VIEWS, Templates::SHARED) }
+        pages + Workspace.set_writes(others, off_pages, related, hierarchy: reached_hosts)
+      end #: ^(Array[Results::Variable]) -> Array[Results::Variable]
       # The blocks that run with the self around them change what a write
       # reaches, and the checker's word on a call may change with a round.
       # @type var sets_of: ^(Hash[String, Set[Integer]]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
-      on_views = ViewAssigns.written(apart.merge(texts))
       sets_of = lambda do |kept|
         sets = Workspace.variable_sets(apart.merge(texts), responders: responding, kept:, shown:, held:, ran: booted, named: class_named)
         sets[0].merge!(overrides.written_anywhere) { |_, first, _| first }
@@ -5550,7 +5568,7 @@ module Sigfactory
         # A view's variable takes its controllers' types, so the writes the
         # checker does not see withhold the controllers' rows first.
         withheld = lambda do |held|
-          held = Workspace.set_writes(held, sets, related, hierarchy: reached_hosts, unread: written_apart)
+          held = with_specs.call(Workspace.set_writes(held, sets, related, hierarchy: reached_hosts, unread: written_apart))
           held = Workspace.set_writes(held, unshown, related, by: "the writer that a call makes")
           Workspace.set_writes(held, rooted, by: "a method of every object")
         end #: ^(Array[Results::Variable]) -> Array[Results::Variable]
@@ -5562,7 +5580,7 @@ module Sigfactory
           variables += views.variables(variables, assignments, lands: view_lands, mixed: own_mixed, settled: ->(row) { foreign_writes(withheld.call([row])).fetch(0) })
         end
         variables = foreign_writes(variables)
-        variables = Workspace.set_writes(variables, sets, related, hierarchy: reached_hosts, unread: written_apart)
+        variables = with_specs.call(Workspace.set_writes(variables, sets, related, hierarchy: reached_hosts, unread: written_apart))
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
         variables = Workspace.set_writes(variables, rooted, by: "a method of every object")
         variables = Workspace.mixed_writes(variables, assignments, mixins, modules, writers: attributes)
