@@ -59,6 +59,19 @@ module Sigfactory
       end.to_h
     end
 
+    # The last parts of the names that the texts give a value and no class, as
+    # `Failure = StandardError` does. nil where one is computed.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String]?
+    def self.values(texts)
+      written = texts.filter_map { |path, text| named(path, text) if text.b.match?(WRITERS) }
+      return if written.any?(&:empty?)
+
+      found = written.reduce(Set.new) { _1 | _2 } #: Set[String]
+      texts.each_value { |text| text.b.scan(GIVEN) { |_, value| found << value.to_s } }
+      found
+    end
+
     # The constants that a text writes by a name that it spells. Empty where
     # one stands in no plain sight.
     # @rbs path: String

@@ -2130,6 +2130,9 @@ module Sigfactory
     # : (Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
     def without_new_lines: (Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
 
+    # The classes that a missing method's exception is one of.
+    MISSING: Array[String]
+
     # The interface of each parameter that has no type and that every run of
     # the body asks for a method (Interfaces), after the callers were asked:
     # the block gives what a check says with the signatures of the

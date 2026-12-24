@@ -5501,6 +5501,9 @@ module Sigfactory
       decisions
     end
 
+    # The classes that a missing method's exception is one of.
+    MISSING = %w[NoMethodError NameError StandardError Exception Object BasicObject].freeze #: Array[String]
+
     # The interface of each parameter that has no type and that every run of
     # the body asks for a method (Interfaces), after the callers were asked:
     # the block gives what a check says with the signatures of the
@@ -5549,10 +5552,18 @@ module Sigfactory
       stored = stored(keeping, methods_of, targets, writer, whole)
       told = Interfaces.narrowed(calls, doubted)
       on_lists = Interfaces.replaced_on_lists(definitions, whole, facts.namespaces)
-      needs = Needs.new(texts, targets, once:, replaced:, listed: on_lists, others: apart.values, takes:, library:, told:, stored:, wants: ->(path, call, spots) { !plain? ? handed.types(path, call, spots) : [] })
-      outer = facts.outside.to_a.to_set { _1.namespace.name }
+      outer = facts.outside.to_a.to_h { [_1.namespace.name, _1.namespace.kind] }
       # `is_a?` takes any class or module, and asks the value nothing.
-      kinds = ->(name) { name.match?(/\A(?:[A-Z]\w*::)*[A-Z]\w*\z/) && (writer.declared.declared?(name) || outer.include?(name)) } #: ^(String) -> bool
+      kinds = ->(name) { name.match?(/\A(?:[A-Z]\w*::)*[A-Z]\w*\z/) && (writer.declared.declared?(name) || outer.key?(name)) } #: ^(String) -> bool
+      own = Interfaces.classes(facts.namespaces.select { _1.kind == "class" }.map(&:name), replaced)
+      # A missing method raises a NoMethodError, which no rescue of such a class takes.
+      valued = LibraryObjects.values(texts.merge(apart))
+      apart_from = lambda do |name|
+        next false if MISSING.include?(writer.declared.real_name(name)) || valued.nil? || valued.include?(name.split("::").fetch(-1)) || replaced.call(:===)
+
+        own.call(name) || (kinds.call(name) && !writer.declared.module?(name) && outer[name] != "module")
+      end #: ^(String) -> bool
+      needs = Needs.new(texts, targets, once:, replaced:, listed: on_lists, others: apart.values, takes:, library:, told:, stored:, apart: apart_from, wants: ->(path, call, spots) { !plain? ? handed.types(path, call, spots) : [] })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
                                                  narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), kinds:, library:,
                                                  landed: ->(key, call, place) { needs.landed(key, call, place) }, listed: on_lists, uses: ->(definition, place) { needs.uses(definition, place) }, stored:)

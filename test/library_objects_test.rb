@@ -40,6 +40,14 @@ class LibraryObjectsTest < Minitest::Test
     ["module RuboCop\nend", "class Other::RakeTask\nend", "RakeTask = Cart", "RuboCop = Cart", "Object.const_set(:RuboCop, Cart)"].each { |text| assert_equal({}, built(task, { "a.rb" => text }), text) }
   end
 
+  # The names that a text gives a value, which may be any class.
+  def test_the_constants_that_hold_a_value
+    values = ->(text) { Sigfactory::LibraryObjects.values({ "a.rb" => text })&.reject(&:empty?)&.sort }
+    assert_equal ["Failure"], values.("class Cart\n  Failure = StandardError\nend")
+    assert_equal ["Failure"], values.("Object.const_set(:Failure, StandardError)")
+    assert_nil values.("Object.const_set(name, StandardError)")
+  end
+
   def test_a_class_that_a_struct_makes_there
     assert_equal({ ["a.jbuilder", 1] => "singleton(::Struct)" }, built("leaf = Struct.new(:terms).new(1)"))
     # The call starts on one line and names `new` on another.

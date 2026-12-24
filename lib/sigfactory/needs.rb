@@ -150,6 +150,7 @@ module Sigfactory
       # @rbs @told: ^(Prism::CallNode) -> bool
       # @rbs @replaced: ^(Symbol) -> bool
       # @rbs @listed: ^(Symbol) -> bool
+      # @rbs @apart: ^(String) -> bool
       # @rbs @once: ^(Prism::CallNode) -> bool
       # @rbs @ends: Array[Way]
       # @rbs @flags: Hash[Symbol, bool]
@@ -213,9 +214,11 @@ module Sigfactory
       # @rbs told: ^(Prism::CallNode) -> bool -- whether a test has told the class of the parameter before a call on it
       # @rbs uses: Rests::Uses? -- what the def does with each value, where the parameter is a rest
       # @rbs leaving: Set[Symbol] -- the names of the methods that may end a loop around them
-      #: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [Hash[String, bool], Set[String]] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?listed: ^(Symbol) -> bool, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool, ?uses: Rests::Uses?, ?leaving: Set[Symbol], ?through: Through?) -> void
-      def initialize(reading, passed, replaced, once, listed: replaced, flags: {}, told: ->(_) { false }, uses: nil, leaving: LEAVES, through: nil)
+      # @rbs apart: ^(String) -> bool -- whether a constant is a class of exceptions that a missing method raises none of
+      #: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [Hash[String, bool], Set[String]] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?listed: ^(Symbol) -> bool, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool, ?uses: Rests::Uses?, ?leaving: Set[Symbol], ?through: Through?, ?apart: ^(String) -> bool) -> void
+      def initialize(reading, passed, replaced, once, listed: replaced, flags: {}, told: ->(_) { false }, uses: nil, leaving: LEAVES, through: nil, apart: ->(_) { false })
         @uses = uses
+        @apart = apart
         @leaving = leaving
         @reading = reading
         @passed = passed
@@ -487,10 +490,14 @@ module Sigfactory
         before = way.copy
         before.names -= written(node)
         before.quiet = false
+        first = opening(node.statements)
         read(node.statements, way)
         read(node.else_clause, way)
         rescues(node.rescue_clause).each do |clause|
           other = before.copy
+          # What lands here came out of that call or came later, and no missing
+          # method raises it: so the value had the method.
+          read(first, other) if first && taken?(clause)
           read_children(clause, other) if clause.exceptions.empty?
           clause.exceptions.each { read(_1, other) }
           read(clause.statements, other)
@@ -501,6 +508,34 @@ module Sigfactory
         @ends << before.copy if leaves?(ensured)
         read(ensured, way)
       end
+
+      # Whether a clause takes only classes that a missing method raises none of.
+      #: (Prism::RescueNode clause) -> bool
+      def taken?(clause) = clause.exceptions.any? && clause.exceptions.all? { constant?(_1) && @apart.call(_1.slice.delete_prefix("::")) }
+
+      # The first call of a part that runs, where nothing runs ahead of it: an
+      # exception of the part comes from this call or from what follows.
+      #: (Prism::node? node) -> Prism::CallNode?
+      def opening(node)
+        case node
+        when Prism::StatementsNode then opening(node.body.first)
+        when Prism::ParenthesesNode then opening(node.body)
+        when Prism::IfNode, Prism::UnlessNode, Prism::CaseNode then opening(node.predicate)
+        when Prism::AndNode, Prism::OrNode then opening(node.left)
+        when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode then opening(node.value)
+        when Prism::CallNode
+          receiver = node.receiver
+          return opening(receiver) unless receiver.nil? || still?(receiver)
+
+          node if !receiver.nil? && !node.safe_navigation? && (node.arguments.nil? || still?(node.arguments)) && node.block.nil?
+        end
+      end
+
+      #: (Prism::node node) -> bool
+      def still?(node) = STILL.any? { node.is_a?(_1) } && node.compact_child_nodes.all? { still?(_1) }
+
+      #: (Prism::node node) -> bool
+      def constant?(node) = node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
 
       # A rescue and the ones written after it.
       #: (Prism::RescueNode? clause) -> Array[Prism::RescueNode]
@@ -891,6 +926,7 @@ module Sigfactory
     # @rbs @once: ^(String, Prism::CallNode) -> bool
     # @rbs @replaced: ^(Symbol) -> bool
     # @rbs @listed: ^(Symbol) -> bool
+    # @rbs @apart: ^(String) -> bool
     # @rbs @takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]]
     # @rbs @wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]]
     # @rbs @library: ^(String, place, Array[String]?) -> LibraryPlaces::Place?
@@ -928,8 +964,9 @@ module Sigfactory
     # @rbs library: ^(String, place, Array[String]?) -> LibraryPlaces::Place? -- what a method of Ruby or a library asks of the value at a place of a call that has one of the shapes
     # @rbs stored: Stored? -- the variables that keep a parameter of the methods of the same texts
     # @rbs told: ^(String, Prism::CallNode, place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
-    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?listed: ^(Symbol) -> bool, ?others: Array[String], ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place, Array[String]?) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool, ?stored: Stored?) -> void
-    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false }, listed: replaced, others: [], takes: ->(_, _) { {} }, wants: ->(_, _, _) { [] }, library: ->(_, _, _) {}, told: ->(_, _, _) { false }, stored: nil)
+    # @rbs apart: ^(String) -> bool -- whether a constant is a class of exceptions that a missing method raises none of
+    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?listed: ^(Symbol) -> bool, ?others: Array[String], ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place, Array[String]?) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool, ?stored: Stored?, ?apart: ^(String) -> bool) -> void
+    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false }, listed: replaced, others: [], takes: ->(_, _) { {} }, wants: ->(_, _, _) { [] }, library: ->(_, _, _) {}, told: ->(_, _, _) { false }, stored: nil, apart: ->(_) { false })
       @targets = targets
       @takes = takes
       @wants = wants
@@ -944,6 +981,7 @@ module Sigfactory
       @methods = stored&.methods || {}
       @replaced = replaced
       @listed = listed
+      @apart = apart
       texts.each do |path, text|
         next if stored
 
@@ -1143,7 +1181,7 @@ module Sigfactory
         all, more = spread(definition, call, name, reading)
         [asked.merge(all) { |_, a, b| a || b }, some | more]
       end #: ^(Prism::CallNode, ^(Prism::node) -> bool) -> [Hash[String, bool], Set[String]]
-      reader = Reading.new(reading, handed, @replaced, ->(call) { @once.call(definition.path, call) }, listed: @listed, flags:, told: ->(call) { @told.call(definition.path, call, nil) }, uses:, leaving: @leaving, through:)
+      reader = Reading.new(reading, handed, @replaced, ->(call) { @once.call(definition.path, call) }, listed: @listed, flags:, told: ->(call) { @told.call(definition.path, call, nil) }, uses:, leaving: @leaving, through:, apart: @apart)
       asked = reader.of(definition.node, name)
       leave(definition, name, reading, reader.kept) if through
       [asked, reader.some | (uses ? Set.new : kept_some(definition, name, reading))]

@@ -34,6 +34,12 @@ module Sigfactory
     # : (Array[String], Hash[String, String], Hash[String, String]) -> Hash[[String, Integer], String]
     def self.built: (Array[String], Hash[String, String], Hash[String, String]) -> Hash[[ String, Integer ], String]
 
+    # The last parts of the names that the texts give a value and no class, as
+    # `Failure = StandardError` does. nil where one is computed.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]?
+    def self.values: (Hash[String, String]) -> Set[String]?
+
     # The constants that a text writes by a name that it spells. Empty where
     # one stands in no plain sight.
     # @rbs path: String
