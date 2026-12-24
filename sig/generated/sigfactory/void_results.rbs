@@ -162,6 +162,12 @@ module Sigfactory
     # text of such a name may read what they give.
     GIVES: Hash[Array[String], Array[String]]
 
+    # The other ways of Rails to read what runs a job or a channel, by the
+    # word alone: a callback around the run set by the name of its event, a
+    # run of the callbacks written out, and the calls that take a command to
+    # its channel. They are rare, and each has more forms than one.
+    WAYS: Hash[Array[String], Array[Array[Regexp]]]
+
     RUNS_CONNECTION: Array[String]
 
     # What Action Cable runs of a connection, each time as a statement.
@@ -237,6 +243,8 @@ module Sigfactory
 
     TOP: Frame
 
+    @page: bool
+
     @keyed: Set[[ String, Integer ]]
 
     @assigned: Set[String]
@@ -270,38 +278,41 @@ module Sigfactory
 
     @path: String
 
-    @opened: Hash[[ String, Integer ], Integer]
+    @reach: ControllerReach
 
-    # the class and the name of each around callback of a job, "" for one that may read the value
-    @jobs: Array[[ String?, String ]]
+    @above: Hash[String, String?]
 
-    # the name of the block that the around callback read now was handed
-    @runner: String?
+    @yields: Hash[String, Array[String]]
+
+    @ways: Hash[Array[String], bool]
+
+    # the texts that are no Ruby the checker reads
+    @words: Array[String]
+
+    @named: Hash[String, Array[Place]]
+
+    @caches: Set[String]
+
+    @forwards: bool
+
+    @senders: Hash[String, Array[String]]
+
+    @computing: Hash[String, Array[String]]
+
+    @overrides: Hash[String, Array[[ String?, bool ]]]
+
+    @classes: Hash[String, Array[String]]
 
     # how often its value was dropped
     @ran: Integer
 
-    @classes: Hash[String, Array[String]]
+    # the name of the block that the around callback read now was handed
+    @runner: String?
 
-    @overrides: Hash[String, Array[[ String?, bool ]]]
+    # the class and the name of each around callback of a job, "" for one that may read the value
+    @jobs: Array[[ String?, String ]]
 
-    @computing: Hash[String, Array[String]]
-
-    @senders: Hash[String, Array[String]]
-
-    @forwards: bool
-
-    @caches: Set[String]
-
-    @named: Hash[String, Array[Place]]
-
-    @yields: Hash[String, Array[String]]
-
-    @above: Hash[String, String?]
-
-    @reach: ControllerReach
-
-    @page: bool
+    @opened: Hash[[ String, Integer ], Integer]
 
     # texts are the app's Ruby, checked or not; pages the Ruby that its
     # templates compile to; words the texts that are not read as code; holds says whether a class of the app
@@ -357,6 +368,18 @@ module Sigfactory
     # @rbs related: ^(String?, String) -> bool
     # : (Asked, ^(String?, String) -> bool) -> bool
     def candidate?: (Asked, ^(String?, String) -> bool) -> bool
+
+    # Whether a body that is no def takes the name, as the block of
+    # `define_singleton_method(:present)`, in a text where a super may read
+    # what the def behind it gives.
+    # @rbs name: String
+    # : (String) -> bool
+    def behind?: (String) -> bool
+
+    # Whether a text names one of the other ways to what runs the method.
+    # @rbs through: Array[String]
+    # : (Array[String]) -> bool
+    def way?: (Array[String]) -> bool
 
     # Whether the call may run the method: a call with a receiver runs no
     # private one, and Ruby raises where the arguments are too many or few.
@@ -530,6 +553,13 @@ module Sigfactory
     # @rbs frame: Frame
     # : (Prism::CallNode, String, Array[Prism::Node], String, Array[Frame], Frame) -> void
     def hands_on: (Prism::CallNode, String, Array[Prism::Node], String, Array[Frame], Frame) -> void
+
+    # The class of the app that runs the job, or ANY where the checker gives
+    # none: a value with no type, a class it does not name, a job with
+    # options (`PackJob.set(queue: :low)`).
+    # @rbs owner: String?
+    # : (String?) -> String
+    def job: (String?) -> String
 
     # The classes of the app that a constant may be, by the last part of its
     # name, or ANY where the app has none of the name.

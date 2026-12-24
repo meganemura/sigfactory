@@ -126,6 +126,15 @@ module Sigfactory
     # Those of them that code runs by a name, as `map(&:perform_now)`. The
     # text of such a name may read what they give.
     GIVES = { RUNS_JOB => %w[perform_now _perform_job], RUNS_CHANNEL => RUNS_CHANNEL }.freeze #: Hash[Array[String], Array[String]]
+    # The other ways of Rails to read what runs a job or a channel, by the
+    # word alone: a callback around the run set by the name of its event, a
+    # run of the callbacks written out, and the calls that take a command to
+    # its channel. They are rare, and each has more forms than one.
+    WAYS = {
+      RUNS_JOB => [[/\b(?:set|run|reset|define_model)_callbacks?\b/, /\b(?:perform|execute)\b/]],
+      RUNS_CHANNEL => [[/\b(?:set|run|reset|define_model)_callbacks?\b/, /\b(?:subscribe|unsubscribe|command)\b/],
+                       [/\b(?:execute_command|handle_channel_command|around_command)\b/]]
+    }.freeze #: Hash[Array[String], Array[Array[Regexp]]]
     RUNS_CONNECTION = %w[handle_open handle_close].freeze #: Array[String]
     # What Action Cable runs of a connection, each time as a statement.
     CONNECTION = "ActionCable::Connection::Base" #: String
@@ -205,6 +214,8 @@ module Sigfactory
     # @rbs @forwards: bool
     # @rbs @caches: Set[String]
     # @rbs @named: Hash[String, Array[Place]]
+    # @rbs @words: Array[String] -- the texts that are no Ruby the checker reads
+    # @rbs @ways: Hash[Array[String], bool]
     # @rbs @yields: Hash[String, Array[String]]
     # @rbs @above: Hash[String, String?]
     # @rbs @reach: ControllerReach
@@ -228,6 +239,8 @@ module Sigfactory
     def initialize(texts, pages, words, holds, types = {}, definitions: Redefined.definitions(texts), relations: Set.new, code: words, owned: nil, mixed: ->(_, _) { true }, classes: [])
       @texts = texts
       @pages = pages
+      @words = words
+      @ways = {}
       @holds = holds
       @types = types
       @shapes = {}
@@ -363,6 +376,7 @@ module Sigfactory
       return false if (method.places.empty? && !method.name.match?(/\w=\z/)) || method.places.any? { @opened[_1] > 1 }
       return false if method.through == RUNS_CHANNEL && @named.key?(EVERY)
       return false if GIVES.fetch(method.through, []).any? { |name| @named.fetch(name, []).any? { _1.line.nil? && _1.counts.nil? && _1.how != "dropped" } }
+      return false if WAYS.key?(method.through) && (way?(method.through) || behind?(method.name))
       return false if method.name == "perform" && !@jobs.all? { |owner, around| handed?(around) || !reaches?(owner, method.owner, related) }
       return false if method.action && !(method.arounds.all? { handed?(_1) } && method.through.all? { |name| passed?(name, method, related) })
 
@@ -371,6 +385,23 @@ module Sigfactory
       # say that the app is what calls it.
       return false if !method.action && found.none? { !(_1.how == "given" && method.places.include?([_1.path, _1.line])) && reaches?(_1.owner, method.owner, related) }
       found.all? { |place| %w[dropped given].include?(place.how) || (method.action && place.how == "symbol" && @computing.fetch(place.path, []).none? { reaches?(_1, method.owner, related) }) }
+    end
+
+    # Whether a body that is no def takes the name, as the block of
+    # `define_singleton_method(:present)`, in a text where a super may read
+    # what the def behind it gives.
+    # @rbs name: String
+    #: (String) -> bool
+    def behind?(name) = @definitions.any? { |one| one.names&.any? { _1 === name } && @texts.fetch(one.path, "").match?(/\bsuper\b/) }
+
+    # Whether a text names one of the other ways to what runs the method.
+    # @rbs through: Array[String]
+    #: (Array[String]) -> bool
+    def way?(through)
+      @ways.fetch(through) do
+        texts = [*@texts.values, *@pages.values, *@words].map(&:scrub)
+        @ways[through] = WAYS.fetch(through).any? { |said| texts.any? { |text| said.all? { text.match?(_1) } } }
+      end
     end
 
     # Whether the call may run the method: a call with a receiver runs no
@@ -423,7 +454,10 @@ module Sigfactory
       # A receiver that names no controller is none, where no code hands
       # one on. That says nothing of a migration.
       apart = !@forwards && method.through == RUNS_ACTION && @reach.leaks.none? { reaches?(_1, method.owner, related) }
-      found.select { |place| place.owner != UNKNOWN && !(apart && place.apart) && at_home?(place) && (place.owner != LOOSE || method.through != RUNS_MIGRATION) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
+      # `perform` of a value with no type may be a job's: few names are as
+      # rare on other objects.
+      job = method.through == RUNS_JOB #: bool
+      found.select { |place| (place.owner != UNKNOWN || job) && !(apart && place.apart) && at_home?(place) && (place.owner != LOOSE || method.through != RUNS_MIGRATION) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
     end
 
     # Whether self may be a controller at the place: outside every class and
@@ -532,7 +566,10 @@ module Sigfactory
     def passed?(name, method, related)
       return false if remade?(name)
 
-      found = @overrides.fetch(name, []).select { |owner, _| owner && reaches?(owner, method.owner, related) }
+      # A module that holds one may be put ahead of the class of Rails that
+      # runs a job or a channel, in a text that names no class of the app.
+      ahead = WAYS.key?(method.through) #: bool
+      found = @overrides.fetch(name, []).select { |owner, handed| (owner && reaches?(owner, method.owner, related)) || (ahead && (handed || name != "execute")) }
       found.empty? || (found.all?(&:last) && !@yields.fetch(name, []).include?("read") && @named.fetch(name, []).all? { _1.how != "read" && _1.how != "symbol" })
     end
 
@@ -812,7 +849,8 @@ module Sigfactory
       if own && name == "included" && given.empty? && frame.body && block.is_a?(Prism::BlockNode) && block.parameters.nil? && !replaced?(name)
         body(block.body, frame)
       elsif name == "around_perform"
-        around(given, block, frame)
+        # Only one written in the body of a job is that job's alone.
+        around(given, block, own && frame.body && holds?(frame, JOB) ? frame : frame.with(owner: ANY))
       elsif block.is_a?(Prism::BlockNode) && wraps?(node, name, own, frame)
         walk(block.parameters, "read", frame)
         walk(block.body, name == "times" ? "dropped" : how, elsewhere(frame).with(body: false, block: true))
@@ -842,7 +880,7 @@ module Sigfactory
       receiver = node.receiver
       constant = !receiver.nil? && constant?(receiver)
       if name == "perform_now" || (name == "execute" && constant)
-        named = constant && receiver ? named(receiver) : on.map { _1.owner&.delete_prefix("singleton(")&.delete_suffix(")") }
+        named = constant && receiver ? named(receiver) : on.map { |each| job(each.owner) }
         named.each { |owner| note("perform", how, frame.line, frame.with(owner: owner)) }
       elsif name == "call" && @runner && receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name.to_s == @runner && given.empty? && how == "dropped"
         @ran += 1
@@ -852,6 +890,16 @@ module Sigfactory
         asked ||= first.unescaped.scrub if name == "perform" && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
         note(asked || EVERY, "read", nil, frame.with(owner: ANY))
       end
+    end
+
+    # The class of the app that runs the job, or ANY where the checker gives
+    # none: a value with no type, a class it does not name, a job with
+    # options (`PackJob.set(queue: :low)`).
+    # @rbs owner: String?
+    #: (String?) -> String
+    def job(owner)
+      name = owner.to_s.delete_prefix("singleton(").delete_suffix(")")
+      @classes.fetch(name.split("::").last.to_s, []).include?(name) ? name : ANY
     end
 
     # The classes of the app that a constant may be, by the last part of its

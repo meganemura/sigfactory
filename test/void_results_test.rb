@@ -491,7 +491,28 @@ class VoidResultsTest < Minitest::Test
      "def perform_now = super"].each { assert job.("", _1), _1 }
     ["around_perform { |job, block| say(block.call) }", "around_perform { |job, block| run(&block) }", "around_perform { |job, block| a = block\n a.call }", "around_perform { |job, block| 1.then { |block| block.call } }",
      "around_perform { |job, *rest| rest.first.call }", "around_perform { |job, block| say(binding)\n block.call }", "around_perform(&WRAP)", "around_perform :timed",
-     "def perform_now = say(super)", "def _perform_job = 1", "def rescue_it = say(perform)", "def self.go = new.perform_now.to_s"].each { refute job.("", _1), _1 }
+     "def perform_now = say(super)", "def _perform_job = 1", "def rescue_it = say(perform)", "def self.go = new.perform_now.to_s", "set_callback(:perform, :around) { |_, block| say(block.call) }",
+     "set_callback :perform, :around, :timed", "def again = say(run_callbacks(:perform) { perform })"].each { refute job.("", _1), _1 }
+  end
+
+  # A value with no type, a class it does not name, and a job with options
+  # may run any job, and what stands around a run can be set from any text.
+  def test_a_place_that_may_run_any_job_reads_each_one
+    job = lambda do |body, type = nil, beside = ""|
+      dropped("class ShopJob\n  def perform = tick\nend\n#{body}\n", "perform", owner: "::ShopJob", action: true, through: V::RUNS_JOB, classes: %w[ShopJob], texts: { "b.rb" => beside },
+        types: type ? { ["a.rb", 5, "perform_now"] => [type], ["a.rb", 5, "perform"] => [type] } : {}) == ["perform"]
+    end
+    ["untyped", "::Class", "::ActiveJob::ConfiguredJob", "::Object", nil].each do |type|
+      refute job.("def go = kind.perform_now(1).to_s", type), type
+      assert job.("def go\n kind.perform_now(1)\n 1\nend", type), type
+    end
+    refute job.("def go = kind.perform.to_s", "untyped")
+    refute job.("def go = ShopJob.set(queue: :low).perform_now(1).to_s")
+    ["class Boot\n def self.start = ActiveJob::Base.around_perform { |job, block| say(block.call) }\nend", "module Timing\n def self.on(kind) = kind.around_perform { |job, block| say(block.call) }\nend",
+     "ActiveJob::Callbacks.set_callback(:execute, :around) { |_, block| say(block.call) }", "module Boot\n ActiveJob::Base.prepend(Module.new { def perform_now = say(super) })\nend",
+     "module Loud\n def execute(data) = say(super)\nend", "Boot = -> { define_method(:perform) { say(super()) } }"].each { refute job.(_1), _1 }
+    assert job.("class Order\n def execute(data) = say(data)\nend")
+    assert job.("", nil, "class Order\n set_callback(:save, :around) { |_, block| say(block.call) }\nend")
   end
 
   # Action Cable runs the public methods of a channel by their name and
@@ -506,6 +527,9 @@ class VoidResultsTest < Minitest::Test
     ["class GoTest\n def go = say(perform(:present))\nend", "class GoTest\n def go = say(perform(name))\nend", "def go = subscription.perform_action(\"action\" => \"present\").to_s",
      "def go = subscription.public_send(:perform_action, data).to_s", "def go = subscription.present.to_s"].each { refute channel.(_1), _1 }
     ["def absent = say(present)", "on_subscribe :absent, if: :present", "def perform_action(data) = say(super)", "def dispatch_action(action, data) = 1", "def absent(name) = say(send(name, :present))"].each { refute channel.("", _1), _1 }
+    ["class Go\n def go(link) = say(link.subscriptions.execute_command(data))\nend", "class Go\n def go(link) = say(link.handle_channel_command(data))\nend", "class Link\n around_command :timed\nend",
+     "module Loud\n def perform_action(data) = say(super)\nend", "ActionCable::Channel::Base.set_callback(:subscribe, :around) { |_, block| say(block.call) }",
+     "def go(channel) = channel.define_singleton_method(:present) { super().to_s }"].each { refute channel.(_1), _1 }
     assert channel.("class GoTest\n def go\n unsubscribe\n 1\n end\nend", "", "unsubscribed")
     refute channel.("class GoTest\n def go = say(unsubscribe)\nend", "", "unsubscribed")
     refute channel.("def go = subscription.unsubscribe_from_channel.to_s", "", "unsubscribed")

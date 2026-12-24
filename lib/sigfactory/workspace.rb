@@ -5551,7 +5551,7 @@ module Sigfactory
       shown = facts.namespaces.flat_map { |space| space.defined_methods.select { _1.visibility == "public" }.map { |one| ["::#{space.name.delete_prefix("::")}", one.name, one.singleton] } }.to_set
       asked = methods.filter_map do |method|
         key = [method.owner, method.name, method.singleton] #: [String, String, bool]
-        next unless !method.declared && method.replaced.nil? && method.taken.nil?
+        next if method.declared || method.taken
         # A type that the body gives stays, and a method above it can be
         # void beside it. The typed one is asked about too: a call may reach
         # either, and its `super` hands the value of the one above on.
@@ -5562,11 +5562,14 @@ module Sigfactory
         name = method.owner.delete_prefix("::")
         found = places.fetch(key, []) #: Array[[String, Integer]]
         action = !method.singleton && !found.empty? && found.all? { actions.key?(_1) }
-        job = method.name == "perform" && !method.singleton && writer.holds?(name, VoidResults::JOB)
+        job = method.name == "perform" && !method.singleton && writer.held_with?(name, VoidResults::JOB)
         moves = VoidResults::MIGRATES.include?(method.name) && !method.singleton && writer.holds?(name, VoidResults::MIGRATION)
-        listens = !method.singleton && writer.holds?(name, VoidResults::CHANNEL) &&
+        listens = !method.singleton && writer.held_with?(name, VoidResults::CHANNEL) &&
           (VoidResults::SUBSCRIBES.include?(method.name) || (shown.include?(key) && !writer.library_above?(name, false, method.name))) #: bool
-        connects = VoidResults::CONNECTS.include?(method.name) && shown.include?(key) && !method.singleton && writer.holds?(name, VoidResults::CONNECTION) #: bool
+        connects = VoidResults::CONNECTS.include?(method.name) && shown.include?(key) && !method.singleton && writer.held_with?(name, VoidResults::CONNECTION) #: bool
+        # What runs a job or a channel drops the value of any body that
+        # answers, so one that a text puts ahead changes nothing there.
+        next if method.replaced && !job && !listens && !connects
         next if !action && !job && !moves && !listens && !connects && (method.library || writer.library_above?(name, method.singleton, method.name))
 
         through = if moves then VoidResults::RUNS_MIGRATION

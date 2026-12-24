@@ -112,6 +112,12 @@ class VoidResultsShopTest < Minitest::Test
         def aside = Rails.logger.info("d")
       end
     SRC
+    # A module that code puts ahead of a channel, and one that a channel
+    # holds: what they give is dropped too, but for the one that is read.
+    "app/channels/sealed.rb" => "module Sealed\n  def subscribed\n    params[:sealed] ? reject : super\n  end\nend\n",
+    "app/channels/counted.rb" => "module Counted\n  def unsubscribed = Rails.logger.info(\"a\")\n  def weigh(data) = Rails.logger.info(data)\n  def told = weigh(1).to_s\nend\n",
+    "app/channels/seal_channel.rb" => "class SealChannel < ActionCable::Channel::Base\n  include Counted\n  def subscribed = Rails.logger.info(\"a\")\nend\n",
+    "config/initializers/sealed.rb" => "Rails.application.config.to_prepare { SealChannel.prepend(Sealed) }\n",
     "app/channels/pack_connection.rb" => "class PackConnection < ActionCable::Connection::Base\n  def connect = Rails.logger.info(\"a\")\n  def disconnect = Rails.logger.info(\"b\")\n  def again = disconnect.to_s\nend\n",
     "app/models/crate.rb" => <<~SRC
       class Crate < ApplicationRecord
@@ -134,7 +140,8 @@ class VoidResultsShopTest < Minitest::Test
   }.freeze
   VOID = {
     "crates_controller" => %w[create destroy kept load_crate packed refuse show timed], "barrels_controller" => %w[create destroy note_it refused slow_down stopped], "crate" => %w[right tell], "pallets_controller" => [], "boxes_controller" => [], "keyed" => %w[aside], "parcel_text" => [],
-    "pack_job" => %w[perform], "count_job" => [], "pack_channel" => %w[present shout subscribed], "pack_connection" => %w[connect]
+    "pack_job" => %w[perform], "count_job" => [], "pack_channel" => %w[present shout subscribed],
+    "sealed" => %w[subscribed], "counted" => %w[told unsubscribed], "seal_channel" => %w[subscribed], "pack_connection" => %w[connect]
   }.freeze
 
   def test_the_methods_whose_value_nobody_reads_are_void

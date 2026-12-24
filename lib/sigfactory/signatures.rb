@@ -3991,7 +3991,9 @@ module Sigfactory
         return false unless namespace_named(owner)&.kind == "module"
 
         classes = holders.fetch([owner, :instance], Set.new).filter_map { |name, side| name if side == :instance && namespace_named(name)&.kind == "class" }
-        classes.any? && classes.all? { holds?(_1, above) }
+        # A class of a library that mixes the module in runs its text too.
+        classes += mixed_outside(owner).filter_map { |name, side| name if side == :instance }
+        classes.any? && classes.all? { _1 == above || holds?(_1, above) }
       end
 
       # "class", "module", or "controller" for one of the app's own that the
