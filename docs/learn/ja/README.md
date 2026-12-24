@@ -15,4 +15,4 @@ RBS をすでに使っている人には、会話ではなく文章で読める�
 
 1 話は 5 分くらいで読めます。
 
-[English](../) ・ [sigfactory の今の数字](../../) ・ [GitHub](https://github.com/meganemura/sigfactory)
+[English](../) ・ [sigfactory の今の数字](../../ja/) ・ [GitHub](https://github.com/meganemura/sigfactory)
