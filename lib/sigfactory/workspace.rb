@@ -114,6 +114,7 @@ require_relative "void_results"
 require_relative "written_first"
 require_relative "written_values"
 require_relative "jar_writes"
+require_relative "request_writes"
 require_relative "view_writes"
 require_relative "url_helper_uses"
 require_relative "kept_arguments"
@@ -1640,6 +1641,7 @@ module Sigfactory
         place = JarWrites.place(sources)
         found[member.method_name] ||= place if place
       end
+      written_keys(typed, whole.merge(uncompiled.reject { |path, _| path.end_with?(".erb") }), facts).each { |name, place| found[name] ||= place }
       viewed = typed.select { _1.type.include?("-> #{Templates::VIEWS}::") }
       # The place is one for all of these members: an app with many views has
       # a member for each, and the texts were read again for every one.
@@ -1837,6 +1839,24 @@ module Sigfactory
         end
       end
       [others, compiled, uncompiled]
+    end
+
+    # The controllers whose params may hold another value than the String of
+    # the path, with the place that may write it (RequestWrites).
+    # @rbs typed: Array[Contracts::Member]
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
+    def written_keys(typed, texts, facts)
+      rows = facts.expansions&.fetch("route_parameters", nil) || []
+      keys = rows.to_h { ["#{_1["controller"]}#params", _1["names"].to_s.scan(/"([^"]+)"/).flatten] }
+      keys = keys.slice(*typed.map(&:method_name))
+      return {} if keys.empty?
+
+      columns = facts.models.flat_map { _1.attributes }.group_by(&:name)
+      strings = columns.select { |_, same| same.all? { _1.type == "string" || _1.type == "text" } }.keys.to_set
+      places = RequestWrites.places(texts, keys.values.flatten.to_set, strings, listed: facts.models.any? { _1.primary_key.is_a?(Array) })
+      keys.filter_map { |name, own| own.filter_map { places[_1] }.first&.then { [name, _1] } }.to_h
     end
 
     # The Ruby in the tags of each ERB template that the facts hold no code
