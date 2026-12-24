@@ -3297,7 +3297,7 @@ module Sigfactory
                  else overridden(owner, method.name, callers)
                  end
         Parameters::Method.new(owner: "::#{owner}", name: method.name, parameters: method.parameters,
-                               callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [], unfollowed: {})
+                               callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [], unfollowed: {}, unasked: nil)
       end
 
       # Why something other than a call of new that the checker sees may run
