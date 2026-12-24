@@ -3,7 +3,7 @@
 SHOP = {
   "config" => "Sigfactory.infer_types = true\n",
   "write" => {
-    "app/controllers/asks_controller.rb" => "class AsksController < ApplicationController\n  private\n    def asked\n      request.define_singleton_method(:get?) { 7 }\n      request.get?\n    end\nend\n"
+    "app/controllers/asks_controller.rb" => "class AsksController < ActionController::Base\n  private\n    def asked\n      request.define_singleton_method(:get?) { 7 }\n      request.get?\n    end\nend\n"
   },
   "insert" => [
 

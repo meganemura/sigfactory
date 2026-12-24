@@ -3,7 +3,7 @@
 SHOP = {
   "config" => "Sigfactory.infer_types = true\n",
   "write" => {
-    "app/controllers/asks_controller.rb" => "class AsksController < ApplicationController\n  private\n    def asked = request.get?\n    def sent = request.post?\nend\n"
+    "app/controllers/asks_controller.rb" => "class AsksController < ActionController::Base\n  private\n    def asked = request.get?\n    def sent = request.post?\nend\n"
   },
   "insert" => [
 
