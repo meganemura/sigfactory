@@ -114,6 +114,15 @@ module Sigfactory
 
     private
 
+    # The source of each pattern in the def that has the group of the read,
+    # with the group's number, and whether case counts in it. One of the x
+    # flag counts for none.
+    # @rbs read: Prism::Node
+    # @rbs around: Prism::Node
+    # @rbs program: Prism::Node
+    # : (Prism::Node, Prism::Node, Prism::Node) -> Array[[String, Integer, bool]]
+    def sources: (Prism::Node, Prism::Node, Prism::Node) -> Array[[ String, Integer, bool ]]
+
     # @rbs read: Prism::Node
     # : (Prism::Node) -> Array[FilteredLists::place]
     def there: (Prism::Node) -> Array[FilteredLists::place]

@@ -1,0 +1,81 @@
+# Generated from lib/sigfactory/refusals/given_blocks.rb with RBS::Inline
+
+module Sigfactory
+  # Finds the refusals of a nil on the block of a method that each of its
+  # callers gives one:
+  #
+  #     def self.each_open(orders, &block)
+  #       orders.each { |order| block.call(order) if order.open? }
+  #     end
+  #
+  # The signature of the method says that a caller may leave the block out, so
+  # the checker takes `block` for a Proc or nil. Here the callers are asked:
+  # each call of the name in the texts of the app gives a block, written there
+  # or handed on from a method that is asked the same. A text that spells the
+  # name as a symbol or a string may call it with none, and so may code that
+  # nobody shows, so a method with no caller keeps its refusal.
+  #
+  # Only what a Proc answers counts, so `block.clal(order)` stays refused.
+  #
+  # It is pure: a diagnostic, the text of its file, and the texts of the app
+  # in. It knows Prism and nothing of Steep or files.
+  class GivenBlocks
+    REFUSED: Regexp
+
+    # The nodes that give a local its name or a value.
+    NAMES: Array[Class]
+
+    @texts: ^() -> Hash[String, String]
+
+    @text: ^(String) -> String?
+
+    @given: Hash[Symbol, bool]
+
+    # texts gives every text of the app, and is asked for only where a
+    # diagnostic needs it.
+    # @rbs texts: ^() -> Hash[String, String]
+    # @rbs &text: (String) -> String?
+    # : (^() -> Hash[String, String]) { (String) -> String? } -> void
+    def initialize: (^() -> Hash[String, String]) { (String) -> String? } -> void
+
+    # Whether the diagnostic refuses a call on a block that is always given.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def given?: (Diagnostic) -> bool
+
+    private
+
+    # Each node with the def that it stands in.
+    # @rbs node: Prism::Node
+    # @rbs method: Prism::DefNode?
+    # @rbs &block: (Prism::Node, Prism::DefNode?) -> void
+    # : (Prism::Node, ?Prism::DefNode?) { (Prism::Node, Prism::DefNode?) -> void } -> void
+    def each_node: (Prism::Node, ?Prism::DefNode?) { (Prism::Node, Prism::DefNode?) -> void } -> void
+
+    # Whether the name is the block of the def, and of nothing else in it.
+    # @rbs method: Prism::DefNode
+    # @rbs name: Symbol
+    # : (Prism::DefNode, Symbol) -> bool
+    def own?: (Prism::DefNode, Symbol) -> bool
+
+    # Whether each call of the name gives a block. A name that is asked while
+    # it is being answered hands on what its other callers give.
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def always?: (Symbol) -> bool
+
+    # Whether the node leaves the method of the name with a block: no call of
+    # it without one, and no way to call it that the text does not show.
+    # @rbs name: Symbol
+    # @rbs node: Prism::Node
+    # @rbs method: Prism::DefNode? -- the def around it
+    # : (Symbol, Prism::Node, Prism::DefNode?) -> bool
+    def gives?: (Symbol, Prism::Node, Prism::DefNode?) -> bool
+
+    # Whether `&value` surely gives a block.
+    # @rbs value: Prism::Node?
+    # @rbs method: Prism::DefNode?
+    # : (Prism::Node?, Prism::DefNode?) -> bool
+    def handed?: (Prism::Node?, Prism::DefNode?) -> bool
+  end
+end

@@ -36,6 +36,11 @@ module Sigfactory
     # The writes that also read the local.
     READ_WRITES = [Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode].freeze #: Array[singleton(Prism::Node)]
 
+    # The nodes that may run a part of what they hold, and the ones by which
+    # that part may not come to its end.
+    BRANCHES = [Prism::IfNode, Prism::UnlessNode, Prism::CaseNode, Prism::CaseMatchNode, Prism::AndNode, Prism::OrNode, Prism::RescueModifierNode, Prism::BeginNode].freeze #: Array[singleton(Prism::Node)]
+    LEAVES = [Prism::CallNode, Prism::ReturnNode, Prism::NextNode, Prism::BreakNode, Prism::RedoNode, Prism::RetryNode, Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode].freeze #: Array[singleton(Prism::Node)]
+
     # A local of the def, or of one block or lambda in it, by the frame that
     # holds it: the def's is 0, and two blocks may each hold one of a name.
     Local = Data.define(
@@ -125,14 +130,17 @@ module Sigfactory
 
       # Notes the writes of a body that a rescue may cut short: after it, a
       # local may hold what any write of the body gave it, and the checker
-      # joins only the last one with what the local held before.
+      # joins only the last one with what the local held before. It does not
+      # join one in a branch that never comes to its end (Reassigned.dropped).
       # @rbs body: Prism::Node?
       #: (Prism::Node?) -> void
       def cut(body)
         return unless body
 
         from, to = body.location.start_offset, body.location.end_offset
+        dropped = Reassigned.dropped(body)
         @writes.each_value do |writes|
+          writes.map! { |write| dropped.include?(write.offset) ? write.with(again: true) : write }
           *early, last = writes.select { _1.offset.between?(from, to) }.sort_by(&:offset)
           next if last.nil? || early.empty?
 
@@ -579,6 +587,40 @@ end
         return false if depth.negative?
       end
       depth.zero?
+    end
+
+    # The writes of a body that stand in a branch with a call or a way out
+    # after them, by where they start. The call may be a `raise` or a method
+    # that never returns, and the checker then leaves the whole branch out of
+    # what the locals hold in the rescue:
+    #
+    #   if late
+    #     note = "late"
+    #     raise Late
+    #   end
+    # @rbs body: Prism::Node
+    #: (Prism::Node) -> Set[Integer]
+    def self.dropped(body)
+      found = Set.new #: Set[Integer]
+      branches = [] #: Array[Prism::Node]
+      queue = [body] #: Array[Prism::Node]
+      while (node = queue.pop)
+        next if SCOPES.any? { node.is_a?(_1) }
+
+        branches << node if BRANCHES.any? { node.is_a?(_1) }
+        queue.concat(node.compact_child_nodes)
+      end
+      branches.each do |branch|
+        writes = [] #: Array[Prism::Node]
+        leaves = [] #: Array[Integer]
+        branch.breadth_first_search do |node|
+          writes << node if WRITES.any? { node.is_a?(_1) }
+          leaves << node.location.end_offset if LEAVES.any? { node.is_a?(_1) }
+          false
+        end
+        writes.each { |write| found << write.location.start_offset if leaves.any? { _1 > write.location.end_offset } }
+      end
+      found
     end
 
     # Whether the def holds a retry, which runs the body of its begin again.

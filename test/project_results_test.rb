@@ -7,6 +7,38 @@
   # gave each checked def body, each return value, and each write to an
   # instance variable, from Steep and from scarp alike.
   class ProjectResultsTest < Minitest::Test
+    # The rounds read the Ruby files alone, so scarp leaves the signature
+    # files out there. A check of the app reads them again, and a question
+    # whose inputs are those of the last run starts no scarp.
+    def test_scarp_runs_only_for_new_inputs_and_checks_the_signatures_for_a_check
+      skip "scarp results unavailable" unless Sigfactory::ScarpProject.results_supported? && Sigfactory::ScarpProject.skipping_supported?
+      Dir.mktmpdir do |dir|
+        Probe.write(dir, "Steepfile", "target :app do\n  signature \"sig\"\n  check \"app\"\nend\n")
+        Probe.write(dir, "app/till.rb", "class Till\n  def count = 1\nend\n")
+        Probe.write(dir, "sig/till.rbs", "class Till\n  def count: () -> Coin\nend\n")
+        project = Sigfactory::ScarpProject.new(dir)
+        runs = [] #: Array[bool]
+        project.define_singleton_method(:in_checked_root) { |changed, &block| super(changed, &block).tap { runs << true } }
+        project.exact_joins(true)
+        rows = project.results.map(&:body)
+        assert_equal ["::Integer"], rows
+        project.reread
+        assert_equal rows, project.results.map(&:body)
+        assert_equal 1, runs.size, "nothing changed since the first run"
+
+        assert_includes project.diagnostics.map { |row, _| row.path }, "sig/till.rbs"
+        assert_equal 2, runs.size, "a check of the app reads the signature files too"
+        project.reread
+        assert_equal rows, project.results.map(&:body)
+        assert_equal 2, runs.size, "a run with the signature files answers for one without"
+
+        Probe.write(dir, "app/till.rb", "class Till\n  def count = :one\nend\n")
+        project.reread
+        assert_equal ["::Symbol"], project.results.map(&:body)
+        assert_equal 3, runs.size
+      end
+    end
+
     def test_one_rejected_call_keeps_the_hold_in_either_order
       Dir.mktmpdir do |dir|
         File.write(File.join(dir, "a.rb"), "def total; count; end\n")

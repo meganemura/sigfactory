@@ -5,7 +5,9 @@ module Sigfactory
   # value may be one that it takes: a Hash with symbol keys from a variable,
   # as in `Customer.create!(attributes)`, whose type holds no names, a list
   # of them for a bulk create, a String or a Symbol for the names of an enum
-  # or a direction, and `order(column => :desc)`. The signatures name the
+  # or a direction, `order(column => :desc)`, and a list of records in the
+  # place of their ids, as in `Order.where(id: [first, second])`, which Rails
+  # asks for each one's id. The signatures name the
   # keys and the values, and an overload that took any Hash with symbol keys
   # would take a misspelled keyword too, so the refusal is left out here.
   #
@@ -30,6 +32,8 @@ module Sigfactory
 
     # A value of Ruby's own that has no class below it.
     PLAIN: Regexp
+
+    @listed: Hash[String, String]
 
     @writers: Hash[String, Array[String]]?
 
@@ -149,6 +153,21 @@ module Sigfactory
     # @rbs path: Array[Prism::Node]
     # : (Diagnostic, Call, Hash[String, String], Prism::AssocNode, Array[Prism::Node]) -> Symbol?
     def pair: (Diagnostic, Call, Hash[String, String], Prism::AssocNode, Array[Prism::Node]) -> Symbol?
+
+    # The model whose id each column of the model holds.
+    # @rbs model: Facts::Model
+    # : (Facts::Model) -> Hash[String, String]
+    def listed: (Facts::Model) -> Hash[String, String]
+
+    # Whether the type is a list of records whose id the column holds, beside
+    # values that it takes. Rails reads the id of each record in a list, and
+    # of none that stands alone. One of another model has the id of another
+    # table.
+    # @rbs type: String
+    # @rbs accepted: String
+    # @rbs name: String
+    # : (String, String, String) -> bool
+    def records?: (String, String, String) -> bool
 
     # `column => :desc`: a key that code computes may name a column. The call
     # has no type for the value, so the text or the refusal must show it.

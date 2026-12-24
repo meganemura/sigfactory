@@ -236,7 +236,7 @@ module Contracts
           owner, name = method.split("#", 2)
           answered = Sigfactory::Contracts::Answered.new(owner:, name:, type: row.fetch(:type), answered_by: row.fetch(:answered_by), enabled_by: row[:enabled_by], reads: row.fetch(:reads), forwards_to: row.fetch(:forwards_to), on_include: row.fetch(:on_include),
                                                          required: row[:required], expands: row[:expands], by: row.fetch(:by), untyped: row[:untyped],
-                                                         overridden_by: row.fetch(:overridden_by))
+                                                         overridden_by: row.fetch(:overridden_by), where_typed: row[:where_typed])
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: answers #{method}", premises:, typed: [], guards: [], assumed: assumed(folder), answered: [answered])
         end
       end
@@ -332,7 +332,7 @@ module Contracts
 
     # A name of each kind for each value an app fills a type with, so that
     # the type parses.
-    STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", reader: "reader", text: "Text", application: "Application", accessor: "accessor", names: ":name",
+    STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", reader: "reader", text: "Text", application: "Application", accessor: "accessor", attribute: "attribute", names: ":name",
                   statement: "statement", definition: "Definition", table: "Table", strategy: "strategy",
                   controller: "Controller", parameters: "Parameters", routes: "Routes", templates: ":name", partials: ":name", traits: "(:name)" }.freeze
 
@@ -774,6 +774,10 @@ module Contracts
       end
     end
 
+    # The two classes of Ruby's own that a library's errors stand on, with
+    # the superclass of each: no file of a gem says it.
+    RUBY_ERRORS = { "StandardError" => "Exception", "Exception" => nil }.freeze
+
     # A class can be reopened in a file that never names the variable.
     # A parent can come from a dependency of the gem that defines the
     # writer. Read the locked declarations, without loading the gems.
@@ -796,7 +800,7 @@ module Contracts
           Sigfactory::Signatures.resolve(reference, known)
         end.uniq
         [name, parents.first] if parents.size <= 1
-      end.to_h
+      end.to_h.merge(RUBY_ERRORS)
       resolved = mixins.to_h do |host, references|
         [host, references.map { Sigfactory::Signatures.resolve(_1, known) }]
       end

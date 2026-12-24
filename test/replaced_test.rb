@@ -43,7 +43,36 @@ class ReplacedTest < Minitest::Test
         @parcel ||= Parcel.new
       end
 
+      def leave
+        @parcel = Parcel.where(code: params[:code]).first
+        return unless params[:parcel]
+        @parcel ||= Parcel.new
+      end
+
+      def toss
+        @parcel = Parcel.where(code: params[:code]).first
+        @parcel ||= (throw :none unless params[:parcel]; Parcel.new)
+      end
+
+      def each_one
+        params[:codes].each do |code|
+          @parcel = Parcel.where(code: code).first
+          next if code.blank?
+          @parcel ||= Parcel.new
+        end
+      end
+
+      def early
+        @parcel = Parcel.where(code: params[:code]).first
+        @parcel ||= Parcel.new(weight: weight)
+      end
+
       private
+
+      def weight
+        return 0 if params[:weight].blank?
+        params[:weight].to_i
+      end
 
       def parcel_params = params.require(:parcel).permit(:code)
 
@@ -65,6 +94,12 @@ class ReplacedTest < Minitest::Test
     end
   end
 
+  def test_a_way_out_before_the_second_write_keeps_the_nil
+    { "leave" => 2, "toss" => 2, "each_one" => 3 }.each { |action, down| refute_includes found, written(action, down), action }
+    # The method comes back to the call.
+    assert_includes found, written("early", 2)
+  end
+
   def test_a_controller_that_runs_code_after_a_raise_keeps_the_nil
     assert_empty found(after_raise: true)
   end
@@ -81,14 +116,16 @@ class ReplacedTest < Minitest::Test
 
   private
 
+  def written(action, down) = [FILES.keys.first, PARCELS.lines.index { _1.include?("def #{action}\n") } + down, "@parcel"]
+
   def found(after_raise: false)
     path = FILES.keys.first
     lines = PARCELS.lines
-    defined = %w[create update weigh label ship track parcel_params log_parcel].to_h do |name|
+    defined = %w[create update weigh label ship track leave toss each_one early weight parcel_params log_parcel].to_h do |name|
       line = lines.index { _1.match?(/^\s*def #{name}\b/) } + 1
       [name, Sigfactory::Facts::Place.new(path:, line:)]
     end
-    controller = Sigfactory::Facts::Controller.new(name: "::ParcelsController", actions: %w[create update weigh label ship track], callbacks: [], defined:, after_raise:)
+    controller = Sigfactory::Facts::Controller.new(name: "::ParcelsController", actions: %w[create update weigh label ship track leave toss each_one early], callbacks: [], defined:, after_raise:)
     Sigfactory::Replaced.writes(Sigfactory::Assigned::Code.new(FILES), [controller])
   end
 end

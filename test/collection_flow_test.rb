@@ -77,6 +77,9 @@ class CollectionFlowTest < Minitest::Test
     assert_equal %i[on each one], flat.(call.("::Order"))
     assert_equal %i[on each one], flat.(call.("(::Order::ActiveRecord_Relation | nil)"))
     assert_equal %i[on value each one], flat.(call.("::String"))
+    # The type of a request's parameters says nothing of what they hold.
+    assert_equal %i[on each one], flat.(call.("::ActionController::Parameters", "permit"))
+    assert_equal %i[on each one], flat.(call.("(::Sigfactory::RouteParameters::OrdersController | nil)", "permit"))
     # Any of these may be a list, or have the methods of one.
     ["::Object", "::Pushes", "::Array[::Integer]", "untyped", "(::Box | ::Array[::Integer])", "::Other::ActiveRecord_Relation"].each { |type| refute_includes flat.(call.(type)), :on, type }
     ["::Object", "::Pushes", "::Array[::Integer]", "untyped", "(::Box | ::Array[::Integer])"].each { |type| refute_includes flat.(call.(type)), :one, type }

@@ -19,6 +19,7 @@ require_relative "nil_reads"
 require_relative "filled_parameters"
 require_relative "other_overloads"
 require_relative "checker/overloads"
+require_relative "checker/nil_arguments"
 require_relative "signatures"
 require_relative "checker/steepfile"
 require_relative "default_values"
@@ -412,6 +413,9 @@ module Sigfactory
     # Ruby, although the app turns check_tests, check_db, or check_scripts
     # on, nil when it reads them or every switch is off.
     attr_reader :tests_unread #: String?
+
+    # The text of each file as refused_by_choice last gave it to Steep, by path.
+    # @rbs @sent: Hash[String, String]?
 
     # @rbs root: String
     def initialize(root) #: void
@@ -1037,7 +1041,18 @@ module Sigfactory
     #: (Hash[String, String]) -> Hash[String, Array[[Integer, Integer, String]]]
     def refused_by_choice(texts)
       read = signature_paths.to_h { [_1, source(_1)] }.merge(texts)
-      service.update(changes: read.to_h { |name, text| [Pathname(name), [Steep::Services::ContentChange.string(text)]] })
+      # Steep takes a changed file into the signatures it holds in a third of
+      # the time it needs to read all of them. A file that is gone stays
+      # there, so then it starts anew.
+      sent = (@sent if @service) || {} #: Hash[String, String]
+      if sent.any? { |name, _| name.end_with?(".rbs") && !read.key?(name) }
+        @service = nil
+        sent = {} #: Hash[String, String]
+      end
+      changed = read.reject { |name, text| sent[name] == text }
+      service.update(changes: changed.to_h { |name, text| [Pathname(name), [Steep::Services::ContentChange.string(text)]] }) unless changed.empty?
+      @sent = sent.merge(read)
+      @checked.clear
       found = {} #: Hash[String, Array[[Integer, Integer, String]]]
       texts.each_key do |name|
         path = Pathname(name)
@@ -1399,11 +1414,14 @@ module Sigfactory
 
     # Reads the files as the other project does: the same Steepfile's text
     # with the libraries it added, the same notes, and the same templates.
+    # What Steep holds of the signatures stays where the Steepfile's text is
+    # the one it was read by, for refused_by_choice, which says what changed.
     # @rbs other: Project
     #: (Project) -> self
     def read_as(other)
+      held = @service if @sent && @steepfile == other.steepfile_text
       @steepfile = other.steepfile_text
-      @steep = steep_of(@steepfile)
+      @steep = steep_of(@steepfile) unless held
       @added_libraries = other.added_libraries
       @known, @self_of, @instance_of = other.implemented
       @unsaved_at = other.unsaved_notes
@@ -1415,7 +1433,7 @@ module Sigfactory
       @templates = other.templates
       @written_out = other.texts_written_out
       @picks = other.picked
-      @service = nil
+      @service = held
       reread
       self
     end
@@ -2490,6 +2508,9 @@ module Sigfactory
         nil
       end
       kind = CALL_KINDS.fetch(call.class.name.to_s, "unknown")
+      # Such a call reached its method, so what may stand in the method's
+      # place counts for it as for a call the checker took.
+      kind = "typed" if kind == "error" && nil_refused?(holder, call)
       reached = kind == "typed" ? Parameters.answered(call.method_decls.map { _1.method_name.to_s }.uniq.sort, node.children[1].to_s, call.receiver_type.to_s) : [] #: Array[String]
       receiver = node.children[0]
       arguments = [] #: Array[[String, String]]
@@ -3508,9 +3529,31 @@ module Sigfactory
       # Whoever answers the name, the value has the type (untyped_answers).
       return false if kind == "untyped" && @untyped_answers.key?(call.method_name.to_s)
 
+      return false if kind == "error" && nil_refused?(node, call)
+
       %w[error no_method untyped].include?(kind)
     rescue Steep::Typing::UnknownNodeError
       true
+    end
+
+    # Whether a refused call still gives what its method declares
+    # (NilArguments).
+    # @rbs node: untyped
+    # @rbs call: untyped
+    #: (untyped, untyped) -> bool
+    def nil_refused?(node, call)
+      return false if call.errors.empty? || call.method_decls.empty?
+      return false unless call.errors.all? { _1.class.name == "Steep::Diagnostic::Ruby::ArgumentTypeMismatch" && NilArguments.plain?(_1.actual.to_s) }
+
+      block = %i[block numblock itblock].include?(node.type)
+      send = block ? node.children[0] : node
+      return false unless %i[send csend].include?(send.type)
+
+      shape = call_shape(send.children.drop(2), block)
+      call.method_decls.all? do |decl|
+        member = decl.method_def.member
+        NilArguments.rubys?(member.location&.buffer&.name.to_s) && NilArguments.settled?(member.name.to_s, overloads_of(member, decl.method_name), [shape])
+      end
     end
 
     # The type Steep gives the value of a body. Steep types `@x ||= value`

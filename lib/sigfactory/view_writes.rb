@@ -28,6 +28,30 @@ module Sigfactory
     # A name can also be written with an escape, or as literals side by side.
     HINT = /helper|_context|\\|["']\s*["']/ #: Regexp
 
+    # The calls that put a module on an object or into a class.
+    MIXES = /\b(?:extend|include|prepend)\b(?!\?)/ #: Regexp
+
+    # Whether the code of a page may mix a module in, as `<% extend Loud %>`
+    # does with its own view: a call by one of those names, or the name as a
+    # symbol or a string of its own, which may be sent. The words of the page
+    # are strings of the code too.
+    # @rbs code: String
+    #: (String) -> bool
+    def self.mixes?(code)
+      return false unless code.match?(MIXES)
+
+      tree = Prism.parse(code)
+      return true unless tree.success?
+
+      !tree.value.breadth_first_search { |node|
+        name = case node
+               when Prism::CallNode then node.name.to_s
+               when Prism::SymbolNode, Prism::StringNode then node.unescaped
+               end
+        %w[extend include prepend].include?(name)
+      }.nil?
+    end
+
     # ran holds the files whose class bodies the boot ran, and hosted the
     # statements of a concern's `included` block that ran as the boot mixed
     # the concern in, and that nothing runs later, each by its path and its

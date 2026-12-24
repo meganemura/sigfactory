@@ -14,6 +14,8 @@ module Sigfactory
 
     self.@exact_joins_supported: bool
 
+    self.@skipping_supported: bool
+
     self.@with_fixes_supported: bool
 
     self.@untyped_answers_supported: bool
@@ -28,9 +30,17 @@ module Sigfactory
 
     @checked_key: String?
 
+    @last_run: [ Hash[String, Hash[String, untyped]], Hash[String, [ untyped, Hash[untyped, untyped] ]], String?, bool, bool ]?
+
+    @with_signatures: bool
+
     @with_results: bool
 
     @files: Hash[String, Hash[String, untyped]]?
+
+    @parsed: Hash[String, [ String, [ untyped, Hash[untyped, untyped] ] ]]
+
+    @asked: Project?
 
     @trees: Hash[String, [ untyped, Hash[untyped, untyped] ]]
 
@@ -97,6 +107,11 @@ module Sigfactory
     # goes without those types where it does not.
     # : () -> bool
     def self.untyped_answers_supported?: () -> bool
+
+    # Whether the installed scarp binary can leave out the check of the
+    # signature files, as Steep's `--validate=skip` does.
+    # : () -> bool
+    def self.skipping_supported?: () -> bool
 
     # The usage line of the installed scarp binary, which names its flags.
     # : () -> String
@@ -349,7 +364,9 @@ module Sigfactory
     # : (Array[String]) -> void
     def reread_signatures: (Array[String]) -> void
 
-    # The next answer runs scarp again: the signatures may have changed.
+    # The next answer asks scarp again, since the signatures may have
+    # changed. Where nothing did, which the key of the inputs says, the
+    # document of the last run answers.
     # : () -> void
     def reread: () -> void
 
@@ -360,6 +377,13 @@ module Sigfactory
     # @rbs bottom: bool
     # : (untyped, untyped, bool) -> bool
     def partial_send?: (untyped, untyped, bool) -> bool
+
+    # Marks the refused calls that still give what their method declares
+    # (NilArguments). A call with another diagnostic anywhere in it keeps its
+    # doubt.
+    # @rbs file: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> void
+    def mark_nil_refused: (Hash[String, untyped]) -> void
 
     # Whether scarp typed the call untyped, by every entry at its place.
     # @rbs n: untyped
@@ -429,9 +453,15 @@ module Sigfactory
     # run of scarp took seconds on a large app, so a run whose inputs are
     # the ones of the last run gives that run's document again. A document
     # with results holds the diagnostics too.
+    #
+    # The rounds read the Ruby files alone, and what scarp says of those is
+    # the same with the check of the signature files and without. That check
+    # took half of a run on an app with 1,400 of them, so while the rounds
+    # read bodies (exact_joins) a run leaves it out.
     # @rbs results: bool
-    # : (?results: bool) -> Hash[String, Hash[String, untyped]]
-    def check: (?results: bool) -> Hash[String, Hash[String, untyped]]
+    # @rbs signatures: bool
+    # : (?results: bool, ?signatures: bool) -> Hash[String, Hash[String, untyped]]
+    def check: (?results: bool, ?signatures: bool) -> Hash[String, Hash[String, untyped]]
 
     # The Ruby files scarp is to read other than they are on disk, and a
     # digest of everything a run reads that a run of sigfactory can change:
@@ -465,7 +495,9 @@ module Sigfactory
     # : (String, String, Hash[String, String], Set[String]) -> void
     def mirror: (String, String, Hash[String, String], Set[String]) -> void
 
-    # The parser's tree of a file and each node's parent, read once a check.
+    # The parser's tree of a file and each node's parent, read once a check,
+    # and again only where the text is another than the last one: most files
+    # keep theirs through all the rounds.
     # @rbs path: String
     # : (String) -> [untyped, Hash[untyped, untyped]]
     def tree: (String) -> [ untyped, Hash[untyped, untyped] ]

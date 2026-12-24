@@ -29,6 +29,12 @@ class ViewWritesTest < Minitest::Test
     assert place("class Cards\n  helper Loud\nend", ran: Set[])
   end
 
+  # The code of a page holds its words as strings.
+  def test_a_page_that_mixes_a_module_in
+    ["extend Loud", "self.extend(Loud)", "send(:extend, Loud)", "send('include', Loud)", "class << self; include Loud; end"].each { assert Sigfactory::ViewWrites.mixes?(_1), _1 }
+    ["@out.safe_append='Please include your name '.freeze;", "rows.include?(1)", "f.select(:a, [], include_blank: true)", "plain"].each { refute Sigfactory::ViewWrites.mixes?(_1), _1 }
+  end
+
   # A load hook runs its block on the classes the booted app names.
   def test_the_block_of_a_load_hook_ran_where_the_hook_did
     hooks = { "action_mailer" => ["ActionMailer::Base"], "action_controller_base" => ["ActionController::Base"] }

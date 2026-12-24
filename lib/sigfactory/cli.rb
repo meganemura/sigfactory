@@ -31,6 +31,8 @@ require_relative "refusals/own_readers"
 require_relative "project"
 require_relative "line_advice"
 require_relative "undefined_claims"
+require_relative "refusals/cleared_columns"
+require_relative "refusals/given_blocks"
 require_relative "refusals/open_structs"
 require_relative "refusals/past_columns"
 require_relative "refusals/needed"
@@ -293,10 +295,23 @@ module Sigfactory
       # gives, so the project reads the code as one does.
       templates = facts.check_templates ? Templates.read(facts, @workspace.contracts) + Templates.routes(facts) : [] #: Array[Templates::Read]
       noted = nil #: Results::Decisions?
+      # What the checker says when it reads the signatures by itself. It is
+      # always asked for right after what sigfactory's check says of the same
+      # signatures, and the checker is a process of its own that uses one
+      # core, so the two run side by side.
+      alone = nil #: Thread?
       done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain, hints|
-        # What the checker says when it reads the signatures by itself.
-        next by_itself(facts).diagnostics(every: true, hints: hints || false).map(&:first) if plain
+        say = -> { by_itself(facts).diagnostics(every: true, hints: hints || false).map(&:first) } #: ^() -> Array[Diagnostic]
+        if plain
+          asked = alone
+          alone = nil
+          next asked ? asked.value : say.call
+        end
 
+        if ScarpProject.available?
+          # What it raises is raised where the answer is read.
+          alone = Thread.new(&say).tap { _1.report_on_exception = false }
+        end
         project.templating(templates) if facts.check_templates
         # The notes stand on the types of the methods and the variables. An
         # interface gives neither, and one round after another tries them.
@@ -1237,6 +1252,8 @@ module Sigfactory
       silent = project.only_read
       sources = @workspace.outlines(facts, project.checked_files.reject { silent.include?(_1) }) unless silent.empty?
       types = Signatures.module_selves(facts, declared, sources, @workspace.contracts)
+      mixed = ruby_texts(project).each_value.flat_map { Outline.mixed_at_top(_1, %w[include extend prepend]) }
+      types = Signatures.mixed_selves(facts, declared, sources, @workspace.contracts, mixed).merge(types)
       project.modules_at(ruby_texts(project).transform_values { ModuleSelf.notes(_1, types) }.reject { |_, notes| notes.empty? })
       modules, known = Signatures.mixed_helpers(facts, declared, sources, @workspace.contracts)
       checked = ruby_texts(project)
@@ -1912,7 +1929,9 @@ module Sigfactory
           code.values.sum { |text| text.scan(/\b#{Regexp.escape(owner.split("::").last.to_s)}\b/).size } == 1 && !written_above?(code, above - [owner], name)
       end #: ^(String, String) -> bool
       blocks = code.none? { |path, text| TestHelperSelf.test?(path) && text.include?(":abort") }
-      read = files.transform_values { SetUp.new(_1, known, blocks:) }
+      called = ->(owner, method) { classes.called.call(owner, method) || written_above?(code, classes.above.call(owner) - [owner], method) } #: ^(String, String) -> bool
+      yields = SetUp.yields?(code.values)
+      read = files.transform_values { SetUp.new(_1, known, blocks:, called:, yields:) }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 
@@ -2293,14 +2312,16 @@ module Sigfactory
       required = RequiredConstants.new(facts, -> { @workspace.other_texts([]) }) { text_of(_1) }
       joined = JoinedTables.new(facts) { text_of(_1) }
       structs = OpenStructs.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
+      given = GivenBlocks.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
       loaded = LoadedMethods.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
       settled = SettledLocals.new(writers(facts)) { text_of(_1) }
+      cleared = ClearedColumns.new(facts, writers(facts)) { text_of(_1) }
       factories = FactoryNames.new { text_of(_1) }
       blocks = TestBlocks.new { text_of(_1) }
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
       wide = WideArguments.new(facts) { text_of(_1) }
       kept = presented(checked, facts)
-             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || structs.answered?(diagnostic) || answering.answers?(diagnostic) || loaded.brought?(diagnostic) || factories.answered?(diagnostic) || blocks.answered?(diagnostic) || (!TestNils.nil?(diagnostic) && (settled.settled?(diagnostic) || gaps.known?(diagnostic))) || own_mixin?(diagnostic, facts) }
+             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || structs.answered?(diagnostic) || given.given?(diagnostic) || cleared.cleared?(diagnostic) || answering.answers?(diagnostic) || loaded.brought?(diagnostic) || factories.answered?(diagnostic) || blocks.answered?(diagnostic) || (!TestNils.nil?(diagnostic) && (settled.settled?(diagnostic) || gaps.known?(diagnostic))) || own_mixin?(diagnostic, facts) }
              .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
              .filter_map { |diagnostic, call| wide.settle(diagnostic, call) }
       needed = Needed.new((@decisions || Results::NONE).interfaces)

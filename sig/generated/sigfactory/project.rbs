@@ -178,6 +178,30 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
+    @file_owners: Hash[String, String]
+
+    @raking: bool
+
+    @modules_at: Hash[String, Hash[Integer, String]]
+
+    @mixed_at: Hash[String, Hash[Integer, String]]
+
+    @written_out: Hash[String, String]
+
+    @said_anew: Hash[String, String]
+
+    @in_place: Hash[String, String]
+
+    @told_at: Hash[String, Array[ReaderTests::Place]]
+
+    @locals_at: Hash[String, Hash[Integer, [ String, String ]]]
+
+    @guarded_at: Hash[String, Hash[Integer, String]]
+
+    @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
+
+    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
+
     @unsaved_at: Hash[String, Hash[Integer, String]]
 
     @instance_of: ^(String) -> String?
@@ -214,41 +238,17 @@ module Sigfactory
 
     @plain_inference: bool
 
-    @alias_builder: untyped
-
-    @unmarked: String?
-
-    @failed: Hash[String, String]
-
-    @checked: Hash[Pathname, untyped]
+    @templates: Hash[String, Templates::Read]
 
     @loaded: bool
 
-    @templates: Hash[String, Templates::Read]
+    @checked: Hash[Pathname, untyped]
 
-    @file_owners: Hash[String, String]
+    @failed: Hash[String, String]
 
-    @raking: bool
+    @unmarked: String?
 
-    @modules_at: Hash[String, Hash[Integer, String]]
-
-    @mixed_at: Hash[String, Hash[Integer, String]]
-
-    @written_out: Hash[String, String]
-
-    @said_anew: Hash[String, String]
-
-    @in_place: Hash[String, String]
-
-    @told_at: Hash[String, Array[ReaderTests::Place]]
-
-    @locals_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @guarded_at: Hash[String, Hash[Integer, String]]
-
-    @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
+    @alias_builder: untyped
 
     # The diagnostics about a call's arguments. Any other diagnostic is about
     # something else, even when it sits inside the arguments.
@@ -322,6 +322,8 @@ module Sigfactory
     # Ruby, although the app turns check_tests, check_db, or check_scripts
     # on, nil when it reads them or every switch is off.
     attr_reader tests_unread: String?
+
+    @sent: Hash[String, String]?
 
     # @rbs root: String
     def initialize: (String root) -> void
@@ -836,6 +838,8 @@ module Sigfactory
 
     # Reads the files as the other project does: the same Steepfile's text
     # with the libraries it added, the same notes, and the same templates.
+    # What Steep holds of the signatures stays where the Steepfile's text is
+    # the one it was read by, for refused_by_choice, which says what changed.
     # @rbs other: Project
     # : (Project) -> self
     def read_as: (Project) -> self
@@ -1603,6 +1607,13 @@ module Sigfactory
     # @rbs typing: untyped
     # : (untyped, untyped) -> bool
     def partial_call?: (untyped, untyped) -> bool
+
+    # Whether a refused call still gives what its method declares
+    # (NilArguments).
+    # @rbs node: untyped
+    # @rbs call: untyped
+    # : (untyped, untyped) -> bool
+    def nil_refused?: (untyped, untyped) -> bool
 
     # The type Steep gives the value of a body. Steep types `@x ||= value`
     # on the write it makes, and leaves the whole expression without a type.
