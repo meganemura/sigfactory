@@ -93,6 +93,20 @@ class ViewVariablesTest < Minitest::Test
     assert_match(/can end before it writes/, reason)
   end
 
+  def test_a_render_that_no_action_runs_first_keeps_the_page_untyped
+    page = template("app/views/parcels/show.html.erb", "@parcel.weight\n")
+    gate = ->(body) { PARCELS.sub("  before_action :find_parcel, only: [:edit]", "  prepend_before_action :gate").sub("  private\n", "  private\n\n  def gate = #{body}\n") }
+    found = ->(text: PARCELS, files: {}) { decide([page], text:, files:).fetch([VIEW, "@parcel"]).first }
+
+    ["default_render", "render_to_string", "respond_with(1)", "render_to_body", "render_to_string(:show)"].each { |body| assert_nil found.(text: gate.(body)), body }
+    assert_equal "::Parcel", found.(text: gate.("render_to_string(plain: \"a\")"))
+    ["ParcelsController.render(:show)", "ActionController::Base.render(template: \"parcels/show\")", "ParcelsController.renderer.new.then { |one| one.render(name) }",
+     "ParcelsController.public_send(:render, :show)"].each { |body| assert_nil found.(files: { "app/models/more.rb" => "def run(name) = #{body}\n" }), body }
+    ["ParcelsController.render(:index)", "ParcelsController.render(partial: \"parcels/row\")", "markdown.render(name)"].each { |body| assert_equal "::Parcel", found.(files: { "app/models/more.rb" => "def run(name) = #{body}\n" }), body }
+    assert_nil found.(files: { "app/models/more.rb" => "def run(page, name) = page.render(name)\n", "app/models/give.rb" => "More.new.run(ParcelsController, :show)\n" })
+    assert_nil found.(files: { "app/controllers/other_controller.rb" => "class OtherController < ApplicationController\n  def self.local_prefixes = [\"parcels\"]\nend\n" })
+  end
+
   SMALL = <<~RUBY
     class SmallParcelsController < ParcelsController
       def index
