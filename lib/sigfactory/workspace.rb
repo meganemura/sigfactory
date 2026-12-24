@@ -4560,10 +4560,11 @@ module Sigfactory
       end
       early.merge!(wrapped) { |_, why, _| why }
       # What a def gives where its text alone says it, whatever the checkers
-      # take its other lines for (TextEnds).
+      # take its other lines for (TextEnds). Not a def that a call takes: what
+      # the call puts in its place gives its own.
       operators = TextEnds::KEPT.flat_map { |type, names| names.select { answered?(texts, facts, _1.to_s, type.include?("Array") ? LiteralConstants::LISTS : LiteralConstants::TEXTS, false) } }.to_set #: Set[Symbol]
       told = {} #: Hash[[String, Integer], String]
-      texts.each { |path, text| TextEnds.of(text, operators).each { |line, type| told[[path, line]] = type } }
+      texts.each { |path, text| TextEnds.of(text, operators).each { |line, type| told[[path, line]] = type unless wrapped.key?([path, line]) } }
       # Where the checkers read `self` as another object than it was said of.
       declaring = signature_texts(project, writer)
       changers = CapturedSelf::CHANGES | Declarations.other_selves(declaring)
