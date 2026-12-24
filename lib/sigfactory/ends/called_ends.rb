@@ -56,11 +56,41 @@ module Sigfactory
 
       within = calls.select { (node.location.start_line..node.location.end_line).cover?(_1.line) }
       found = Ends.new(node, within, given, declared).types or return false
+      same?(found, said.compact)
+    end
+
+    # The writes of instance variables in the def whose value no element
+    # decides, as line and name: `@held = Search.new` beside a list that the
+    # same def changes. Each has one value on its line, and the checker says
+    # of it what the text and the signatures give.
+    # @rbs node: Prism::DefNode
+    # @rbs rows: Array[Results::Assignment] -- the writes of the def's file
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs given: Hash[String, Array[String]]
+    # @rbs declared: DeclaredOverloads
+    #: (Prism::DefNode, Array[Results::Assignment], Array[Parameters::Call], Hash[String, Array[String]], DeclaredOverloads) -> Array[[Integer, String]]
+    def self.writes(node, rows, calls, given, declared)
+      lines = (node.location.start_line..node.location.end_line)
+      said = rows.select { lines.cover?(_1.line) }.group_by { [_1.line, _1.name] }
+      values = Ends.new(node, calls.select { lines.cover?(_1.line) }, given, declared).values
+      values.filter_map do |place, types|
+        there = said.fetch(place, []).flat_map { arms(_1.type) }
+        place if types && !there.empty? && !there.include?(nil) && same?(types, there.compact)
+      end
+    end
+
+    # Whether the text gives what the checker says, where the text knows a
+    # constant by its last name alone.
+    # @rbs found: Array[String]
+    # @rbs said: Array[String]
+    #: (Array[String], Array[String]) -> bool
+    def self.same?(found, said)
       constants, plain = found.partition { _1.start_with?(CONSTANT) }
-      singletons, others = said.compact.partition { _1.start_with?("singleton(") }
+      singletons, others = said.partition { _1.start_with?("singleton(") }
       plain.to_set == others.to_set &&
         constants.to_set { _1.delete_prefix(CONSTANT) } == singletons.to_set { _1[/(\w+)\)\z/, 1].to_s }
     end
+    private_class_method :same?
 
     # The arms of a type, with nothing said of what a collection holds and a
     # literal as its class. nil among them for one that says no class.
@@ -146,6 +176,27 @@ module Sigfactory
       #: () -> Array[String]?
       def types
         found&.then { |text| Results.arms(text) }
+      end
+
+      # What each write of an instance variable stores, by its line and the
+      # name, nil for a value that is no such form and for a line that writes
+      # the variable twice.
+      #: () -> Hash[[Integer, String], Array[String]?]
+      def values
+        found = {} #: Hash[[Integer, String], Array[String]?]
+        return found if hidden?
+
+        @nodes.each do |node|
+          case node
+          when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode
+            place = [node.location.start_line, node.name.to_s] #: [Integer, String]
+            types = found.key?(place) ? [nil] : of(node.value).uniq
+            found[place] = types.include?(nil) ? nil : types.compact
+          when Prism::InstanceVariableTargetNode, Prism::InstanceVariableOperatorWriteNode
+            found[[node.location.start_line, node.name.to_s]] = nil
+          end
+        end
+        found
       end
 
       private

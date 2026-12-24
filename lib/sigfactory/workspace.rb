@@ -5221,6 +5221,7 @@ module Sigfactory
         again = widened.read(collections.doubtful, bases, project.local_writes(typed), observed, given, ->(call) { now.changes?(call) })
         changed_defs, doubts = collections.without { widened.stands?(_1) }
         result_apart = apart_results(project, results, observed, collections.doubtful.select { |place, _| changed_defs.include?(place) }, given)
+        write_apart = apart_writes_of(project, assigned, observed, collections.doubtful.reject { |place, _| widened.stands?(place) }, given)
         released = collections.lines - doubts #: Set[[String, Integer]]
         wide = ->(type) { type.nil? ? nil : widened.type(type) || "untyped" } #: ^(String?) -> String?
         results = results.map { |row| released.include?([row.path, row.line]) ? row.with(body: wide.(row.body).to_s, returns: row.returns.map { wide.(_1).to_s }) : row }
@@ -5317,7 +5318,9 @@ module Sigfactory
           keeps_type = !other_lines.include?(place) &&
                        (collections.apart?(write.path, write.line, write.name) ||
                         (collections.fresh?(write.path, write.line, write.name) && widened.wide?(write.type)))
-          unfollowed_lines.include?(place) && !keeps_type ? write.with(type: "untyped") : write
+          if !unfollowed_lines.include?(place) || keeps_type then write
+          else write.with(type: !other_lines.include?(place) && write_apart.include?([write.path, write.line, write.name]) ? wide.(write.type).to_s : "untyped")
+          end
         end
         if filled
           assignments = assignments.map do |write|
@@ -6919,6 +6922,30 @@ module Sigfactory
         node = row.entry.node
         types = given.filter_map { |(method, parameter), each| [parameter, each] if method == node.name.to_s }.to_h
         found << place if CalledEnds.stands?(node, said.fetch(0), by_path.fetch(place.first, []), types, declared)
+      end
+      found
+    end
+
+    # The writes of instance variables in such defs whose value no element of
+    # a collection decides, by path, line, and name.
+    # @rbs project: Project | ScarpProject
+    # @rbs assigned: Array[Results::Assignment]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs held: Hash[[String, Integer], Widened::Held]
+    # @rbs given: Hash[[String, String], Array[String]]
+    #: (Project | ScarpProject, Array[Results::Assignment], Array[Parameters::Call], Hash[[String, Integer], Widened::Held], Hash[[String, String], Array[String]]) -> Set[[String, Integer, String]]
+    def apart_writes_of(project, assigned, calls, held, given)
+      found = Set.new #: Set[[String, Integer, String]]
+      rows = assigned.group_by(&:path)
+      held = held.reject { |place, row| row.open || !rows.key?(place.first) }
+      return found if held.empty?
+
+      by_path = calls.group_by(&:path)
+      declared = project.declared_overloads
+      held.each do |(path, _line), row|
+        node = row.entry.node
+        types = given.filter_map { |(method, parameter), each| [parameter, each] if method == node.name.to_s }.to_h
+        CalledEnds.writes(node, rows.fetch(path), by_path.fetch(path, []), types, declared).each { |line, name| found << [path, line, name] }
       end
       found
     end
