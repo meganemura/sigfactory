@@ -107,7 +107,8 @@ module Sigfactory
       receiver = call.receiver
       return false if call.name != :prepend || receiver.nil? || receiver.is_a?(Prism::SelfNode)
 
-      (call.arguments&.arguments || []).any? { |each| ClosedWorld::NOT_MODULES.any? { each.is_a?(_1) } } || list?(receiver, scope, text)
+      # `prepend(Late, **{})` hands on no hash.
+      (call.arguments&.arguments || []).any? { |each| ClosedWorld::NOT_MODULES.any? { each.is_a?(_1) } && !(each.is_a?(Prism::KeywordHashNode) && each.elements.none?(Prism::AssocNode)) } || list?(receiver, scope, text)
     end
 
     # Whether the value is a list, a hash, or a string.
@@ -126,7 +127,7 @@ module Sigfactory
         # `[item].freeze` and `+"text"` give the value itself.
         return list?(value.receiver, scope, text, within) if %i[freeze dup +@ -@].include?(value.name) && value.arguments.nil? && !own?(value.name.name)
 
-        !value.receiver.nil? && LISTS.include?(value.name.name) && !own?(value.name.name)
+        !value.receiver.nil? && LISTS.include?(value.name.name) && !own?(value.name.name) && !breaks?(value.block)
       when Prism::LocalVariableReadNode
         return true if within.include?(value.name)
         return false if text.match?(UNSEEN)
@@ -134,6 +135,18 @@ module Sigfactory
         writes = given(scope, value.name)
         writes.any? && writes.all? { |write| write.is_a?(Prism::LocalVariableWriteNode) && list?(write.value, scope, text, within + [value.name]) }
       else false
+      end
+    end
+
+    # Whether a block may end its call with a value of its own, as
+    # `orders.map { break Loud }` does.
+    # @rbs block: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def breaks?(block)
+      nodes = [block].compact #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        node.is_a?(Prism::BreakNode)
       end
     end
 

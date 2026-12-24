@@ -44,34 +44,149 @@ module Sigfactory
     # What starts the app in the process of a tool.
     STARTS = %r{config/(?:environment|application|boot)\b|\bRails\.|\brails/all\b|\bBundler\.require\b} #: Regexp
 
+    # The files that hold commands or settings of the app and no Ruby, whose
+    # text may name a folder to run.
+    COMMANDS = %r{\A(?:bin|script|config)/(?!locales/)|\A(?:Procfile[\w.]*|Makefile)\z} #: Regexp
+
     # @rbs texts: Hash[String, String]
     # @rbs lock: String? -- the text of the lock beside the Gemfile
-    #: (Hash[String, String], ?lock: String?) -> Set[String]
-    def self.of(texts, lock: nil)
+    # @rbs commands: Array[String] -- the texts of COMMANDS that are no Ruby
+    #: (Hash[String, String], ?lock: String?, ?commands: Array[String]) -> Set[String]
+    def self.of(texts, lock: nil, commands: [])
       gems = lock.to_s.scan(%r{^PATH\n  remote: (?:\./)?vendor/\S+$}).map { "#{_1.to_s.split(" ").last.to_s.delete_prefix("./")}/" }
       found = texts.keys.select { |path| gems.any? { path.start_with?(_1) } || settings?(path, texts.fetch(path)) || (path.match?(GEMFILE) && !leaves?(texts.fetch(path))) }.to_set
       placed = texts.keys.select { |path| !found.include?(path) && (path.match?(PLACES) || (!path.include?("/") && !path.match?(GEMFILE) && !path.match?(LOOKED_FOR) && !texts.fetch(path).start_with?("#!"))) }
       return found if placed.empty?
 
-      others = texts.except(*placed, *found.to_a).values
-      runs = others.flat_map { RunPatterns.of(_1) }.uniq
+      others = texts.except(*placed, *found.to_a)
+      patterns = others.transform_values { RunPatterns.of(_1) }
+      runs = patterns.values.flatten.uniq
       # An autoloader reads a file of lib/ for the constant of its name.
-      apart = placed.none? { _1.start_with?("lib/") && texts.fetch(_1).b.match?(/^\s*(?:class|module)\s+(?:::)?Capistrano\b/n) }
+      apart = placed.none? { _1.start_with?("lib/") && writes?(texts.fetch(_1), :Capistrano) }
+      # A Gemfile names folders too, and Bundler runs it in the app's process.
+      asked = texts.except(*placed)
       # A text that starts the app, or that another one names, may hand the
       # rest of its folder on, and a list of the folder's files gives all.
       placed.group_by { folder(_1) }.each do |folder, paths|
-        next if (folder == "capistrano" && !apart) || paths.any? { texts.fetch(_1).b.match?(STARTS) } || paths.any? { |path| run?(path, runs) || others.any? { named?(path, _1.b) } }
+        next if (folder == "capistrano" && !apart) || paths.any? { texts.fetch(_1).b.match?(STARTS) } || paths.any? { |path| run?(path, runs) || others.each_value.any? { named?(path, _1.b) } }
+        next if handed?(folder, paths, asked, commands)
+        next if starts?(paths.map { texts.fetch(_1) }, others, patterns)
 
         found.merge(paths)
       end
       found
     end
 
+    # Whether a text may hand the folder to something that runs its files. A
+    # file at the root has a name of its own (named?).
+    # @rbs folder: String
+    # @rbs paths: Array[String]
+    # @rbs texts: Hash[String, String]
+    # @rbs commands: Array[String]
+    #: (String, Array[String], Hash[String, String], Array[String]) -> bool
+    def self.handed?(folder, paths, texts, commands)
+      return false unless folder == "capistrano" || paths.first.to_s.include?("/")
+
+      word = %r{(?<![\w.-])(?:#{folder == "capistrano" ? "lib/capistrano|config/deploy" : "#{folder}/"})}n
+      texts.any? { |path, text| holds?(folder, paths, path, text) } || commands.any? { _1.b.gsub(%r{^\s*#.*$|\w+://\S*}n, "").match?(word) }
+    end
+    private_class_method :handed?
+
+    # Whether one of the texts runs a file of the app that starts it, itself
+    # or by another file that it runs.
+    # @rbs texts: Array[String]
+    # @rbs others: Hash[String, String]
+    # @rbs patterns: Hash[String, Array[String]]
+    #: (Array[String], Hash[String, String], Hash[String, Array[String]]) -> bool
+    def self.starts?(texts, others, patterns)
+      seen = Set.new #: Set[String]
+      run = texts.flat_map { RunPatterns.of(_1) }.uniq
+      until run.empty?
+        reached = others.keys.select { |path| !seen.include?(path) && run?(path, run) }
+        return true if reached.any? { others.fetch(_1).b.match?(STARTS) }
+
+        seen.merge(reached)
+        run = reached.flat_map { patterns.fetch(_1) }.uniq
+      end
+      false
+    end
+    private_class_method :starts?
+
+    # Whether a text writes a constant or reads one, by its name.
+    # @rbs text: String
+    # @rbs name: Symbol
+    #: (String, Symbol) -> bool
+    def self.writes?(text, name)
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::ConstantWriteNode, Prism::ConstantTargetNode, Prism::SymbolNode then (node.is_a?(Prism::SymbolNode) ? node.unescaped : node.name).to_s == name.to_s
+        else false
+        end
+      end
+    end
+    private_class_method :writes?
+
+    # The parts of a path that lead to the files of a deploy tool.
+    DEPLOY = %w[capistrano deploy deploy.rb].freeze #: Array[String]
+
+    # Whether a Ruby text holds the name of a folder as a part of a path in a
+    # string, whoever is given the string: an autoloader, Rake, a list of
+    # views. The names of the deploy tool are words that a gem and a task
+    # have too, so they count in a path or beside the other parts of one.
+    # @rbs folder: String
+    # @rbs paths: Array[String] -- the files of the folder
+    # @rbs path: String
+    # @rbs text: String
+    #: (String, Array[String], String, String) -> bool
+    def self.holds?(folder, paths, path, text)
+      parts = folder == "capistrano" ? DEPLOY : [folder]
+      return false if path.end_with?(".yml", ".yaml") || !text.b.match?(/\b(?:#{parts.join("|")})\b/n)
+
+      asked = Set.new.compare_by_identity #: Set[Prism::Node]
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes.any? do |node|
+        # RSpec prints as "doc" by the setting that it writes for each app.
+        next false if node.is_a?(Prism::CallNode) && node.name == :default_formatter=
+
+        nodes.concat(node.compact_child_nodes)
+        joined = [] #: Array[Prism::Node]
+        joined = node.arguments&.arguments || joined if node.is_a?(Prism::CallNode) && %i[join expand_path / +].include?(node.name)
+        spelled = joined.map { |each| each.is_a?(Prism::StringNode) ? each.unescaped : "*" }
+        from = spelled.index { parts.include?(_1) }
+        next true if from && leads?(spelled.drop(from).join("/").split("/"), paths)
+
+        asked.merge(joined) if from
+        next false unless node.is_a?(Prism::StringNode) && !asked.include?(node)
+
+        written = node.unescaped
+        # A path of prose and an address on the web are no folders here.
+        next false if !written.valid_encoding? || written.match?(%r{\s|://}) || (folder == "capistrano" && !written.include?("/"))
+
+        steps = written.split("/")
+        at = steps.index { parts.include?(_1) }
+        !at.nil? && leads?(steps.drop(at), paths)
+      end
+    end
+
+    # Whether one of the paths can lie behind the steps of a path that a text
+    # spells: `docs/images` leads to none of `docs/examples/backup.rb`.
+    # @rbs steps: Array[String]
+    # @rbs paths: Array[String]
+    #: (Array[String], Array[String]) -> bool
+    def self.leads?(steps, paths)
+      plain = steps.take_while { _1.match?(/\A[\w-]+\z/) }
+      plain.size < 2 || paths.any? { |path| (path.split("/").each_cons(plain.size).to_a << path.delete_suffix(".rb").split("/").last(plain.size)).include?(plain) }
+    end
+    private_class_method :leads?
+    private_class_method :holds?
+
     # @rbs path: String
     # @rbs text: String
     #: (String, String) -> bool
     def self.settings?(path, text)
-      return false if path.end_with?(".rb", ".rake", ".ru") || !text.valid_encoding?
+      return false if path.end_with?(".rb", ".rake", ".ru") || path.start_with?("app/") || text.start_with?("#!") || !text.valid_encoding?
 
       lines = text.lines
       lines.any? { _1.include?("=") } && lines.all? { _1.match?(SETTING) }

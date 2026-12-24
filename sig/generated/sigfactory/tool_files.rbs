@@ -39,10 +39,59 @@ module Sigfactory
     # What starts the app in the process of a tool.
     STARTS: Regexp
 
+    # The files that hold commands or settings of the app and no Ruby, whose
+    # text may name a folder to run.
+    COMMANDS: Regexp
+
     # @rbs texts: Hash[String, String]
     # @rbs lock: String? -- the text of the lock beside the Gemfile
-    # : (Hash[String, String], ?lock: String?) -> Set[String]
-    def self.of: (Hash[String, String], ?lock: String?) -> Set[String]
+    # @rbs commands: Array[String] -- the texts of COMMANDS that are no Ruby
+    # : (Hash[String, String], ?lock: String?, ?commands: Array[String]) -> Set[String]
+    def self.of: (Hash[String, String], ?lock: String?, ?commands: Array[String]) -> Set[String]
+
+    # Whether a text may hand the folder to something that runs its files. A
+    # file at the root has a name of its own (named?).
+    # @rbs folder: String
+    # @rbs paths: Array[String]
+    # @rbs texts: Hash[String, String]
+    # @rbs commands: Array[String]
+    # : (String, Array[String], Hash[String, String], Array[String]) -> bool
+    def self.handed?: (String, Array[String], Hash[String, String], Array[String]) -> bool
+
+    # Whether one of the texts runs a file of the app that starts it, itself
+    # or by another file that it runs.
+    # @rbs texts: Array[String]
+    # @rbs others: Hash[String, String]
+    # @rbs patterns: Hash[String, Array[String]]
+    # : (Array[String], Hash[String, String], Hash[String, Array[String]]) -> bool
+    def self.starts?: (Array[String], Hash[String, String], Hash[String, Array[String]]) -> bool
+
+    # Whether a text writes a constant or reads one, by its name.
+    # @rbs text: String
+    # @rbs name: Symbol
+    # : (String, Symbol) -> bool
+    def self.writes?: (String, Symbol) -> bool
+
+    # The parts of a path that lead to the files of a deploy tool.
+    DEPLOY: Array[String]
+
+    # Whether a Ruby text holds the name of a folder as a part of a path in a
+    # string, whoever is given the string: an autoloader, Rake, a list of
+    # views. The names of the deploy tool are words that a gem and a task
+    # have too, so they count in a path or beside the other parts of one.
+    # @rbs folder: String
+    # @rbs paths: Array[String] -- the files of the folder
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, Array[String], String, String) -> bool
+    def self.holds?: (String, Array[String], String, String) -> bool
+
+    # Whether one of the paths can lie behind the steps of a path that a text
+    # spells: `docs/images` leads to none of `docs/examples/backup.rb`.
+    # @rbs steps: Array[String]
+    # @rbs paths: Array[String]
+    # : (Array[String], Array[String]) -> bool
+    def self.leads?: (Array[String], Array[String]) -> bool
 
     # @rbs path: String
     # @rbs text: String

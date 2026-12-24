@@ -71,6 +71,12 @@ module Sigfactory
     # : (Prism::Node?, Prism::Node, String, ?Array[Symbol]) -> bool
     def list?: (Prism::Node?, Prism::Node, String, ?Array[Symbol]) -> bool
 
+    # Whether a block may end its call with a value of its own, as
+    # `orders.map { break Loud }` does.
+    # @rbs block: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def breaks?: (Prism::Node?) -> bool
+
     # Every node of the scope that gives the local a value, a parameter of a
     # block of the same name too.
     # @rbs scope: Prism::Node

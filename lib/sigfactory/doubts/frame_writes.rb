@@ -114,6 +114,8 @@ module Sigfactory
       Place.new(label: "#{gives} and #{takes}", blocks: !hands) if gives && takes
     end
 
+    SENDERS = %i[send __send__ public_send].freeze #: Array[Symbol]
+
     # Whether a text may have a Binding made of a frame that holds no block
     # and no computed name: by a TracePoint, or by a second name of
     # Kernel#binding, which gives the frame that calls it.
@@ -121,6 +123,7 @@ module Sigfactory
     # @rbs known: Hash[Integer, Array[String]]
     #: (Prism::Node, Hash[Integer, Array[String]]) -> bool
     def self.hands_on?(tree, known)
+      held = got = false #: bool
       nodes = [tree] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
@@ -130,12 +133,19 @@ module Sigfactory
         args = node.arguments&.arguments || []
         case node.name
         when :alias_method then return true if args.any?(Prism::SplatNode) || computed?(args[1], known)
+        # Either by a send or a method object, whose arguments no text shows here.
+        when :send, :__send__, :public_send, :method, :public_method, :singleton_method, :instance_method, :public_instance_method
+          first = args.first
+          got = true unless SENDERS.include?(node.name)
+          return true if (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && %w[alias_method define_method define_singleton_method].include?(first.unescaped)
         when :define_method, :define_singleton_method
           body = args[1] || (block = node.block).is_a?(Prism::BlockArgumentNode) && block.expression
+          held = true if body.is_a?(Prism::LocalVariableReadNode)
           return true if args.any?(Prism::SplatNode) || (body && !body.is_a?(Prism::LambdaNode) && !body.is_a?(Prism::LocalVariableReadNode))
         end
       end
-      false
+      # A local that is made a method may hold a method object of the text.
+      held && got
     end
 
     # Whether a text may put an id into the code of an assertion.
