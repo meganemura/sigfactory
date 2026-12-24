@@ -1196,8 +1196,9 @@ module Sigfactory
         return last.first
       end
 
-      # A document of a large app takes much memory, and this one is past.
-      @last_run = nil
+      # A document of a large app takes much memory, and this one is past:
+      # the next one is read with no other beside it.
+      last = files = @last_run = @files = nil
       @trees = {} #: Hash[String, [untyped, Hash[untyped, untyped]]]
       args = ["check", "--format=json", "--calls"]
       args << "--results" if results
@@ -1221,10 +1222,9 @@ module Sigfactory
       @with_results = results
       @with_signatures = signatures
       @checked_key = key
-      files = document.fetch("files").to_h { [_1.fetch("path"), _1] } #: Hash[String, Hash[String, untyped]]
-      @files = files
-      files.each { |path, file| mark_none_passed(path, file) } if results
-      files
+      @files = read = document.fetch("files").to_h { [_1.fetch("path"), _1] } #: Hash[String, Hash[String, untyped]]
+      read.each { |path, file| mark_none_passed(path, file) } if results
+      read
     end
 
     # What a write of a variable is in the parser's tree.

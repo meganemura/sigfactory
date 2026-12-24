@@ -297,29 +297,33 @@ module Sigfactory
       def note: (Prism::Node) -> void
     end
 
-    @sent_modules: Set[String?]?
-
-    @makers: Set[String?]?
-
-    @brought: Set[String?]?
-
-    @settled: Hash[[ String, Integer ], Array[String]]
-
-    @mixed: Hash[String, Set[String]]
-
-    @answered: Set[String]?
-
-    @looked: Array[[ Source, Prism::Node, [ String?, String? ] ]]
-
-    @computes: Symbol?
+    @above: Set[String]
 
     @enumerators: Symbol?
 
-    @above: Set[String]
+    @computes: Symbol?
+
+    @looked: Array[[ Source, Prism::Node, [ String?, String? ] ]]
+
+    @answered: Set[String]?
+
+    @mixed: Hash[String, Set[String]]
+
+    @settled: Hash[[ String, Integer ], Array[String]]
+
+    @brought: Set[String?]?
+
+    @found: Kept
 
     @hidden: Set[[ String, String ]]
 
     @spelled: Set[String]
+
+    @holding: Hash[String, Array[Source]]
+
+    @commands: Hash[String, String?]
+
+    @clean: Hash[String, String]
 
     @unparsed: Hash[String, String]
 
@@ -327,35 +331,37 @@ module Sigfactory
 
     @texts: Hash[String, String]
 
-    @spells: Hash[String, Symbol]
-
-    @mixed_into_all: Set[String?]?
-
-    @bodies: Set[String]?
-
-    @renamed: Set[String]?
-
-    @in_front: Hash[String, Set[String?]]
-
-    @family: Family
-
-    @itself: bool
-
-    @given: Hash[[ Symbol, Symbol ], Array[^(Source, Prism::Node) -> void]]
-
-    @called: Hash[[ Symbol, Symbol ], Array[[ Source, Prism::Node ]]]
-
-    @last: Array[String]
-
-    @todo: Array[[ Source, Prism::Node, Symbol ]]
-
-    @later: Array[[ Source, Prism::Node, Symbol ]]
+    @names: Set[[ Symbol, String, Symbol ]]
 
     @seen: Hash[Prism::Node, Array[Symbol]]
 
-    @names: Set[[ Symbol, String, Symbol ]]
+    @later: Array[[ Source, Prism::Node, Symbol ]]
 
-    @found: Kept
+    @todo: Array[[ Source, Prism::Node, Symbol ]]
+
+    @last: Array[String]
+
+    @called: Hash[[ Symbol, Symbol ], Array[[ Source, Prism::Node ]]]
+
+    @given: Hash[[ Symbol, Symbol ], Array[^(Source, Prism::Node) -> void]]
+
+    @itself: bool
+
+    @family: Family
+
+    @in_front: Hash[String, Set[String?]]
+
+    @renamed: Set[String]?
+
+    @bodies: Set[String]?
+
+    @mixed_into_all: Set[String?]?
+
+    @spells: Hash[String, Symbol]
+
+    @sent_modules: Set[String?]?
+
+    @makers: Set[String?]?
 
     # spelled are the names that some text writes as a value, by which a macro
     # may read a method that gives a kept object. hidden are the private
@@ -457,6 +463,14 @@ module Sigfactory
     # The texts that hold the word, read.
     # : (String) -> Array[Source]
     def holding: (String) -> Array[Source]
+
+    # A text that no one reads, with nothing in it that is no character.
+    # : (String) -> String
+    def clean: (String) -> String
+
+    # The Ruby that a file which is none hands to a program, if it hands any.
+    # : (String, String) -> String?
+    def commands: (String, String) -> String?
 
     # Every place that names the family, may find it by a name, or makes one
     # of it.
