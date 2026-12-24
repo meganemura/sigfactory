@@ -243,7 +243,7 @@ is false
 
 ## 6. 型になる
 
-**ハル**: 最後に、アプリで使うところ。第9話の実験中のスイッチ(`SIGFACTORY_INTERFACES=1`)と `infer_types` をオンにすると、`place` の引数はこうなる。
+**ハル**: 最後に、アプリで使うところ。第8話の `infer_types` をオンにすると、`place` の引数はこうなる。
 
 ```rbs
 def place:
