@@ -63,22 +63,22 @@ module Dashboard
   end
 
   # The share of places with a type, which comes first: the goal is 100%.
-  TYPED_ROWS = { "body" => "Inference on", "forms" => "Inference and every finished form on" }.freeze
+  # A card per setting, so the two stand beside each other and neither reads
+  # as more rows of the other.
+  TYPED_CARDS = {
+    "body" => ["Inference on", "<code>Sigfactory.infer_types = true</code>, which is off by default."],
+    "forms" => ["Every finished form on", "Inference, and what is finished but still behind a switch, interfaces among them."]
+  }.freeze
 
-  def self.typed_table(samples)
-    rows = TYPED_ROWS.flat_map do |setting, label|
+  def self.typed_cards(samples)
+    cards = TYPED_CARDS.map do |setting, (title, note)|
       counts = APPS.to_h { |app| [app, typed(samples.dig(app, setting, "total"))] }
       # A sum with an app missing would read as a gain.
       whole = typed_sum(counts.values) unless counts.value?(nil)
-      [["All four apps", whole], *APPS.map { [NAMES.fetch(_1), counts[_1]] }].each_with_index.map do |(name, found), index|
-        head = index.zero? ? %(<tr class="setting"><th scope="rowgroup" colspan="5">#{label}</th></tr>) : ""
-        "#{head}<tr><th scope=\"row\">#{name}</th>#{typed_cells(found)}</tr>"
-      end
+      rows = counts.map { |app, found| "<li>#{typed_row(NAMES.fetch(app), found)}</li>" }
+      %(<article><h4>#{title}</h4><p class="note">#{note}</p>#{typed_whole(whole)}<ul>#{rows.join}</ul></article>)
     end
-    <<~HTML
-      <div class="wide"><table class="applications generation shares"><thead><tr><th>App</th><th>With a type (goal 100%)</th><th><i class="known"></i>Class or value</th><th><i class="needed"></i>Interface only</th><th><i class="unread"></i><code>void</code></th></tr></thead>
-      <tbody>#{rows.join}</tbody></table></div>
-    HTML
+    %(<div class="shares">#{cards.join}</div>)
   end
 
   # One app that did not count `void` apart leaves the sum without it too.
@@ -88,17 +88,32 @@ module Dashboard
               known: counts.sum { apart ? _1.known : _1.known + _1.unread.to_i })
   end
 
-  def self.typed_cells(found)
-    return %(<td colspan="4">Not measured</td>) unless found&.total&.positive?
+  # The four apps together, with what the share is made of.
+  def self.typed_whole(found)
+    return %(<p class="whole">All four apps <span>Not measured</span></p>) unless found&.total&.positive?
 
-    share = ->(n) { format("%.1f%%", 100.0 * n / found.total) }
-    cell = ->(label, n) { %(<td data-label="#{label}">#{n}<span>#{share.(n)}</span></td>) }
-    bar = { "known" => found.known, "needed" => found.needed, "unread" => found.unread.to_i }
-          .map { |part, n| %(<i class="#{part}" style="width:#{share.(n)}"></i>) }.join
-    %(<td data-label="With a type"><strong>#{share.(found.all)}</strong><span>#{found.all} of #{found.total}</span>) +
-      %(<div class="track" aria-hidden="true">#{bar}</div></td>) +
-      cell.("Class or value", found.known) + cell.("Interface only", found.needed) +
-      (found.unread ? cell.("void", found.unread) : %(<td data-label="void">Not counted apart</td>))
+    parts = [["known", "Class or value", found.known], ["needed", "Interface only", found.needed], ["unread", "<code>void</code>", found.unread]]
+    keys = parts.map do |part, label, n|
+      said = n ? "<strong>#{part_share(n, found)}</strong> #{n}" : "Not counted apart"
+      %(<div><dt><i class="#{part}"></i>#{label}</dt><dd>#{said}</dd></div>)
+    end
+    %(<p class="whole">All four apps <strong>#{part_share(found.all, found)}</strong><span>#{found.all} of #{found.total}</span></p>#{typed_bar(found)}<dl>#{keys.join}</dl>)
+  end
+
+  def self.typed_row(name, found)
+    return "<span>#{name}</span><small>Not measured</small>" unless found&.total&.positive?
+
+    "<span>#{name}</span><small>#{found.all} of #{found.total}</small><strong>#{part_share(found.all, found)}</strong>#{typed_bar(found)}"
+  end
+
+  def self.part_share(count, found) = format("%.1f%%", 100.0 * count / found.total)
+
+  # The bar says each part to a reader who sees no color.
+  def self.typed_bar(found)
+    parts = { "known" => found.known, "needed" => found.needed, "unread" => found.unread.to_i }
+    said = "class or value #{found.known}, interface only #{found.needed}#{", void #{found.unread}" if found.unread}, of #{found.total}"
+    %(<div class="track" role="img" aria-label="#{said}" title="#{said}">) +
+      parts.map { |part, n| %(<i class="#{part}" style="width:#{part_share(n, found)}"></i>) }.join + "</div>"
   end
 
   # Said only where a table shows such a count.
@@ -158,10 +173,10 @@ module Dashboard
         <p>Default <code>init</code> on four pinned Rails apps in the test environment, without handwritten RBS or a collection. Each measured row shows the app revision, UTC measurement time and sigfactory commit.</p>
         #{'<p class="bad">Preliminary measurements · review pending</p>' if preliminary}
         <h3 id="typed">Places with a type</h3>
-        <p><strong>Higher is better, and the goal is 100%.</strong> A place is a method's result, a parameter, or an instance variable of the app. It has a type when the signature says something true about it. In the rest of each bar the signature still says <code>untyped</code>.</p>
-        <p>The other columns split the share, since its parts do not say the same. An interface names only the methods a value needs, and <code>void</code> says that no caller reads the result. A parameter shown to take any value (<code>top</code>) counts under class or value. These rows have <code>Sigfactory.infer_types = true</code>, which is off by default. The second group also turns on every finished form that is still behind a switch, interfaces among them.</p>
-        #{typed_table(samples)}
-        <h3>With the defaults</h3>
+        <p><strong>Higher is better, and the goal is 100%.</strong> A place is a method's result, a parameter, or an instance variable of the app. In the empty part of each bar the signature still says <code>untyped</code>.</p>
+        #{typed_cards(samples)}
+        <p class="note">Class or value also counts a parameter shown to take any value (<code>top</code>). An interface names only the methods a value needs. <code>void</code> says that no caller reads the result.</p>
+        <h3 id="defaults">With the defaults</h3>
         #{generation_table(samples, "default")}
         <p>We count application declarations in every folder <code>init</code> checks: <code>app/</code>, <code>lib/</code> and the other folders the app autoloads. Total combines method returns, parameter positions and instance variables written directly in instance methods. Each cell shows typed / eligible, and under it how many of the typed ones are by interface only or <code>void</code>.</p>
         <p><strong>Calls count separately.</strong> Call coverage divides typed calls by all typed, untyped and error calls. A partial check may miss calls. Rails can type a query even when your own method has an unknown return type.</p>

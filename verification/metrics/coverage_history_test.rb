@@ -55,12 +55,13 @@ class CoverageHistoryTest < Minitest::Test
     row = JSON.parse(history({ "lobsters" => found }).lines.first)
     assert_equal({ "typed" => 5, "interface" => 2, "void" => 1, "total" => 10 }, row.dig("on", "total"))
 
-    cells = ->(samples) { Dashboard.typed_table(samples)[/All four apps.*?<\/tr>/m].gsub(/<[^>]+>/, " ").split }
-    assert_equal %w[All four apps 70.0% 28 of 40 16 40.0% 8 20.0% 4 10.0%], cells.(Dashboard::APPS.to_h { [_1, found] })
+    cells = ->(samples) { Dashboard.typed_cards(samples)[/<p class="whole">.*?<ul>/m].gsub(/<[^>]+>/, " ").split }
+    assert_equal %w[All four apps 70.0% 28 of 40 Class or value 40.0% 16 Interface only 20.0% 8 void 10.0% 4], cells.(Dashboard::APPS.to_h { [_1, found] })
     assert_equal %w[All four apps Not measured], cells.({ "lobsters" => found })
-    refute_includes Dashboard.typed_table({ "lobsters" => found }), "0 of"
+    refute_includes Dashboard.typed_cards({ "lobsters" => found }), "0 of"
+    assert_includes Dashboard.typed_cards({ "lobsters" => found }), %(aria-label="class or value 4, interface only 2, void 1, of 10")
     old = Dashboard::APPS.to_h { [_1, found] }.merge("writebook" => sample("a", "2026-12-20T01:00:00Z"))
-    assert_equal %w[All four apps 65.0% 26 of 40 20 50.0% 6 15.0% Not counted apart], cells.(old), "no part of the sum is of three apps alone"
+    assert_equal %w[All four apps 65.0% 26 of 40 Class or value 50.0% 20 Interface only 15.0% 6 void Not counted apart], cells.(old), "no part of the sum is of three apps alone"
     # The cells and the line over time are the same share.
     assert_equal "<strong>70.00%</strong><span>7 / 10</span><span>incl. 2 by interface only</span><span>incl. 1 <code>void</code></span>", Dashboard.generation_cell(row.dig("on", "total"))
     points = Dashboard.coverage_points(Dashboard.coverage_runs(row.to_json), "lobsters", "on", "total")
