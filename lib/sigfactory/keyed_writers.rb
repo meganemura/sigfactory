@@ -54,10 +54,20 @@ module Sigfactory
     KEEPS = %i[except slice compact compact_blank to_h to_hash merge reverse_merge with_defaults].freeze #: Array[Symbol]
 
     # Libraries that write to an object of any class by the names a text spells.
-    BUILDERS = /\b(?:FactoryBot|FactoryGirl|Fabricator|Fabricate|Machinist|OptionParser|OptParse)\b/ #: Regexp
+    BUILDERS = /\b(?:FactoryBot|FactoryGirl|Fabricator|Fabricate|Machinist)\b/ #: Regexp
 
     # The builders beside FactoryBot, and what writes a local that no text shows.
-    OTHERS = /\b(?:FactoryGirl|Fabricator|Fabricate|Machinist|OptionParser|OptParse|local_variable_set)\b/ #: Regexp
+    OTHERS = /\b(?:FactoryGirl|Fabricator|Fabricate|Machinist|local_variable_set)\b/ #: Regexp
+
+    # Ruby's reader of a command line, which writes each option to the object
+    # that `into:` names, of any class, and to no other one.
+    OPTIONS = /\b(?:OptionParser|OptParse|optparse)\b/ #: Regexp
+
+    # Its methods that take `into:`.
+    PARSES = %w[order order! permute permute! parse parse! getopts].freeze #: Array[String]
+
+    # The calls that may run it by another name.
+    SENDS = %i[send __send__ public_send try try! call [] bind_call].freeze #: Array[Symbol]
 
     # The names that a text gives a method of its own.
     DEFINES = /(?:\bdef\s+(?:[\w:]+\.)?|\b(?:define_method|define_singleton_method|alias_method|alias)[\s(]+[:"']*)(\w+[?!=]?)/ #: Regexp
@@ -66,6 +76,10 @@ module Sigfactory
     # where a name among its arguments is one that fills a record or is not
     # written out.
     LENDS = /\A(?:delegate|def_(?:instance_|single_)?delegators?|(?:instance_|single_)?delegate)\z/ #: Regexp
+
+    # The calls of RSpec, Capybara, and Active Support's tests whose text says
+    # what a test is about, and is a key of nothing.
+    DESCRIBES = %i[describe context feature scenario it specify example test].freeze #: Array[Symbol]
 
     # A name that a text gives where it lends every method.
     LENDS_ALL = %w[accepts_nested_attributes_for delegate_missing_to method_missing].freeze #: Array[String]
@@ -174,12 +188,14 @@ module Sigfactory
       @nesting = []
       @around = nil
       @permits = texts.find { |_, text| text.match?(PERMITS_ANY) }&.first
-      @builds = texts.any? { |_, text| text.match?(BUILDERS) }
+      trees = texts.map { |path, text| [path, Prism.parse(text).value] } #: Array[[String, Prism::ProgramNode]]
+      optioned = texts.any? { |_, text| text.match?(OPTIONS) } && trees.any? { |_, tree| into?(tree) }
+      @builds = optioned || texts.any? { |_, text| text.match?(BUILDERS) }
       @defined = Set.new(texts.values.flat_map { |text| text.scan(DEFINES).flatten })
       @assigned = Set.new
       @assigned << ANY if texts.any? { |_, text| text.match?(/[:"'](?:const_set|stub_const)\b/) }
       @inside = false
-      @built = texts.any? { |_, text| text.match?(OTHERS) } ? nil : []
+      @built = optioned || texts.any? { |_, text| text.match?(OTHERS) } ? nil : []
       @records = false
       @nested = Set.new
       @supers = {}
@@ -203,7 +219,6 @@ module Sigfactory
       @pairs = {}
       @open = []
       @defs = {}
-      trees = texts.map { |path, text| [path, Prism.parse(text).value] } #: Array[[String, Prism::ProgramNode]]
       trees.each { |_, tree| defs(tree, []) }
       @linked = Set.new(texts.values.flat_map { |text| text.scan(/\b(?:belongs_to|has_one)[\s(]+:(\w+)/).flatten }) - @defined
       trees.each do |path, tree|
@@ -265,6 +280,38 @@ module Sigfactory
     end
 
     private
+
+    # Whether the text may give Ruby's reader of a command line an object to
+    # write to: a call spells the keyword, or one that may run a method of the
+    # reader takes keywords that the text does not spell, or the text gives such
+    # a method a second name or a body that calls the first.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def into?(node)
+      case node
+      when Prism::AliasMethodNode then return true if PARSES.any? { node.old_name.slice.delete_prefix(":") == _1 }
+      when Prism::DefNode then return true if PARSES.include?(node.name.to_s) && node.slice.match?(/\bsuper\b/)
+      when Prism::CallNode
+        given = node.arguments&.arguments || []
+        return true if node.name == :alias_method && given.any? { !name?(_1) || PARSES.include?(_1.slice.delete(":\"'")) }
+
+        runs = PARSES.include?(node.name.to_s) || SENDS.include?(node.name)
+        return true if given.any? { |one| into_keyword?(one, runs) }
+      end
+      node.compact_child_nodes.any? { into?(_1) }
+    end
+
+    # @rbs argument: Prism::Node
+    # @rbs runs: bool -- whether the call may run a method of the reader
+    #: (Prism::Node, bool) -> bool
+    def into_keyword?(argument, runs)
+      return runs if argument.is_a?(Prism::ForwardingArgumentsNode)
+
+      argument.is_a?(Prism::KeywordHashNode) && argument.elements.any? do |pair|
+        key = pair.is_a?(Prism::AssocNode) ? pair.key : nil
+        key.is_a?(Prism::SymbolNode) ? key.unescaped == "into" : runs
+      end
+    end
 
     # Whether a builder may make an object of the family. FactoryBot makes the
     # class that the name of a factory spells, or the one that `class:` names.
@@ -427,6 +474,7 @@ module Sigfactory
         @framed = true if node.name.match?(BINDS)
         evaluators(node) if node.name == :factory && node.receiver.nil? && node.block
         return declared(node, path) if node.receiver.nil? && node.name.match?(DECLARES) && !@defined.include?(node.name.to_s)
+        return described(node, path) if DESCRIBES.include?(node.name) && node.receiver.nil? && node.block.is_a?(Prism::BlockNode) && !@defined.include?(node.name.to_s)
 
         # A factory names an attribute with a call: `note { "x" }`.
         @words[node.name.to_s] ||= place if @builds && node.receiver.nil? && !(@inside && @built && node.variable_call?)
@@ -593,6 +641,14 @@ module Sigfactory
           (name?(pair.value) || ((list = pair.value).is_a?(Prism::ArrayNode) && list.elements.all? { name?(_1) }))
       end
       [*rest, *pairs, node.block].compact.each { read(_1, path) }
+    end
+
+    # @rbs node: Prism::CallNode
+    # @rbs path: String
+    #: (Prism::CallNode, String) -> void
+    def described(node, path)
+      given = (node.arguments&.arguments || []).reject { _1.is_a?(Prism::StringNode) }
+      [*given, node.block].compact.each { read(_1, path) }
     end
 
     # @rbs node: Prism::Node

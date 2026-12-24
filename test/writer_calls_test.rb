@@ -58,6 +58,30 @@ class WriterCallsTest < Minitest::Test
     assert_nil plain.("class Lid; belongs_to :box; end; FactoryBot.define { factory(:lid) { size { 1 }; initialize_with { shelf.box } } }")
   end
 
+  # Ruby's reader of a command line writes the options to what `into:` gives,
+  # and to no object of the app without it.
+  def test_a_reader_of_a_command_line_builds_only_into_an_object
+    named = "a hash may hand it to size= by the name at a.rb:1"
+    plain = ->(text) { why("row = { size: 1 }; parser = OptionParser.new { |o| o.on(\"--size N\") { row[:size] = it } }; #{text}", above: ["Object"]) }
+    ["parser.parse!", "parser.parse!(ARGV)", "rest = parser.order(ARGV); go(**row)", "parser.parse!(ARGV, exact: true)", "row = ARGV.getopts(\"s:\")"].each do |text|
+      assert_nil plain.(text), text
+    end
+    ["parser.parse!(into: box)", "parser.order!(ARGV, **row)", "def go(...) = parser.parse!(...)", "parser.send(name, **row)", "go(into: box)",
+     "class OptionParser; alias go parse!; end", "class OptionParser; alias_method :go, :parse!; end", "class OptionParser; alias_method :go, name; end",
+     "class Own < OptionParser; def parse!(*all) = super(*all, **row); end", "parser.method(:parse!).call(ARGV, **row)"].each do |text|
+      assert_equal named, plain.(text), text
+    end
+  end
+
+  def test_the_text_that_says_what_a_test_is_about_names_no_attribute
+    %w[describe context it scenario].each { |call| assert_nil why("#{call}(\"size\") { Box.new }"), call }
+    named = "a hash may hand it to size= by the name at a.rb:1"
+    ["describe(\"box\") { Box.new(\"size\" => 1) }", "describe(\"box\", size: 1) { Box.new }", "describe(:size) { Box.new }", "describe(\"size\")", "box.it(\"size\") { 1 }",
+     "def it(name) = Box.new(name => 1); it(\"size\") { 1 }"].each do |text|
+      assert_equal named, why(text), text
+    end
+  end
+
   def test_a_reader_called_in_a_method_names_no_attribute_of_a_factory
     lid = "FactoryBot.define { factory(:lid) }"
     assert_nil why("class Box; def big? = size > 3; def all = lids.map { size }; end; #{lid}")

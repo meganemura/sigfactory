@@ -51,6 +51,16 @@ module Sigfactory
     # The builders beside FactoryBot, and what writes a local that no text shows.
     OTHERS: Regexp
 
+    # Ruby's reader of a command line, which writes each option to the object
+    # that `into:` names, of any class, and to no other one.
+    OPTIONS: Regexp
+
+    # Its methods that take `into:`.
+    PARSES: Array[String]
+
+    # The calls that may run it by another name.
+    SENDS: Array[Symbol]
+
     # The names that a text gives a method of its own.
     DEFINES: Regexp
 
@@ -58,6 +68,10 @@ module Sigfactory
     # where a name among its arguments is one that fills a record or is not
     # written out.
     LENDS: Regexp
+
+    # The calls of RSpec, Capybara, and Active Support's tests whose text says
+    # what a test is about, and is a key of nothing.
+    DESCRIBES: Array[Symbol]
 
     # A name that a text gives where it lends every method.
     LENDS_ALL: Array[String]
@@ -228,6 +242,19 @@ module Sigfactory
 
     private
 
+    # Whether the text may give Ruby's reader of a command line an object to
+    # write to: a call spells the keyword, or one that may run a method of the
+    # reader takes keywords that the text does not spell, or the text gives such
+    # a method a second name or a body that calls the first.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def into?: (Prism::Node) -> bool
+
+    # @rbs argument: Prism::Node
+    # @rbs runs: bool -- whether the call may run a method of the reader
+    # : (Prism::Node, bool) -> bool
+    def into_keyword?: (Prism::Node, bool) -> bool
+
     # Whether a builder may make an object of the family. FactoryBot makes the
     # class that the name of a factory spells, or the one that `class:` names.
     # @rbs family: Array[String]
@@ -352,6 +379,11 @@ module Sigfactory
     # @rbs path: String
     # : (Prism::CallNode, String) -> void
     def declared: (Prism::CallNode, String) -> void
+
+    # @rbs node: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> void
+    def described: (Prism::CallNode, String) -> void
 
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
