@@ -2117,7 +2117,7 @@ end
           nodes.concat(node.compact_child_nodes)
           case node
           when Prism::ClassNode, Prism::ModuleNode then stated.merge(node.body.body) if node.body.is_a?(Prism::StatementsNode)
-          when Prism::StatementsNode then stated.merge(node.body.take(node.body.size - 1))
+          when Prism::StatementsNode then stated.merge(node.body.reverse.drop(1))
           when Prism::CallNode then kept << node.receiver if node.receiver && (KEEPS.include?(node.name) || (SELVES.include?(node.name) && stated.include?(node)))
           when Prism::ConstantReadNode, Prism::ConstantPathNode
             (name = node.name) && !kept.include?(node) && handed << name
