@@ -1,6 +1,6 @@
 # [name, source, run-time expression, target]: arms of which each is untyped
 # where another is not. A caller hands `free` a value the checker does not know.
-J = ->(rest) { "require \"json\"\nclass Q\n  def free = JSON.parse(\"[\\\"k\\\"]\").first\n#{rest.gsub(/^/, "  ")}\nend\n" }
+J = ->(rest) { "require \"json\"\nclass Q\n  def free = JSON.parse(\"[[]]\").first\n#{rest.gsub(/^/, "  ")}\nend\n" }
 ARMS = "def one = { a: free, b: \"s\" }\ndef two = { a: 1, b: free }\n"
 CASES = [
   ["RJ1 two records", J.("#{ARMS}def get(c = true) = c ? one : two"), "Q.new.get", "Q#get"],
