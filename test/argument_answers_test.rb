@@ -97,7 +97,7 @@ class ArgumentAnswersTest < Minitest::Test
             Desk.new.tidy("a").upcase
             size_of("a").succ
             letters(Late.new)
-            either(["a"].first)
+            either(["a"].find { _1.empty? })
             either("a")
             nested(fresh([[1], [2]]))
             fresh([Desk.new]).tidy("a")
