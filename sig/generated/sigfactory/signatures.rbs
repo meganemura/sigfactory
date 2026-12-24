@@ -4600,8 +4600,11 @@ module Sigfactory
       # : (Facts::MethodOwner?, String) -> String
       def forwards_to: (Facts::MethodOwner?, String) -> String
 
-      # A loaded collection can look up a record without the database cast.
-      # Keep those signatures out of the cache shared by model and relation.
+      # A loaded collection can look up a record without the database cast,
+      # so text in a condition is refused there. One id of text is taken: the
+      # scan compares ids as text, and gives the record or raises, so the
+      # result holds. Keep those signatures out of the cache shared by model
+      # and relation.
       # @rbs entry: Registry::Entry
       # @rbs receiver: Symbol
       # : (Registry::Entry, Symbol) -> Array[String]

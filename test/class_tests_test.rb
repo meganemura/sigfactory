@@ -7,8 +7,8 @@ require "test_helper"
 class ClassTestsTest < Minitest::Test
   Call = Sigfactory::Parameters::Call
 
-  def held?(body, type: nil, given: [], stand_ins: ["ActiveSupport::Duration"], others: {})
-    text = "def ask(v, w)\n  #{body}\nend\n"
+  def held?(body, type: nil, given: [], stand_ins: ["ActiveSupport::Duration"], others: {}, takes: "v, w")
+    text = "def ask(#{takes})\n  #{body}\nend\n"
     tests = Sigfactory::ClassTests.new({ "a.rb" => text, **others }, stand_ins, ->(name) { given.include?(name) })
     names = %w[is_a? kind_of? instance_of? === nil?]
     calls = type ? names.map { |name| Call.new(path: "a.rb", line: 2, name:, kind: "typed", receiver: "v", receiver_type: type, reached: [], arguments: [["v", type]], keywords: {}, spread: nil) } : []
@@ -61,12 +61,16 @@ class ClassTestsTest < Minitest::Test
   def test_a_value_read_where_nil_said_yes
     [
       "v.nil? ? v : 1", "return v if v.nil?", "return 1 unless v.nil?\n  v", "!v.nil? ? 1 : v", "v.nil? && v", "!v.nil? || v", "(w || v.nil?) && 1\n  v.nil? ? [v] : 1",
-      "if w && v.nil? then [v] end", "unless w || !v.nil? then v end", "if !v.nil?\n  return 1\nend\nv", "while v.nil?\n  v\nend", "@a.nil? ? @a : 1"
+      "if w && v.nil? then [v] end", "unless w || !v.nil? then v end", "if !v.nil?\n  return 1\nend\nv", "while v.nil?\n  v\nend", "@a.nil? ? @a : 1",
+      "if v.nil?\n  1\nelse\n  raise w\nend\nv", "w.each do\n  if v.nil? then 1 else next end\n  v\nend"
     ].each { assert held?(_1), _1 }
     [
       "v.nil? ? 1 : v", "return 1 if v.nil?\n  v", "v.nil? || v.empty?", "!v.nil? && v", "v unless v.nil?", "v.nil?", "[v.nil?, v]", "if w || v.nil? then v end",
-      "if v.nil? then w end\n  v", "v.nil? ? v.nil? : 1", "nil? ? self : 1"
+      "if v.nil? then w end\n  v", "v.nil? ? v.nil? : 1", "nil? ? self : 1",
+      "if v.nil?\n  nil\nelsif v == w\n  v\nelse\n  raise w\nend", "if v.nil? then 1 else return v end"
     ].each { refute held?(_1), _1 }
+    refute held?("if v.nil?\n  nil\nelse\n  raise w\nend", takes: "v")
+    assert held?("if v.nil?\n  nil\nelse\n  raise w\nend", takes: "v, w = v")
   end
 
   def test_a_mock_that_is_not_told_its_class

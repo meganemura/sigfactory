@@ -42,6 +42,9 @@ module Sigfactory
     # The classes whose answers PASSES holds.
     READ = %w[ActiveSupport::TimeWithZone ActiveSupport::Duration].freeze #: Array[String]
 
+    # The nodes whose text may be just a value's though they read nothing.
+    SAID = [Prism::StatementsNode, Prism::ParametersNode, Prism::RequiredParameterNode].freeze #: Array[singleton(Prism::Node)]
+
     # A mock with nothing behind it. Asked for its class, it raises, but
     # where it is told to expect the question (TOLD).
     MOCK = /\bMinitest::Mock\.new(?:\(\s*\))?(?=\s*(?:$|[.;)}\]]))/ #: Regexp
@@ -249,8 +252,9 @@ module Sigfactory
           runs, skips = (node.is_a?(Prism::IfNode) == said) ? [node.statements, other] : [other, node.statements] #: [Prism::Node?, Prism::Node?]
           found << runs if runs
           # Where the other branch leaves, all after the condition is such a
-          # part. Which statements come after is not asked.
-          found << scope if skips && leaves?(skips)
+          # part, and that branch is none. Which statements come after is not
+          # asked.
+          found.concat(beside(scope, skips)) if skips && leaves?(skips)
           return found
         when Prism::WhileNode, Prism::UntilNode
           return [*found, scope]
@@ -259,6 +263,20 @@ module Sigfactory
         within = node
       end
       found
+    end
+
+    # The largest parts of the scope that hold nothing of the node.
+    # @rbs scope: Prism::Node
+    # @rbs node: Prism::Node
+    #: (Prism::Node, Prism::Node) -> Array[Prism::Node]
+    def beside(scope, node)
+      place = node.location
+      scope.compact_child_nodes.flat_map do |child|
+        next [] if child.equal?(node)
+
+        at = child.location
+        at.start_offset <= place.start_offset && at.end_offset >= place.end_offset ? beside(child, node) : [child]
+      end
     end
 
     # @rbs node: Prism::Node
@@ -279,7 +297,7 @@ module Sigfactory
       nodes = [part] #: Array[Prism::Node]
       nodes.any? do |node|
         nodes.concat(node.is_a?(Prism::CallNode) && node.name == :nil? ? [] : node.compact_child_nodes)
-        !node.is_a?(Prism::StatementsNode) && node.slice == value
+        !SAID.include?(node.class) && node.slice == value
       end
     end
 

@@ -800,7 +800,7 @@ module Sigfactory
         # A file the checker gave no answer for may write it with any value.
         unread = unchecked.fetch(name, nil)
         type, reason = if two_paths
-                         [nil, "a module writes it, and a class may mix the module in along more than one path, or a class outside the app's code mixes it in, where RBS may refuse a variable the module declares, so sigfactory leaves it untyped"]
+                         [nil, "a module writes it, and a class may mix the module in along more than one path, or a class of a library mixes it in, where RBS may refuse a variable the module declares, so sigfactory leaves it untyped"]
                        elsif unread
                          [nil, "#{unread} names it, and the checker gave no answer for that file, so sigfactory leaves it untyped"]
                        elsif writer
@@ -821,9 +821,12 @@ module Sigfactory
     # Ruby keeps one; any number of classes that each reach it once is
     # fine. Paths count superclasses, includes, prepends, and extends alike,
     # so a class that both includes and extends the module is refused,
-    # though RBS keeps those two apart. Every class the module lands on must
-    # be one the hierarchy holds: a library class that mixes it in, or a
-    # module that code outside the app may mix in, leaves the paths unknown.
+    # though RBS keeps those two apart. Every class known to mix it in must
+    # be one the hierarchy holds, since the paths above a library's class are
+    # unknown. A module that code outside the hierarchy may mix in
+    # (Hierarchy.open) is no such case: RBS reads the signatures alone, which
+    # hold no mixin that nobody knows, and Placed.settle takes in the writes
+    # that may land on its variables.
     # Rails mixes a view's helpers in through modules of its own, so a
     # module that lands on a view keeps the narrower rule (lone_path?).
     # @rbs hierarchy: Receivers::Hierarchy
@@ -833,8 +836,6 @@ module Sigfactory
       landed = Set[name]
       queue = [name]
       while (at = queue.pop)
-        return false if hierarchy.open.include?(at)
-
         hierarchy.hosts.fetch(at, []).each do |host|
           return lone_path?(hierarchy, name) if hierarchy.views.include?(host)
 

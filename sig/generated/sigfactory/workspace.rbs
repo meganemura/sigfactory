@@ -736,6 +736,16 @@ module Sigfactory
     # : (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
     def written_keys: (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
 
+    # The concerns whose params hold a key of the route on every controller,
+    # and that a text of the app may give an object which no route reached:
+    # a page that extends its view, a controller that only a test makes, or a
+    # test that includes the concern itself. Tests and pages are no input of
+    # the facts, so every text is asked on each run.
+    # @rbs typed: Array[Contracts::Member]
+    # @rbs facts: Facts
+    # : (Array[Contracts::Member], Facts) -> Hash[String, String]
+    def handed_concerns: (Array[Contracts::Member], Facts) -> Hash[String, String]
+
     # The Ruby in the tags of each ERB template that the facts hold no code
     # of, as where the app loads no Action View. It stands in a method of a
     # class with no name, so it defines nothing on a class of the app.
@@ -1471,6 +1481,8 @@ module Sigfactory
     CURRENT_NIL: Array[String]
 
     # An arm that a mark can go with: one plain class.
+    # A class, or a model's record as it is before a save, such as
+    # `::Session & ::Session::_Unsaved`, which `create!` gives.
     CURRENT_CLASS: Regexp
 
     # The hidden signature for the CurrentAttributes readers, and the
