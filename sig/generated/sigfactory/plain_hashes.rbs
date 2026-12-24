@@ -1,0 +1,58 @@
+# Generated from lib/sigfactory/plain_hashes.rb with RBS::Inline
+
+module Sigfactory
+  # The reads of a hash that ask the key for `hash` and `eql?` alone, which
+  # every object answers. A hash of Ruby's own does more only where it was
+  # made with a block, which gets the key. So the hash has to be one that the
+  # texts show: a literal, or a constant that every text writes as one. It is
+  # pure: the app's texts in, whether a call is such a read out. It knows
+  # Prism and nothing of the checker or files.
+  class PlainHashes
+    # The methods of a hash that look for a key. What `fetch` gives in place
+    # of a missing one is another place of the call.
+    READS: Set[Symbol]
+
+    # Methods of a list that give a new hash, made with no block of its own.
+    MADE: Set[Symbol]
+
+    # What gives a hash a block after it was made.
+    CHANGED: Regexp
+
+    @names: Set[String]
+
+    @lists: Set[String]
+
+    @owners: Set[String]
+
+    @replaced: ^(Symbol) -> bool
+
+    # @rbs texts: Hash[String, String] -- every text of the app
+    # @rbs replaced: ^(Symbol) -> bool -- whether the app may give a name of Ruby's own a method of its own
+    # : (Hash[String, String] texts, ^(Symbol) -> bool replaced) -> void
+    def initialize: (Hash[String, String] texts, ^(Symbol) -> bool replaced) -> void
+
+    # Whether a call only looks for its first argument in such a hash.
+    # : (Prism::CallNode call) -> bool
+    def reads?: (Prism::CallNode call) -> bool
+
+    private
+
+    # : (Prism::node? node) -> bool
+    def hash?: (Prism::node? node) -> bool
+
+    # Each constant that a text writes, with its value where that is one node.
+    # : (Prism::node node) -> Array[[String, Prism::node?]]
+    def writes: (Prism::node node) -> Array[[ String, Prism::node? ]]
+
+    # A hash that is written out, or one that a list written out is made to.
+    # : (Prism::node? node) -> bool
+    def plain?: (Prism::node? node) -> bool
+
+    # A list that is written out, or a constant that every text writes as one.
+    # : (Prism::node? node) -> bool
+    def list?: (Prism::node? node) -> bool
+
+    # : (Prism::CallNode node) -> bool
+    def frozen?: (Prism::CallNode node) -> bool
+  end
+end

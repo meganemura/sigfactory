@@ -64,11 +64,21 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Set[String]?
     def self.values(texts)
+      found = computed(texts) or return
+      texts.each_value { |text| text.b.scan(GIVEN) { |_, value| found << value.to_s } }
+      found
+    end
+
+    # The last parts of the names that the texts give to `const_set` and its
+    # like. nil where one is computed.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String]?
+    def self.computed(texts)
       written = texts.filter_map { |path, text| named(path, text) if text.b.match?(WRITERS) }
       return if written.any?(&:empty?)
 
-      found = written.reduce(Set.new) { _1 | _2 } #: Set[String]
-      texts.each_value { |text| text.b.scan(GIVEN) { |_, value| found << value.to_s } }
+      found = Set.new #: Set[String]
+      written.each { found.merge(_1) }
       found
     end
 

@@ -72,6 +72,7 @@ require_relative "written_out"
 require_relative "concerns"
 require_relative "library_files"
 require_relative "library_objects"
+require_relative "plain_hashes"
 require_relative "library_places"
 require_relative "rake_files"
 require_relative "endpoint_params"
@@ -5564,8 +5565,9 @@ module Sigfactory
         own.call(name) || (kinds.call(name) && !writer.declared.module?(name) && outer[name] != "module")
       end #: ^(String) -> bool
       needs = Needs.new(texts, targets, once:, replaced:, listed: on_lists, others: apart.values, takes:, library:, told:, stored:, apart: apart_from, wants: ->(path, call, spots) { !plain? ? handed.types(path, call, spots) : [] })
+      hashes = PlainHashes.new(whole, ->(name) { on_lists.call(name) || replaced.call(name) })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
-                                                 narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), kinds:, library:,
+                                                 narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), kinds:, looks: ->(call) { hashes.reads?(call) }, library:,
                                                  landed: ->(key, call, place) { needs.landed(key, call, place) }, listed: on_lists, uses: ->(definition, place) { needs.uses(definition, place) }, stored:)
       only = lambda do |key, place|
         found = methods_of.fetch(key, [])

@@ -40,6 +40,12 @@ module Sigfactory
     # : (Hash[String, String]) -> Set[String]?
     def self.values: (Hash[String, String]) -> Set[String]?
 
+    # The last parts of the names that the texts give to `const_set` and its
+    # like. nil where one is computed.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]?
+    def self.computed: (Hash[String, String]) -> Set[String]?
+
     # The constants that a text writes by a name that it spells. Empty where
     # one stands in no plain sight.
     # @rbs path: String
