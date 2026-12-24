@@ -59,11 +59,21 @@ class BlockSymbolsTest < Minitest::Test
 
   def test_a_method_that_something_else_may_answer_may_give_a_name
     text = format(NORM, "->(x) { x }")
-    { "a second name" => "class B < A\n  alias norm pick\nend", "an accessor" => "class B < A\n  attr_reader :norm\nend", "a def below" => "class B < A\n  def norm = pick\nend", "a name spelled" => "B.define_method(:norm) { pick }",
-      "a definer handed on" => "KINDS = [:define_method]", "a definer in a string" => "B.class_eval(code + \"rm = :define_method\")" }.each { |why, more| assert_equal 1, places(text + more), why }
-    { "a definer sent" => "B.send(:define_method, :x) { 1 }", "a key" => "go(define_method: 1)", "a key read" => "params[:define_method]", "a permitted key" => "params.permit(:define_method)" }.each { |why, more| assert_equal 0, places(text + more), why }
+    { "a second name" => "class B < A\n  alias norm pick\nend", "an accessor" => "class B < A\n  attr_reader :norm\nend", "a def below" => "class B < A\n  def norm = pick\nend", "a name spelled" => "B.define_method(:norm) { pick }" }.each { |why, more| assert_equal 1, places(text + more), why }
     assert_equal 1, places("class A < Top\n  def go(list) = list.each(&norm)\nend\nclass B\n  def norm = ->(x) { x }\nend"), "a def of another class"
     assert_equal 1, places("class A\n  def self.go(list) = list.each(&norm)\n  def norm = ->(x) { x }\nend"), "a def of the other side"
+  end
+
+  # A class below may give any symbol by a method that no text shows, so only
+  # a block that takes one value is let go: its method gets no argument.
+  def test_a_method_gives_no_name_where_the_block_takes_one_value
+    text = format(NORM, "->(x) { x }")
+    %w[map transform_keys group_by].each { assert_equal 0, places(text.sub("list.each", "list.#{_1}")), _1 }
+    %w[select reject to_h lock].each { assert_equal 1, places(text.sub("list.each", "list.#{_1}")), _1 }
+    { "an each of its own" => "class Rows\n  def each(&run) = run.call(Box, :x)\nend", "an each of two values" => "class Rows\n  def each = yield(Box, :x)\nend", "an each of any" => "class Rows\n  def each = yield(*row)\nend",
+      "a yielder" => "Enumerator.new { |out| out.yield(Box, :x) }", "a pair of a memo" => "go(rows.each_with_object(:x))", "a hash's own" => "go(rows.select)", "another each" => "go(rows.each_header)", "a name" => "go(rows.to_enum(:each_header))" }.each { |why, more| assert_equal 1, places("#{text}#{more}"), why }
+    { "one value" => "class Rows\n  def each = yield([Box, :x])\nend", "a def of two that is no each" => "def pair = yield(Box, :x)", "a block at once" => "rows.each.with_object({}) { |row, all| 1 }\nrows.select.with_index { |row, i| 1 }",
+      "a constant's own" => "Paths.enum_for(path, 1)", "with its index" => "go(rows.each_with_index)" }.each { |why, more| assert_equal 0, places("#{text}#{more}"), why }
   end
 
   def test_the_probe_of_an_expectation_is_no_name

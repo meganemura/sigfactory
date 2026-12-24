@@ -416,7 +416,7 @@ class RedefinedTest < Minitest::Test
     hash = "{ \"last_day\" => { size: 1 }, \"last_week\" => { size: 7 } }"
     ["DAYS.each { |key, day| define_method(key) { day } }", "DAYS.each_pair do |key, day|\n    define_method(key) { day }\n  end", "DAYS.each_key { |key| define_method(key) { key } }", "DAYS.keys.each { |key| define_method(key) { key } }",
      "DAYS.each_with_index { |(key, day), at| define_method(key) { at } }", "DAYS.each { |(key, _)| define_method(key) { key } }", "#{hash}.each { |key, _| define_method(key) { key } }"].each do |loop|
-      assert_equal days, Class.new { class_eval(loop.gsub("DAYS", hash), __FILE__, __LINE__) }.public_instance_methods(false).map(&:to_s), loop
+      assert_equal days, Class.new { class_eval(loop.gsub("DAYS", hash), __FILE__, __LINE__) }.public_instance_methods(false).map(&:to_s).sort, loop
       assert_equal [days], names.(hash, loop), loop
       assert_equal [days], names.("#{hash}.freeze", loop, "Kit.show(DAYS)"), loop
     end

@@ -4,7 +4,6 @@
 require "prism"
 require "set"
 require_relative "../closed_world"
-require_relative "data_names"
 require_relative "given_names"
 require_relative "../literal"
 require_relative "../outline"
@@ -50,13 +49,20 @@ module Sigfactory
     # The calls that give a method object, a proc, or nil for any name.
     OBJECTS = %i[method public_method singleton_method].freeze #: Array[Symbol]
 
-    # The calls whose first argument is the name of a method that they run,
-    # hold, or ask for, or a key, or that a test stands in for, and that keep
-    # it to themselves.
-    ASKED = [*ClosedWorld::SENDS, *ClosedWorld::METHOD_OBJECTS, *NAMING, *DataNames::STUBS, :[], :[]=].freeze #: Array[Symbol]
+    # The calls of Ruby's collections that hand a block one value at a time,
+    # on a list as on a hash, whose pair comes as an Array.
+    ALONE = %i[map collect map! collect! flat_map collect_concat filter_map each reverse_each each_entry each_key each_value find detect find_index find_all
+               any? all? none? one? count sum group_by index_by index_with partition chunk sort_by sort_by! min_by max_by minmax_by uniq uniq!
+               take_while drop_while to_set transform_keys transform_values transform_keys! transform_values! tap then yield_self].freeze #: Array[Symbol]
 
-    # A symbol in a string, which may be code that runs.
-    NAMED_IN = /(?<![\w:\-]):([a-z_]\w*[?!=]?)/n #: Regexp
+    # Those that hand it the key and the value of a hash apart, so an
+    # enumerator of one does.
+    APART = %i[select filter reject select! filter! reject! delete_if keep_if].freeze #: Array[Symbol]
+
+    # The enumerators of one value, or of one with its index, which names no
+    # method and holds no code.
+    COUNTED = %i[each_with_index each_index each_char each_line each_byte each_codepoint each_grapheme_cluster each_slice each_cons
+                 each_entry each_key each_value each_pair].freeze #: Array[Symbol]
 
     # The calls that end a def with no value.
     RAISES = %i[raise fail].freeze #: Array[Symbol]
@@ -81,9 +87,10 @@ module Sigfactory
     # @rbs @found: Array[[String, Prism::Node, Prism::Node, Prism::Node?]]
     # @rbs @bodies: Hash[Prism::DefNode, Prism::Node] -- the class or module that each def is written in
     # @rbs @probed: Array[Prism::CallNode]
-    # @rbs @asked: Set[Prism::Node] -- the names that a call takes as its own first argument
-    # @rbs @data: Hash[Prism::Node, Array[String]] -- as DataNames gives it, for every text
-    # @rbs @kept: Array[Prism::Node] -- the symbols of a method that defines others which stand as a value
+    # @rbs @given: Hash[Prism::Node, Prism::CallNode] -- the call that each block argument stands in
+    # @rbs @taken: Set[Prism::Node] -- the enumerators that a call with a block of its own takes at once
+    # @rbs @several: bool -- whether some collection may hand a block several values
+    # @rbs @alone: bool -- whether the block asked about takes one value
 
     # Runs says of a name whether the method of it defines methods or runs
     # another by name.
@@ -103,18 +110,21 @@ module Sigfactory
       @found = []
       @bodies = Hash.new.compare_by_identity
       @probed = []
-      @asked = Set.new.compare_by_identity
-      @data = Hash.new.compare_by_identity
-      @kept = []
+      @given = Hash.new.compare_by_identity
+      @taken = Set.new.compare_by_identity
+      @several = false
+      @alone = false
       trees.each { |path, tree| index(path, tree) }
-      trees.each { |_, tree| @data.merge!(DataNames.in(tree)) } unless @kept.empty?
     end
 
     # Each place, with its path.
     #: () -> Array[[String, Prism::Node]]
     def places
       passed = probes
-      @found.filter_map { |path, node, within, value| [path, node] unless value && (passed.include?(node) || settled?(value, within, Set.new)) }
+      @found.filter_map do |path, node, within, value|
+        @alone = alone?(@given[node])
+        [path, node] unless value && (passed.include?(node) || settled?(value, within, Set.new))
+      end
     end
 
     private
@@ -127,8 +137,6 @@ module Sigfactory
       while (row = pending.pop)
         node, within, caller, body = row
         case node
-        # A key names what it stands before.
-        when Prism::AssocNode then @asked << node.key
         when Prism::DefNode
           within = node
           @defs[node.name] << node
@@ -143,8 +151,6 @@ module Sigfactory
           @writes[node.name || :""] << [nil, within]
         when Prism::SymbolNode, Prism::StringNode
           sent = caller && ClosedWorld::SENDS.include?(caller) && WRITERS.include?(node.unescaped)
-          @kept << node if node.is_a?(Prism::SymbolNode) && !@asked.include?(node) && @runs.call(node.unescaped)
-          @kept << node if node.is_a?(Prism::StringNode) && node.unescaped.b.scan(NAMED_IN).flatten.any? { |word| @runs.call(word.to_s) }
           @spelled << node.unescaped unless sent || (caller && NAMING.include?(caller))
           @found << [path, node, within, nil] if node.unescaped == "to_proc" && caller && (caller == ALIAS || ClosedWorld::SENDS.include?(caller) || ClosedWorld::METHOD_OBJECTS.include?(caller))
         when Prism::BlockArgumentNode
@@ -153,6 +159,7 @@ module Sigfactory
           @found << [path, node, within, named ? nil : held] if held && !(caller && ONE_VALUE.include?(caller))
         when Prism::CallTargetNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode
           @writes[:"@#{node.is_a?(Prism::CallTargetNode) ? node.name.to_s.delete_suffix("=") : node.read_name}"] << [node.is_a?(Prism::CallOrWriteNode) ? node.value : nil, within]
+        when Prism::YieldNode then @several ||= many_values?(node.arguments) && within.is_a?(Prism::DefNode) && within.name == :each
         when Prism::CallNode then called(path, node, within)
         end
         inner = node.is_a?(Prism::ArgumentsNode) || node.is_a?(Prism::BlockArgumentNode) ? caller : nil
@@ -165,11 +172,9 @@ module Sigfactory
     #: (String, Prism::CallNode, Prism::Node) -> void
     def called(path, node, within)
       @calls[node.name] << [node, within]
-      @asked << (_ = node.arguments&.arguments&.first) if ASKED.include?(node.name) && node.arguments
-      # `text.encode(xml: :attr)` picks a form of the text.
-      if node.name == :encode && (options = node.arguments&.arguments&.last).is_a?(Prism::KeywordHashNode)
-        options.elements.each { @asked << _1.value if _1.is_a?(Prism::AssocNode) }
-      end
+      (block = node.block).is_a?(Prism::BlockArgumentNode) && @given[block] = node
+      @taken << (_ = node.receiver) if node.block.is_a?(Prism::BlockNode) && node.receiver
+      @several ||= several?(node, within) unless @taken.include?(node)
       @probed << node if EXPECTS.include?(node.name)
       arguments = node.arguments&.arguments || []
       name = node.name
@@ -187,6 +192,35 @@ module Sigfactory
         end
       end
     end
+
+    # Whether a call makes an enumerator that may hand a block several values,
+    # or hands them on in an `each` of the texts.
+    #: (Prism::CallNode, Prism::Node) -> bool
+    def several?(node, within)
+      return node.block.nil? && node.arguments.nil? && !node.receiver.nil? if APART.include?(node.name)
+
+      case node.name
+      when :yield then many_values?(node.arguments)
+      when :call, :[] then within.is_a?(Prism::DefNode) && within.name == :each && many_values?(node.arguments)
+      # A constant answers with a method of its own library, as
+      # `JSONPath.enum_for(path, data)`.
+      when :to_enum, :enum_for then !(node.receiver.is_a?(Prism::ConstantReadNode) || node.receiver.is_a?(Prism::ConstantPathNode))
+      when :with_object then !node.block.is_a?(Prism::BlockNode)
+      else node.name.start_with?("each_") && !node.block.is_a?(Prism::BlockNode) && !COUNTED.include?(node.name)
+      end
+    end
+
+    #: (Prism::ArgumentsNode?) -> bool
+    def many_values?(arguments)
+      given = arguments&.arguments || []
+      given.size > 1 || given.any?(Prism::SplatNode) || given.any?(Prism::ForwardingArgumentsNode)
+    end
+
+    # Whether a call hands its block one value. The proc of a symbol then
+    # calls that method with no argument, which defines nothing. What an `each`
+    # of the texts hands on is asked in several?.
+    #: (Prism::CallNode?) -> bool
+    def alone?(call) = !call.nil? && ALONE.include?(call.name) && !@several && (call.name == :each || !@defs.key?(call.name))
 
     # The text that a name put together starts with, and the one it ends with.
     #: (Prism::Node?) -> [String, String]
@@ -342,12 +376,12 @@ module Sigfactory
     # def of the class or the module around the call has to be one of them,
     # else a method of a library may answer. A name that a text spells may be
     # defined by other means. A method that no text shows, as one of a class
-    # below made by a computed name, gives such a symbol only where a text
-    # writes it as a value, so one that does holds all of these.
+    # below made by a computed name, may give any symbol, so this counts only
+    # for a block that takes one value.
     #: (Prism::CallNode, Prism::Node, Set[untyped]) -> bool
     def results?(node, within, seen)
       name = node.name
-      return false if handed?
+      return false unless @alone
       return false unless (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && within.is_a?(Prism::DefNode)
       return false if @spelled.include?(name.to_s) || @readers.include?(name) || !name.match?(/\A[a-z_]\w*[?!]?\z/i)
       return false unless @defs[name].any? { @bodies[_1].equal?(@bodies[within]) && _1.receiver.class == within.receiver.class }
@@ -359,19 +393,6 @@ module Sigfactory
           given = exit.arguments&.arguments || []
           given.size > 1 || settled?(given.first, each, seen)
         end
-      end
-    end
-
-    # Whether a text writes the symbol of a method that defines others as a
-    # value, which a method of no text may give back. A key, the name that a
-    # send takes, and what a call takes as plain data (DataNames) are none,
-    # unless a text has a method of that call's name. A symbol made of a string
-    # or of data is not seen, here or in any other text.
-    #: () -> bool
-    def handed?
-      @kept.any? do |node|
-        taken = @data[node]
-        taken.nil? || taken.any? { |each| @defs.key?(Literal.symbol(each.delete("=~"))) }
       end
     end
 

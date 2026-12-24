@@ -40,13 +40,17 @@ module Sigfactory
     # The calls that give a method object, a proc, or nil for any name.
     OBJECTS: Array[Symbol]
 
-    # The calls whose first argument is the name of a method that they run,
-    # hold, or ask for, or a key, or that a test stands in for, and that keep
-    # it to themselves.
-    ASKED: Array[Symbol]
+    # The calls of Ruby's collections that hand a block one value at a time,
+    # on a list as on a hash, whose pair comes as an Array.
+    ALONE: Array[Symbol]
 
-    # A symbol in a string, which may be code that runs.
-    NAMED_IN: Regexp
+    # Those that hand it the key and the value of a hash apart, so an
+    # enumerator of one does.
+    APART: Array[Symbol]
+
+    # The enumerators of one value, or of one with its index, which names no
+    # method and holds no code.
+    COUNTED: Array[Symbol]
 
     # The calls that end a def with no value.
     RAISES: Array[Symbol]
@@ -90,14 +94,17 @@ module Sigfactory
 
     @probed: Array[Prism::CallNode]
 
-    # the names that a call takes as its own first argument
-    @asked: Set[Prism::Node]
+    # the call that each block argument stands in
+    @given: Hash[Prism::Node, Prism::CallNode]
 
-    # as DataNames gives it, for every text
-    @data: Hash[Prism::Node, Array[String]]
+    # the enumerators that a call with a block of its own takes at once
+    @taken: Set[Prism::Node]
 
-    # the symbols of a method that defines others which stand as a value
-    @kept: Array[Prism::Node]
+    # whether some collection may hand a block several values
+    @several: bool
+
+    # whether the block asked about takes one value
+    @alone: bool
 
     # Runs says of a name whether the method of it defines methods or runs
     # another by name.
@@ -117,6 +124,19 @@ module Sigfactory
 
     # : (String, Prism::CallNode, Prism::Node) -> void
     def called: (String, Prism::CallNode, Prism::Node) -> void
+
+    # Whether a call makes an enumerator that may hand a block several values,
+    # or hands them on in an `each` of the texts.
+    # : (Prism::CallNode, Prism::Node) -> bool
+    def several?: (Prism::CallNode, Prism::Node) -> bool
+
+    # : (Prism::ArgumentsNode?) -> bool
+    def many_values?: (Prism::ArgumentsNode?) -> bool
+
+    # Whether a call hands its block one value. The proc of a symbol then
+    # calls that method with no argument, which defines nothing.
+    # : (Prism::CallNode?) -> bool
+    def alone?: (Prism::CallNode?) -> bool
 
     # The text that a name put together starts with, and the one it ends with.
     # : (Prism::Node?) -> [String, String]
@@ -167,18 +187,10 @@ module Sigfactory
     # def of the class or the module around the call has to be one of them,
     # else a method of a library may answer. A name that a text spells may be
     # defined by other means. A method that no text shows, as one of a class
-    # below made by a computed name, gives such a symbol only where a text
-    # writes it as a value, so one that does holds all of these.
+    # below made by a computed name, may give any symbol, so this counts only
+    # for a block that takes one value.
     # : (Prism::CallNode, Prism::Node, Set[untyped]) -> bool
     def results?: (Prism::CallNode, Prism::Node, Set[untyped]) -> bool
-
-    # Whether a text writes the symbol of a method that defines others as a
-    # value, which a method of no text may give back. A key, the name that a
-    # send takes, and what a call takes as plain data (DataNames) are none,
-    # unless a text has a method of that call's name. A symbol made of a string
-    # or of data is not seen, here or in any other text.
-    # : () -> bool
-    def handed?: () -> bool
 
     # The returns that leave a def: not the ones of a lambda or of a def in it.
     # : (Prism::Node?) -> Array[Prism::ReturnNode]
