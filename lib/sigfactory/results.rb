@@ -755,7 +755,7 @@ module Sigfactory
     # and modules. A
     # module's variable lives on the objects of the classes that mix the
     # module in, so its writes are every write that can land on such an
-    # object (Receivers.shared?), the module's own and its hosts' alike,
+    # object (Receivers.lands?), the module's own and its hosts' alike,
     # with nil, since a host may read it before any write. A class's
     # variable takes the writes of the modules that can land on it too.
     # Without it, a module's variable stays untyped.
@@ -813,16 +813,17 @@ module Sigfactory
             other = write.owner.to_s
             next false unless write.name == name && !other.empty?
 
-            in_module ? Receivers.shared?(hosted, owner.delete_prefix("::"), other.delete_prefix("::")) : within.include?(other) && mixed.include?(other.delete_prefix("::"))
+            in_module ? Receivers.lands?(hosted, owner.delete_prefix("::"), other.delete_prefix("::")) : within.include?(other) && mixed.include?(other.delete_prefix("::"))
           end
           writes = (writes + landing).uniq
           reader = owner.delete_prefix("::")
           writer = external.find do |klass, variable|
             other = klass.delete_prefix("::")
-            variable == name && Receivers.shared?(hosted, reader, other) && !(within.include?(klass) && unmixed?(hosted, reader, other))
+            variable == name && (within.include?(owner) ? Receivers.lands?(hosted, reader, other) : Receivers.shared?(hosted, reader, other)) && !(within.include?(klass) && unmixed?(hosted, reader, other))
           end&.first
-          # A host may read a module's variable before any write.
-          family ||= in_module
+          # A host may read a module's variable before any write, unless the
+          # caller found that each of them writes it first.
+          family ||= in_module && !first.include?([owner, name])
           in_module = false
         end
         if mixins && !hosted && !in_module

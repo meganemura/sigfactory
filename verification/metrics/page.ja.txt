@@ -285,6 +285,27 @@ From {1}, at the vertical line, the count covers {2} files of the app, and {3} b
 From {1}, at the vertical line, the app is at another revision. Compare shares on one side of it.
 縦線の {1} から、アプリは別のリビジョンです。割合は、線の同じ側どうしで比べてください。
 
+From {1}, at the vertical line, the app is measured with one line changed, which gives it types by itself. Compare shares on one side of it.
+縦線の {1} から、アプリの 1 行を書き換えて計っています。型はこの書き換えだけでも増えるので、割合は、線の同じ側どうしで比べてください。
+
+From {1}, at the vertical line, the app is measured with another patch. Compare shares on one side of it.
+縦線の {1} から、アプリに別のパッチを当てて計っています。割合は、線の同じ側どうしで比べてください。
+
+From {1}, at the vertical line, the app is measured with no patch. Compare shares on one side of it.
+縦線の {1} から、アプリにパッチを当てずに計っています。割合は、線の同じ側どうしで比べてください。
+
+From {1}, at the vertical line, {2} is measured with one line changed, which moves its numbers by itself. Compare them on one side of the line.
+縦線の {1} から、{2} は 1 行を書き換えて計っています。数字はこの書き換えだけでも動くので、線の同じ側どうしで比べてください。
+
+From {1}, at the vertical line, {2} is measured with no line changed, which moves its numbers by itself. Compare them on one side of the line.
+縦線の {1} から、{2} は書き換えずに計っています。数字はこの違いだけでも動くので、線の同じ側どうしで比べてください。
+
+one line patched
+1 行のパッチあり
+
+Lobsters is measured with <a1>one line changed</a>. Its task that loads a database dump calls <code>YAML.load_stream</code>, which can build an object of any class with any values inside. Because of that one line, every instance variable of the app would stay <code>untyped</code>. The patch calls <code>YAML.safe_load_stream</code> with the classes the dump needs. sigfactory never assumes what a file holds: <code>sigfactory untyped</code> names such a line, and the types come once the app changes it.
+Lobsters は、<a1>1 行だけ書き換えるパッチ</a>を当てて計っています。データベースのダンプを読み込むタスクが <code>YAML.load_stream</code> を呼んでいて、これはどのクラスのオブジェクトも、どんな値でも作れます。この 1 行があると、アプリのインスタンス変数はすべて <code>untyped</code> のままになります。パッチでは、ダンプに必要なクラスだけを渡して <code>YAML.safe_load_stream</code> を呼びます。sigfactory は、ファイルの中身について何も仮定しません。このような行は <code>sigfactory untyped</code> が示し、アプリがその行を直すと型が付きます。
+
 No value yet.
 まだ数字がありません。
 

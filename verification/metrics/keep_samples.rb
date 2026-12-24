@@ -47,6 +47,7 @@ module KeepSamples
   def self.line(app, sample)
     row = { "target" => app, "at" => Time.iso8601(sample.fetch("at")).utc.iso8601,
             "sha" => commit(sample.fetch("sha")), "pin" => commit(sample.fetch("pin")), "files" => Integer(sample.fetch("files")) }
+    row["patch"] = patch(sample["patch"]) if sample["patch"]
     versions = sample.fetch("versions", {}).slice(*VERSIONS).select { |_, version| version.to_s.match?(/\A[0-9][0-9A-Za-z.]*\z/) }
     row["versions"] = versions unless versions.empty?
     row["init_cost"] = cost(sample["init_cost"]) if sample["init_cost"]
@@ -60,6 +61,8 @@ module KeepSamples
   end
 
   def self.cost(found) = { "seconds" => Float(found.fetch("seconds")), "peak_kib" => Integer(found.fetch("peak_kib")) }
+
+  def self.patch(text) = text.to_s.match?(/\A\h{12}\z/) ? text : raise(ArgumentError, "not a patch's digest: #{text.inspect}")
 
   def self.commit(text) = text.to_s.match?(/\A\h{40}\z/) ? text : raise(ArgumentError, "not a commit: #{text.inspect}")
 end
