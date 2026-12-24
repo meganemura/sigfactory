@@ -78,7 +78,7 @@ module Contracts
           # Ruby's own reader has no body to read. Its row says which variable it
           # reads, and the method that names it falls with it in an app.
           readers = rows.select { _1[:reads] }.map { _1.fetch(:method) } - [method]
-          premises = (row.fetch(:by) - readers).map { premise(folder, _1, reviewed) }
+          premises = (row.fetch(:by) - readers + row.fetch(:writers_by, [])).map { premise(folder, _1, reviewed) }
           # The type and what it stands on are the contract's own, also where the rest of the
           # member stands in.
           typed = members&.fetch(label) do
@@ -86,7 +86,7 @@ module Contracts
           end&.with(type: row.fetch(:type), by: row.fetch(:by))
           unless members
             row.fetch(:variables, []).each do |variable|
-              missing = assigning(folder, row.fetch(:method).split("#", 2).first, variable, lock, cache).keys - row.fetch(:by)
+              missing = assigning(folder, row.fetch(:method).split("#", 2).first, variable, lock, cache).keys - row.fetch(:by) - row.fetch(:writers_by, [])
               raise Refused, "#{folder.name} gives #{label}, which reads #{variable}, and by: leaves out #{missing.join(", ")}, which writes it" unless missing.empty?
             end
           end
@@ -610,6 +610,7 @@ module Contracts
         keys = singleton && methods.any? { !_1.singleton } ? [*bodies, "#{written_in}##{name}@0"] : bodies
         [gem, path, written, Sigfactory::Bodies.of(source).any? { keys.include?(_1.key) }]
       end
+      found = compact(sources, written_in, held) if found.empty?
       raise Refused, "#{folder.name} gives #{method}, and no file it stands on in the shop's lock defines it" if found.empty?
       raise Refused, "#{folder.name} gives #{method}, which #{found.map { _2 }.join(' and ')} define: stand on one" if found.size > 1
 
@@ -635,6 +636,19 @@ module Contracts
       Sigfactory::Contracts::Member.new(owner:, name: method.split("#", 2).last, gem:, path:, shape: Sigfactory::Signatures.parameters(written.parameters), type: row.fetch(:type),
                                         defined_by: nil, statement: nil, reads: nil, reaches: keeps, writers: row.fetch(:writers), generator: nil, expands: row[:expands],
                                         answered_by:, by: row.fetch(:by), registry: row[:registry])
+    end
+
+    # The def in each file that writes its module's name in one with the name
+    # of another, as `module Attached::Model` in `module ActiveStorage` does.
+    # The outline leaves such a module out, since Ruby alone knows which
+    # Attached it means. The reviewed body's key names the module already.
+    def self.compact(sources, owner, key)
+      sources.filter_map do |(gem, path), source|
+        body = Sigfactory::Bodies.of(source).find { _1.key == key } or next
+        text = "module #{owner}\n#{source.lines[body.first - 1..body.last - 1].join}\nend\n"
+        written = Sigfactory::Outline.of(text).find { _1.name == owner }&.defined_methods&.first
+        [gem, path, written, true] if written
+      end
     end
 
     # The member of a method that a newer version of the gem defines in

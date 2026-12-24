@@ -64,12 +64,12 @@ module Contracts
     assumes "no gem gives what an adapter reads from the database a to_i that gives another class"
 
     WRITERS = [*%w[mutations_from_database mutations_before_last_save changes_applied clear_changes_information init_internals initialize_dup].map { "#{DIRTY}##{_1}" },
-      "#{AR_DIRTY}#reload", "#{AR_DIRTY}#init_internals", "ActiveRecord::Transactions#restore_transaction_record_state", "ActiveRecord::Persistence#becomes"].freeze
+      "#{AR_DIRTY}#init_internals", "ActiveRecord::Transactions#restore_transaction_record_state", "ActiveRecord::Persistence#becomes"].freeze
     HASH = "() -> ::Hash[untyped, untyped]"
     # Which hash it is, one with indifferent access or a plain empty one,
     # depends on whether the record was saved, so the type is Ruby's Hash.
     { "#{DIRTY}#changes" => "from_database", "#{DIRTY}#previous_changes" => "before_last_save", "#{AR_DIRTY}#saved_changes" => "before_last_save" }.each do |method, tracker|
-      gives method, HASH, by: [method, *WRITERS, TRACKER, NONE], calls: ["#{DIRTY}#mutations_#{tracker}"],
+      gives method, HASH, by: [method, *WRITERS, TRACKER, NONE], writers_by: ["#{AR_DIRTY}#reload"], calls: ["#{DIRTY}#mutations_#{tracker}"],
         variables: %w[@mutations_from_database @mutations_before_last_save]
     end
     gives "ActiveRecord::Querying#count_by_sql", "(untyped sql) -> ::Integer",

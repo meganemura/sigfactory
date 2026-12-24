@@ -79,16 +79,6 @@
         {
           "gem": "activerecord",
           "path": "lib/active_record/attribute_methods/dirty.rb",
-          "key": "ActiveRecord::AttributeMethods::Dirty#reload@0",
-          "bodies": [
-            "75a6cc28822346a7289262ff51c0ac74c558eec3d43db71ebc02cbf3984364c0"
-          ],
-          "where_loaded": false,
-          "where_written": false
-        },
-        {
-          "gem": "activerecord",
-          "path": "lib/active_record/attribute_methods/dirty.rb",
           "key": "ActiveRecord::AttributeMethods::Dirty#init_internals@0",
           "bodies": [
             "789adb00f5f09b29549ed67be20a492d6e69ea7950e7234460b0f0c85aae815d"
@@ -137,6 +127,16 @@
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/dirty.rb",
+          "key": "ActiveRecord::AttributeMethods::Dirty#reload@0",
+          "bodies": [
+            "75a6cc28822346a7289262ff51c0ac74c558eec3d43db71ebc02cbf3984364c0"
+          ],
+          "where_loaded": false,
+          "where_written": false
         }
       ],
       "typed": [
@@ -163,7 +163,6 @@
             "ActiveModel::Dirty#clear_changes_information",
             "ActiveModel::Dirty#init_internals",
             "ActiveModel::Dirty#initialize_dup",
-            "ActiveRecord::AttributeMethods::Dirty#reload",
             "ActiveRecord::AttributeMethods::Dirty#init_internals",
             "ActiveRecord::Transactions#restore_transaction_record_state",
             "ActiveRecord::Persistence#becomes",
@@ -274,16 +273,6 @@
         {
           "gem": "activerecord",
           "path": "lib/active_record/attribute_methods/dirty.rb",
-          "key": "ActiveRecord::AttributeMethods::Dirty#reload@0",
-          "bodies": [
-            "75a6cc28822346a7289262ff51c0ac74c558eec3d43db71ebc02cbf3984364c0"
-          ],
-          "where_loaded": false,
-          "where_written": false
-        },
-        {
-          "gem": "activerecord",
-          "path": "lib/active_record/attribute_methods/dirty.rb",
           "key": "ActiveRecord::AttributeMethods::Dirty#init_internals@0",
           "bodies": [
             "789adb00f5f09b29549ed67be20a492d6e69ea7950e7234460b0f0c85aae815d"
@@ -332,6 +321,16 @@
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/dirty.rb",
+          "key": "ActiveRecord::AttributeMethods::Dirty#reload@0",
+          "bodies": [
+            "75a6cc28822346a7289262ff51c0ac74c558eec3d43db71ebc02cbf3984364c0"
+          ],
+          "where_loaded": false,
+          "where_written": false
         }
       ],
       "typed": [
@@ -358,7 +357,6 @@
             "ActiveModel::Dirty#clear_changes_information",
             "ActiveModel::Dirty#init_internals",
             "ActiveModel::Dirty#initialize_dup",
-            "ActiveRecord::AttributeMethods::Dirty#reload",
             "ActiveRecord::AttributeMethods::Dirty#init_internals",
             "ActiveRecord::Transactions#restore_transaction_record_state",
             "ActiveRecord::Persistence#becomes",
@@ -469,16 +467,6 @@
         {
           "gem": "activerecord",
           "path": "lib/active_record/attribute_methods/dirty.rb",
-          "key": "ActiveRecord::AttributeMethods::Dirty#reload@0",
-          "bodies": [
-            "75a6cc28822346a7289262ff51c0ac74c558eec3d43db71ebc02cbf3984364c0"
-          ],
-          "where_loaded": false,
-          "where_written": false
-        },
-        {
-          "gem": "activerecord",
-          "path": "lib/active_record/attribute_methods/dirty.rb",
           "key": "ActiveRecord::AttributeMethods::Dirty#init_internals@0",
           "bodies": [
             "789adb00f5f09b29549ed67be20a492d6e69ea7950e7234460b0f0c85aae815d"
@@ -527,6 +515,16 @@
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/dirty.rb",
+          "key": "ActiveRecord::AttributeMethods::Dirty#reload@0",
+          "bodies": [
+            "75a6cc28822346a7289262ff51c0ac74c558eec3d43db71ebc02cbf3984364c0"
+          ],
+          "where_loaded": false,
+          "where_written": false
         }
       ],
       "typed": [
@@ -553,7 +551,6 @@
             "ActiveModel::Dirty#clear_changes_information",
             "ActiveModel::Dirty#init_internals",
             "ActiveModel::Dirty#initialize_dup",
-            "ActiveRecord::AttributeMethods::Dirty#reload",
             "ActiveRecord::AttributeMethods::Dirty#init_internals",
             "ActiveRecord::Transactions#restore_transaction_record_state",
             "ActiveRecord::Persistence#becomes",
