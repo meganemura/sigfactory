@@ -144,7 +144,7 @@ inductive Seen where
   | other
   deriving DecidableEq
 
-def agrees (ways : List Seen) : Bool := ways.length == 5 && ways.all (fun way => decide (way = .asModelled))
+def agrees (ways : List Seen) : Bool := ways.length == 7 && ways.all (fun way => decide (way = .asModelled))
 
 theorem agrees_sound (ways : List Seen) (h : agrees ways = true) : ∀ way ∈ ways, way = .asModelled := by
   simp only [agrees, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h

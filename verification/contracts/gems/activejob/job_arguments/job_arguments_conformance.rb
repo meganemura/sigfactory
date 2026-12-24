@@ -21,6 +21,15 @@ Contracts::Conformance.run("job_arguments", database: :memory, plan: :required) 
   job = JobArgumentsConformance.const_set(:PackJob, Class.new(ActiveJob::Base) do
     define_method(:perform) { |count, record, words, records, note:| got << [count, record, words, records, { note: }] }
   end)
+  # A block around perform that writes an argument, as an app puts the record
+  # in the place of its id.
+  finding = JobArgumentsConformance.const_set(:FindingJob, Class.new(job) do
+    around_perform do |running, block|
+      id = running.arguments[1]
+      running.arguments[1] = id.is_a?(Integer) ? parcel.find(id) : id
+      block.call
+    end
+  end)
   ActiveJob::Base.queue_adapter = :test
   ActiveJob::Base.logger = Logger.new(nil)
   one = parcel.create!(label: "boxed")
@@ -34,6 +43,7 @@ Contracts::Conformance.run("job_arguments", database: :memory, plan: :required) 
     end
   end
   passed = [3, one, ["boxed", :fragile], [one, two]]
+  by_id = [3, one.id, ["boxed", :fragile], [one, two]]
   waits = lambda do |&enqueue|
     jobs = ActiveJob::Base.queue_adapter.enqueued_jobs
     jobs.clear
@@ -46,7 +56,9 @@ Contracts::Conformance.run("job_arguments", database: :memory, plan: :required) 
     "perform_later" => -> { waits.call { job.perform_later(*passed, note: :fragile) } },
     "set_perform_now" => -> { job.set(queue: "packing").perform_now(*passed, note: :fragile) },
     "set_perform_later" => -> { waits.call { job.set(queue: "packing").perform_later(*passed, note: :fragile) } },
-    "new_enqueue" => -> { waits.call { job.new(*passed, note: :fragile).enqueue } }
+    "new_enqueue" => -> { waits.call { job.new(*passed, note: :fragile).enqueue } },
+    "written_perform_now" => -> { finding.perform_now(*by_id, note: :fragile) },
+    "written_perform_later" => -> { waits.call { finding.perform_later(*by_id, note: :fragile) } }
   }
   seen = ways.to_h do |name, way|
     got.clear

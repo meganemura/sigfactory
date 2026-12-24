@@ -141,6 +141,16 @@
           "where_written": false
         },
         {
+          "gem": "activesupport",
+          "path": "lib/active_support/callbacks.rb",
+          "key": "ActiveSupport::Callbacks#run_callbacks@0",
+          "bodies": [
+            "faf7b825cf8bbd76abdcefc170b1dca1abe30f2507965da0ae240d22b60cd12d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
           "gem": "activejob",
           "path": "lib/active_job/enqueuing.rb",
           "key": "ActiveJob::Enqueuing::ClassMethods#perform_later@0",
