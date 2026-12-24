@@ -17,5 +17,16 @@ CASES = [
   ["a false that &&= keeps", kept.("@on", "a &&= \"s\"", "[a].first").first, "Desk.new(false).pick", "Desk#pick"],
   ["a parameter", "class Desk\n  def pick(a)\n    a ||= \"s\"\n    [a].first\n  end\nend\nDesk.new.pick(1)\n", "Desk.new.pick(1)", "Desk#pick"],
   ["a default", "class Desk\n  def pick(a = nil)\n    a ||= \"s\"\n    [a].first\n  end\nend\nDesk.new.pick(1)\n", "Desk.new.pick(1)", "Desk#pick"],
+  ["a true that ||= keeps", *kept.("@on", "a ||= \"s\"", "[a].first")],
+  ["a loop writes it later", "class Desk\n  def pick\n    a = nil\n    out = nil\n    2.times do\n      a ||= \"s\"\n      out = [a].first\n      a = 1\n    end\n    out\n  end\nend\n", "Desk.new.pick", "Desk#pick"],
+  ["a while loop writes it later", "class Desk\n  def pick\n    a = nil\n    n = 0\n    while n < 2\n      a ||= \"s\"\n      out = [a].first\n      a = 1\n      n += 1\n    end\n    out\n  end\nend\n", "Desk.new.pick", "Desk#pick"],
+  ["the end of a body", *kept.(one, "", "a ||= \"s\"")],
+  ["the end of a branch", *kept.(one, "", "if @on\n      a ||= \"s\"\n    else\n      :no\n    end")],
+  ["a value written on", *kept.(one, "b = (a ||= \"s\")", "[b].first")],
+  ["an argument", *kept.(one, "", "[a ||= \"s\"].first")],
+  ["a condition", *kept.(one, "", "if (a ||= \"s\")\n      [a].first\n    end")],
+  ["a refused write before", *kept.("Integer(\"1\", 10, 3, 4) rescue 1", "a ||= \"s\"", "[a].first")],
+  ["after a rescue", "class Desk\n  def pick\n    begin\n      a = 1\n      raise \"x\"\n    rescue\n      a ||= \"s\"\n    end\n    [a].first\n  end\nend\n", "Desk.new.pick", "Desk#pick"],
+  ["a writer in a block", "class Desk\n  def pick\n    a = nil\n    set = -> { a = 1 }\n    set.call\n    a ||= \"s\"\n    [a].first\n  end\nend\n", "Desk.new.pick", "Desk#pick"],
   ["right, no write before", "class Desk\n  def pick\n    a ||= \"s\"\n    [a].first\n  end\nend\n", "Desk.new.pick", "Desk#pick"]
 ].freeze
