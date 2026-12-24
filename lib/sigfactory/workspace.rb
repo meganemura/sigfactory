@@ -3039,7 +3039,8 @@ module Sigfactory
     # Each method that Rails' helper_method writes into a controller's or
     # a mailer's HelperMethods module, with the method it calls: the
     # module's def is `controller.send(:name, ...)`, so it returns what the
-    # controller's method of the name returns. That holds where a shipped
+    # controller's method of the name returns, its own or the one of a
+    # concern that it includes. That holds where a shipped
     # contract that forwards helper_method stands; elsewhere each such
     # method is in the second hash, with why it is not followed.
     # @rbs facts: Facts
@@ -3051,11 +3052,34 @@ module Sigfactory
         helpers = facts.namespace("#{owner}::HelperMethods") or next
         names = helpers.defined_methods.reject { _1.singleton || helpers.gem_method?(_1) }.map(&:name).to_set
         view.helper_methods.each do |method|
-          found[["::#{owner}::HelperMethods", method.name]] = ["::#{owner}", method.name] if names.include?(method.name)
+          found[["::#{owner}::HelperMethods", method.name]] = ["::#{definer(facts, owner, method.name) || owner}", method.name] if names.include?(method.name)
         end
       end
       why = Contracts.unforwarded(@contracts, facts.bodies, HELPER_METHOD) or return [found, {}]
       [{}, found.transform_values { why }]
+    end
+
+    # The app's class or module whose def an object of the class runs for the
+    # name: the class itself, then what it includes, the last included first,
+    # then the class above it. nil where a module or a class outside the app
+    # stands ahead, since the facts do not hold all of its methods, and where a
+    # prepended one does.
+    # @rbs facts: Facts
+    # @rbs owner: String
+    # @rbs name: String
+    #: (Facts, String, String) -> String?
+    def definer(facts, owner, name)
+      space = facts.namespace(owner) or return
+      return unless space.prepends.empty?
+      return owner if space.defined_methods.any? { !_1.singleton && _1.name == name }
+
+      space.includes.each do |mixin|
+        mixed = facts.namespace(mixin) or return
+        return unless mixed.prepends.empty?
+        return mixin if mixed.defined_methods.any? { !_1.singleton && _1.name == name }
+      end
+      above = space.superclass or return
+      definer(facts, above.delete_prefix("::"), name)
     end
 
     # The library method that writes the class methods of current_forwards.
