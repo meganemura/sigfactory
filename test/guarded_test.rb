@@ -161,6 +161,66 @@ class GuardedTest < Minitest::Test
     refute_includes notes([block]).map { _1.first(2) }, ["parcels.rb", 4]
   end
 
+  CHAINED = <<~RUBY
+    class ParcelsController < ApplicationController
+      before_action :weigh, only: [:show]
+      before_action :find_parcel, :refuse_heavy, only: [:show, :edit]
+
+      def show = nil
+      def edit = nil
+      def index = nil
+
+      private
+
+      def weigh
+        @parcel.label
+      end
+
+      def find_parcel
+        @parcel = Parcel.first!
+      end
+
+      def refuse_heavy
+        head :forbidden if @parcel.heavy?
+      end
+    end
+  RUBY
+
+  # The lines of the chained callbacks that take the type without nil.
+  def chained(text = CHAINED, others: {}, change: ->(controller) { controller })
+    at = ->(name) { Sigfactory::Facts::Place.new(path: "parcels.rb", line: text.lines.index { _1.match?(/def #{name}\b/) } + 1) }
+    run = ->(name, *only) { Sigfactory::Facts::ActionCallback.new(method: name, only:, except: [], conditional: false) }
+    controller = PARCELS_CONTROLLER.with(callbacks: [run.("weigh", "show"), run.("find_parcel", "show", "edit"), run.("refuse_heavy", "show", "edit")],
+      defined: %w[show edit index weigh find_parcel refuse_heavy].to_h { [_1, at.(_1)] })
+    written = Set[["parcels.rb", at.("find_parcel").line + 1, "@parcel"]]
+    found = Sigfactory::Guarded.notes({ "parcels.rb" => text }, [change.(controller)], VARIABLES.take(1), written:, others:)
+    found.map { text.lines.fetch(_1.line - 1)[/def (\w+)/, 1] }
+  end
+
+  # A before callback runs where its chain runs it, so the callbacks ahead
+  # of it guard it as they guard the action.
+  def test_a_callback_is_guarded_by_the_ones_ahead_of_it
+    assert_equal ["refuse_heavy"], chained
+    # It runs for an action that the write does not.
+    wide = ->(controller) { controller.with(callbacks: [*controller.callbacks.take(2), controller.callbacks.last.with(only: nil)]) }
+    assert_empty chained(change: wide)
+    # The write may not run.
+    maybe = ->(controller) { controller.with(callbacks: controller.callbacks.map { _1.method == "find_parcel" ? _1.with(conditional: true) : _1 }) }
+    assert_empty chained(change: maybe)
+    # A write by an around callback, which the text does not show, may follow.
+    around = ->(controller) { controller.with(arounds: [Sigfactory::Facts::ActionCallback.new(method: nil, only: nil, except: [], conditional: false)]) }
+    assert_empty chained(change: around)
+  end
+
+  def test_a_callback_that_other_code_names_or_calls_is_not
+    ["  before_action :weigh, if: :refuse_heavy", "  after_action :refuse_heavy", "  helper_method :refuse_heavy"].each do |line|
+      assert_empty chained(CHAINED.sub("  def show = nil\n", "#{line}\n\n  def show = nil\n")), line
+    end
+    assert_empty chained(CHAINED.sub("def index = nil", "def index = refuse_heavy"))
+    assert_empty chained(others: { "config/initializers/a.rb" => "ParcelsController.new.send(\"refuse_heavy\")" })
+    assert_equal ["refuse_heavy"], chained(others: { "config/initializers/a.rb" => "ParcelsController.skip_before_action :refuse_heavy" })
+  end
+
   # A block callback that ran before the guard cannot take its value away:
   # `allow_browser`, in the ApplicationController of a new application, adds
   # one. One that runs only for the action, after the guard, can.

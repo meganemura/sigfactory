@@ -30,6 +30,9 @@ module Sigfactory
   # with a method ends guarded on each path that reaches the action, at
   # least one without a condition, no around_action can write the variable,
   # and no call on self runs the action where the variable is not guarded;
+  # or when it is a before_action itself, which no other code names, and the
+  # callbacks that run ahead of it for each of its actions leave the variable
+  # guarded in the same way;
   # or when it is private or protected,
   # or public with every call the caller can see (seen), no symbol names
   # it, and the class calls it only where the variable is guarded. A
@@ -102,6 +105,7 @@ module Sigfactory
       # controllers.
       running = controllers.empty? ? unwalked : unwalked(files, others, controllers:)
       named = controllers.to_set(&:name)
+      callbacks = controllers.empty? ? Set.new : callback_names([*files.values, *others.values]) #: Set[Symbol]
       used = taken.transform_values(&:dup)
       groups = writes.group_by { [_1.owner.to_s, _1.name] }
       variables.sort.flat_map do |owner, name, type|
@@ -109,7 +113,7 @@ module Sigfactory
         next [] unless code.classes.key?(owner)
 
         ways = code.family(owner).all? { named.include?(_1) } ? running : unwalked
-        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways)
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:)
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
@@ -117,6 +121,40 @@ module Sigfactory
           place = place(found, files.fetch(found.path, ""), used[found.path] ||= Set.new) or next
           Note.new(path: found.path, line: place, owner: owner, name: name, type: chosen)
         end
+      end
+    end
+
+    # The calls that take the names of before callbacks, or take one away.
+    CALLBACKS = %i[before_action prepend_before_action append_before_action skip_before_action].freeze #: Array[Symbol]
+
+    # The names that the texts spell as a before callback and in no other
+    # place, so nothing but the chain of an action runs a def by the name.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Set[Symbol]
+    def self.callback_names(texts)
+      given = Set.new #: Set[Symbol]
+      beside = Set.new #: Set[Symbol]
+      texts.each { spelled(Prism.parse(_1).value, given, Set.new) if _1.include?("before_action") }
+      word = Regexp.union(given.map(&:to_s))
+      texts.each { spelled(Prism.parse(_1).value, Set.new, beside) if given.any? && _1.match?(word) }
+      given - beside
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs given: Set[Symbol]
+    # @rbs beside: Set[Symbol]
+    #: (Prism::Node, Set[Symbol], Set[Symbol]) -> void
+    def self.spelled(node, given, beside)
+      nodes = [node] #: Array[Prism::Node]
+      nodes.each do |found|
+        names = found.is_a?(Prism::CallNode) && CALLBACKS.include?(found.name) ? found.arguments : nil
+        nodes.concat(found.compact_child_nodes - [names].compact)
+        names&.arguments&.each do |name|
+          next nodes << name unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+
+          given << name.unescaped.to_sym
+        end
+        beside << found.unescaped.to_sym if (found.is_a?(Prism::SymbolNode) || found.is_a?(Prism::StringNode)) && found.unescaped.valid_encoding? && !found.unescaped.empty?
       end
     end
 
@@ -471,9 +509,11 @@ module Sigfactory
       # @rbs @truths: Set[[String, Integer, Integer, String]]
       # @rbs @unwalked: Set[Symbol?]
       # @rbs @sent: Set[Symbol?]
+      # @rbs @callbacks: Set[Symbol]
 
-      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?]) -> void
-      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new)
+      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol]) -> void
+      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new)
+        @callbacks = callbacks
         @unwalked = unwalked
         @truths = truths
         @code = code
@@ -731,6 +771,9 @@ module Sigfactory
       def starts_guarded?(klass, name, open, action, sites)
         return false if action == false || !sites.all? || unwalked?(name)
         return true if action
+
+        ran = callback?(klass, name)
+        return ran unless ran.nil?
         return false if named?(name) || (open && !@seen.include?([klass, name]))
 
         !sites.empty?
@@ -752,6 +795,24 @@ module Sigfactory
         running.all? { guards?(_1, name.to_s) }
       end
 
+      # Whether each chain that runs the def as a before callback has left
+      # the variable guarded where the def's turn comes. nil when nothing but
+      # a chain is not sure to run it, or no chain does.
+      #: (String, Symbol) -> bool?
+      def callback?(klass, name)
+        return nil if !@callbacks.include?(name) || RubyCalls.may_call?(name)
+
+        found = @code.classes.fetch(klass).defs.fetch(name)
+        place = Facts::Place.new(path: found.path, line: found.node.location.start_line)
+        running = @controllers.select { |controller| controller.defined[name.to_s] == place && controller.callbacks.any? { _1.method == name.to_s } }
+        return nil if running.empty?
+
+        running.all? do |controller|
+          own = controller.callbacks.select { _1.method == name.to_s }
+          controller.actions.all? { |action| own.none? { _1.runs?(action) } || guards?(controller, action, ahead: name.to_s) }
+        end
+      end
+
       # Whether the before_actions that run for the action leave the
       # variable guarded: one without a condition ends guarded, whatever ran
       # before it did, and each one after it that can write the variable
@@ -759,10 +820,12 @@ module Sigfactory
       # not read here; the one of `allow_browser`, which a new application
       # calls, runs ahead of what its controllers add. An around callback can
       # write it on its way to the action too, wherever it stands in the
-      # chain.
-      #: (Facts::Controller, String) -> bool
-      def guards?(controller, action)
+      # chain. With a name, only the callbacks ahead of the one of that name
+      # are asked.
+      #: (Facts::Controller, String, ?ahead: String?) -> bool
+      def guards?(controller, action, ahead: nil)
         running = controller.callbacks.select { _1.runs?(action) }
+        running = running.take_while { _1.method != ahead } if ahead
         return false if wrapped?(controller, action)
 
         # A block's callback has no name, so it guards nothing.
