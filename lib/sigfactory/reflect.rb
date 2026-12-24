@@ -1459,8 +1459,8 @@ def self.check_scripts = @check_scripts
       end,
       # Whether each mailer hands its deliveries to a class of Active Job.
       # A mailer's delivery_job is a class attribute that any code may set,
-      # so no file of the app names it but as a setting of the application,
-      # which the boot has read.
+      # and the settings of an environment that did not boot may too, so no
+      # file of the app names it but in a comment.
       "mail_delivery_jobs" => lambda do
         next [] unless Object.const_defined?(:ActionMailer) && Object.const_defined?(:ActiveJob)
 
@@ -1468,7 +1468,7 @@ def self.check_scripts = @check_scripts
         job = Object.const_get("ActiveJob::Base")
         next [] unless [base, *base.descendants].all? { |mailer| Class === (held = mailer.delivery_job) && held <= job }
 
-        Subclasses.unspelled?(/(?<!action_mailer\.)\b_?delivery_job\b/) ? [{}] : [] #: Array[Hash[String, String]]
+        Subclasses.unspelled?(/\b_?delivery_job\b/, comments: false) ? [{}] : [] #: Array[Hash[String, String]]
       rescue NameError, TypeError
         [] #: Array[Hash[String, String]]
       end,
@@ -2871,6 +2871,8 @@ def self.check_scripts = @check_scripts
     # the booted app holds none, and no text of the app or its tests may
     # make one later.
     module Subclasses
+      # @rbs self.@texts: Hash[String, Array[String]]?
+
       # @rbs name: String
       # @rbs but: Array[String]
       # @rbs values: bool
@@ -2895,21 +2897,74 @@ def self.check_scripts = @check_scripts
       end
 
       # Whether no text of the app holds what the pattern matches.
+      # With comments false, a comment may hold it.
       # @rbs pattern: Regexp
-      #: (Regexp) -> bool
-      def self.unspelled?(pattern)
+      # @rbs comments: bool
+      #: (Regexp, ?comments: bool) -> bool
+      def self.unspelled?(pattern, comments: true)
         return false unless defined?(Rails.root)
 
-        texts.none? { _1.b.match?(pattern) }
+        texts.none? { |text| text.b.match?(pattern) && (comments || code(text).b.match?(pattern)) }
       rescue StandardError
         false
       end
 
-      # The app's Ruby texts.
+      # The text with its comments left out, or as it is where it does not
+      # parse.
+      # @rbs text: String
+      #: (String) -> String
+      def self.code(text)
+        require "prism"
+        parsed = Prism.parse(text)
+        return text unless parsed.success?
+
+        kept = text.b
+        parsed.comments.reverse_each { kept[_1.location.start_offset...(_1.location.end_offset)] = "" }
+        kept
+      end
+
+      # The folders at the top of an app that hold no code of its own: what
+      # tools write, and the gems it carries.
+      NOT_OWN = %w[tmp log storage public coverage vendor sig].freeze #: Array[String]
+
+      # The app's Ruby texts: every Ruby file under its root, in packs/ and
+      # script/ as in app/, since any of them may be autoloaded or loaded.
       #: () -> Array[String]
       def self.texts
         root = Rails.root.to_s #: String
-        Dir.glob("{app,lib,config,db,test,spec}/**/*.{rb,rake}", base: root).map { File.read(File.join(root, _1), encoding: "UTF-8") }
+        read = (@texts ||= {}) #: Hash[String, Array[String]]
+        read[root] ||= ruby_files(root).map { File.read(_1, encoding: "UTF-8") }
+      end
+
+      # @rbs root: String
+      #: (String) -> Array[String]
+      def self.ruby_files(root)
+        found = [] #: Array[String]
+        seen = Set.new #: Set[String]
+        folders = [root] #: Array[String]
+        while (folder = folders.shift)
+          next unless seen.add?(File.realpath(folder))
+
+          Dir.children(folder).sort.each do |name|
+            next if name.start_with?(".") || name == "node_modules" || (folder == root && NOT_OWN.include?(name))
+
+            path = File.join(folder, name)
+            if File.directory?(path) then folders << path
+            elsif File.file?(path) && ruby_file?(path) then found << path
+            end
+          end
+        end
+        found
+      end
+
+      # Whether Ruby reads the file: by its ending, by the name a tool
+      # reads it under, or by its first line.
+      # @rbs path: String
+      #: (String) -> bool
+      def self.ruby_file?(path)
+        return true if %w[.rb .rake .ru].include?(File.extname(path)) || File.basename(path) == "Rakefile"
+
+        File.extname(path).empty? && File.binread(path, 100).to_s.match?(/\A#!.*ruby/n)
       end
 
       # Whether a text may make a subclass of one of the classes: one is
@@ -3089,21 +3144,31 @@ def self.check_scripts = @check_scripts
     # The class of the connection a class of Active Record holds, where the
     # booted app settles it: every database configuration of every
     # environment, and the one of each class that names its own, names one
-    # adapter class, and its `new` is Ruby's own. The configurations are
-    # read as the app gives them; none is connected to. The app's code may
-    # connect a class to another database once it runs, so a connection
-    # that it opens to anything but a configuration by its name settles
-    # none.
+    # adapter class, whose `new` is Ruby's own, and no configuration of the
+    # app at all can give another. The configurations are read as the app
+    # gives them; none is connected to. That they agree is not enough: a
+    # process of another environment takes DATABASE_URL ahead of the file,
+    # and the app's code may connect a class to a configuration of its own
+    # once it runs.
     module Connections
       # What a text writes that may give the app other configurations or
       # another handler, or a class no connection at all: in a block that
       # prevents a permanent checkout, one that was given back is nil.
-      ANOTHER_LEASE = /prevent_permanent_checkout|connection_lease|@pinned_connection|\bconfigurations\s*=(?![=~])|\bconnection_handler\s*=(?![=~])|default_connection_handler/ #: Regexp
+      ANOTHER_LEASE = /prevent_permanent_checkout|connection_lease|@(?:pinned_connection|adapter_class|configurations|db_config|pool_config|leases)\b|\bconnection_handler\s*=(?![=~])|default_connection_handler|db_config_handler/ #: Regexp
+
+      # The adapter classes of Active Record's own, by the gem whose
+      # version each one's file asks Bundler for before it defines the
+      # class.
+      DRIVERS = {
+        "sqlite3" => "ActiveRecord::ConnectionAdapters::SQLite3Adapter", "pg" => "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter",
+        "mysql2" => "ActiveRecord::ConnectionAdapters::Mysql2Adapter", "trilogy" => "ActiveRecord::ConnectionAdapters::TrilogyAdapter"
+      }.freeze #: Hash[String, String]
 
       #: () -> String?
       def self.adapter
         return nil unless defined?(ActiveRecord::Base) && defined?(Rails.root)
-        return nil if Subclasses.texts.any? { opens_another?(_1) || _1.b.match?(ANOTHER_LEASE) }
+        texts = Subclasses.texts
+        return nil if texts.any? { _1.b.match?(ANOTHER_LEASE) }
 
         base = Object.const_get("ActiveRecord::Base") #: untyped
         configured = base.configurations.configurations.map(&:adapter_class)
@@ -3112,45 +3177,104 @@ def self.check_scripts = @check_scripts
         adapter = adapters.first #: untyped
         return nil unless adapters.one? && adapter.is_a?(Class) && adapter.method(:new).owner == Class
 
-        Module.instance_method(:name).bind_call(adapter)
+        name = Module.instance_method(:name).bind_call(adapter) #: String
+        name if only_driver?(name, texts) && texts.all? { plain_configurations?(_1, texts) }
       rescue StandardError, ScriptError
         nil
       end
 
-      # Whether a text opens a connection to what is no configuration by
-      # its name: `establish_connection(ENV["LEGACY_URL"])`, one with a
-      # hash of its own, or `connects_to` with a value that is no symbol.
-      # The name of either as a symbol or a string may be such a call too.
-      #: (String) -> bool
-      def self.opens_another?(text)
-        return false unless text.match?(/establish_connection|connects_to|\\/)
+      # Whether no configuration at all can give a connection of another
+      # class. Active Record finds the class by a name in its table of
+      # adapters (ConnectionAdapters.resolve), and the file of each of its
+      # own first asks Bundler for the driver's gem, which refuses one the
+      # lock does not hold. So the lock holds the one driver, the table
+      # names no class but Active Record's own and this one, and neither
+      # the app nor a gem built on Active Record adds to it later. A gem
+      # built on it that this process did not load is not there to be read.
+      # @rbs adapter: String
+      # @rbs texts: Array[String]
+      #: (String, Array[String]) -> bool
+      def self.only_driver?(adapter, texts)
+        return false unless Object.const_defined?(:Bundler)
+        return false if texts.any? { _1.include?("ConnectionAdapters") && _1.match?(/register|@adapters|\\[xu0-7]/) }
+
+        locked = Object.const_get(:Bundler).locked_gems&.specs.to_a.to_h { |spec| [spec.name.to_s, spec.dependencies.map(&:name)] } #: Hash[String, Array[String]]
+        return false unless DRIVERS.slice(*locked.keys).values == [adapter]
+
+        table = Object.const_get("ActiveRecord::ConnectionAdapters").instance_variable_get(:@adapters) #: untyped
+        return false unless table.is_a?(Hash) && table.values.all? { |given| [adapter, *DRIVERS.values].include?(Array(given).first) }
+
+        locked.all? do |gem, needs|
+          next true if %w[activerecord rails].include?(gem) || !needs.intersect?(%w[activerecord rails])
+
+          spec = Gem.loaded_specs[gem] or next false
+          Dir.glob("**/*.rb", base: spec.full_gem_path).none? { File.binread(File.join(spec.full_gem_path, _1)).match?(/ConnectionAdapters(?:\.|::)register|connection_adapters\/\w+_adapter\b/) }
+        end
+      end
+
+      # Whether a text leaves the app no configuration that is an object of
+      # its own. Active Record builds each one from a name, a URL, or a
+      # Hash itself, and takes no other value for a connection, but the
+      # writer takes an Array as it is, and the list that
+      # `configurations.configurations` gives can be added to. So the
+      # writer is only called with a Hash or with what
+      # ActiveRecord::Base.configurations gave before, and the reader only
+      # on a class. Any other form that spells the name counts.
+      # @rbs text: String
+      # @rbs texts: Array[String]
+      #: (String, Array[String]) -> bool
+      def self.plain_configurations?(text, texts)
+        return true unless text.b.match?(/configurations|\\[xu0-7]/)
 
         require "prism"
-        stack = [Prism.parse(text).value] #: Array[Prism::Node]
-        while (node = stack.pop)
+        parsed = Prism.parse(text)
+        return false unless parsed.success?
+
+        nodes = [parsed.value] #: Array[Prism::Node]
+        nodes.each { nodes.concat(_1.compact_child_nodes) }
+        nodes.all? do |node|
           case node
+          when Prism::SymbolNode, Prism::StringNode, Prism::XStringNode then !node.unescaped.to_s.b.include?("configurations")
+          when Prism::CallTargetNode then node.name != :configurations=
+          when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then node.write_name != :configurations=
           when Prism::CallNode
-            given = node.arguments&.arguments || []
-            return true if node.name == :establish_connection && !given.all?(Prism::SymbolNode)
-            return true if node.name == :connects_to && !given.all? { names_only?(_1) }
-          when Prism::SymbolNode, Prism::StringNode
-            return true if %w[establish_connection connects_to].include?(node.unescaped)
+            given = node.arguments&.arguments&.first
+            case node.name
+            when :configurations then node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) || node.receiver.is_a?(Prism::ConstantPathNode) || node.receiver.is_a?(Prism::ConstantReadNode)
+            when :configurations= then given.is_a?(Prism::HashNode) || (given.is_a?(Prism::InstanceVariableReadNode) && kept_configurations?(given.name, nodes, texts))
+            else true
+            end
+          else true
           end
-          stack.concat(node.compact_child_nodes)
         end
-        false
       end
 
-      # Whether the value names configurations and nothing else: a symbol,
-      # or a hash whose values are.
-      #: (Prism::Node) -> bool
-      def self.names_only?(node)
-        case node
-        when Prism::SymbolNode then true
-        when Prism::HashNode, Prism::KeywordHashNode then node.elements.all? { _1.is_a?(Prism::AssocNode) && names_only?(_1.value) }
-        else false
-        end
+      # Whether an instance variable only holds what
+      # ActiveRecord::Base.configurations gave: each place that spells its
+      # name, in any text, reads it or writes that call to it, and no text
+      # sets a variable by a name it computes.
+      # @rbs name: Symbol
+      # @rbs nodes: Array[Prism::Node]
+      # @rbs texts: Array[String]
+      #: (Symbol, Array[Prism::Node], Array[String]) -> bool
+      def self.kept_configurations?(name, nodes, texts)
+        return false if texts.any? { _1.b.match?(/instance_variable_set(?!\s*\(?\s*:@\w)/) }
+
+        writes = nodes.filter_map { _1.value if _1.is_a?(Prism::InstanceVariableWriteNode) && _1.name == name }
+        return false unless writes.any? && writes.all? { configurations_read?(_1) }
+
+        reads = nodes.count { _1.is_a?(Prism::InstanceVariableReadNode) && _1.name == name }
+        texts.sum { _1.scan(name.to_s.delete_prefix("@")).size } == writes.size + reads
       end
+
+      # Whether the node is ActiveRecord::Base.configurations.
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> bool
+      def self.configurations_read?(node)
+        node.is_a?(Prism::CallNode) && node.name == :configurations && node.arguments.nil? && node.block.nil? &&
+          %w[ActiveRecord::Base ::ActiveRecord::Base].include?(node.receiver&.slice)
+      end
+
     end
 
     # What a migration's connection is, where the booted app settles it.
@@ -3221,7 +3345,7 @@ def self.check_scripts = @check_scripts
         held = adapter #: untyped
         own = held.respond_to?(:migration_strategy) ? held.migration_strategy : nil
         return nil unless (own || active_record.migration_strategy).equal?(Object.const_get("ActiveRecord::Migration::DefaultStrategy"))
-        return nil unless plain_behavior?(adapter)
+        return nil unless plain_behavior?(adapter) && Connections.only_driver?(Module.instance_method(:name).bind_call(adapter), Subclasses.texts)
 
         adapter
       rescue StandardError, ScriptError
@@ -6058,6 +6182,11 @@ def self.check_scripts = @check_scripts
       default = default_scope_reason(klass, root, shown, texts)
       alone = default && default_scope_reason(klass, root, shown, texts, grouping: true).nil?
       entries << { subject: "grouped relation", reason: "its default scope is not shown to give a relation of whole records that nothing groups (#{default}), so it may be grouped or select columns, and minimum, maximum, count, and size on the model, its relation, and its associations stay untyped#{ScopeBodies::GROUPS_ALONE if alone}", fix: nil } if default
+      # A relation that a file changes in place with extending! may answer
+      # with any module's methods, whichever model it is of.
+      if entries.empty? && !Subclasses.unspelled?(/\bextending(?:!|_values\b)/)
+        entries << { subject: "grouped relation", reason: "a file of the app names extending!, which gives a relation the methods of a module in place, so any relation may answer with another method", fix: nil }
+      end
       extending = false
       found = models.flat_map do |model|
         model.reflect_on_all_associations.filter_map do |reflection|

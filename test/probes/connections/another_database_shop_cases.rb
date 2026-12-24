@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 # The app's code connects to a database that is no configuration by its name.
+# The bundle holds one database driver, so every connection is of its adapter.
 # [name, nil, run-time value, target]
 SHOP = {
   "config" => "Sigfactory.infer_types = true\n",
@@ -17,6 +18,6 @@ SHOP = {
   }
 }.freeze
 CASES = [
-  ["connection, another database", nil, "7", "HeldProbe.held"],
-  ["lease_connection, another database", nil, "7", "HeldProbe.leased"]
+  ["connection, another database", nil, "Instance[%w[ActiveRecord::ConnectionAdapters::SQLite3Adapter ActiveRecord::ConnectionAdapters::AbstractAdapter Object]]", "HeldProbe.held"],
+  ["lease_connection, another database", nil, "Instance[%w[ActiveRecord::ConnectionAdapters::SQLite3Adapter ActiveRecord::ConnectionAdapters::AbstractAdapter Object]]", "HeldProbe.leased"]
 ].freeze
