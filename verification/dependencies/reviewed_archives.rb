@@ -34,8 +34,11 @@ module ReviewedArchives
     locked = lock.scan(/^    ([^\s(]+) \(/).flatten.uniq
     Contracts.all(root).flat_map do |folder|
       rows = folder.implementation.gives + folder.implementation.guards
+      # A macro of one gem may make the method of another's class, as Active
+      # Model's has_secure_password does on a model.
+      gems = Contracts::Shipped.stood(folder).map(&:first)
       made = rows.filter_map { _1[:generator] }.flat_map do |generator|
-        found = reviewed.select { |key, _| key.end_with?(" #{generator}@0") && key.start_with?("#{folder.gem} ") }
+        found = reviewed.select { |key, _| key.end_with?(" #{generator}@0") && gems.include?(key[/\A\S+/]) }
         raise "#{folder.name}: the reviewed list holds no body of #{generator}" if found.empty?
 
         found.values.flat_map { (_1["reviewed"] || {}).values }
