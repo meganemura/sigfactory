@@ -135,6 +135,72 @@
       "routed_tests": []
     },
     {
+      "name": "actionpack/strong_parameters: ActionController::Parameters#extract!",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#extract!@0",
+          "bodies": [
+            "473aa70f70e0865588a682447b7b38fcf9024112aabc7e9a5dc0aaaf7c3b0a95"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#new_instance_with_inherited_permitted_status@0",
+          "bodies": [
+            "dc917fc48ceee9c98322f7b388fad866c83a9b4c7a4e89557d60d009b333dfc9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Parameters",
+          "name": "extract!",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "shape": "(*untyped keys)",
+          "type": "(*untyped) -> ::ActionController::Parameters",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Parameters#extract!",
+            "ActionController::Parameters#new_instance_with_inherited_permitted_status"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "request values are standard parsed HTTP parameters or permitted scalar objects",
+        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "actionpack/strong_parameters: ActionController::Parameters#has_key?",
       "premises": [
         {
@@ -890,6 +956,73 @@
       "routed_tests": []
     },
     {
+      "name": "actionpack/strong_parameters: ActionController::Parameters#reject",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#reject@0",
+          "bodies": [
+            "9cdbadeefcdbd795f2c3434667c5e936497b1c511476dc1f858c507f17bbb0d1",
+            "eea5294a8a1ded493d2da5f52bf45a795887c865e5587af1a654a759235d1ca8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#new_instance_with_inherited_permitted_status@0",
+          "bodies": [
+            "dc917fc48ceee9c98322f7b388fad866c83a9b4c7a4e89557d60d009b333dfc9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Parameters",
+          "name": "reject",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "shape": "()",
+          "type": "() { (untyped, untyped) -> untyped } -> ::ActionController::Parameters | () -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Parameters#reject",
+            "ActionController::Parameters#new_instance_with_inherited_permitted_status"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "request values are standard parsed HTTP parameters or permitted scalar objects",
+        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "actionpack/strong_parameters: ActionController::Parameters#reverse_merge",
       "premises": [
         {
@@ -931,6 +1064,73 @@
           "answered_by": null,
           "by": [
             "ActionController::Parameters#reverse_merge",
+            "ActionController::Parameters#new_instance_with_inherited_permitted_status"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "request values are standard parsed HTTP parameters or permitted scalar objects",
+        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/strong_parameters: ActionController::Parameters#select",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#select@0",
+          "bodies": [
+            "9fb50e2aef84e265ee674d49c551f8ec08a0af4366ce94dbc0afc511a8f0221c",
+            "b8bb32b8bab7d5341ebcaaf63b0b519877dfa87a778feee7f2e2cdec8111dc02"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#new_instance_with_inherited_permitted_status@0",
+          "bodies": [
+            "dc917fc48ceee9c98322f7b388fad866c83a9b4c7a4e89557d60d009b333dfc9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Parameters",
+          "name": "select",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "shape": "()",
+          "type": "() { (untyped, untyped) -> untyped } -> ::ActionController::Parameters | () -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Parameters#select",
             "ActionController::Parameters#new_instance_with_inherited_permitted_status"
           ],
           "registry": null,
@@ -1247,6 +1447,140 @@
           "variables": [
             "@parameters"
           ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "request values are standard parsed HTTP parameters or permitted scalar objects",
+        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/strong_parameters: ActionController::Parameters#with_defaults",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#reverse_merge@0",
+          "bodies": [
+            "f51b4ca867460576996884c1c6d7a972d7f2064de177781aab9d7106fde97d87"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#new_instance_with_inherited_permitted_status@0",
+          "bodies": [
+            "dc917fc48ceee9c98322f7b388fad866c83a9b4c7a4e89557d60d009b333dfc9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Parameters",
+          "name": "with_defaults",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "shape": "(untyped other_hash)",
+          "type": "(untyped) -> ::ActionController::Parameters",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Parameters#reverse_merge",
+            "ActionController::Parameters#new_instance_with_inherited_permitted_status"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "alias_of": "reverse_merge"
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "request values are standard parsed HTTP parameters or permitted scalar objects",
+        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/strong_parameters: ActionController::Parameters#without",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#except@0",
+          "bodies": [
+            "4084fa45f15ce60b14ffee9a114c1793795e409967828c2ef807fcd561c08443"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#new_instance_with_inherited_permitted_status@0",
+          "bodies": [
+            "dc917fc48ceee9c98322f7b388fad866c83a9b4c7a4e89557d60d009b333dfc9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Parameters",
+          "name": "without",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "shape": "(*untyped keys)",
+          "type": "(*untyped) -> ::ActionController::Parameters",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Parameters#except",
+            "ActionController::Parameters#new_instance_with_inherited_permitted_status"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "alias_of": "except"
         }
       ],
       "guards": [],

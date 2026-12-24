@@ -120,6 +120,15 @@ Contracts::Conformance.run("strong_parameters") do |check|
       merged.permitted? && reversed.permitted? && reversed[:note] == "gift"
   end
 
+  check.holds("select, reject, extract!, without, and with_defaults give Parameters, permitted where the receiver was") do
+    permitted = ActionController::Parameters.new(note: "gift", edit: nil, pack: "").permit(:note, :edit, :pack)
+    picked = check.observing do
+      [permitted.select { |_, value| value }, permitted.reject { |_, value| value }, permitted.with_defaults(edit: 1, size: 2), permitted.without(:edit), permitted.extract!(:pack)]
+    end
+    picked.all? { _1.instance_of?(ActionController::Parameters) && _1.permitted? } &&
+      picked.map(&:keys) == [%w[note pack], %w[edit], %w[edit size note pack], %w[note pack], %w[pack]] && permitted.keys == %w[note edit]
+  end
+
   check.holds("a hash in a list or under a key is read as Parameters") do
     items = check.observing { ActionController::Parameters.new(list: [{ id: "one" }], entry: { id: "two" }) }
     items[:list].first.is_a?(ActionController::Parameters) && items[:entry].is_a?(ActionController::Parameters)

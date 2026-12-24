@@ -3,7 +3,6 @@ Assigned targets/controller_variables.rb
 Assigned targets/declaration_coverage.rb
 Bodies contracts/shipped.rb
 Bodies dependencies/method_digests.rb
-CallShapes metrics/shape_binding.rb
 FormatArms lean/format_output.rb
 FormatArms metrics/format_obligations.rb
 Init targets/declaration_coverage.rb

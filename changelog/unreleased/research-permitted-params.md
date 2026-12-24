@@ -1,0 +1,2 @@
+- With `infer_types`, `params.require(:order).permit(...)`, `params.fetch(:order, {}).permit(...)`, and `params.expect(order: [:note])` are `ActionController::Parameters` wherever they stand, so a local, an argument, or a branch keeps the type. Before, only a method that ended in one had it.
+- `Parameters#select` and `reject` with a block, `extract!`, `with_defaults`, and `without` give `ActionController::Parameters`.

@@ -10,6 +10,7 @@ What a controller reads from a request: `params`, a raw read with `[]`, and `exp
 - `Parameters#expect` also takes a hash from symbols to lists of symbols. Its result stays untyped because the hash type says neither how many keys it holds nor which lists are empty. One key can give parameters or an array of scalars. Several keys give an array of results.
 - `Object#presence` gives `self?`.
 - `Parameters#include?`, with `key?`, `has_key?`, and `member?`, gives `true` or `false`, as Ruby's own `Hash#key?` does. `Parameters#to_h` gives a hash with indifferent access, or raises where nothing was permitted.
+- `Parameters#permit`, `merge`, `reverse_merge` with its second name `with_defaults`, `compact`, `slice`, `except` with its second name `without`, and `extract!` give `ActionController::Parameters`. So do `select` and `reject` with a block; without one, the call has no type.
 - `Parameters#to_s` gives a String: it hands the call to the hash in `@parameters`, whose `to_s` Ruby writes.
 - Each controller whose ancestry reaches `ActionController::Base` or `ActionController::API` through the application's own files is declared with its parent.
 

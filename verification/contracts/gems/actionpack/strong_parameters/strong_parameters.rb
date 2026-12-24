@@ -65,8 +65,8 @@ module Contracts
       "ActionController::Parameters#permit_hash: return unless value.is_a?(Parameters)"
     ]
     # merge, reverse_merge, compact, slice, and except build a new Parameters
-    # of their own class from the changed hash, as permit does, so a shape may
-    # end in any of them. merge of Rails 8.2 takes several hashes.
+    # of their own class from the changed hash, as permit does, so each
+    # has its type. merge of Rails 8.2 takes several hashes.
     stands_on "actionpack", "lib/action_controller/metal/strong_parameters.rb" => [
       ["ActionController::Parameters#merge: @parameters.merge(other_hash.to_h)", "ActionController::Parameters#merge: @parameters.merge(*other_hashes.map!(&:to_h), &block)"],
       "ActionController::Parameters#compact: new_instance_with_inherited_permitted_status(@parameters.compact)",
@@ -84,6 +84,27 @@ module Contracts
     PARTS = { "compact" => "()", "slice" => "(*untyped)", "except" => "(*untyped)" }.transform_values { "#{_1} -> ::ActionController::Parameters" }.freeze
     PARTS.each do |name, type|
       gives "ActionController::Parameters##{name}", type,
+        by: [name, "new_instance_with_inherited_permitted_status"].map { "ActionController::Parameters##{_1}" }
+    end
+    # with_defaults and without are second names of reverse_merge and except.
+    # extract! takes the keys out of the receiver's hash and gives them in a
+    # Parameters of its own.
+    stands_on "actionpack", "lib/action_controller/metal/strong_parameters.rb" => [
+      "ActionController::Parameters#extract!: new_instance_with_inherited_permitted_status(@parameters.extract!(*keys))",
+      "ActionController::Parameters#select: new_instance_with_inherited_permitted_status(@parameters.select(&block))",
+      "ActionController::Parameters#reject: new_instance_with_inherited_permitted_status(@parameters.reject(&block))"
+    ]
+    { "with_defaults" => ["reverse_merge", MERGE], "without" => ["except", PARTS.fetch("except")] }.each do |name, (first, type)|
+      gives "ActionController::Parameters##{name}", type, alias_of: first,
+        by: [first, "new_instance_with_inherited_permitted_status"].map { "ActionController::Parameters##{_1}" }
+    end
+    gives "ActionController::Parameters#extract!", PARTS.fetch("slice"),
+      by: %w[extract! new_instance_with_inherited_permitted_status].map { "ActionController::Parameters##{_1}" }
+    # Without a block, select and reject raise, or give an enumerator from
+    # Rails 8.2 on, so that call has no type.
+    PICKS = "() { (untyped, untyped) -> untyped } -> ::ActionController::Parameters | () -> untyped"
+    %w[select reject].each do |name|
+      gives "ActionController::Parameters##{name}", PICKS,
         by: [name, "new_instance_with_inherited_permitted_status"].map { "ActionController::Parameters##{_1}" }
     end
     # to_s is the hash's own, which Ruby writes. Parameters hands the call on.
@@ -151,6 +172,10 @@ module Contracts
       probe.accepts "p.permit(:note, :status)", p: PARAMETERS, as: PARAMETERS
       probe.accepts "p.merge(note: 1)", p: PARAMETERS, as: PARAMETERS
       probe.accepts "p.compact.slice(:note).except(:status)", p: PARAMETERS, as: PARAMETERS
+      probe.accepts "p.with_defaults(note: 1).without(:status)", p: PARAMETERS, as: PARAMETERS
+      probe.accepts "p.select { |key, value| value }.reject { |key, value| key }", p: PARAMETERS, as: PARAMETERS
+      probe.accepts "p.extract!(:note)", p: PARAMETERS, as: PARAMETERS
+      probe.refuses "p.reject { |key, value| key }", p: PARAMETERS, as: "::String"
       probe.refuses "p.expect(:value)", p: PARAMETERS, as: "::String"
       probe.refuses "p[:value]", p: PARAMETERS, as: "::ActionController::scalar_parameter"
       probe.refuses "v.presence", v: "::String", as: "::String"
@@ -199,6 +224,11 @@ module Contracts
           def compact: #{PARTS.fetch("compact")}
           def slice: #{PARTS.fetch("slice")}
           def except: #{PARTS.fetch("except")}
+          def with_defaults: #{MERGE}
+          def without: #{PARTS.fetch("except")}
+          def extract!: #{PARTS.fetch("slice")}
+          def select: #{PICKS}
+          def reject: #{PICKS}
           def key?: (untyped) -> bool
         end
         class ::ActionController::Base
