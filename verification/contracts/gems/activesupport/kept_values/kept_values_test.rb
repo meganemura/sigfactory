@@ -24,6 +24,13 @@ class KeptValuesTest < Minitest::Test
     assert_includes text, "::String another_object) -> bool | (untyped another_object) -> untyped\n"
   end
 
+  # RBS takes a method of a class once.
+  def test_presence_is_left_to_the_contract_that_wrote_it
+    text, = written("kept_values", text: BEFORE, sources: SOURCES, seen: SEEN, report: { contracts: { strong_parameters: { written: true } } })
+    refute_includes text, "def presence:"
+    assert_includes text, "  def presence_in: (untyped another_object) -> self?\n"
+  end
+
   def test_no_conformance_leaves_the_signatures_as_they_are
     assert_equal [BEFORE, { unresolved: "no conformance ran" }], written("kept_values", text: BEFORE)
   end
