@@ -46,6 +46,25 @@ Contracts::Conformance.run("strong_parameters") do |check|
     [{}, { note: "gift", order: { count: 2 }, list: [nil, 7] }].all? { |given| check.observing { ActionController::Parameters.new(given).to_s }.instance_of?(String) }
   end
 
+  check.holds("include? and its second names give true or false, by a Symbol and by a String") do
+    params = ActionController::Parameters.new(note: "gift", gone: nil)
+    names = %i[include? key? has_key? member?]
+    names.all? { |name| [:note, "note", :gone, :missing, nil].map { |key| check.observing { params.public_send(name, key) } } == [true, true, true, false, false] }
+  end
+
+  check.holds("to_h gives a hash with indifferent access, with a block too, and raises where nothing was permitted") do
+    params = ActionController::Parameters.new(order: { note: "gift" }, list: [{ sku: "hat" }]).permit!
+    plain = check.observing { params.to_h }
+    mapped = check.observing { params.to_h { |key, value| [key.upcase, value] } }
+    empty = check.observing { ActionController::Parameters.new.permit!.to_h }
+    refused = begin
+      check.observing { ActionController::Parameters.new(note: "gift").to_h }
+    rescue ActionController::UnfilteredParameters
+      :raised
+    end
+    [plain, mapped, empty].all?(ActiveSupport::HashWithIndifferentAccess) && mapped.key?("ORDER") && refused == :raised
+  end
+
   check.holds("permit gives Parameters whatever the values, and so does require with one key before it") do
     params = ActionController::Parameters.new(note: "gift", order: { note: "gift", count: 2 }, list: [{ note: "a" }], text: "plain")
     permitted = check.observing { params.permit(:note, :missing) }

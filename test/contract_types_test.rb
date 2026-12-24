@@ -395,6 +395,7 @@ class ContractTypesTest < Minitest::Test
       ::ActionView::Helpers::ControllerHelper#flash
       ::ActionView::Helpers::ControllerHelper#session
       ::ActionView::Helpers::FormHelper#form_with
+      ::ActionView::Helpers::FormTagHelper#button_tag
       ::ActionView::Helpers::OutputSafetyHelper#raw
       ::ActionView::Helpers::OutputSafetyHelper#safe_join
       ::ActionView::Helpers::SanitizeHelper#sanitize

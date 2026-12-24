@@ -49,6 +49,7 @@ Contracts::Conformance.run("html_results", plan: :required) do |check|
       "raw" => [page.raw("<b>"), page.raw(:paid), page.raw(nil), page.raw(buffer)],
       "safe_join" => [page.safe_join(["<b>", buffer], ", "), page.safe_join([])],
       "link_to" => [page.link_to("Order", "/orders/1"), page.link_to("/orders/1", class: "row") { "Order" }],
+      "button_tag" => [page.button_tag, page.button_tag("Pay", class: "row"), page.button_tag(class: "row") { "Pay" }],
       "image_tag" => [page.image_tag("/logo.png", alt: "Shop")],
       "button_to" => [page.button_to("Pay", "/orders/1"), page.button_to("/orders/1", method: :get) { "Pay" }, prevented.() { page.button_to("Pay", "/orders/1") }],
       "form_with" => [page.form_with(url: "/orders"), page.form_with(url: "/orders") { "Pay" }, prevented.() { page.form_with(url: "/orders") }]

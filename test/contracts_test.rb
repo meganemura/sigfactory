@@ -336,6 +336,7 @@ class ContractsTest < Minitest::Test
       actionview/captured_html: ActionView::Helpers::SanitizeHelper#sanitize
       actionview/html_results: ActionView::Helpers::AssetTagHelper#image_tag
       actionview/html_results: ActionView::Helpers::FormHelper#form_with
+      actionview/html_results: ActionView::Helpers::FormTagHelper#button_tag
       actionview/html_results: ActionView::Helpers::NavigationHelper#button_to
       actionview/html_results: ActionView::Helpers::NavigationHelper#link_to
       actionview/html_results: ActionView::Helpers::OutputSafetyHelper#raw
@@ -360,6 +361,7 @@ class ContractsTest < Minitest::Test
       activerecord/record_states: ActiveRecord::Persistence#previously_persisted?
       activerecord/signed_tokens: ActiveRecord::SignedId#signed_id
       activerecord/signed_tokens: ActiveRecord::TokenFor#generate_token_for
+      activestorage/filenames: ActiveStorage::Blob#filename
       activesupport/durations: ActiveSupport::Duration#%
       activesupport/durations: ActiveSupport::Duration#*
       activesupport/durations: ActiveSupport::Duration#+

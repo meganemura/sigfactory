@@ -63,6 +63,8 @@ module Contracts
       ],
       "lib/action_view/helpers/form_tag_helper.rb" => [
         "ActionView::Helpers::FormTagHelper#form_tag_html: html = tag(:form, html_options, true) + extra_tags",
+        "ActionView::Helpers::FormTagHelper#button_tag: content_tag :button, options, &block",
+        "ActionView::Helpers::FormTagHelper#button_tag: content_tag :button, content_or_options || \"Button\", options",
         "ActionView::Helpers::FormTagHelper#form_tag_html: prevent_content_exfiltration(html)",
         "ActionView::Helpers::FormTagHelper#form_tag_with_body: html = content_tag(:form, safe_join([extra_tags, content]), html_options)",
         "ActionView::Helpers::FormTagHelper#form_tag_with_body: prevent_content_exfiltration(html)"
@@ -119,6 +121,7 @@ module Contracts
       "#{TAG}#content_tag" => "(untyped name, ?untyped content_or_options_with_block, ?untyped options, ?untyped escape) #{BLOCK} -> #{BUFFER}",
       "#{HELPERS}::UrlHelper#link_to" => "(?untyped name, ?untyped options, ?untyped html_options) #{BLOCK} -> #{BUFFER}",
       "#{HELPERS}::UrlHelper#button_to" => "(?untyped name, ?untyped options, ?untyped html_options) #{BLOCK} -> #{BUFFER}",
+      "#{HELPERS}::FormTagHelper#button_tag" => "(?untyped content_or_options, ?untyped options) #{BLOCK} -> #{BUFFER}",
       "#{HELPERS}::AssetTagHelper#image_tag" => "(untyped source, ?untyped options) -> #{BUFFER}",
       "#{HELPERS}::OutputSafetyHelper#raw" => "(#{TEXT} stringish) -> #{BUFFER} | (untyped stringish) -> untyped",
       "#{HELPERS}::OutputSafetyHelper#safe_join" => "(::Array[untyped] array, ?untyped sep) -> #{BUFFER} | (untyped array, ?untyped sep) -> untyped",
@@ -155,6 +158,7 @@ module Contracts
       method = "#{HELPERS}::NavigationHelper##{name}"
       gives method, TYPES.fetch("#{HELPERS}::UrlHelper##{name}"), by: [method, *through, *CONTENT], calls: through.grep(/Helper#/), moved_from: "#{HELPERS}::UrlHelper##{name}"
     end
+    gives "#{HELPERS}::FormTagHelper#button_tag", TYPES.fetch("#{HELPERS}::FormTagHelper#button_tag"), by: ["#{HELPERS}::FormTagHelper#button_tag", *CONTENT]
     gives "#{HELPERS}::AssetTagHelper#image_tag", TYPES.fetch("#{HELPERS}::AssetTagHelper#image_tag"), by: ["#{HELPERS}::AssetTagHelper#image_tag", "#{TAG}#tag", SAFE]
     # raw asks html_safe of a text that may be of a subclass of String, and
     # safe_join of what join gives, which a subclass of Array may make one.
@@ -171,7 +175,7 @@ module Contracts
     # value that something is added to, or one of two of these.
     ENDS = {
       "html_safe" => "safe", "tag" => "safe", "content_tag" => "safe", "tag_string" => %w[call content_tag], "method_missing" => %w[call tag_string], "self_closing_tag_string" => "safe", "raw" => "safe", "safe_join" => "safe",
-      "link_to" => %w[call content_tag], "image_tag" => %w[call tag],
+      "link_to" => %w[call content_tag], "button_tag" => %w[call content_tag], "image_tag" => %w[call tag],
       # prevent_content_exfiltration gives its argument, or a buffer of
       # its own with the argument added.
       "button_to" => ["either", %w[plus safe], %w[call content_tag]],
@@ -183,7 +187,7 @@ module Contracts
     # What the conformance must see: the class of what each call gave.
     SEEN = {
       "html_safe" => %w[buffer], "plus" => %w[buffer buffer buffer], "tag" => %w[buffer buffer builder], "elements" => %w[buffer buffer buffer buffer buffer buffer], "content_tag" => %w[buffer buffer],
-      "raw" => %w[buffer buffer buffer buffer], "safe_join" => %w[buffer buffer], "link_to" => %w[buffer buffer], "image_tag" => %w[buffer],
+      "raw" => %w[buffer buffer buffer buffer], "safe_join" => %w[buffer buffer], "link_to" => %w[buffer buffer], "button_tag" => %w[buffer buffer buffer], "image_tag" => %w[buffer],
       "button_to" => %w[buffer buffer buffer], "form_with" => %w[buffer buffer buffer]
     }.freeze
 

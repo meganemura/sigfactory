@@ -25,6 +25,7 @@ It holds since each body ends in one of three ways, and in no other:
 | `UrlHelper#link_to`, `NavigationHelper#link_to` | `content_tag("a", ...)` | `SafeBuffer` |
 | `UrlHelper#button_to` | `prevent_content_exfiltration(content_tag("form", ...))` | `SafeBuffer` |
 | `NavigationHelper#button_to` | `form_tag(...) { ... }`, whose `form_tag_with_body` is 3 | `SafeBuffer` |
+| `FormTagHelper#button_tag` | `content_tag(:button, ...)` | `SafeBuffer` |
 | `AssetTagHelper#image_tag` | `tag("img", options)` | `SafeBuffer` |
 | `OutputSafetyHelper#raw` of a String, Symbol, number, boolean, or nil | `stringish.to_s.html_safe` | `SafeBuffer` |
 | `OutputSafetyHelper#safe_join` of an Array | `array.flatten.map! { ... }.join(sep).html_safe` | `SafeBuffer` |
