@@ -948,8 +948,10 @@ module Sigfactory
     # call or the value of a local that is read only as the receiver of
     # calls, where the write is a statement whose value nothing takes. Any
     # other mention, as a subclass, a constant held in a value,
-    # or the class's name in a string or a comment, may hand a template to
-    # any receiver.
+    # or the class's name in a string, may hand a template to
+    # any receiver. The word that opens and closes a heredoc (`<<~ERB`) is no
+    # part of its string and names nothing, and neither does a word in a text
+    # for people or a shell (`step "Style: ERB"`).
     # @rbs trees: Array[[String, Prism::Node]]
     #: (Array[[String, Prism::Node]]) -> Hash[String, Array[Symbol]]?
     def self.templates(trees)
@@ -961,6 +963,8 @@ module Sigfactory
 
         # A comment runs nothing, so a name in one is no use of the class.
         total -= Prism.parse_comments(text).sum { _1.slice.scan(TEMPLATES).size }
+        total -= heredoc_words(tree).sum { _1.scan(TEMPLATES).size } if total.positive? && text.include?("<<")
+        total -= prose(tree, trees).sum { _1.scan(TEMPLATES).size } if total.positive?
         next if total.zero?
 
         seen = 0
@@ -1000,6 +1004,61 @@ module Sigfactory
       end
       found
     end
+
+    # The words that open and close the heredocs of a text.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[String]
+    def self.heredoc_words(tree)
+      words = [] #: Array[String]
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::StringNode, Prism::InterpolatedStringNode, Prism::XStringNode, Prism::InterpolatedXStringNode
+          opening = node.opening_loc&.slice
+          words.push(opening, node.closing_loc&.slice.to_s) if opening&.start_with?("<<")
+        end
+      end
+      words
+    end
+    private_class_method :heredoc_words
+
+    # The strings of a text that name no class: a command for a shell, and a
+    # text for people. A constant's name holds no space, but code can cut one
+    # out of a longer string (`"ERB,Haml".split(",")`), so a text for people
+    # is only what stands as an argument of a call with no receiver whose
+    # method the app does not write (`step "Style: ERB"`, `raise "No ERB"`).
+    # @rbs tree: Prism::Node
+    # @rbs trees: Array[[String, Prism::Node]]
+    #: (Prism::Node, Array[[String, Prism::Node]]) -> Array[String]
+    def self.prose(tree, trees)
+      found = [] #: Array[String]
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        strings = case node
+                  when Prism::XStringNode, Prism::InterpolatedXStringNode then [node]
+                  when Prism::CallNode
+                    next unless node.receiver.nil? && !EVALS.include?(node.name) && !SENDS.include?(node.name)
+
+                    node.arguments&.arguments || next
+                  else next
+                  end
+        parts = strings.flat_map do |string|
+          case string
+          when Prism::StringNode, Prism::XStringNode then [string.content_loc.slice]
+          when Prism::InterpolatedStringNode, Prism::InterpolatedXStringNode then string.parts.filter_map { _1.content_loc.slice if _1.is_a?(Prism::StringNode) }
+          else []
+          end
+        end
+        parts = parts.select { _1.match?(TEMPLATES) }
+        next if parts.empty? || parts.none? { _1.b.strip.match?(/[^\w:]/n) }
+
+        found.concat(parts) unless node.is_a?(Prism::CallNode) && trees.any? { |_, each| each.slice.match?(/(?:\b(?:def|alias)\s+(?:self\.)?|:["']?)#{Regexp.escape(node.name.name)}(?![\w?!])/) }
+      end
+      found
+    end
+    private_class_method :prose
 
     # The local writes of a text whose own value nothing takes: a statement
     # that is not the last of its body, or any statement at the top of the

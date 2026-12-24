@@ -1,0 +1,108 @@
+# Generated from lib/sigfactory/names/list_prepends.rb with RBS::Inline
+
+module Sigfactory
+  # Tells Array#prepend and String#prepend from Module#prepend, which has the
+  # same name and may put any method of any module ahead of the app's:
+  #
+  #     orders.to_a.excluding(order).prepend(order)
+  #     turbo_stream.prepend(target, partial: "orders/order")
+  #
+  # Neither mixes anything in. The first receiver is a list: a literal, what
+  # one of LISTS gives, or a local that holds nothing else. In the second one
+  # argument is a literal that is no module, and Ruby checks every argument
+  # before it mixes in the first.
+  #
+  # The readers that ask what the app may replace all look for the word, so
+  # each such call is given to them as `unshift`, Array's own second name for
+  # the method, which has as many letters. Where a text of the app may define
+  # one of the names, a receiver says nothing and the call stays. A
+  # method_missing may take the call and hand on another argument, so with one
+  # every call stays too.
+  #
+  # The checker reads the files as they are and answers with `prepend`, and the
+  # readers find a call by its line and its name, so #called gives the calls the
+  # name that the texts have.
+  #
+  # It is pure: texts in, texts out, each place where it was. It knows Prism
+  # and nothing of Steep or files.
+  class ListPrepends
+    # The methods of Ruby and Active Support that give a list, a hash, or a
+    # string on every object that has them, and never a module.
+    LISTS: Set[String]
+
+    HINT: Regexp
+
+    # The nodes that give a local a value.
+    GIVES: Array[Class]
+
+    # What writes a local without a node that shows its value.
+    UNSEEN: Regexp
+
+    @lines: Hash[String, Set[Integer]]
+
+    @own: Hash[String, bool]
+
+    @texts: Hash[String, String]
+
+    # Takes every text of the app, since any may define a name.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def initialize: (Hash[String, String]) -> void
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def plain: (Hash[String, String]) -> Hash[String, String]
+
+    # The checker's calls with the names that the texts of #plain have.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Array[Parameters::Call]
+    def called: (Array[Parameters::Call]) -> Array[Parameters::Call]
+
+    private
+
+    # Whether a text may define a method of the name: a def, or the name
+    # spelled in any way but as `&:name`, which calls it.
+    # @rbs name: String
+    # : (String) -> bool
+    def own?: (String) -> bool
+
+    # A line that also holds a prepend that stays is left as it is, since a
+    # call of the checker says its line and its name alone.
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> String
+    def plain_text: (String, String) -> String
+
+    # The lines a checker may say a call is on.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Integer]
+    def lines: (Prism::CallNode) -> Array[Integer]
+
+    # @rbs call: Prism::CallNode
+    # @rbs scope: Prism::Node
+    # @rbs text: String
+    # : (Prism::CallNode, Prism::Node, String) -> bool
+    def harmless?: (Prism::CallNode, Prism::Node, String) -> bool
+
+    # Whether the value is a list, a hash, or a string.
+    # @rbs value: Prism::Node?
+    # @rbs scope: Prism::Node -- the def around it, or the file
+    # @rbs text: String
+    # @rbs within: Array[Symbol] -- the locals on the way
+    # : (Prism::Node?, Prism::Node, String, ?Array[Symbol]) -> bool
+    def list?: (Prism::Node?, Prism::Node, String, ?Array[Symbol]) -> bool
+
+    # Whether a block may end its call with a value of its own, as
+    # `orders.map { break Loud }` does.
+    # @rbs block: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def breaks?: (Prism::Node?) -> bool
+
+    # Every node of the scope that gives the local a value, a parameter of a
+    # block of the same name too.
+    # @rbs scope: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> Array[Prism::Node]
+    def given: (Prism::Node, Symbol) -> Array[Prism::Node]
+  end
+end

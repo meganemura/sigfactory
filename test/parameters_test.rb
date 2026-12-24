@@ -261,6 +261,22 @@ class ParametersTest < Minitest::Test
     end
   end
 
+  # The super of a class's own `new` builds that class or one below it.
+  def test_a_super_in_a_new_of_a_class_opens_the_initialize_of_that_class
+    built = [call("new", [["int", "::Integer"]], reached: ["::Crate.new"], receiver: "const")]
+    typed = ->(text, above = []) { decide(method("initialize").with(above:), built, P.names_in(PATH, text)) == { "item" => "::Integer" } }
+    own = ["class Shelf\n  class << self\n    def new(x) = KEPT[x] ||= super(x.to_s)\n  end\nend", "class Shelf\n  def self.new(x) = super(x.to_s)\nend", "module Store\n  class Shelf\n    def self.new(...) = super\n  end\nend"]
+    own.each do |text|
+      assert typed.(text), text
+      refute typed.(text.gsub("Shelf", "Crate").delete_prefix("module Store\n")), text unless text.start_with?("module")
+      refute typed.(text, [text.start_with?("module") ? "::Store::Shelf" : "::Shelf"]), text
+    end
+    ["module Shelf\n  def self.new(x) = super(5)\nend", "module Shelf\n  def new(x) = super(5)\nend", "module Shelf\n  class << self\n    def new(x) = super(5)\n  end\nend",
+     "class Shelf\n  class << Crate\n    def new(x) = super(5)\n  end\nend", "class Shelf\n  def Crate.new(x) = super(5)\nend", "class Shelf\n  def self.new(x) = [1].each { super(5) }\nend",
+     "class Shelf\n  def self.make\n    def self.new(x) = super(5)\n  end\nend", "class Shelf\n  Crate.class_eval do\n    def self.new(x) = super(5)\n  end\nend", "module Store\n  class ::Crate\n    def self.new(x) = super(5)\n  end\nend",
+     "module Store\n  class Shelf::Crate\n    def self.new(x) = super(5)\n  end\nend", "class Shelf\n  class << self\n    define_method(:new) { |x| super(5) }\n  end\nend"].each { |text| refute typed.(text), text }
+  end
+
   # Ruby runs a def in front of `new` before initialize, and names the def
   # of a class method without its self. So does a public method's.
   def test_a_super_in_front_of_new_a_class_method_or_a_public_method_opens_it
@@ -287,6 +303,19 @@ class ParametersTest < Minitest::Test
     assert_equal reason, decide(found, [call], names.("class Other", "def run(c, n) = c.instance_eval { send(n, 5) }"))
     ["def run(n) = send(n, 5)", "def run(n) = [1].each { send(n, _1) }", "def run(c, n) = c.instance_eval { public_send(n, 5) }"].each do |line|
       assert_equal({ "item" => "::Integer" }, decide(found, [call], names.("class Other", line)), line)
+    end
+  end
+
+  # `request.method` asks a request for its verb. Object#method takes a name,
+  # and raises where nothing is handed to it.
+  def test_a_call_that_hands_no_name_on_names_no_method
+    %w[method public_method send].each do |name|
+      asked = call(name, [], line: 6, reached: [], receiver: "call", receiver_type: "untyped", kind: "untyped")
+      assert_equal({ "item" => "::Integer" }, decide(method, [call, asked]), name)
+      refute_empty P.seen([method], [call, asked], [], {}), name
+      handed = call(name, [["lvar", "untyped"], ["int", "::Integer"]], line: 6, reached: [], receiver: "call", receiver_type: "untyped", kind: "untyped")
+      assert_empty P.seen([method], [call, handed], [], {}), name
+      assert_empty P.seen([method], [call, asked.with(spread: "a splat")], [], {}), name
     end
   end
 
@@ -372,7 +401,7 @@ class ParametersTest < Minitest::Test
     typed = { "item" => "::Integer" }
     ["def a(name) = to_enum(name, 5).each { 1 }", "alias_method :twin, NAME", "rescue_from Lost, with: NAME", "validates :size, with: name", "OPTS = { with: [:st, :ow].join }", "OPTS[:with] = name", "has_many :rows, before_add: name", "accepts_nested_attributes_for :rows, \"reject_if\" => name", "def self.relay(name, with:) = send(name, with:)", "send(:public, *NAMES)", "def self.private(*) = nil",
      "def a = `bin/rails runner 'Crate.new.send(:stow, 5)'`", "def a = system(\"bin/rails runner 'Crate.new.send(:stow, 5)'\")", "def a = spawn(\"ruby -Ilib -e 'Crate.new.send(:stow, 5)'\")"].each { |text| refute_equal typed, inside.(text), text }
-    ["def a = to_enum(:each, 5)", "alias_method :twin, :size", "rescue_from Lost, with: :lost", "validates :size, format: { with: PATTERN }", "normalizes :size, with: -> { it }", "validates :size, with: /a/", "def a = fill_in(\"size\", with: text)", "send(:public, :size)", "def a = \"Ruby and Rails stow it\"", "def a = \"stow it\""].each { |text| assert_equal typed, inside.(text), text }
+    ["def a = to_enum(:each, 5)", "alias_method :twin, :size", "rescue_from Lost, with: :lost", "validates :size, format: { with: PATTERN }", "validates_format_of :size, :with => PATTERN, :allow_nil => true", "normalizes :size, with: -> { it }", "validates :size, with: /a/", "def a = fill_in(\"size\", with: text)", "send(:public, :size)", "def a = \"Ruby and Rails stow it\"", "def a = \"stow it\""].each { |text| assert_equal typed, inside.(text), text }
   end
 
   # A call in a block that the checker reads on the class around, which has a
@@ -443,12 +472,31 @@ class ParametersTest < Minitest::Test
   # call is unknown, so the name alone decides.
   def test_a_visibility_call_that_may_publish_the_name_opens_a_private_method
     names = ->(line) { P.names_in(PATH, "class Case < Crate\n  #{line}\nend") }
+    method = method(callers: ["::Crate", "::Case"])
     reason = { "item" => "a visibility call at app/models/crate.rb:2 may make it public, so sigfactory leaves its parameters untyped" }
     ["public :stow", "public \"stow\"", "protected :stow", "public(*private_instance_methods)", "public list", "Case.public(name)"].each do |line|
       assert_equal reason, decide(method, [call], names.(line)), line
     end
     ["public :size", "private :stow", "public", "public def size = 1", "public attr_reader(:size)", "public memoize(def size = 1)"].each do |line|
       assert_equal({ "item" => "::Integer" }, decide(method, [call], names.(line)), line)
+    end
+  end
+
+  # `public` in the body of a class that is none of the method's own reaches
+  # another method. Elsewhere it may be any class.
+  def test_a_visibility_call_in_another_class_publishes_nothing_of_this_one
+    decided = ->(text, method = method()) { decide(method, [call], P.names_in(PATH, text)).fetch("item") }
+    ["class Shelf\n  public(*NAMES)\nend", "module Shelf\n  public :stow\nend", "module Shop\n  class Crate\n    public(*NAMES)\n  end\nend"].each do |text|
+      assert_equal "::Integer", decided.(text), text
+    end
+    ["class Crate\n  public(*NAMES)\nend", "class Shelf\n  NAMES.each { public _1 }\nend", "class Shelf\n  def self.open(*names) = public(*names)\nend", "class Shelf\n  class << self\n    public(*NAMES)\n  end\nend",
+     "class Shelf\n  Crate.send(:public, *NAMES)\nend", "module Shop\n  class ::Crate\n    public(*NAMES)\n  end\nend", "module Shelf\n  extend ActiveSupport::Concern\n  included { public(*NAMES) }\nend"].each do |text|
+      assert_match(/may make it public/, decided.(text), text)
+    end
+    assert_match(/may make it public/, decided.("class Shelf\n  public(*NAMES)\nend", method(owner: "::Object", callers: ["::Object"])))
+    { "Shelf = Crate.clone" => /may make it public/, "Shelf = Shop::Crate.dup" => /may make it public/, "class Crate\n  def self.copy = clone\nend" => /may make it public/, "Shelf = self.dup" => /may make it public/, "Shelf = API.dup" => /may make it public/,
+      "ITEMS.dup" => /\A::Integer\z/, "Crate::EMPTY_ROW.dup" => /\A::Integer\z/, "class Crate\n  def copy = dup\nend" => /\A::Integer\z/ }.each do |text, expected|
+      assert_match expected, decided.("#{text}\nclass Shelf\n  public(*NAMES)\nend"), text
     end
   end
 
@@ -668,6 +716,11 @@ end
     assert_equal({ "item" => "the check does not read the call at bin/run:2, #{left}" }, decide.([call], held.([PATH, 3, "stow"], ["bin/run", 2, "stow"])))
     assert_equal({ "item" => "no call the checker read reaches it, #{left}" }, decide.([], held.()))
     assert_equal({ "item" => "Kernel is open, #{left}" }, decide.([call], held.([PATH, 3, "stow"]), open: "Kernel is open"))
+    # A copy of the class has a private method too, which it may make public.
+    opened = P.names_in(PATH, "Shelf = Crate.clone\nclass Shelf\n  public(*NAMES)\nend")
+    own = ->(names) { P.decide([method], [call], names, kept: held.([PATH, 3, "stow"])).to_h { [_1.parameter, _1.type || _1.reason] } }
+    assert_equal({ "item" => "::Integer" }, own.([]))
+    assert_equal({ "item" => "a visibility call at #{PATH}:3 may make it public, #{left}" }, own.(opened))
     # A call on self in a block runs on it where the texts say that it may.
     alone = call("stow", [["str", "::String"]], line: 9, kind: "untyped", reached: [], receiver: nil)
     assert_equal({ "item" => "::Integer" }, decide.([call, alone], held.([PATH, 3, "stow"])))

@@ -1,0 +1,110 @@
+# Generated from lib/sigfactory/names/run_patterns.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the patterns of the files it may run out, as
+  # `config/*.rb` for `Dir["#{root}/config/*.rb"].each { load _1 }`. What the
+  # text does not spell is a star, and a star takes folders too. Where a call
+  # runs a file and the text tells nothing of its path, the answer is EVERY,
+  # which any path matches.
+  #
+  # It knows Prism and nothing of files.
+  class RunPatterns
+    EVERY: String
+
+    # The methods of Ruby that run the file they are given.
+    RUNS: Set[Symbol]
+
+    # The methods that run each file of what they are given, in a library.
+    TAKES: Set[Symbol]
+
+    # The methods that give the files of a folder.
+    LISTS: Set[Symbol]
+
+    # The methods that give a text, which an eval may run.
+    READS: Set[Symbol]
+
+    EVALS: Set[Symbol]
+
+    # What calls a method that its argument names.
+    SENDS: Set[Symbol]
+
+    # What builds a path out of others.
+    BUILDS: Set[Symbol]
+
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.of: (String) -> Array[String]
+
+    @given: Set[Symbol]
+
+    @lists: Array[String]
+
+    @seen: Set[Symbol]
+
+    @writes: Hash[Symbol, Array[Prism::Node]]
+
+    @nodes: Array[Prism::Node]
+
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> void
+    def initialize: (Prism::Node) -> void
+
+    # : () -> Array[String]
+    def patterns: () -> Array[String]
+
+    private
+
+    # @rbs names: Set[Symbol]
+    # : (Set[Symbol]) -> Array[Prism::CallNode]
+    def calls: (Set[Symbol]) -> Array[Prism::CallNode]
+
+    # The files a name handed on as a value may be given: `each(&method(:load))`.
+    # : () -> Array[String]
+    def sent: () -> Array[String]
+
+    # The files of the lists of the text, for a value that the text does not
+    # follow: one that a block or a method is given.
+    # : () -> Array[String]
+    def listed: () -> Array[String]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def run: (Prism::Node) -> Array[String]
+
+    # The names of the parameters of blocks that no def has too.
+    # : () -> Set[Symbol]
+    def given: () -> Set[Symbol]
+
+    # The pattern of a call that lists files, nil for a call of the same name
+    # on another value, as `names[0]` and `Order.find(1)`.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> String?
+    def list: (Prism::CallNode) -> String?
+
+    # The path that an expression gives, with a star for what the text does
+    # not spell.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String
+    def shape: (Prism::Node) -> String
+
+    # What the one write of a variable or a constant gives.
+    # @rbs name: Symbol
+    # : (Symbol) -> String
+    def held: (Symbol) -> String
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> String
+    def built: (Prism::CallNode) -> String
+
+    # Whether a call runs a method of the text's own, as `load(name, quiet: true)`
+    # beside its def: Ruby's takes no keywords.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def own_method?: (Prism::CallNode) -> bool
+
+    # Whether a call's receiver is one that Kernel's private methods answer on.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def own?: (Prism::Node?) -> bool
+  end
+end

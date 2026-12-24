@@ -373,7 +373,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 135,
+        sigfactory: 136,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -401,6 +401,7 @@ def self.check_scripts = @check_scripts
         indexed: indexed(reader, referenced || []),
         lineages: lineages(namespaces, reader, referenced || []),
         installations: installations(root, inputs),
+        evaluations: evaluations(root, inputs),
         libraries: libraries,
         bodies: nil,
         typed_methods: nil,
@@ -4683,6 +4684,65 @@ def self.check_scripts = @check_scripts
       result
     end
 
+    # The line that opens a heredoc for a class to run as code, with the word
+    # that closes it.
+    EVALUATED = /\b(?:class_eval|module_eval)\b.*<<[~-]?(["'`]?)(\w+)\1/ #: Regexp
+
+    # For each such string of the files that the app loads, by the line it
+    # opens on, the classes that hold a method made on its lines. The place
+    # of a method is the one the string is given (`__FILE__, __LINE__ + 1`),
+    # or "(eval at file:line)". A string is left out where nothing it made is
+    # left, or where a class with no name holds a method of it.
+    # @rbs root: String
+    # @rbs inputs: Inputs
+    #: (String, Inputs) -> Hash[String, Array[String]]
+    def self.evaluations(root, inputs)
+      strings = {} #: Hash[String, Hash[Integer, Integer]]
+      inputs.files.each_key do |path|
+        next unless path.end_with?(".rb") && inputs.autoloaded?(path)
+
+        lines = File.binread(File.join(root, path)).lines
+        lines.each_with_index do |line, at|
+          word = line[EVALUATED, 2] or next
+          size = lines.drop(at + 1).index { _1.strip == word } or next
+          size.succ.times { |each| (strings[path] ||= {})[at + 2 + each] = at + 1 }
+        end
+      end
+      return {} if strings.empty?
+
+      found = {} #: Hash[String, Array[String?]]
+      Reflect.modules.each do |mod|
+        methods = Module.instance_method(:instance_methods).bind_call(mod, false) + Module.instance_method(:private_instance_methods).bind_call(mod, false)
+        methods.each do |name|
+          method = Module.instance_method(:instance_method).bind_call(mod, name)
+          file, line = method.source_location
+          next unless file && line
+
+          # Without a place of its own, the string's first line is 1.
+          file, opened = $1, $2.to_i if file.match(/\A\(eval at (.+):(\d+)\)\z/)
+          at = place([file, opened || line], root) or next
+          opens = strings[at.fetch(:path)] or next
+          opened ||= opens[line]
+          next unless opened && opens.value?(opened)
+
+          (found["#{at.fetch(:path)}:#{opened}"] ||= []) << holder(method.owner)
+        end
+      end
+      found.reject { |_, owners| owners.include?(nil) }.transform_values { |owners| owners.compact.uniq.sort }.sort.to_h
+    end
+
+    # The class or module, with a dot after the name of the one whose own
+    # object the methods are on, or nil where it has no name.
+    # @rbs mod: Module
+    #: (Module) -> String?
+    def self.holder(mod)
+      return Namespaces::MODULE_NAME.bind_call(mod) unless mod.singleton_class?
+
+      object = (_ = mod).attached_object #: untyped
+      name = Namespaces::MODULE_NAME.bind_call(object) if Module === object
+      "#{name}." if name
+    end
+
     # The options the app sets on Rails.application.config that no class
     # defines, such as `config.app_version = ...`: Rails keeps them in one
     # table and answers each by method_missing.
@@ -4693,14 +4753,42 @@ def self.check_scripts = @check_scripts
       []
     end
 
+    # @rbs self.@stopped: Array[String]?
+
+    # The files that raised as their constant was asked for, by real path.
+    #: () -> Array[String]
+    def self.stopped = (@stopped ||= [])
+
+    # Whether the constant of a file or a folder that the autoloaders know
+    # is there. eager_load loaded all that production loads, so one that
+    # raises is under a directory that is only an autoload path, such as
+    # `lib` with a script of a deploy tool in it. No process loads the file
+    # until its constant is asked for, so it is left out, with a line that
+    # says so, and read as source.
+    # @rbs path: String
+    # @rbs cpath: String
+    #: (String, String) -> bool
+    def self.loads?(path, cpath)
+      Object.const_get(cpath)
+      true
+    rescue StandardError, ScriptError => e
+      file = real(path) if File.file?(path)
+      if file && !stopped.include?(file)
+        stopped << file
+        warn "sigfactory: #{file.delete_prefix("#{File.realpath(Rails.root.to_s)}/")} raises when it is loaded, so it is read as text: #{e.class}: #{e.message.lines.first&.strip}"
+      end
+      false
+    end
+
     # The files under the autoloaded directories that the autoloaders
-    # ignore, such as lib/ext with `autoload_lib(ignore: ...)`. The app
-    # requires them itself, if at all, so sigfactory reads them as source.
+    # ignore, such as lib/ext with `autoload_lib(ignore: ...)`, and those
+    # that raise. The app requires them itself, if at all, so sigfactory
+    # reads them as source.
     # @rbs root: String
     # @rbs inputs: Inputs
     #: (String, Inputs) -> Array[String]
     def self.unloaded(root, inputs)
-      expected = Rails.autoloaders.flat_map { _1.all_expected_cpaths.keys }.filter_map { real(_1) }.to_set
+      expected = Rails.autoloaders.flat_map { _1.all_expected_cpaths.keys }.filter_map { real(_1) }.to_set - stopped
       inputs.files.keys.select do |path|
         path.end_with?(".rb") && inputs.autoloaded?(path) && !expected.include?(File.join(root, path))
       end
@@ -5017,6 +5105,10 @@ def self.check_scripts = @check_scripts
     def self.library_model?(klass, root, declared)
       name = Namespaces::MODULE_NAME.bind_call(klass)
       return false unless name && !own?(klass, root) && !klass.abstract_class?
+      # The model of a join table that has_and_belongs_to_many makes, as
+      # `Order::HABTM_Coupons`, says that it is HABTM_Coupons. No library
+      # has it, and code reaches it through the association alone.
+      return false unless klass.name == name
       # A library's signature that gives the model its relation types it as
       # a model. The app's own may give only some of its methods.
       return false if declared.include?("#{name}::ActiveRecord_Relation")
@@ -7712,7 +7804,7 @@ def self.check_scripts = @check_scripts
         cpaths = Rails.autoloaders.flat_map do |loader|
           raise "sigfactory reads the app's classes through Zeitwerk's Loader#all_expected_cpaths, which this Zeitwerk lacks; update zeitwerk" unless loader.respond_to?(:all_expected_cpaths)
 
-          loader.all_expected_cpaths.filter_map { |path, cpath| cpath if cpath != "Object" && inside?(path) }
+          loader.all_expected_cpaths.filter_map { |path, cpath| cpath if cpath != "Object" && inside?(path) && Reflect.loads?(path, cpath) }
         end
         @expected = cpaths.to_set #: Set[String]?
         cpaths.uniq.sort.filter_map { named(Object.const_get(_1), _1) } + extra_tops
@@ -8062,7 +8154,8 @@ def self.check_scripts = @check_scripts
         locators = GlobalID::Locator.instance_variable_get(:@locators)
         return "the app registers a Global ID locator" unless locators.is_a?(Hash) && locators.empty?
 
-        locator = GlobalID::Locator.default_locator
+        # Global ID 1.2 keeps it in a constant and has no setter.
+        locator = GlobalID::Locator.respond_to?(:default_locator) ? GlobalID::Locator.default_locator : GlobalID::Locator.const_get(:DEFAULT_LOCATOR)
         return "the app sets the default Global ID locator" unless [GlobalID::Locator::BaseLocator, GlobalID::Locator::UnscopedLocator].any? { locator.instance_of?(_1) }
 
         root = gem_folder("activejob") or return "Active Job is not a gem of the bundle"
@@ -8294,7 +8387,9 @@ def self.check_scripts = @check_scripts
         record = mod #: untyped
         if Reflect.ask(mod, :<, Data)
           { kind: "data", fields: record.members.map(&:to_s), keyword_init: nil }
-        elsif Reflect.ask(mod, :<, Struct)
+        # `class Row < Struct` has no members until a call of its new makes a
+        # class with some.
+        elsif Reflect.ask(mod, :<, Struct) && Reflect.ask(mod, :singleton_class).method_defined?(:members)
           { kind: "struct", fields: record.members.map(&:to_s), keyword_init: record.keyword_init? }
         end
       end
