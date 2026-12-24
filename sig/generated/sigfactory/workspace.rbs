@@ -862,6 +862,14 @@ module Sigfactory
     # : (Facts::Outside) -> bool
     def own_outside?: (Facts::Outside) -> bool
 
+    # The modules that only files of the app define, though no autoloader
+    # loads them, as one that an initializer writes and prepends to a class
+    # of a gem: no gem holds the module, a file of the app defines each of
+    # its methods, and it mixes in nothing that could bring others.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def app_modules: (Facts) -> Set[String]
+
     # Runs the block with the names that the sends of the app's code call by
     # (GivenNames#sent), which take every caller in the app to see, and with
     # the modules of its libraries, as the facts name them and the signatures
@@ -1448,8 +1456,8 @@ module Sigfactory
     # @rbs writer: Signatures::Writer
     # @rbs names: Array[Parameters::Name] -- what the checked files and the pages spell
     # @rbs unseen: Hash[String, String]
-    # : (Signatures::Writer, Array[Parameters::Name], Hash[String, String]) -> Hash[[String, bool], UnsharedObjects::Kept]
-    def unshared_objects: (Signatures::Writer, Array[Parameters::Name], Hash[String, String]) -> Hash[[ String, bool ], UnsharedObjects::Kept]
+    # : (Signatures::Writer, Facts, Array[Parameters::Name], Hash[String, String]) -> Hash[[String, bool], UnsharedObjects::Kept]
+    def unshared_objects: (Signatures::Writer, Facts, Array[Parameters::Name], Hash[String, String]) -> Hash[[ String, bool ], UnsharedObjects::Kept]
 
     # The class that `self` is where a method of the app passes it on
     # (SelfArguments).
@@ -2097,7 +2105,9 @@ module Sigfactory
     # The decisions with the type of its own argument for each method that
     # gives one back (SameEnds) and that nothing else leaves untyped. The
     # type is written on the parameter too, where no call and no interface
-    # gave it one. It comes after the rounds, so no other type stands on it.
+    # gave it one. It says more than that the parameter takes any value, so
+    # it takes the place of such a type. It comes after the rounds, so no
+    # other type stands on it.
     # @rbs decisions: Results::Decisions
     # @rbs methods: Array[Results::Method]
     # @rbs results: Array[Results::Result]
@@ -2126,6 +2136,20 @@ module Sigfactory
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
     # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String], ^(Results::Decisions) -> Array[Parameters::Call]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
     def with_answers: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String], ^(Results::Decisions) -> Array[Parameters::Call]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
+    # The decisions with those of the parameters in the place of what was
+    # decided for each before.
+    # @rbs decisions: Results::Decisions
+    # @rbs given: Array[Parameters::Decision]
+    # : (Results::Decisions, Array[Parameters::Decision]) -> Results::Decisions
+    def self.given_parameters: (Results::Decisions, Array[Parameters::Decision]) -> Results::Decisions
+
+    # Whether an interface of a method says more than the chain of calls on
+    # one of its parameters does.
+    # @rbs decision: Interfaces::Decision
+    # @rbs chain: ArgumentAnswers::Found
+    # : (Interfaces::Decision, ArgumentAnswers::Found) -> bool
+    def asks_beside?: (Interfaces::Decision, ArgumentAnswers::Found) -> bool
 
     # The methods that a call hands a value of more than one class, or one
     # that the text does not spell.
@@ -2156,9 +2180,28 @@ module Sigfactory
     # @rbs doubted: Set[[String, Integer]] -- the lines where the checker may read a value wrong, and of the defs that hold one
     # @rbs calls: Array[Parameters::Call]
     # @rbs notes: Hash[String, Hash[Integer, [String, String]]] -- of the locals the rounds read as untyped (LocalNotes)
+    # @rbs read: Hash[String, [Array[BlockTypes::Found], String]] -- as BlockTypes reads each text that yields
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
-    # : (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
-    def with_blocks: (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[ String, Integer ]], Array[Parameters::Call], Hash[String, Hash[Integer, [ String, String ]]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    # : (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]], Hash[String, [Array[BlockTypes::Found], String]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_blocks: (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[ String, Integer ]], Array[Parameters::Call], Hash[String, Hash[Integer, [ String, String ]]], Hash[String, [ Array[BlockTypes::Found], String ]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
+    # Where the signatures have the functions of Kernel's.
+    KERNEL: Array[String]
+
+    # What each method hands its block under the decisions that the project
+    # reads now.
+    # @rbs ruled: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs project: Project
+    # @rbs doubted: Set[[String, Integer]]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
+    # @rbs read: Hash[String, [Array[BlockTypes::Found], String]]
+    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]], Hash[String, [Array[BlockTypes::Found], String]]) -> Array[Results::Block]
+    def handed_blocks: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[ String, Integer ]], Array[Parameters::Call], Hash[String, Hash[Integer, [ String, String ]]], Hash[String, [ Array[BlockTypes::Found], String ]]) -> Array[Results::Block]
 
     # Whether Ruby hands an object of a class to a block of two parameters
     # as it is: it takes one apart that answers `to_ary`.
@@ -2188,6 +2231,9 @@ module Sigfactory
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
     # : (Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
     def without_new_lines: (Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
+    # The classes that a missing method's exception is one of.
+    MISSING: Array[String]
 
     # The interface of each parameter that has no type and that every run of
     # the body asks for a method (Interfaces), after the callers were asked:

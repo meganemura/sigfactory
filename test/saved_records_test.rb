@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/saved_records"
+require "sigfactory/refusals/saved_records"
 
 # The columns of a record that a line has saved. Each line of HOLDS gives no
 # nil, and each of REFUSED may, or stands for a mistake.

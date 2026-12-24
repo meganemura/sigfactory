@@ -31,10 +31,19 @@ module Sigfactory
     # Tests of the value's class.
     KINDS: Set[Symbol]
 
-    # Calls that end the run. A body with one may refuse a value itself, as
-    # `raise ArgumentError unless x.is_a?(String)` does, and then a type
-    # could be written there.
+    # Calls that end the run. A body with one may refuse a value for its
+    # class, as `raise ArgumentError unless x.is_a?(String)` does, and then a
+    # type could be written there. One that ends for another reason, as
+    # `raise Denied unless code == secret` does, refuses values and no class.
     ENDS: Set[Symbol]
+
+    # What tells a class of values, or nil and false, from the others, where
+    # the value is asked.
+    TELLS: Set[Symbol]
+
+    # What finds a value among others, whose class it then has: a body that
+    # ends for one that is not among them takes that class.
+    FINDS: Set[Symbol]
 
     # Comparisons, which take any object on the right where the receiver's
     # are Ruby's or Active Record's.
@@ -52,6 +61,8 @@ module Sigfactory
 
     LITERALS: Array[Class]
 
+    @held: Hash[[ String, Needs::place ], bool]
+
     @uses: ^(Needs::Method, Needs::place) -> Rests::Uses?
 
     @listed: ^(Symbol) -> bool
@@ -59,6 +70,10 @@ module Sigfactory
     @landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?]
 
     @library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place?
+
+    @looks: ^(Prism::CallNode) -> bool
+
+    @kinds: ^(String) -> bool
 
     @classes: ^(String) -> bool
 
@@ -71,8 +86,6 @@ module Sigfactory
     @targets: ^(String, Prism::CallNode) -> Array[String]
 
     @methods: Hash[String, Array[Needs::Method]]
-
-    @held: Hash[[ String, Needs::place ], bool]
 
     @back: Set[[ String, Needs::place ]]
 
@@ -88,9 +101,15 @@ module Sigfactory
 
     @ending: Set[String]
 
+    @closing: Set[String]
+
+    @refusing: Set[[ String, Needs::place ]]
+
     @stored: Stored?
 
     @shown: Set[[ String, Needs::place ]]
+
+    @told: Set[[ String, Needs::place ]]
 
     # @rbs methods: Hash[String, Array[Needs::Method]]
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
@@ -98,13 +117,15 @@ module Sigfactory
     # @rbs equals: ^(String, Prism::CallNode) -> bool -- whether a comparison takes any object on its right
     # @rbs narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
     # @rbs classes: ^(String) -> bool -- whether a name is a class of the app with Ruby's own `===`
+    # @rbs kinds: ^(String) -> bool -- whether a name is a class or a module of a library
+    # @rbs looks: ^(Prism::CallNode) -> bool -- whether a call only looks for its first argument in a hash (PlainHashes)
     # @rbs library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place? -- what a method of Ruby or a library does with the value at a place of a call that has one of the shapes
     # @rbs landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?] -- the parameters that a splat fills (Needs#landed)
     # @rbs listed: ^(Symbol) -> bool -- whether the app may give a list of Ruby's own another method of the name (Interfaces.replaced_on_lists)
     # @rbs uses: ^(Needs::Method, Needs::place) -> Rests::Uses? -- what a def does with each value of a rest (Needs#uses)
     # @rbs stored: Stored? -- the variables that keep a parameter
-    # : (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?], ?listed: ^(Symbol) -> bool, ?uses: ^(Needs::Method, Needs::place) -> Rests::Uses?, ?stored: Stored?) -> void
-    def initialize: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?], ?listed: ^(Symbol) -> bool, ?uses: ^(Needs::Method, Needs::place) -> Rests::Uses?, ?stored: Stored?) -> void
+    # : (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?kinds: ^(String) -> bool, ?looks: ^(Prism::CallNode) -> bool, ?library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?], ?listed: ^(Symbol) -> bool, ?uses: ^(Needs::Method, Needs::place) -> Rests::Uses?, ?stored: Stored?) -> void
+    def initialize: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?kinds: ^(String) -> bool, ?looks: ^(Prism::CallNode) -> bool, ?library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?], ?listed: ^(Symbol) -> bool, ?uses: ^(Needs::Method, Needs::place) -> Rests::Uses?, ?stored: Stored?) -> void
 
     # Whether every def of the method takes any value at a place.
     # : (String key, Needs::place place) -> bool
@@ -127,6 +148,16 @@ module Sigfactory
     # : () -> Set[String]
     def ending: () -> Set[String]
 
+    # The methods that end every run that gets to their last line: a def with
+    # a call of ENDS, or of such a method, among the statements of its body
+    # that no condition holds.
+    # : () -> Set[String]
+    def closing: () -> Set[String]
+
+    # The calls that stand by themselves in a body, ahead of its rescues.
+    # : (Prism::node? node) -> Array[Prism::CallNode]
+    def plain: (Prism::node? node) -> Array[Prism::CallNode]
+
     # : (Prism::DefNode node) -> Array[Prism::CallNode]
     def calls_in: (Prism::DefNode node) -> Array[Prism::CallNode]
 
@@ -134,6 +165,39 @@ module Sigfactory
     # where a read asks something of it.
     # : (Needs::Method definition, Symbol name, Needs::place place) -> Set[[String, Needs::place]]?
     def read: (Needs::Method definition, Symbol name, Needs::place place) -> Set[[ String, Needs::place ]]?
+
+    # The method's own place, and each one that it hands the value on to.
+    # : ([String, Needs::place] spot, Hash[[String, Needs::place], Set[[String, Needs::place]]?] reads) -> Set[[String, Needs::place]]
+    def reached: ([ String, Needs::place ] spot, Hash[[ String, Needs::place ], Set[[ String, Needs::place ]]?] reads) -> Set[[ String, Needs::place ]]
+
+    # Whether what a def finds out of the names may end the run: by a call of
+    # ENDS in it, by a method that always ends the run, or by one that may and
+    # that gets what was found, as `check(name.nil?)` does. A method that may
+    # end the run for a reason of its own refuses no value of this def.
+    # : (Needs::Method definition, Set[Symbol] names) -> bool
+    def refuses?: (Needs::Method definition, Set[Symbol] names) -> bool
+
+    # A part of a call that only hands the value on, which the method that
+    # takes it is read for: a splat or a keyword of it.
+    # : (Prism::node node, Set[Symbol] names) -> bool
+    def handed_plain?: (Prism::node node, Set[Symbol] names) -> bool
+
+    # The names, with the locals that hold what was found out of them, and
+    # whether a variable that outlives the call holds it.
+    # : (Prism::DefNode node, Set[Symbol] names) -> [Set[Symbol], bool]
+    def found_out: (Prism::DefNode node, Set[Symbol] names) -> [ Set[Symbol], bool ]
+
+    # Whether a part of the code reads one of the names.
+    # : (Prism::node node, Set[Symbol] names) -> bool
+    def shows?: (Prism::node node, Set[Symbol] names) -> bool
+
+    # Whether a part of a body tells the class of what the names hold.
+    # : (Prism::node? node, Set[Symbol] names) -> bool
+    def tells?: (Prism::node? node, Set[Symbol] names) -> bool
+
+    # Whether a node is a read of one of the names, in parentheses or not.
+    # : (Prism::node node, Set[Symbol] names) -> bool
+    def reads?: (Prism::node node, Set[Symbol] names) -> bool
 
     # The locals that hold a value of a rest, each the parameter of a loop,
     # and the parameters of other methods that a splat hands the values to.

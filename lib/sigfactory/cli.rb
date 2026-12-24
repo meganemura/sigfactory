@@ -5,56 +5,56 @@ require "digest"
 require "fileutils"
 require "json"
 require "optparse"
-require_relative "answering_classes"
+require_relative "refusals/answering_classes"
 require_relative "asked_first"
 require_relative "assigned"
 require_relative "changed_reads"
-require_relative "condition_self"
-require_relative "given_paths"
+require_relative "refusals/condition_self"
+require_relative "refusals/given_paths"
 require_relative "guarded"
 require_relative "guards"
-require_relative "module_self"
-require_relative "unnamed_class"
-require_relative "open_splats"
+require_relative "refusals/module_self"
+require_relative "refusals/unnamed_class"
+require_relative "refusals/open_splats"
 require_relative "helper_self"
 require_relative "test_helper_self"
 require_relative "init"
-require_relative "joined_tables"
+require_relative "refusals/joined_tables"
 require_relative "literal_constants"
-require_relative "unsolved_values"
-require_relative "wide_arguments"
+require_relative "refusals/unsolved_values"
+require_relative "refusals/wide_arguments"
 require_relative "workspace"
 require_relative "yielded_values"
-require_relative "presented"
-require_relative "own_readers"
+require_relative "refusals/presented"
+require_relative "refusals/own_readers"
 require_relative "project"
 require_relative "line_advice"
 require_relative "undefined_claims"
-require_relative "open_structs"
-require_relative "past_columns"
-require_relative "needed"
-require_relative "or_raise"
+require_relative "refusals/open_structs"
+require_relative "refusals/past_columns"
+require_relative "refusals/needed"
+require_relative "refusals/or_raise"
 require_relative "duration_sums"
-require_relative "first_values"
-require_relative "ranged_rand"
+require_relative "refusals/first_values"
+require_relative "refusals/ranged_rand"
 require_relative "set_up"
-require_relative "nil_given"
-require_relative "loaded_methods"
-require_relative "settled_locals"
-require_relative "factory_names"
-require_relative "test_blocks"
-require_relative "library_gaps"
-require_relative "literal_shapes"
-require_relative "match_values"
-require_relative "test_nils"
-require_relative "built_values"
-require_relative "tested_values"
+require_relative "refusals/nil_given"
+require_relative "refusals/loaded_methods"
+require_relative "refusals/settled_locals"
+require_relative "refusals/factory_names"
+require_relative "refusals/test_blocks"
+require_relative "refusals/library_gaps"
+require_relative "refusals/literal_shapes"
+require_relative "refusals/match_values"
+require_relative "refusals/test_nils"
+require_relative "refusals/built_values"
+require_relative "refusals/tested_values"
 require_relative "required_constants"
-require_relative "saved_records"
+require_relative "refusals/saved_records"
 require_relative "scarp_project"
 require_relative "stats"
 require_relative "unsaved"
-require_relative "wrapped_lists"
+require_relative "refusals/wrapped_lists"
 
 module Sigfactory
   # The sigfactory command, run from the app root. It prints to the given IOs
@@ -92,6 +92,7 @@ module Sigfactory
     # @rbs @held: Hash[String, Hash[Integer, [String, String]]]?
     # @rbs @held_with_reads: Hash[String, Hash[Integer, [String, String]]]?
     # @rbs @own_reads: Hash[String, Array[FilteredLists::place]]?
+    # @rbs @publics: [[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]], Array[Parameters::Method]]?
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE = File.join(Workspace::SIGNATURES, "x.rbs") #: String
@@ -110,6 +111,7 @@ module Sigfactory
       @said = []
       @said_anew = {}
       @project = nil
+      @publics = nil
     end
 
     # @rbs argv: Array[String]
@@ -282,12 +284,17 @@ module Sigfactory
       # The interfaces of parameters are asked for by the lines that a check
       # gives, so the project reads the code as one does.
       templates = facts.check_templates ? Templates.read(facts, @workspace.contracts) + Templates.routes(facts) : [] #: Array[Templates::Read]
+      noted = nil #: Results::Decisions?
       done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain, hints|
         # What the checker says when it reads the signatures by itself.
         next by_itself(facts).diagnostics(every: true, hints: hints || false).map(&:first) if plain
 
         project.templating(templates) if facts.check_templates
-        note_code(project, facts, declared, sources, tried)
+        # The notes stand on the types of the methods and the variables. An
+        # interface gives neither, and one round after another tries them.
+        apart = tried.with(interfaces: [])
+        note_code(project, facts, declared, sources, tried) unless noted == apart
+        noted = apart
         project.reread
         project.diagnostics(hints: hints || false).map(&:first)
       end
@@ -1134,8 +1141,22 @@ module Sigfactory
                            .select { |_, rows| rows.all? { holds_value?(_1.type) } }
                            .keys.to_set #: Set[[String, Integer, String]]
       names = files.flat_map { |path, text| Parameters.names_in(path, text) }
-      publics = Signatures::Writer.new(facts, declared, sources, @workspace.contracts).own_publics
-      [Parameters.seen(publics, calls, names, unread_names(files.keys.to_set - failed.keys)), written, assignments, truths]
+      [Parameters.seen(own_publics(facts, declared, sources), calls, names, unread_names(files.keys.to_set - failed.keys)), written, assignments, truths]
+    end
+
+    # The public methods of the app's own that guard_starts asks about. A
+    # run asks for them at each check of the interfaces with the same
+    # facts, and a writer reads all of these to say it.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    #: (Facts, Declarations, Array[Outline::Namespace]) -> Array[Parameters::Method]
+    def own_publics(facts, declared, sources)
+      from = [facts, declared, sources, @workspace.contracts] #: [Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]]
+      held = @publics
+      return held.last if held && held.first.zip(from).all? { |one, other| one.equal?(other) }
+
+      Signatures::Writer.new(facts, declared, sources, @workspace.contracts).own_publics.tap { @publics = [from, _1] }
     end
 
     # What sigfactory could not take from a file Steep raised on.

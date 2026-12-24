@@ -114,6 +114,9 @@ module Sigfactory
 
     # The calls that find a class by a name that the text may not show.
     LOOKUPS = %i[constantize safe_constantize const_get].freeze #: Array[Symbol]
+
+    # What a class made by Struct or Data answers beside every class.
+    STRUCTS = %w[members [] keyword_init?].freeze #: Array[String]
     # The calls that hand out constants, objects, or what an object holds, all
     # at once.
     ALL_AT_ONCE = %i[constants each_object module_parent attached_object instance_values const_source_location].freeze #: Array[Symbol]
@@ -272,12 +275,12 @@ module Sigfactory
     # @rbs @spelled: Set[String]
     # @rbs @hidden: Set[[String, String]]
     # @rbs @above: Set[String]
-    # @rbs @lookup: String?
+    # @rbs @looked: Array[[Source, Prism::Node, [String?, String?]]]
+    # @rbs @answered: Set[String]?
     # @rbs @bodies: Set[String]?
     # @rbs @renamed: Set[String]?
     # @rbs @fronted: Hash[String, bool]
     # @rbs @family: Family
-    # @rbs @any: bool
     # @rbs @itself: bool
     # @rbs @given: Hash[[Symbol, Symbol], Array[^(Source, Prism::Node) -> void]]
     # @rbs @called: Hash[[Symbol, Symbol], Array[[Source, Prism::Node]]]
@@ -292,8 +295,13 @@ module Sigfactory
     # may read a method that gives a kept object. hidden are the private
     # methods of the app, by class and name, which no library calls by itself.
     # above are the classes and modules that others of the app stand below.
-    #: (Hash[String, String], Set[String], Set[[String, String]], Set[String]) -> void
-    def initialize(texts, spelled, hidden, above)
+    # answered are the names that every class of the app's process answers, or
+    # nil where no process said so.
+    # @rbs answered: Set[String]?
+    #: (Hash[String, String], Set[String], Set[[String, String]], Set[String], ?answered: Set[String]?) -> void
+    def initialize(texts, spelled, hidden, above, answered: nil)
+      @answered = answered && (answered | STRUCTS)
+      @looked = []
       @above = above
       @spelled = spelled
       @hidden = hidden
@@ -301,7 +309,6 @@ module Sigfactory
       @fronted = {}
       @texts = texts.select { |_, text| text.valid_encoding? }
       @unparsed = texts.select { |path, text| !path.end_with?(*PAGES) && (!text.valid_encoding? || Elsewhere.trees(path, text).empty?) }
-      @any = false
       @itself = false
       @given = {}
       @called = {}
@@ -319,15 +326,16 @@ module Sigfactory
     # of another class counts as handed out unless that class is kept too.
     #: (Array[Family]) -> [Hash[Family, Kept], Hash[Family, String]]
     def of(families)
-      looked = lookup
-      return [{}, families.to_h { [_1, looked] }] if looked.is_a?(String)
+      open = everywhere
+      return [{}, families.to_h { [_1, open] }] if open
+
+      @looked = lookups
 
       lost = {} #: Hash[Family, String]
       kept = {} #: Hash[Family, Kept]
       families.each do |family|
         found = follow(family)
-        # What is called on a class found by a name may be called on this one.
-        found.is_a?(Kept) ? kept[family] = found.with(calls: found.calls | looked.calls, named: found.named | looked.named | renamed) : lost[family] = found
+        found.is_a?(Kept) ? kept[family] = found.with(named: found.named | renamed) : lost[family] = found
       end
       loop do
         names = kept.keys.flat_map(&:names).to_set
@@ -350,10 +358,8 @@ module Sigfactory
     # What gives a family up, with the place.
     class Handed < StandardError; end
 
-    # @rbs family: Family
-    # @rbs any: Array[[Source, Prism::Node]]? -- the values to follow that may be any class of the app
-    #: (Family, ?any: Array[[Source, Prism::Node]]?) -> (Kept | String)
-    def follow(family, any: nil)
+    #: (Family) -> (Kept | String)
+    def follow(family)
       @family = family
       @last = family.names.map { _1.split("::").last.to_s }.uniq
       @todo = []
@@ -361,12 +367,11 @@ module Sigfactory
       @seen = Hash.new.compare_by_identity #: Hash[Prism::Node, Array[Symbol]]
       @names = Set.new
       @found = Kept.new(calls: Set.new, named: Set.new, needs: Set.new, objects: !family.module)
-      @any = !any.nil?
       @itself = false
       @given = {}
       @called = {}
       begin
-        any ? any.each { |source, node| push(source, node, :class) } : start
+        start
         sure = 0
         loop do
           while (source, node, kind = @todo.pop)
@@ -396,9 +401,11 @@ module Sigfactory
       @texts.flat_map { |path, text| text.include?(word) ? (@sources[path] ||= Elsewhere.trees(path, text).map { Source.new(path, _1) }) : [] }
     end
 
-    # Every place that names the family or makes one of it.
+    # Every place that names the family, may find it by a name, or makes one
+    # of it.
     #: () -> void
     def start
+      @looked.each { |source, call, shown| push(source, call, :class) if finds_by?(shown) }
       if (path, = @unparsed.find { |file, text| tells?(file, text) })
         raise Handed, "#{path} names it, and no one reads that file"
       end
@@ -458,10 +465,10 @@ module Sigfactory
     #: () -> Set[String]
     def bodies = @bodies ||= [*holding("class "), *holding("module ")].uniq.flat_map { |source| source.bodies.map { source.name_of(_1) } }.to_set
 
-    # What a class found by a computed name does, which may be any class of
-    # the app, or why the app does not keep it to itself.
-    #: () -> (Kept | String)
-    def lookup
+    # Why the texts may reach any class or object of the app: a call that
+    # gives them all at once, or a text that a value gives. Nil where none may.
+    #: () -> String?
+    def everywhere
       ALL_AT_ONCE.each do |name|
         holding(name.to_s).each { |source| source.calls.fetch(name, []).each { |call| return "#{source.path}:#{call.location.start_line} asks for #{name}" } }
       end
@@ -491,22 +498,147 @@ module Sigfactory
           end
         end
       end
-      found = LOOKUPS.flat_map do |name|
+      nil
+    end
+
+    # The calls that find a class by a name that no text writes, each with
+    # what the text shows of the name: what it starts with and what it ends in.
+    #: () -> Array[[Source, Prism::Node, [String?, String?]]]
+    def lookups
+      LOOKUPS.flat_map do |name|
         holding(name.to_s).flat_map do |source|
           source.calls.fetch(name, []).filter_map do |call|
             written = call.is_a?(Prism::CallNode) ? (name == :const_get ? call.arguments&.arguments&.first : call.receiver) : nil
             next if written.is_a?(Prism::StringNode) || written.is_a?(Prism::SymbolNode)
 
-            pair = [source, call] #: [Source, Prism::Node]
-            pair
+            found = [source, call, shown(source, written)] #: [Source, Prism::Node, [String?, String?]]
+            found
           end
         end
       end
-      answer = follow(Family.new(names: [], objects: Set.new, classes: Set.new, module: false), any: found)
-      return "a class found by a name: #{answer}" if answer.is_a?(String)
+    end
 
-      owner, name = answer.needs.first
-      owner ? "a class found by a name: #{owner} gives it from #{name}" : answer
+    # The first and the last words of a string that the text writes in parts.
+    # A local gives its own where it is written once and each read of it
+    # leaves the string as it is.
+    #: (Source, Prism::Node?) -> [String?, String?]
+    def shown(source, node)
+      if node.is_a?(Prism::LocalVariableReadNode)
+        scope = source.scope_of(node)
+        inside = [scope] #: Array[Prism::Node]
+        named = [] #: Array[Prism::Node]
+        while (part = inside.pop)
+          named << part if part.respond_to?(:name) && (_ = part).name == node.name && !part.is_a?(Prism::CallNode) && !part.is_a?(Prism::DefNode)
+          inside.concat(part.compact_child_nodes)
+        end
+        writes, reads = named.partition { !_1.is_a?(Prism::LocalVariableReadNode) }
+        only = writes.first
+        return [nil, nil] unless writes.size == 1 && only.is_a?(Prism::LocalVariableWriteNode) && reads.all? { reads_only?(source, _1) } && !scope.slice.match?(/\b(?:binding|eval)\b/)
+
+        node = only.value
+      end
+      return [nil, nil] unless node.is_a?(Prism::InterpolatedStringNode)
+
+      first = node.parts.first
+      last = node.parts.last
+      [first.is_a?(Prism::StringNode) ? first.unescaped : nil, last.is_a?(Prism::StringNode) ? last.unescaped : nil]
+    end
+
+    # Whether a read of a string cannot change it: in another string, in a
+    # question of a list, or as the name that a lookup takes.
+    #: (Source, Prism::Node) -> bool
+    def reads_only?(source, node)
+      up = source.parent(node)
+      return true if up.is_a?(Prism::StatementsNode) && source.parent(up).is_a?(Prism::EmbeddedStatementsNode)
+
+      call = up.is_a?(Prism::ArgumentsNode) ? source.parent(up) : up
+      call.is_a?(Prism::CallNode) && (LOOKUPS.include?(call.name) || (call.name == :include? && !up.equal?(call)))
+    end
+
+    # Whether a lookup may find a class of the family by a name of its own.
+    # Ruby finds a class by a path as the last word of it, in the module that
+    # the path in front names, in one that this module includes, or in one
+    # that its class inherits from.
+    #: ([String?, String?]) -> bool
+    def finds_by?(shown)
+      start, ending = shown
+      word = ending.to_s.split("::").last.to_s
+      return false if ending && @last.none? { ending.include?("::") ? _1 == word : _1.end_with?(ending) }
+      return true unless start&.include?("::")
+
+      path = start[0...start.rindex("::")].to_s.delete_prefix("::")
+      return true if path.empty? || !holding("const_set").empty? || path.split("::").any? { |name| holding(name).any? { |source| !source.written.fetch(name, []).empty? } }
+
+      @family.names.any? { |name| "::#{name}".include?("::#{path}::") || other_path?(name) }
+    end
+
+    # Whether another path may lead to the module that a class is written in:
+    # one through a class or a module that stands below it, or one that some
+    # text makes, since it does more with the module than to write a path
+    # through it.
+    #: (String) -> bool
+    def other_path?(name)
+      space = name.split("::")[0...-1] || []
+      space.each_index.any? do |at|
+        whole = (space[0..at] || []).join("::")
+        last = space.fetch(at)
+        next true if @above.include?(whole)
+
+        holding(last).any? do |source|
+          source.constants.fetch(last, []).any? { !only_a_path?(source, _1) } || source.bodies.any? { source.name_of(_1) == whole && gives_itself?(source, _1) }
+        end
+      end
+    end
+
+    # Whether a constant stands as a part of a longer path, or names what a
+    # `module` or a `class` opens.
+    #: (Source, Prism::Node) -> bool
+    def only_a_path?(source, node)
+      up = source.parent(node)
+      up.is_a?(Prism::ConstantPathNode) || ((up.is_a?(Prism::ClassNode) || up.is_a?(Prism::ModuleNode)) && up.constant_path.equal?(node))
+    end
+
+    # Whether the body of a module hands the module on, as `base.include(self)`.
+    #: (Source, Prism::ClassNode | Prism::ModuleNode) -> bool
+    def gives_itself?(source, body)
+      inside = [body.body].compact #: Array[Prism::Node]
+      while (part = inside.pop)
+        return true if part.is_a?(Prism::SelfNode) && source.on_class?(part) && !source.parent(part).is_a?(Prism::DefNode) && !source.parent(part).is_a?(Prism::SingletonClassNode)
+
+        inside.concat(part.compact_child_nodes) unless part.is_a?(Prism::ClassNode) || part.is_a?(Prism::ModuleNode)
+      end
+      false
+    end
+
+    # Whether a call on a class that a name found raises, since no class of the
+    # process answers the name and no text of the app gives one a method of it.
+    #: (Prism::CallNode) -> bool
+    def raises?(call)
+      name = call.name
+      answered = @answered
+      return false if answered.nil? || @looked.none? { |_, found, _| found.equal?(call.receiver) }
+
+      [name, :method_missing].none? do |one|
+        answered.include?(one.to_s) || @spelled.include?(one.to_s) || holding(one.to_s).any? { |source| source.defs.fetch(one, []).any? { |method| !elsewhere?(source, method) } }
+      end
+    end
+
+    # Whether a def gives its method to a class outside the family and to no
+    # module, which may be mixed into any class.
+    #: (Source, Prism::DefNode) -> bool
+    def elsewhere?(source, method)
+      return false unless method.receiver.nil? || method.receiver.is_a?(Prism::SelfNode)
+
+      node = method #: Prism::Node
+      while (up = source.parent(node))
+        case up
+        when Prism::ClassNode then return !EVERYONE.include?(source.name_of(up)) && !@family.names.include?(source.name_of(up))
+        when Prism::ModuleNode, Prism::BlockNode, Prism::LambdaNode, Prism::DefNode then return false
+        when Prism::SingletonClassNode then return false unless up.expression.is_a?(Prism::SelfNode)
+        end
+        node = up
+      end
+      false
     end
 
     # What self does in a body of the family.
@@ -545,8 +677,6 @@ module Sigfactory
     # Whether the app gives the value a method of the name.
     #: (Symbol, String) -> bool
     def own?(kind, name)
-      return true if @any
-
       (kind == :object ? @family.objects : @family.classes).include?(name) || (@itself && @family.objects.include?(name))
     end
 
@@ -732,6 +862,8 @@ module Sigfactory
       return unless @names.add?([:constant, name, kind])
 
       unparsed(name)
+      # A name that no text writes may be the constant's too.
+      @looked.each { |source, call, _| push(source, call, kind) }
       holding(name).each do |source|
         raise Handed, "#{source.path} spells #{name}" if source.words.any? { _1 == name || _1.end_with?("::#{name}") }
 
@@ -908,10 +1040,8 @@ module Sigfactory
       return listed(source, call, kind) if LISTS.value?(kind)
 
       implicit = call.receiver.nil?
-      # Of a class found by a name, a call on self is one that the family of
-      # the body counts by itself, and no call on any other class.
-      @found.calls << [source.path, call.location.start_line, name.to_s] unless @any && (implicit || call.receiver.is_a?(Prism::SelfNode))
-      if own?(kind, name.to_s) && !NOT_OWN.include?(name) && !(@any && carries?(name))
+      @found.calls << [source.path, call.location.start_line, name.to_s]
+      if own?(kind, name.to_s) && !NOT_OWN.include?(name)
         ran(source, call, kind, name)
         return
       end
@@ -937,12 +1067,12 @@ module Sigfactory
         else handed(source, call, "calls #{name} on it") unless (ASKED.include?(name) || (implicit && FUNCTIONS.include?(name))) && !reopened?(name)
         end
       elsif name == :new || name == :allocate || name == :any_instance
-        handed(source, call, "calls a new that it defines") if @any || own?(kind, name.to_s)
+        handed(source, call, "calls a new that it defines") if own?(kind, name.to_s)
         push(source, call, :object)
       elsif implicit && %i[include extend].include?(name)
         mixed = (call.arguments&.arguments || []).reject { @itself && _1.is_a?(Prism::SelfNode) }
         handed(source, call, "mixes a module into it") unless mixed.all? { MIXED.include?(_1.slice.delete_prefix("::")) }
-      else
+      elsif !raises?(call)
         handed(source, call, "calls #{name} on it") unless (CLASS_ASKED.include?(name) || (implicit && (FUNCTIONS.include?(name) || MACROS.include?(name)))) && !reopened?(name)
       end
     end
@@ -970,10 +1100,6 @@ module Sigfactory
     end
 
     NOT_OWN = %i[new allocate]
-    # Whether the call gives its receiver on, whatever the receiver is.
-    #: (Symbol) -> bool
-    def carries?(name) = SAME.include?(name) || ClosedWorld::SENDS.include?(name) || ClosedWorld::TRIES.include?(name) || %i[tap then yield_self method any_instance].include?(name)
-
     # A call that runs a method of the family's own.
     #: (Source, Prism::Node, Symbol, Symbol) -> void
     def ran(source, call, kind, name)

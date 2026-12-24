@@ -1,0 +1,104 @@
+# Generated from lib/sigfactory/refusals/nil_given.rb with RBS::Inline
+
+module Sigfactory
+  # Finds the refusals of a nil that a test gives a column the table keeps
+  # from holding one:
+  #
+  #     order = Order.new(number: nil)
+  #     refute order.valid?
+  #
+  # `new` takes the nil: only a row written out needs the value, and the test
+  # asks for just that. A nil written out as such is meant, so in a test it
+  # names no mistake. `create!` and `save!` write the row, and code outside
+  # the tests is not asked about.
+  #
+  # `written` gives the text with `raise` in place of each such nil, which the
+  # checker takes for any type. It then says what is left of its refusals, so
+  # a misspelled column and a wrong value of another column stay refused. The
+  # caller says which columns take a nil: one whose writer the app defines
+  # does only where that writer does (takes_nil?).
+  #
+  # It is pure: a text and the diagnostics in. It knows Prism and nothing of
+  # Steep, files, or Rails.
+  class NilGiven
+    REFUSED: Regexp
+
+    # The methods of Rails that `new` hands a column's value through. Where the
+    # app defines one of them, what it does with a nil is not known.
+    STORES: Array[String]
+
+    # What nil answers as any other value does, where a writer calls it.
+    ANSWERS: Set[Symbol]
+
+    @calls: Array[[ Diagnostic, Prism::CallNode, Prism::Node, Array[Prism::NilNode] ]]
+
+    @takes: ^(String, String) -> bool
+
+    @text: String
+
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def self.may?: (Diagnostic) -> bool
+
+    # Whether the writer that a text defines on the line takes a nil as Rails'
+    # own does: it hands the value on as it is, or only calls on it what nil
+    # answers too.
+    # @rbs text: String
+    # @rbs line: Integer
+    # @rbs name: String
+    # : (String, Integer, String) -> bool
+    def self.takes_nil?: (String, Integer, String) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs name: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def self.harmless?: (Prism::Node?, Symbol) -> bool
+
+    # Whether the call is `self[:name] = value`, which stores what it is given.
+    # @rbs node: Prism::CallNode
+    # @rbs name: Symbol
+    # : (Prism::CallNode, Symbol) -> bool
+    def self.store?: (Prism::CallNode, Symbol) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs name: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def self.read?: (Prism::Node?, Symbol) -> bool
+
+    # takes says, by a model and a column, whether `new` takes a nil for it.
+    # @rbs text: String
+    # @rbs refused: Array[Diagnostic]
+    # @rbs takes: ^(String, String) -> bool
+    # : (String, Array[Diagnostic], ^(String, String) -> bool) -> void
+    def initialize: (String, Array[Diagnostic], ^(String, String) -> bool) -> void
+
+    # The text the checker is to read, or nil where it holds no such nil.
+    # : () -> String?
+    def written: () -> String?
+
+    # The refusals that the checker takes back once it reads that text. One
+    # stays where the text brings a refusal of its own into the block or def
+    # around it: the checker gives a refused call no type, so in
+    # `Order.new(number: nil).nmae` the nil is all it speaks of.
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+    def gone: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+
+    private
+
+    # Each call of `new` on a constant, with the innermost block or def, or
+    # else the file, around it.
+    # @rbs node: Prism::Node
+    # @rbs scope: Prism::Node?
+    # @rbs &block: (Prism::CallNode, Prism::Node) -> void
+    # : (Prism::Node, Prism::Node?) { (Prism::CallNode, Prism::Node) -> void } -> void
+    def find: (Prism::Node, Prism::Node?) { (Prism::CallNode, Prism::Node) -> void } -> void
+
+    # The nils that the call gives columns by their names.
+    # @rbs node: Prism::CallNode
+    # @rbs model: String
+    # : (Prism::CallNode, String) -> Array[Prism::NilNode]
+    def nils: (Prism::CallNode, String) -> Array[Prism::NilNode]
+  end
+end

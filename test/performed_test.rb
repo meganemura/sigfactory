@@ -18,6 +18,8 @@ class PerformedTest < Minitest::Test
     "Watched" => "def deserialize(job_data)\n    super\n    @trace = job_data[\"trace\"]\n  end\n",
     "Again" => "retry_on(StandardError) { |job, error| raise error if job.arguments[0].nil? }\n"
   }.freeze
+  # A type that says what the body needs, and no class.
+  BY_ITS_BODY = /\A(?:untyped|top|::Sigfactory::_Needs_\w+)\z/
   CONCERN = <<~RUBY
     module CrateLabeled
       def label_later = MixedCrateJob.perform_later(self)
@@ -127,8 +129,13 @@ class PerformedTest < Minitest::Test
                      "Watched.perform" => "::Integer",
                      "mailer.labeled" => "::Integer | ::String",
                      "mailer.packed" => "::Crate" },
-                   types.reject { |_, type| type == "untyped" }.sort.to_h)
+                   types.reject { |_, type| type.match?(BY_ITS_BODY) }.sort.to_h)
       assert_equal JOBS.size + 3, types.size
+      # Where the calls give no class, the body says what the parameter needs:
+      # nothing in a perform that gives its size back, a method in an action.
+      assert_equal %w[Changed.perform Handed.perform Hash.perform Named.perform Rewritten.perform Scheduled.perform Sent.perform Untyped.perform],
+                   types.select { |_, type| type == "top" }.keys.sort
+      assert_equal "::Sigfactory::_Needs_inspect", types["mailer.aimed"]
 
       # A class by a name that comes from outside may be any of them, so each
       # call on it counts for every job, and for every mailer.
@@ -137,7 +144,7 @@ class PerformedTest < Minitest::Test
                      "Task.perform" => "::Integer | ::String",
                      "TextLater.perform" => "::String",
                      "mailer.labeled" => "::Integer | ::String" },
-                   given(dir).reject { |_, type| type == "untyped" }.sort.to_h)
+                   given(dir).reject { |_, type| type.match?(BY_ITS_BODY) }.sort.to_h)
     end
   end
 

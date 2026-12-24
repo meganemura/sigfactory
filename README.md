@@ -124,9 +124,8 @@ sigfactory reads the app's views and routes, each compiled to Ruby, and reports 
 To leave them out, set `Sigfactory.check_templates = false`.
 
 With `infer_types` on, a parameter of an app's method gets the type of what its calls pass, where sigfactory can find every call.
-It stays `untyped` where a gem may call a method of the same name, and where a call passes a value with no known type.
-As an experiment, sigfactory can write what the method needs from such a parameter instead.
-Set the environment variable `SIGFACTORY_INTERFACES=1` for each command, and a parameter whose body always calls `name` gets an RBS interface with `name`:
+Where a gem may call a method of the same name, or a call passes a value with no known type, sigfactory writes what the method needs from the parameter instead.
+A parameter whose body always calls `name` gets an RBS interface with `name`:
 
 ```rbs
 def greeting: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> ::String
