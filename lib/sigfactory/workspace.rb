@@ -49,6 +49,8 @@ require_relative "raises"
 require_relative "element_choices"
 require_relative "shared_collections"
 require_relative "signed_lists"
+require_relative "earlier_values"
+require_relative "model_lists"
 require_relative "projected_scopes"
 require_relative "replaced_calls"
 require_relative "clear_exits"
@@ -182,6 +184,7 @@ module Sigfactory
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @other_texts: Hash[String, String]?
     # @rbs @renamed: Renamed?
+    # @rbs @kernels_raises: [[Array[String], Integer, Integer], [Array[String], Set[[String, Symbol]], Hash[String, String]]]?
     # @rbs @loaded_blocks: bool?
     # @rbs @replaced: String?
     # @rbs @code_files: [Hash[String, String], Hash[String, String], Hash[String, String]]?
@@ -628,7 +631,9 @@ module Sigfactory
       text = File.read(full, encoding: "UTF-8").scrub
       # Rails runs the ERB of a configuration file, and builds an object for
       # a tag that names a class; other YAML holds no code.
-      text if by_kind || (path.end_with?(".yml", ".yaml") && (text.include?("<%") || text.match?(Loaders::TAG))) || LoadedFiles.code?(text)
+      return text if by_kind || (path.end_with?(".yml", ".yaml") && (text.include?("<%") || text.match?(Loaders::TAG))) || LoadedFiles.code?(text)
+
+      LoadedFiles.commands(path, text)
     end
 
     # The facts of a plain project, from its text alone, written as
@@ -1506,6 +1511,9 @@ module Sigfactory
       found[GroupedScopes::KEY] = grouping if grouping
       scopes = facts.models.to_h { [_1.name, Signatures.scope_names(_1)] }
       ProjectedScopes.found(whole, facts.models, scopes).each { |model, path| found[Signatures::PROJECTED + model] = path }
+      EarlierValues.found(whole, facts.models).each { |model, place| found[Signatures::EARLIER + model] = place }
+      EarlierValues.chosen_list(whole)&.then { found[Signatures::CHOSEN] = _1 }
+      ModelLists.found(whole, facts.models.map(&:name)).each { |model, place| found[Signatures::LISTED + model] = place }
       # Share only the source inventory for this pass. Which definitions
       # can answer still depends on each member's receiver and side.
       # A name that a text computes and does not spell counts for each type
@@ -1572,12 +1580,15 @@ module Sigfactory
         place = JarWrites.place(sources)
         found[member.method_name] ||= place if place
       end
-      typed.select { _1.type.include?("-> #{Templates::VIEWS}::") }.each do |member|
+      viewed = typed.select { _1.type.include?("-> #{Templates::VIEWS}::") }
+      # The place is one for all of these members: an app with many views has
+      # a member for each, and the texts were read again for every one.
+      unless viewed.empty?
         # A text that runs a load hook may hand its blocks another class.
         hooks = facts.load_hooks.group_by(&:name).transform_values { |hooked| hooked.map(&:base) }
         hooks.clear if boot.own.include?("on_load") || sources.each_value.any? { _1.include?("run_load_hooks") }
         place = ViewWrites.place(sources, ran: ran(facts), hosted: hosted_at_boot(whole, facts, definitions, mixed), hooks:)
-        found[member.method_name] ||= place if place
+        viewed.each { found[_1.method_name] ||= place } if place
       end
       # The module that the application's url_helpers gives has no name, so
       # no contract's own keys find a text that changes it.
@@ -2829,6 +2840,18 @@ module Sigfactory
     # @rbs writer: Signatures::Writer
     #: (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String]]
     def kernels_raises(checked, facts, writer)
+      # Several rules of one run ask it of the same files.
+      key = [checked, facts.object_id, writer.object_id] #: [Array[String], Integer, Integer]
+      kept = @kernels_raises
+      kept = @kernels_raises = [key, read_kernels_raises(checked, facts, writer)] unless kept && kept.first == key
+      kept.last
+    end
+
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    #: (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String]]
+    def read_kernels_raises(checked, facts, writer)
       texts = checked.to_h { |path| [path, code_text(path)] }
       given = facts.patches.flat_map { _1.defined_methods + _1.library_methods }
       given += (facts.outside || []).map(&:namespace).select { _1.kind == "module" }.flat_map(&:defined_methods)
@@ -4165,7 +4188,7 @@ module Sigfactory
     # Reads the app's code again when it is asked next.
     #: () -> void
     def forget_texts
-      @other_texts = @renamed = @closed_world_unread = @known_names = @all_definitions = @code_files = nil
+      @kernels_raises = @other_texts = @renamed = @closed_world_unread = @known_names = @all_definitions = @code_files = nil
     end
 
     # A file's text as the rounds read it.
@@ -4225,7 +4248,7 @@ module Sigfactory
       # A send by a computed name in a template may run a method of the view,
       # which mixes in each helper, so it counts for every method.
       page_names = read_pages.flat_map { |page| Parameters.names_in(page.path, page.text, data: true) }.map { %w[dynamic public].include?(_1.how) ? _1.with(owner: nil) : _1 }
-      lost = DataNames.lost(names + page_names, sources.merge(unseen))
+      lost = DataNames.lost(names + page_names, sources.merge(unseen), plain? ? {} : writer.related_classes(overrides.loose, overrides.unread))
       if lost
         names = DataNames.settled(names, lost)
         page_names = DataNames.settled(page_names, lost)
@@ -4510,6 +4533,7 @@ module Sigfactory
       core_hypotheses = {} #: Hash[String, Array[String]]
       bounded = false
       earlier = nil #: Results::Decisions?
+      views = nil #: ViewVariables::Decision?
       # The defs that give a new list of one fixed length (TupleEnds), and
       # those typed as a tuple, each with the Array type it had.
       listed = {} #: Hash[[String, Integer, String], Integer]
@@ -4657,8 +4681,8 @@ module Sigfactory
         unfollowed, unfollowed_lines, loose = unfollowed_locals(project, reassigned, typed, literal_exits, local_notes)
         captured, captured_lines = captured_selves(project, capturing, observed)
         # The holds of every rule but the collections': a write that stands
-        # apart from its def's collections still answers to them
-        # (SIGFACTORY_COLLECTION_WRITES=1).
+        # apart from its def's collections, a new literal or, with
+        # SIGFACTORY_COLLECTION_WRITES=1, a parameter, still answers to them.
         other_lines = unfollowed_lines | early_lines | repeat_lines | captured_lines
         unfollowed_lines.merge(doubts)
         unfollowed_lines.merge(early_lines)
@@ -4724,7 +4748,9 @@ module Sigfactory
         end
         assignments = Replaced.applied(assigned, replaced).map do |write|
           place = [write.path, write.line] #: [String, Integer]
-          keeps_type = apart_writes && !other_lines.include?(place) && collections.apart?(write.path, write.line, write.name)
+          keeps_type = !other_lines.include?(place) &&
+                       ((apart_writes && collections.apart?(write.path, write.line, write.name)) ||
+                        (collections.fresh?(write.path, write.line, write.name) && widened.wide?(write.type)))
           unfollowed_lines.include?(place) && !keeps_type ? write.with(type: "untyped") : write
         end
         if filled
@@ -4801,7 +4827,8 @@ module Sigfactory
         variables = Workspace.set_writes(variables, sets, related, hierarchy: reached_hosts, unread: written_apart)
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
         variables = Workspace.set_writes(variables, rooted, by: "a method of every object")
-        variables += view_variables(texts, facts, variables, assignments)
+        views ||= view_variables(texts, facts)
+        variables += views.variables(variables, assignments) if views
         variables = foreign_writes(variables)
         variables = Workspace.set_writes(variables, sets, related, hierarchy: reached_hosts, unread: written_apart)
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
@@ -6130,16 +6157,14 @@ module Sigfactory
     # a template wrote before each render. A controller hands its
     # variables to its view through view_assigns, and the view sets them
     # on itself through assign, so they stand only where the shipped
-    # contract that reads those bodies stands in the app.
+    # contract that reads those bodies stands in the app, nil elsewhere.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    # @rbs variables: Array[Results::Variable]
-    # @rbs assignments: Array[Results::Assignment]
-    #: (Hash[String, String], Facts, Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
-    def view_variables(texts, facts, variables, assignments)
-      return [] if facts.templates.none?(&:code) || Contracts.unrendered(@contracts, facts.bodies, Templates::RENDER)
+    #: (Hash[String, String], Facts) -> ViewVariables::Decision?
+    def view_variables(texts, facts)
+      return if facts.templates.none?(&:code) || Contracts.unrendered(@contracts, facts.bodies, Templates::RENDER)
 
-      ViewVariables.decide(texts, facts, Templates.viewed(facts, @contracts), variables, assignments, replaced: replaced_halts(texts, facts))
+      ViewVariables::Decision.new(texts, facts, Templates.viewed(facts, @contracts), replaced: replaced_halts(texts, facts))
     end
 
     # The decisions RESULTS holds for the project's code as it is now, nil
@@ -6213,7 +6238,6 @@ module Sigfactory
       SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
       SIGFACTORY_INTERFACES SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER
       SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_WRITER_CALLS
-      SIGFACTORY_GROUPED_RELATIONS
       SIGFACTORY_COLLECTION_WRITES SIGFACTORY_UNSHARED_OBJECTS SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_LOST_KEYS SIGFACTORY_LITERAL_RESULTS
     ].freeze #: Array[String]
 

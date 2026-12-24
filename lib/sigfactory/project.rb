@@ -950,7 +950,9 @@ module Sigfactory
       changes = load
       silent = paths.empty? ? only_read : Set.new #: Set[String]
       found = [] #: Array[[Diagnostic, (Call | Read)?]]
-      changes.keys.sort.each do |path|
+      # By the text of the path, as ScarpProject orders them: a Pathname
+      # puts a folder's files before the file of the folder's name.
+      changes.keys.sort_by(&:to_s).each do |path|
         next unless paths.empty? ? !silent.include?(path.to_s) : paths.include?(path.to_s)
 
         if path.extname == ".rbs"
@@ -2714,8 +2716,14 @@ module Sigfactory
         [row, call_of(diagnostic, typing, parents, self_type) || read_of(diagnostic, typing)]
       end
       found.concat(untyped_calls(path, typing).map { [_1, nil] }) if untyped
-      found
+      Project.by_place(found)
     end
+
+    # The rows of one file by line and column, so both checkers print the
+    # same order; two at one place stay as the checker gave them.
+    # @rbs found: Array[[Diagnostic, (Call | Read)?]]
+    #: (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def self.by_place(found) = found.each_with_index.sort_by { |(row, _), index| [row.line, row.column, index] }.map(&:first)
     
     # @rbs path: Pathname
     # @rbs target: untyped

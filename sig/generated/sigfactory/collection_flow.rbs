@@ -6,6 +6,10 @@ module Sigfactory
   class CollectionFlow
     @doubtful: Hash[[ String, Integer ], Widened::Held]
 
+    @shared: Set[[ String, Integer, String ]]
+
+    @fresh: Hash[[ String, Integer, String ], Prism::Node]
+
     @held: Set[[ String, Integer, String ]]
 
     @apart: Hash[[ String, Integer, String ], Prism::Node]
@@ -302,6 +306,14 @@ module Sigfactory
     # : (String, Integer, String) -> bool
     def apart?: (String, Integer, String) -> bool
 
+    # Whether the write of an instance variable on a line of a held def
+    # stores a new literal (fresh_value?). What the checker says of one comes
+    # from no collection of the def, so the write keeps its type where that
+    # names no elements. A line that also holds another write of the variable
+    # keeps its hold.
+    # : (String, Integer, String) -> bool
+    def fresh?: (String, Integer, String) -> bool
+
     # A fresh empty literal contributes no elements. Give its assignment
     # the union of all later stores only when no caller can obtain an alias.
     # A scalar read can keep its checker result. Argument holds stay in place.
@@ -529,6 +541,13 @@ module Sigfactory
     # @rbs arrays: Set[String]
     # : (Prism::DefNode, Prism::InstanceVariableWriteNode, Hash[Symbol, Integer], Set[Symbol], Set[String]) -> bool
     def apart_value?: (Prism::DefNode, Prism::InstanceVariableWriteNode, Hash[Symbol, Integer], Set[Symbol], Set[String]) -> bool
+
+    # Whether a value is a literal that holds nothing of the def: a scalar,
+    # an empty list or hash, or a new Hash, whose block makes elements and
+    # never the class.
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> bool
+    def fresh_value?: (Prism::Node) -> bool
 
     # The parameters a caller always gives, so the value is the caller's.
     # @rbs fn: Prism::DefNode

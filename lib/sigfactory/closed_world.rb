@@ -315,11 +315,8 @@ module Sigfactory
       texts.each do |path, text|
         next unless text.match?(/\b(?:#{MIXERS.join("|")})\b/)
 
-        expected = spec?(path) ? expected(Prism.parse(text).value) : [] #: Array[Range[Integer]]
         calls(path, text, held: (held unless ran.include?(path)), boot:).each do |node, own, later|
-          # `include` with no receiver in what a spec expects is RSpec's
-          # matcher. In the body of a class there, it is Ruby's.
-          next if own || (node.receiver.nil? && expected.any? { _1.cover?(node.location.start_offset) })
+          next if own
 
           (handed_modules(node) || []).each do |each|
             constant = each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode)
@@ -334,30 +331,6 @@ module Sigfactory
 
       found unless once.any? && swapped?(texts, once, boot)
     end
-
-    # What the specs in a tree expect: the arguments of `expect(card).to` and
-    # the like, as ranges of bytes. An `include` there is RSpec's matcher. A
-    # class answers `include` itself, so a statement of its body expects
-    # nothing.
-    # @rbs tree: Prism::Node
-    #: (Prism::Node) -> Array[Range[Integer]]
-    def self.expected(tree)
-      nodes = [[tree, false]] #: Array[[Prism::Node, bool]]
-      found = [] #: Array[Range[Integer]]
-      nodes.each do |node, in_class|
-        case node
-        when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then in_class = true
-        when Prism::DefNode, Prism::BlockNode then in_class = false
-        end
-        nodes.concat(node.compact_child_nodes.map { [_1, in_class] })
-        next unless node.is_a?(Prism::CallNode) && !in_class && %i[to to_not not_to].include?(node.name) && (receiver = node.receiver).is_a?(Prism::CallNode) && EXPECTING.include?(receiver.name)
-
-        given = node.arguments&.location
-        found << (given.start_offset...given.end_offset) if given
-      end
-      found
-    end
-
 
     # The key of variables_written that says which modules code run after the
     # boot mixes in (mixed_later): their last names, or ANY_MODULE.
@@ -611,10 +584,12 @@ module Sigfactory
     def self.calls(path, text, held: nil, boot: nil)
       spec = spec?(path)
       late = [] #: Array[[Prism::CallNode, bool, bool]]
-      pending = [[Prism.parse(text).value, !held.nil?, false]] #: Array[[Prism::Node, bool, bool]]
+      root = Prism.parse(text).value
+      values = matchers(path, root)
+      pending = [[root, !held.nil?, false]] #: Array[[Prism::Node, bool, bool]]
       until pending.empty?
         node, deferred, fresh = pending.pop || break
-        late << [node, fresh && node.receiver.nil?, deferred || (!boot.nil? && unsure?(node))] if node.is_a?(Prism::CallNode)
+        late << [node, values.include?(node) || (fresh && node.receiver.nil?), deferred || (!boot.nil? && unsure?(node))] if node.is_a?(Prism::CallNode)
         fresh = !held.include?(node.name.to_s) if held && node.is_a?(Prism::ClassNode)
         fresh &&= node.expression.is_a?(Prism::SelfNode) if node.is_a?(Prism::SingletonClassNode)
         block = (node.block if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode))
@@ -981,6 +956,25 @@ module Sigfactory
       end
     end
     private_class_method :written_path?
+
+    # The calls of RSpec's matcher `include` in a spec: the ones with no
+    # receiver that stand for a value, as in `expect(names).to include("a")`
+    # or `include(1).and include(2)`. As a statement, in a class's body or in
+    # `Class.new { }`, it mixes in, and a spec may open a class of the app.
+    # @rbs path: String
+    # @rbs root: Prism::Node
+    #: (String, Prism::Node) -> Set[Prism::Node]
+    def self.matchers(path, root)
+      found = Set.new.compare_by_identity #: Set[Prism::Node]
+      left = spec?(path) ? [root] : [] #: Array[Prism::Node]
+      while (node = left.pop)
+        left.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::CallNode)
+
+        [node.receiver, *(node.arguments&.arguments || [])].each { |each| found << each if each.is_a?(Prism::CallNode) && each.name == :include && each.receiver.nil? }
+      end
+      found
+    end
 
     # RSpec's blocks, in a spec file: a group's block is the body of a new
     # example group class, and an example's or a hook's block runs on an

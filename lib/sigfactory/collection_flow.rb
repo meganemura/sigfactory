@@ -24,6 +24,8 @@ module Sigfactory
     # @rbs @result_flow: bool
     # @rbs @apart: Hash[[String, Integer, String], Prism::Node]
     # @rbs @held: Set[[String, Integer, String]]
+    # @rbs @fresh: Hash[[String, Integer, String], Prism::Node]
+    # @rbs @shared: Set[[String, Integer, String]]
     # @rbs @doubtful: Hash[[String, Integer], Widened::Held]
 
     MUTATORS = %i[push << append prepend unshift insert concat replace []= fill map! collect! flatten!
@@ -441,6 +443,14 @@ module Sigfactory
     #: (String, Integer, String) -> bool
     def apart?(path, line, name) = @apart.key?([path, line, name]) && !@held.include?([path, line, name])
 
+    # Whether the write of an instance variable on a line of a held def
+    # stores a new literal (fresh_value?). What the checker says of one comes
+    # from no collection of the def, so the write keeps its type where that
+    # names no elements. A line that also holds another write of the variable
+    # keeps its hold.
+    #: (String, Integer, String) -> bool
+    def fresh?(path, line, name) = @fresh.key?([path, line, name]) && !@shared.include?([path, line, name])
+
     # A fresh empty literal contributes no elements. Give its assignment
     # the union of all later stores only when no caller can obtain an alias.
     # A scalar read can keep its checker result. Argument holds stay in place.
@@ -836,6 +846,8 @@ module Sigfactory
       @lines = Set.new
       @apart = {} #: Hash[[String, Integer, String], Prism::Node]
       @held = Set.new #: Set[[String, Integer, String]]
+      @fresh = {} #: Hash[[String, Integer, String], Prism::Node]
+      @shared = Set.new #: Set[[String, Integer, String]]
       @doubtful = {}
       @literal = Set.new #: Set[Prism::Node]
       @keys = Set.new #: Set[[String, Integer, String, String]]
@@ -1446,6 +1458,7 @@ module Sigfactory
         case node
         when Prism::InstanceVariableWriteNode
           place = [entry.path, node.location.start_line, node.name.to_s] #: [String, Integer, String]
+          @shared << place unless fresh_value?(node.value) && (@fresh[place] ||= node).equal?(node)
           # A class is scanned twice, so the same node may come again; a
           # second one on the line cannot be told from it by the checker's row.
           if apart_value?(entry.node, node, named, required, arrays) && (@apart[place] ||= node).equal?(node)
@@ -1456,6 +1469,7 @@ module Sigfactory
         when Prism::InstanceVariableTargetNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
              Prism::InstanceVariableOperatorWriteNode
           @held << [entry.path, node.location.start_line, node.name.to_s]
+          @shared << [entry.path, node.location.start_line, node.name.to_s]
         end
       end
     end
@@ -1477,6 +1491,21 @@ module Sigfactory
       # The parameter itself and this read are the two nodes that name it.
       named[value.name] == 2 && named[write.name] == 1 &&
         !arrays.include?("#{fn.name}:#{value.name}") && !arrays.include?(write.name.to_s)
+    end
+
+    # Whether a value is a literal that holds nothing of the def: a scalar,
+    # an empty list or hash, or a new Hash, whose block makes elements and
+    # never the class.
+    # @rbs value: Prism::Node
+    #: (Prism::Node) -> bool
+    def fresh_value?(value)
+      case value
+      when Prism::ArrayNode, Prism::HashNode then value.elements.empty?
+      when Prism::CallNode
+        on = value.receiver
+        value.name == :new && on.is_a?(Prism::ConstantReadNode) && on.name == :Hash && value.arguments.nil?
+      else scalar?(value)
+      end
     end
 
     # The parameters a caller always gives, so the value is the caller's.

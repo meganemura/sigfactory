@@ -172,6 +172,8 @@ module Sigfactory
 
     @spec_words: Set[String]
 
+    @matchers: Set[Prism::Node]
+
     @taken: Hash[String, String]
 
     @taken_any: String?
@@ -378,9 +380,8 @@ module Sigfactory
     # @rbs home: String?
     # @rbs moved: bool
     # @rbs groups: Array[Symbol]
-    # @rbs expected: Array[Range[Integer]] -- where an `include` is RSpec's matcher (ClosedWorld.expected)
-    # : (String, Prism::Node, String?, bool, Array[Symbol], Array[Range[Integer]]) -> void
-    def spread_in: (String, Prism::Node, String?, bool, Array[Symbol], Array[Range[Integer]]) -> void
+    # : (String, Prism::Node, String?, bool, Array[Symbol]) -> void
+    def spread_in: (String, Prism::Node, String?, bool, Array[Symbol]) -> void
 
     # Whether the call mixes a module into a value that `apart` speaks of. main
     # says that self is main where the call stands. A text that has a method of

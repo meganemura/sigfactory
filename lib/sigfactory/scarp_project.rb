@@ -637,7 +637,8 @@ module Sigfactory
         next row if pending.any? { |node| %i[block numblock itblock rescue ensure retry redo break next return yield super zsuper def defs class module sclass].include?(node.type) }
 
         types = terminal_values(body).map { _1 && LITERALS[_1.type] }.uniq
-        next row unless types.one? && types.first && entry["body_type"] == types.first
+        # Not one?, which passes over the nil of a branch that is no literal.
+        next row unless types.size == 1 && types.first && entry["body_type"] == types.first
 
         row.with(body: types.first)
       end
@@ -1300,7 +1301,7 @@ module Sigfactory
         found << [row, call_under(file, reported, root, parents) || read_under(file, reported, root, parents)]
       end
       found.concat(untyped_calls(file, root, parents).map { [_1, nil] }) if untyped
-      found
+      Project.by_place(found)
     end
 
     # A file with no typing: it did not parse, or the check stopped on it.

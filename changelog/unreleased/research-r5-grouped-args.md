@@ -1,1 +1,0 @@
-- Research switch `SIGFACTORY_GROUPED_RELATIONS=1`: `group` gives `Model::ActiveRecord_GroupedRelation` only for the model's column names as Symbols. A blank String is dropped by Active Record and leaves the relation ungrouped, so any other argument keeps the result untyped.
