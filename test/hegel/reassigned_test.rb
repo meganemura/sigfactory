@@ -6,7 +6,7 @@
 
 require "test_helper"
 require "hegel"
-require "sigfactory/reassigned"
+require "sigfactory/doubts/reassigned"
 
 class ReassignedPropertyTest < Minitest::Test
   include Hegel::Syntax::Methods

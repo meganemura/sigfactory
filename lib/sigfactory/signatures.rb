@@ -3,7 +3,7 @@
 
 require_relative "argument_answers"
 require_relative "block_answers"
-require_relative "captured_self"
+require_relative "doubts/captured_self"
 require_relative "controller_tests"
 require_relative "contracts"
 require_relative "declarations"

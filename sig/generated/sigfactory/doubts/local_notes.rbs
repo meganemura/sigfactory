@@ -1,0 +1,187 @@
+# Generated from lib/sigfactory/doubts/local_notes.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text and the locals whose type the checker gets wrong in,
+  # the line of the def where a `@type var` note can declare each one
+  # untyped out. The checker then gives untyped to each read of such a
+  # local, and the rest of the def keeps the types it has, where Workspace
+  # would else leave the whole def untyped. It knows Prism and nothing of
+  # Steep, files, or Rails.
+  #
+  # The checker gives a declared local its declared type at each read, but
+  # for the places where it settles the type itself: a parameter of a block,
+  # the local of `rescue => x` and of `for x in`, a write in a condition, and
+  # what a test of the class or of nil leaves. A def with such a place gets
+  # no note where the checker's type there can be wrong, and stays untyped
+  # as before.
+  module LocalNotes
+    # The locals of one def: the ones written where the checker does not
+    # follow, and the ones it follows but types wrong: a target of a multiple
+    # assignment, and a write it typed while a part of the value is untyped
+    # (Reassigned). types holds, for a local whose every write the checker
+    # typed and that no condition reads, all it can hold.
+    class Wanted < Data
+      attr_reader unfollowed(): Set[Symbol]
+
+      attr_reader loose(): Set[Symbol]
+
+      attr_reader types(): Hash[Symbol, String]
+
+      def self.new: (Set[Symbol] unfollowed, Set[Symbol] loose, Hash[Symbol, String] types) -> instance
+                  | (unfollowed: Set[Symbol], loose: Set[Symbol], types: Hash[Symbol, String]) -> instance
+
+      def self.members: () -> [ :unfollowed, :loose, :types ]
+
+      def members: () -> [ :unfollowed, :loose, :types ]
+    end
+
+    # The locals an annotation can name. The checker takes a note on `_x` for
+    # a plain comment.
+    NAME: Regexp
+
+    # The calls that narrow a local, as the receiver or an argument, though
+    # it is untyped.
+    CLASS_TESTS: Array[Symbol]
+
+    # The line for the note of each local, with the local's name and type, by
+    # the first line of the def. A def that cannot say it for each of its
+    # locals is left out.
+    # @rbs text: String
+    # @rbs wanted: Hash[Integer, Wanted]
+    # : (String, Hash[Integer, Wanted]) -> Hash[Integer, Hash[Integer, [String, String]]]
+    def self.places: (String, Hash[Integer, Wanted]) -> Hash[Integer, Hash[Integer, [ String, String ]]]
+
+    # Whether a write of the local that always runs comes before all else the
+    # def does with it, and the def has one local of the name. Else a read may
+    # find nil, or a block's own local of the name would get the type.
+    # @rbs node: Prism::DefNode
+    # @rbs name: Symbol
+    # : (Prism::DefNode, Symbol) -> bool
+    def self.written_first?: (Prism::DefNode, Symbol) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.names?: (Prism::Node, Symbol) -> bool
+
+    # The notes of the rounds: what the text the checker read last holds, and
+    # what the next one gets. A local may need its note no more once the rounds
+    # have typed what it holds. One that needs it again after that keeps it,
+    # so the notes settle.
+    class Rounds
+      @texts: Hash[String, String]
+
+      @last: Set[[ String, Integer, Symbol ]]
+
+      @gone: Set[[ String, Integer, Symbol ]]
+
+      @kept: Hash[[ String, Integer ], Wanted]
+
+      # By path, the line of each note, with the local's name and type, as
+      # Project#locals_at takes them.
+      attr_reader notes: Hash[String, Hash[Integer, [ String, String ]]]
+
+      # @rbs texts: Hash[String, String]
+      # : (Hash[String, String]) -> void
+      def initialize: (Hash[String, String]) -> void
+
+      # Takes the locals that need a note now, by path and the def's first
+      # line, and gives the defs whose text had the note of each one already.
+      # had holds the notes the checker read (Project#locals_read).
+      # @rbs wanted: Hash[[String, Integer], Wanted]
+      # @rbs had: Hash[String, Hash[Integer, [String, String]]]
+      # : (Hash[[String, Integer], Wanted], ?Hash[String, Hash[Integer, [String, String]]]) -> Set[[String, Integer]]
+      def take: (Hash[[ String, Integer ], Wanted], ?Hash[String, Hash[Integer, [ String, String ]]]) -> Set[[ String, Integer ]]
+
+      private
+
+      # The wanted locals, with the ones kept: those that come back.
+      # @rbs wanted: Hash[[String, Integer], Wanted]
+      # : (Hash[[String, Integer], Wanted]) -> Hash[[String, Integer], Wanted]
+      def with_kept: (Hash[[ String, Integer ], Wanted]) -> Hash[[ String, Integer ], Wanted]
+
+      # @rbs one: Wanted
+      # @rbs other: Wanted
+      # : (Wanted, Wanted) -> Wanted
+      def joined: (Wanted, Wanted) -> Wanted
+    end
+
+    # Whether a note on each local makes every read of it untyped, or as
+    # exact as what the checker settles itself.
+    # @rbs node: Prism::DefNode
+    # @rbs locals: Wanted
+    # : (Prism::DefNode, Wanted) -> bool
+    def self.sayable?: (Prism::DefNode, Wanted) -> bool
+
+    # The locals the checker gives a type of its own whatever a note says:
+    # the parameters of blocks that the block writes, the def's block, which
+    # `block_given?` tells from nil, and each one a condition writes. ANY
+    # stands for each local of a def that calls binding or eval. A parameter
+    # that nothing writes holds what the checker says, and is a local apart
+    # from the def's of the same name.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Set[Symbol]
+    def self.settled: (Prism::DefNode) -> Set[Symbol]
+
+    # The parameters of a block that its code writes, or that a default gives
+    # a value: a note of the def names no local of the block.
+    # @rbs block: Prism::BlockNode | Prism::LambdaNode
+    # : (Prism::BlockNode | Prism::LambdaNode) -> Set[Symbol]
+    def self.rewritten: (Prism::BlockNode | Prism::LambdaNode) -> Set[Symbol]
+
+    # The name a node of a parameter list gives a local.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Symbol]
+    def self.parameter: (Prism::Node) -> Array[Symbol]
+
+    # The locals the checker narrows by the class or by nil, or gives the
+    # value of a rescue or of a for. It keeps that type past a write it does
+    # not follow. In a rescue clause and in a for no such write can come
+    # between where the code there writes the local nowhere and no block does.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Set[Symbol]
+    def self.narrowed: (Prism::DefNode) -> Set[Symbol]
+
+    # The nodes whose truth decides what the checker reads next.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.conditions: (Prism::Node) -> Array[Prism::Node]
+
+    # The receiver of a call and its arguments.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node]
+    def self.parts: (Prism::CallNode) -> Array[Prism::Node]
+
+    # The local a node is, through parentheses and writes.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Symbol]
+    def self.direct: (Prism::Node?) -> Array[Symbol]
+
+    # The writes of a local in the node, a nested def's left out.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::LocalVariableWriteNode]
+    def self.written: (Prism::Node?) -> Array[Prism::LocalVariableWriteNode]
+
+    # @rbs node: Prism::Node?
+    # @rbs &block: (Prism::Node) -> void
+    # : (Prism::Node?) { (Prism::Node) -> void } -> void
+    def self.each_node: (Prism::Node?) { (Prism::Node) -> void } -> void
+
+    # The lines a note of the def can end: the last line of a statement of
+    # its body that nothing follows, and after those the line that ends its
+    # parameters, which the notes on self take too. A note inside a statement
+    # would hold in the block, the branch, or the clause it is in alone. With
+    # an ensure, the checker reads the whole body as the ensure's, but for
+    # its last line.
+    # @rbs node: Prism::DefNode
+    # @rbs lines: Array[String]
+    # : (Prism::DefNode, Array[String]) -> Array[Integer]
+    def self.open_lines: (Prism::DefNode, Array[String]) -> Array[Integer]
+
+    # Whether the node holds a heredoc, whose text goes on past the line its
+    # opening is on.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.heredoc?: (Prism::Node) -> bool
+  end
+end

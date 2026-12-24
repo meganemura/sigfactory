@@ -4,7 +4,7 @@
 require "prism"
 require_relative "../diagnosis"
 require_relative "../checker/implements"
-require_relative "../local_notes"
+require_relative "../doubts/local_notes"
 
 module Sigfactory
   # Finds the refusals that hold a local to the value it was first given, a

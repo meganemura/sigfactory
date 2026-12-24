@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/handed_modules"
+require "sigfactory/doubts/handed_modules"
 
 class HandedModulesTest < Minitest::Test
   LIBRARY = %w[Array File Kernel Object ActiveRecord::Base].freeze

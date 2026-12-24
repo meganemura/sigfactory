@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/written_values"
+require "sigfactory/doubts/written_values"
 
 # WrittenValues says which defs read a collection after they gave it to a
 # writer. The probes of test/probes/written-values run writers that fill it.

@@ -4,7 +4,7 @@
 # the first table runs as written, and its value is of the type.
 require "test_helper"
 require "hegel"
-require "sigfactory/text_ends"
+require "sigfactory/ends/text_ends"
 
 class TextEndsTest < Minitest::Test
   include Hegel::Syntax::Methods
