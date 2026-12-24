@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/confined_calls"
+require "sigfactory/doubts/confined_calls"
 
 # ConfinedCalls says which lines may stand on the value of a call that
 # nothing else reads.

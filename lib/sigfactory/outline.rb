@@ -6,7 +6,7 @@ require "prism"
 require_relative "facts"
 require_relative "loaders"
 require_relative "specs"
-require_relative "reassigned"
+require_relative "doubts/reassigned"
 
 module Sigfactory
   # The classes and modules a Ruby text defines, read from the text alone,
