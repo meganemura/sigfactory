@@ -7,3 +7,9 @@
   - The parameters of an `initialize` stay untyped where the app hands the class to a library that may build it, as `config.middleware.use Guard` does.
   - A parameter of a method defined at the top of a file, as a script does, has the types that its calls pass.
   - A method that a send by a computed name may run with no argument (`Time.current.public_send(unit)`) keeps the types of its parameters: a parameter with a default takes the default as well, and a rest is empty.
+  - A value that comes from an attribute of `ActiveSupport::CurrentAttributes` (`Current.user.books`) keeps its type where a page shows the name of the class in its text, as a link that says "Current" does.
+  - A call of another helper's method in a helper module has the type of what may answer it: the method of each helper that the views mix in, of `helper_method`, and of a test of the helper.
+  - A method that an object delegates to the view it was handed (`delegate :link_to, :tag, to: :context`) has the type of the helper's method, of Rails' own, or of the route helper. `tag` with no argument gives the tag builder.
+  - A method with two ways out, each a record or a hash with a value of no known type where the other has one, has the type of either, as `{ title: untyped, body: String } | { title: String, body: untyped }`. It was untyped as a whole. This needs scarp 0.4.5 where scarp checks.
+  - `lists.inject(first) { ... }` is untyped where a part of what the block gives has no known type and the first value's type says otherwise. The type left that value out.
+  - A `retry` no longer takes the type of a method away for a reader of a `URI` that is read again outside of the `begin` that runs again, or that only a writer of another `URI` gets.
