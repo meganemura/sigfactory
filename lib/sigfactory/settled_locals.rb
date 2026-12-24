@@ -16,13 +16,8 @@ module Sigfactory
   #     end
   #
   # The checker keeps a local at the type of its first write when a block
-  # writes it again, so it says that `tags` is nil in the block. And it knows
-  # no line that sets `$?`:
-  #
-  #     Process.wait(pid)
-  #     raise "it failed" unless $?.success?
-  #
-  # Nor does it follow a writer to its reader:
+  # writes it again, so it says that `tags` is nil in the block. Nor does
+  # it follow a writer to its reader:
   #
   #     note.body = "Your order was changed:\n"
   #     note.body << changes
@@ -45,7 +40,6 @@ module Sigfactory
   # Steep or files.
   class SettledLocals
     NIL = /\A(?:Type `nil` does not have method|Cannot pass a value of type `nil` as an argument)/ #: Regexp
-    STATUS = /\AType `\(::Process::Status \| nil\)` does not have method/ #: Regexp
 
     READER = /\AType `\((?:::String \| nil|nil \| ::String)\)` does not have method/ #: Regexp
 
@@ -58,13 +52,6 @@ module Sigfactory
     # The methods of Ruby and Rails that run their block once, before they
     # come back, or raise.
     ONCE = %i[tap then yield_self transaction with_lock synchronize silence travel_to freeze_time timeout perform_enqueued_jobs with_connection uncached].freeze #: Array[Symbol]
-
-    # What runs a process to its end and sets `$?`, or raises.
-    RUNS = %i[system `].freeze #: Array[Symbol]
-    WAITS = %i[wait wait2 waitpid waitpid2].freeze #: Array[Symbol]
-
-    # A text that may answer one of them in Ruby's place.
-    ANSWERED = /\bdef\s+(?:self\.)?(?:system|`|wait2?|waitpid2?)(?![\w?!=])/ #: Regexp
 
     # @rbs @text: ^(String) -> String?
     # @rbs @defines: ^(String, String?) -> bool
@@ -84,7 +71,7 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
     def settled?(diagnostic)
-      return false unless [NIL, STATUS, READER].any? { _1.match?(diagnostic.message) }
+      return false unless [NIL, READER].any? { _1.match?(diagnostic.message) }
 
       text = @text.call(diagnostic.path) or return false
       program = @trees[diagnostic.path] ||= Prism.parse(text).value
@@ -94,8 +81,6 @@ module Sigfactory
       case read
       when Prism::LocalVariableReadNode
         NIL.match?(diagnostic.message) && once?(way, read.name) && above?(way) { said(_1, read.name) }
-      when Prism::GlobalVariableReadNode
-        STATUS.match?(diagnostic.message) && read.name == :$? && !ANSWERED.match?(text) && above?(way) { ran(_1) }
       when Prism::CallNode
         local = read.receiver
         return false unless READER.match?(diagnostic.message) && local.is_a?(Prism::LocalVariableReadNode) && read.arguments.nil? && read.block.nil?
@@ -422,26 +407,6 @@ module Sigfactory
     # @rbs local: Symbol
     #: (Prism::Node?, Symbol) -> bool
     def of?(node, local) = node.is_a?(Prism::LocalVariableReadNode) && node.name == local
-
-    # Whether a statement ran a process: nil where it did not, since `$?`
-    # keeps its value.
-    # @rbs node: Prism::Node
-    #: (Prism::Node) -> bool?
-    def ran(node)
-      case node
-      when Prism::XStringNode, Prism::InterpolatedXStringNode then true
-      when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode then ran(node.value)
-      when Prism::IfNode, Prism::UnlessNode then ran(node.predicate)
-      when Prism::AndNode, Prism::OrNode then ran(node.left)
-      when Prism::CallNode
-        receiver = node.receiver
-        return true if !receiver.nil? && ran(receiver)
-
-        waits = receiver.is_a?(Prism::ConstantReadNode) && receiver.name == :Process && WAITS.include?(node.name)
-        # `Process.wait(pid, Process::WNOHANG)` may come back with no process.
-        true if (receiver.nil? && RUNS.include?(node.name)) || (waits && (node.arguments&.arguments || []).size <= 1)
-      end
-    end
 
     # @rbs node: Prism::Node
     # @rbs &block: (Prism::Node) -> void

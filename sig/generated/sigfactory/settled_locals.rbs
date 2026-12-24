@@ -11,13 +11,8 @@ module Sigfactory
   #     end
   #
   # The checker keeps a local at the type of its first write when a block
-  # writes it again, so it says that `tags` is nil in the block. And it knows
-  # no line that sets `$?`:
-  #
-  #     Process.wait(pid)
-  #     raise "it failed" unless $?.success?
-  #
-  # Nor does it follow a writer to its reader:
+  # writes it again, so it says that `tags` is nil in the block. Nor does
+  # it follow a writer to its reader:
   #
   #     note.body = "Your order was changed:\n"
   #     note.body << changes
@@ -41,8 +36,6 @@ module Sigfactory
   class SettledLocals
     NIL: Regexp
 
-    STATUS: Regexp
-
     READER: Regexp
 
     # The statements that hold only where their argument is not nil.
@@ -54,14 +47,6 @@ module Sigfactory
     # The methods of Ruby and Rails that run their block once, before they
     # come back, or raise.
     ONCE: Array[Symbol]
-
-    # What runs a process to its end and sets `$?`, or raises.
-    RUNS: Array[Symbol]
-
-    WAITS: Array[Symbol]
-
-    # A text that may answer one of them in Ruby's place.
-    ANSWERED: Regexp
 
     @trees: Hash[String, Prism::ProgramNode]
 
@@ -241,12 +226,6 @@ module Sigfactory
     # @rbs local: Symbol
     # : (Prism::Node?, Symbol) -> bool
     def of?: (Prism::Node?, Symbol) -> bool
-
-    # Whether a statement ran a process: nil where it did not, since `$?`
-    # keeps its value.
-    # @rbs node: Prism::Node
-    # : (Prism::Node) -> bool?
-    def ran: (Prism::Node) -> bool?
 
     # @rbs node: Prism::Node
     # @rbs &block: (Prism::Node) -> void

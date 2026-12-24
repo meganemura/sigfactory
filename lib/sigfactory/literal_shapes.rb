@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "asked_nils"
+require_relative "child_status"
 require_relative "diagnosis"
 require_relative "filtered_lists"
 require_relative "filtered_readers"
@@ -12,6 +13,7 @@ require_relative "parameters"
 require_relative "passed_blocks"
 require_relative "rescued_locals"
 require_relative "saved_records"
+require_relative "string_streams"
 
 module Sigfactory
   # The refusals of a call on what a method of Ruby's gives, where the literal
@@ -41,7 +43,9 @@ module Sigfactory
   # first lines of a body what a `rescue` finds (RescuedLocals). So do the
   # tests that ask for a nil in other words (AskedNils), and a block that is
   # handed on where there may be none (PassedBlocks), what a match gave behind
-  # that match (MatchValues), and a slice from the start (LeadingSlices).
+  # that match (MatchValues), what a process left behind (ChildStatus), a slice
+  # from the start (LeadingSlices), and a StringIO in the place of `$stdout`
+  # (StringStreams).
   #
   # `written` gives the text with another chain of Ruby's own methods in
   # place of each such call, one that the checker gives the exact type:
@@ -54,7 +58,7 @@ module Sigfactory
     # What the checker says of a value whose class is another one.
     REFUSALS = %w[Ruby::NoMethod Ruby::ArgumentTypeMismatch Ruby::BlockTypeMismatch Ruby::UnresolvedOverloading].freeze #: Array[String]
 
-    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV|not|unpack1|rescue|ensure|#{FilteredLists::NAMES.join("|")})\b|#{AskedNils::CALLED}|#{PassedBlocks::CALLED}|#{MatchValues::CALLED}|#{LeadingSlices::CALLED}/ #: Regexp
+    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV|not|unpack1|rescue|ensure|#{FilteredLists::NAMES.join("|")})\b|#{AskedNils::CALLED}|#{PassedBlocks::CALLED}|#{MatchValues::CALLED}|#{LeadingSlices::CALLED}|#{ChildStatus::CALLED}|#{StringStreams::CALLED}/ #: Regexp
 
     # Ruby's own methods, as the checker names them.
     OWN = {
@@ -125,7 +129,10 @@ module Sigfactory
         name = call.name.to_sym
         (reached[[call.line, name]] ||= []).concat(call.reached) if NAMES.include?(name) || (!saved.empty? && SavedRecords.name?(name))
       end
-      @edits = edits(reached, [*more, *MatchValues.new(defines).edits(@program)])
+      more += MatchValues.new(defines).edits(@program)
+      more += ChildStatus.edits(@program) if ChildStatus::CALLED.match?(text)
+      more += StringStreams.edits(@program) if StringStreams::CALLED.match?(text)
+      @edits = edits(reached, more)
     end
 
     # The text the checker is to read, or nil where it holds no such call.
