@@ -52,6 +52,30 @@ class KeptRefusalsTest < Minitest::Test
     File.write(File.join(dir, REFUSALS), JSON.generate(entries))
   end
 
+  # The project that asks Steep keeps the signatures between two checks and
+  # hands on only what changed.
+  def test_one_project_says_what_a_new_one_says_after_each_change_of_the_signatures
+    app do |dir|
+      project = Sigfactory::Project.new(dir)
+      texts = { "app/probe.rb" => RUBY }
+      box = File.join(dir, "sig/box.rbs")
+      steps = [
+        -> {},
+        -> { File.write(box, BOX.sub("(String) -> String", "(String) -> Integer")) },
+        -> { File.write(box, BOX) },
+        -> { File.write(File.join(dir, "sig/more.rbs"), "class Integer\n  def upcase: () -> String\nend\n") },
+        -> { File.delete(File.join(dir, "sig/more.rbs")) }
+      ]
+      said = steps.map do |step|
+        step.call
+        given = project.read_as(project).refused_by_choice(texts)
+        assert_equal Sigfactory::Project.new(dir).refused_by_choice(texts), given
+        given.fetch("app/probe.rb").size
+      end
+      assert_equal [1, 0, 1, 0, 1], said
+    end
+  end
+
   PLANTED = ["app/probe.rb:3 Ruby::NoMethod"].freeze
 
   def test_a_kept_answer_stands_until_something_it_was_said_about_changes
