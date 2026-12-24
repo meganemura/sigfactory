@@ -4,8 +4,9 @@
 require "prism"
 require "set"
 require_relative "../closed_world"
-require_relative "../held_constants"
+require_relative "../names/held_constants"
 require_relative "../outline"
+require_relative "../trees"
 
 module Sigfactory
   # Which modules the texts may put on an object of a library's class. It
@@ -73,7 +74,7 @@ module Sigfactory
     # @rbs boot: ClosedWorld::Boot
     #: (Hash[String, String], Array[Outline::Namespace], ^(String) -> bool, ClosedWorld::Boot) -> void
     def initialize(texts, spaces, library, boot)
-      trees = texts.transform_values { Prism.parse(_1).value }
+      trees = texts.transform_values { Trees.of(_1).value }
       @library = library
       @opened = spaces.select { library.(_1.name) }.to_set { last(_1.name) }
       @own = spaces.to_set { last(_1.name) } - @opened

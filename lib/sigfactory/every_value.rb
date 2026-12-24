@@ -6,13 +6,14 @@ require "set"
 require_relative "closed_world"
 require_relative "every_answer"
 require_relative "facts"
-require_relative "event_payloads"
-require_relative "handed_names"
-require_relative "kept_objects"
-require_relative "literal_names"
+require_relative "rails/event_payloads"
+require_relative "names/handed_names"
+require_relative "names/kept_objects"
+require_relative "names/literal_names"
 require_relative "struct_names"
 require_relative "outline"
 require_relative "redefined"
+require_relative "trees"
 
 module Sigfactory
   # The names that every value of the app answers alike, as `x.nil?` gives
@@ -331,7 +332,7 @@ module Sigfactory
 
     # @rbs path: String
     #: (String) -> Array[Prism::Node]
-    def tree(path) = @trees[path] ||= EveryValue.nodes(Prism.parse(@texts.fetch(path)).value)
+    def tree(path) = @trees[path] ||= EveryValue.nodes(Trees.of(@texts.fetch(path)).value)
 
     # The place where an object of the library may be a value like any other,
     # nil where the texts show that it never is.
@@ -462,7 +463,7 @@ module Sigfactory
     #: (String) -> String
     def code(path)
       text = @texts.fetch(path).b
-      result = Prism.parse(@texts.fetch(path))
+      result = Trees.of(@texts.fetch(path))
       return text unless result.success?
 
       gone = result.comments.map(&:location)

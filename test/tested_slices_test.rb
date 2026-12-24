@@ -451,6 +451,22 @@ class TestedSlicesTest < Minitest::Test
         words.uniq.pop.upcase if words.any?
       end
 
+      # A slice that is handed on is another list, and the list itself is not.
+      def handed_a(text)
+        words = "#{text}".split(",")
+        return if words.empty?
+        words.zip(words[1..])
+        puts words[1..], File.basename(words[0])
+        words[1..].size + words[0].size
+      end
+
+      def handed_b(text)
+        words = "#{text}".split(",")
+        return if words.empty?
+        drawn_a(words)
+        words[1..].size # wrong
+      end
+
       def drawn_a(text) = "#{text}".split.map { |w| w[0].upcase + w[1..].downcase }.join
       def drawn_b(text) = "#{text}".split.map { _1[0].upcase + _1[1..].downcase }.join
       def drawn_c(text) = "#{text}".split.map { it[0].upcase + it[1..].downcase }.join

@@ -3,6 +3,7 @@
 
 require "rbs"
 require_relative "argument_answers"
+require_relative "block_answers"
 require_relative "doubts/captured_self"
 require_relative "kept_arguments"
 
@@ -316,8 +317,11 @@ module Sigfactory
     # @rbs supers: Array[String]
     # @rbs under: Array[String]
     # @rbs early: Array[String]
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String]) -> Array[Decision]
-    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, writers: Set.new, away: [], raising: [], supers: [], under: [], early: [])
+    # viewed gives what a view answers under a name, where a delegate's
+    # target is a view that the code hands on as one of its helper modules.
+    # @rbs viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String], ?viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?) -> Array[Decision]
+    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, writers: Set.new, away: [], raising: [], supers: [], under: [], early: [], viewed: ->(_klass, _name, _decisions) {})
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       blocks = in_blocks.to_set
@@ -381,7 +385,7 @@ module Sigfactory
           next decision if delegation.nil? || decision.singleton || read.key?([decision.owner, decision.name, false])
           next decision.with(type: nil, reason: "#{undelegated}, so sigfactory leaves its result untyped") if undelegated
 
-          delegated(decision, delegation, final, held, nil_answers, written)
+          delegated(decision, delegation, final, held, nil_answers, written, viewed:)
         end #: Array[Decision]
         passes = made.size + 1 if followed == before
       end
@@ -458,6 +462,30 @@ module Sigfactory
     # is beside it: `::Parcel`, `::Parcel?`, `::Parcel | nil`.
     TARGET = /\A(::[A-Z]\w*(?:::[A-Z]\w*)*)(\?| \| nil)?\z/ #: Regexp
 
+    # What a call gives that any of the owners' methods of the name may answer:
+    # the union of what is decided for each. nil where one of them is not
+    # decided, gives back what it takes, or gives nothing to read.
+    # @rbs owners: Array[String]
+    # @rbs name: String
+    # @rbs decisions: Hash[[String, String, bool], Decision]
+    #: (Array[String], String, Hash[[String, String, bool], Decision]) -> String?
+    def self.answered_by(owners, name, decisions)
+      types = owners.map do |owner|
+        type = decisions[["::#{owner}", name, false]]&.type
+        return if type.nil? || type == "void" || [KeptArguments::TYPE, ArgumentAnswers::TYPE, BlockAnswers::TYPE].include?(type.delete_suffix("?"))
+
+        CapturedSelf.copied(type, "::#{owner}") or return
+      end
+      types.uniq.size > 1 ? union(types) : types.first
+    end
+
+    # What a view answers under a name: the type, or, where that depends on the
+    # arguments, the method of the library that answers.
+    ViewAnswer = Data.define(
+      :type, #: String?
+      :takes #: String?
+    )
+
     # What a delegate returns: what the method it calls returns on its
     # target's class, or untyped with why.
     # @rbs decision: Decision
@@ -466,8 +494,9 @@ module Sigfactory
     # @rbs variables: Hash[[String, String], Variable]
     # @rbs nil_answers: Set[String]
     # @rbs written: Hash[[String, String], String]
-    #: (Decision, Delegation, Hash[[String, String, bool], Decision], Hash[[String, String], Variable], Set[String], ?Hash[[String, String], String]) -> Decision
-    def self.delegated(decision, delegation, decisions, variables, nil_answers, written = {})
+    # @rbs viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?
+    #: (Decision, Delegation, Hash[[String, String, bool], Decision], Hash[[String, String], Variable], Set[String], ?Hash[[String, String], String], ?viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?) -> Decision
+    def self.delegated(decision, delegation, decisions, variables, nil_answers, written = {}, viewed: ->(_klass, _name, _decisions) {})
       left = "so sigfactory leaves its result untyped"
       owner = delegation.owner
       to = delegation.to
@@ -505,7 +534,15 @@ module Sigfactory
           called.type or return untyped.("and #{klass}##{delegation.method} stays untyped: #{called.reason}")
 
         else
-          written[[klass, delegation.method]] or return untyped.("and sigfactory decides no type for #{klass}##{delegation.method}")
+          given = written.fetch([klass, delegation.method], nil)
+          if given.nil? && (view = viewed.(klass, delegation.method, decisions))
+            steady = false
+            # The shapes of such a method stand in its own line.
+            return untyped.("and what #{klass}##{delegation.method} gives depends on its arguments").with(takes: view.takes) if view.takes && !nilable
+
+            given = view.type
+          end
+          given or return untyped.("and sigfactory decides no type for #{klass}##{delegation.method}")
         end
       return untyped.("which returns its argument") if type == KeptArguments::TYPE
       type = CapturedSelf.copied(type, klass) or return untyped.("and the type of #{klass}##{delegation.method} speaks of its own object")
@@ -718,7 +755,7 @@ module Sigfactory
     # and modules. A
     # module's variable lives on the objects of the classes that mix the
     # module in, so its writes are every write that can land on such an
-    # object (Receivers.shared?), the module's own and its hosts' alike,
+    # object (Receivers.lands?), the module's own and its hosts' alike,
     # with nil, since a host may read it before any write. A class's
     # variable takes the writes of the modules that can land on it too.
     # Without it, a module's variable stays untyped.
@@ -776,16 +813,17 @@ module Sigfactory
             other = write.owner.to_s
             next false unless write.name == name && !other.empty?
 
-            in_module ? Receivers.shared?(hosted, owner.delete_prefix("::"), other.delete_prefix("::")) : within.include?(other) && mixed.include?(other.delete_prefix("::"))
+            in_module ? Receivers.lands?(hosted, owner.delete_prefix("::"), other.delete_prefix("::")) : within.include?(other) && mixed.include?(other.delete_prefix("::"))
           end
           writes = (writes + landing).uniq
           reader = owner.delete_prefix("::")
           writer = external.find do |klass, variable|
             other = klass.delete_prefix("::")
-            variable == name && Receivers.shared?(hosted, reader, other) && !(within.include?(klass) && unmixed?(hosted, reader, other))
+            variable == name && (within.include?(owner) ? Receivers.lands?(hosted, reader, other) : Receivers.shared?(hosted, reader, other)) && !(within.include?(klass) && unmixed?(hosted, reader, other))
           end&.first
-          # A host may read a module's variable before any write.
-          family ||= in_module
+          # A host may read a module's variable before any write, unless the
+          # caller found that each of them writes it first.
+          family ||= in_module && !first.include?([owner, name])
           in_module = false
         end
         if mixins && !hosted && !in_module
@@ -800,7 +838,7 @@ module Sigfactory
         # A file the checker gave no answer for may write it with any value.
         unread = unchecked.fetch(name, nil)
         type, reason = if two_paths
-                         [nil, "a module writes it, and a class may mix the module in along more than one path, or a class outside the app's code mixes it in, where RBS may refuse a variable the module declares, so sigfactory leaves it untyped"]
+                         [nil, "a module writes it, and a class may mix the module in along more than one path, or a class of a library mixes it in, where RBS may refuse a variable the module declares, so sigfactory leaves it untyped"]
                        elsif unread
                          [nil, "#{unread} names it, and the checker gave no answer for that file, so sigfactory leaves it untyped"]
                        elsif writer
@@ -821,9 +859,12 @@ module Sigfactory
     # Ruby keeps one; any number of classes that each reach it once is
     # fine. Paths count superclasses, includes, prepends, and extends alike,
     # so a class that both includes and extends the module is refused,
-    # though RBS keeps those two apart. Every class the module lands on must
-    # be one the hierarchy holds: a library class that mixes it in, or a
-    # module that code outside the app may mix in, leaves the paths unknown.
+    # though RBS keeps those two apart. Every class known to mix it in must
+    # be one the hierarchy holds, since the paths above a library's class are
+    # unknown. A module that code outside the hierarchy may mix in
+    # (Hierarchy.open) is no such case: RBS reads the signatures alone, which
+    # hold no mixin that nobody knows, and Placed.settle takes in the writes
+    # that may land on its variables.
     # Rails mixes a view's helpers in through modules of its own, so a
     # module that lands on a view keeps the narrower rule (lone_path?).
     # @rbs hierarchy: Receivers::Hierarchy
@@ -833,8 +874,6 @@ module Sigfactory
       landed = Set[name]
       queue = [name]
       while (at = queue.pop)
-        return false if hierarchy.open.include?(at)
-
         hierarchy.hosts.fetch(at, []).each do |host|
           return lone_path?(hierarchy, name) if hierarchy.views.include?(host)
 

@@ -20,7 +20,8 @@ module Sigfactory
   # missing. And a range that goes on by a whole number gives what its
   # signature's Numeric hides, the class it starts with. `CSV.parse` gives
   # what `CSV.read` and `CSV.foreach` do, whose signatures know the headers.
-  # And `unpack1("H*")` gives a string, an empty one at the least.
+  # And `unpack1("H*")` gives a string, an empty one at the least, as
+  # `unpack1("N")` does a number where the bytes are `random_bytes(4)`.
   #
   # The tests of a block that picks elements say more too (FilteredLists),
   # and so does what it asked of their readers (FilteredReaders). A call that
@@ -29,7 +30,8 @@ module Sigfactory
   # tests that ask for a nil in other words (AskedNils), and a block that is
   # handed on where there may be none (PassedBlocks), what a match gave behind
   # that match (MatchValues), what a process left behind (ChildStatus), a slice
-  # from the start (LeadingSlices), a StringIO in the place of `$stdout`
+  # from the start (LeadingSlices), the rows of a list written out
+  # (LiteralRows), a list whose length is (FilledTargets), a StringIO in the place of `$stdout`
   # (StringStreams), and the path of a Tempfile (TempPaths). The caller hands
   # in what else is to be written, as a value that a test in front of it
   # settles (TestedValues).
@@ -61,6 +63,12 @@ module Sigfactory
 
     # What `unpack1` reads a string by, however short the bytes are.
     TEXTS: Regexp
+
+    # What it reads a number by, with how many bytes that takes, and what gives
+    # as many bytes as it is asked for.
+    NUMBERS: Hash[String, Integer]
+
+    BYTES: Regexp
 
     # What the checker says of the value of a def as a whole. With a block,
     # `each_cons` gives the list back, and the pairs in its place are another
@@ -164,6 +172,21 @@ module Sigfactory
     # @rbs call: Prism::CallNode
     # : (Prism::CallNode) -> String?
     def shape: (Prism::CallNode) -> String?
+
+    # @rbs call: Prism::CallNode
+    # @rbs format: String
+    # : (Prism::CallNode, String) -> String?
+    def unpacked: (Prism::CallNode, String) -> String?
+
+    # Whether the call may leave the text of the local a shorter one.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def cuts?: (Prism::Node, Symbol) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def nodes: (Prism::Node) -> Array[Prism::Node]
 
     # A range gives its own elements, and a number written out counts up to
     # another one.

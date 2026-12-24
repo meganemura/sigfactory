@@ -222,7 +222,7 @@ class CLITest < Minitest::Test
 
       status, all, = Shop.sigfactory(dir, "untyped", "--all")
       assert_equal 0, status
-      assert_equal 680, all.lines.count { !_1.start_with?("  ") }
+      assert_equal 679, all.lines.count { !_1.start_with?("  ") }
       assert_includes all, "ActiveRecord::Base methods: the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)\n"
       refute_includes all, "sigfactory untyped --all lists each"
       refute_match(/ReceiptMailer what its actions return/, out)
@@ -380,6 +380,8 @@ class CLITest < Minitest::Test
           fix: mix modules in where a class body or a boot block runs, or declare truncate on the app's class in the app's own signature files if you know its type there
         String method underscore: activesupport's underscore has a type only where nothing answers underscore ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of underscore), so it stays untyped
           fix: mix modules in where a class body or a boot block runs, or declare underscore on the app's class in the app's own signature files if you know its type there
+        String method inquiry: activesupport's inquiry has a type only where nothing answers inquiry ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of inquiry), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare inquiry on the app's class in the app's own signature files if you know its type there
         String added methods: libraries add methods to Ruby's class, and no signature declares 3 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         Thread added methods: libraries add methods to Ruby's class, and no signature declares 2 of them, so sigfactory writes them untyped, as the booted app reports them

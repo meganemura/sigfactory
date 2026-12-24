@@ -57,6 +57,7 @@ module Sigfactory
     :load_hooks, #: Array[Facts::LoadHook]
     :binding_writer, #: String?
     :other_raises, #: Array[String]
+    :class_named, #: Array[Facts::ClassNamedWrite]
     :association_targets, #: Hash[String, Hash[String, String]]
     :stand_ins, #: Array[String]
     :core_places, #: Facts::CorePlaces?
@@ -65,6 +66,8 @@ module Sigfactory
     :nil_answers, #: Array[String]?
     :class_answers, #: Array[String]?
     :other_holders, #: Array[String]
+    :odd_defaults, #: Array[String]?
+    :library_writes, #: Hash[String, String]?
     :answers, #: Array[Facts::Answer]
     :infer_types, #: bool
     :check_templates, #: bool
@@ -87,7 +90,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 129 #: Integer
+    FORMAT = 135 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -249,6 +252,8 @@ module Sigfactory
     # so Rails defines no build_ or create_ method for it. disable_joins
     # says a collection reads its records with a query per step of its
     # through chain, so its queries do not give the association relation.
+    # extended says that a module its proxy extends may do more than add
+    # names that no relation and no model answers.
     Association = Data.define(
       :name, #: String
       :macro, #: String
@@ -263,7 +268,8 @@ module Sigfactory
       :polymorphic, #: bool
       :disable_joins, #: bool
       :ids, #: String?
-      :extensions #: Array[String]
+      :extensions, #: Array[String]
+      :extended #: bool
     )
 
     # plural is the class method that returns the mapping.
@@ -385,6 +391,17 @@ module Sigfactory
 
     BODY_STATES = %w[active displaced missing unloaded unread unsettled unwritten].freeze #: Array[String]
 
+    # The variable that a method writes on an object of each class, where
+    # it makes the variable's name from the name of the class (ClassNamed).
+    # owner is the class or module of the method, and wording says how the
+    # name is made. names holds every class of the booted app that answers
+    # the method and gives a name.
+    ClassNamedWrite = Data.define(
+      :owner, #: String
+      :wording, #: String
+      :names #: Hash[String, String]
+    )
+
     # The public methods of the app's own that have one name and take the
     # same, with the first place where a library may run them with what it
     # passes, as "gem path:line" (LibraryNames). place is nil where none does.
@@ -479,7 +496,7 @@ module Sigfactory
     # class are class names, as is an application. A value holds the keys
     # of its expansion.
     EXPANSION_KEYS = {
-      "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "attribute" => /\A[a-z_]\w*\z/, "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
       "reader" => /\A[a-z_]\w*\z/, "text" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
@@ -1240,6 +1257,7 @@ end
         load_hooks: load_hooks.map(&:to_h),
         binding_writer: binding_writer,
         other_raises: other_raises,
+        class_named: class_named.map(&:to_h),
         association_targets: association_targets,
         stand_ins: stand_ins,
         core_places: core_places&.to_h,
@@ -1248,6 +1266,8 @@ end
         nil_answers: nil_answers,
         class_answers: class_answers,
         other_holders: other_holders,
+        odd_defaults: odd_defaults,
+        library_writes: library_writes,
         views: views.map { { owner: _1.owner, helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), arounds: _1.arounds.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
         templates: templates.map(&:to_h),
@@ -1379,6 +1399,10 @@ end
           load_hooks: each("load_hooks") { LoadHook.new(name: _1.fetch("name", String), base: _1.optional("base", String)) },
           binding_writer: self["binding_writer"].value.nil? ? nil : fetch("binding_writer", String),
           other_raises: each("other_raises") { _1.as(String) },
+          class_named: each("class_named") do |row|
+            ClassNamedWrite.new(owner: row.fetch("owner", String), wording: row.fetch("wording", String),
+                                names: row.fetch("names", Hash).to_h { |name, variable| [name, Reader.new(variable, "#{row.at}.names[#{name.inspect}]").as(String)] })
+          end,
           association_targets: fetch("association_targets", Hash).to_h { |model, _| [model, self["association_targets"].fetch(model, Hash).to_h { |name, target| [name, Reader.new(target, "facts.association_targets.#{model}.#{name}").as(String)] }] },
           stand_ins: each("stand_ins") { _1.as(String) },
           core_places: self["core_places"].value.nil? ? nil : self["core_places"].then { |found| CorePlaces.new(asked: found.fetch("asked", String), replaced: found.fetch("replaced", Hash).to_h { |name, _| [name, found["replaced"].names(name)] }) },
@@ -1387,6 +1411,8 @@ end
           nil_answers: self["nil_answers"].value.nil? ? nil : each("nil_answers") { _1.as(String) },
           class_answers: self["class_answers"].value.nil? ? nil : each("class_answers") { _1.as(String) },
           other_holders: each("other_holders") { _1.as(String) },
+          odd_defaults: self["odd_defaults"].value.nil? ? nil : each("odd_defaults") { _1.as(String) },
+          library_writes: self["library_writes"].value.nil? ? nil : self["library_writes"].then { |found| fetch("library_writes", Hash).keys.to_h { [_1, found.fetch(_1, String)] } },
           views: each("views") { View.new(owner: _1.fetch("owner", String), helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
           controllers: each("controllers") { _1.controller },
           templates: each("templates") { _1.template },
@@ -1762,7 +1788,8 @@ end
           polymorphic: boolean("polymorphic"),
           disable_joins: boolean("disable_joins"),
           ids: optional("ids", String),
-          extensions: each("extensions") { _1.as(String) }
+          extensions: each("extensions") { _1.as(String) },
+          extended: boolean("extended")
         )
       end
 

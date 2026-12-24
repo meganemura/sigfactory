@@ -650,21 +650,37 @@ end
   # elsewhere and a call on an unknown value say nothing.
   def test_a_method_of_a_kept_object_takes_what_its_own_calls_pass
     left = "so sigfactory leaves its parameters untyped"
-    held = ->(*calls, named: []) { { ["::Crate", false] => Sigfactory::UnsharedObjects::Kept.new(calls: calls.to_set, named: named.to_set, needs: Set.new, objects: true) } }
+    held = ->(*calls, named: [], maybe: []) { { ["::Crate", false] => Sigfactory::UnsharedObjects::Kept.new(calls: calls.to_set, named: named.to_set, maybe: maybe.to_set, needs: Set.new, objects: true, thrown: false) } }
     decide = lambda do |calls, kept, names = [], **options|
       P.decide_public([method(callers: nil, **options)], calls, names, { "stow" => "bin/run" }, kept: kept).to_h { [_1.parameter, _1.type || _1.reason] }
     end
     spelled = P.names_in(PATH, "Registry.on(:stow)\nx.send(name, 1)")
-    unknown = call("stow", [["str", "::String"]], line: 9, kind: "untyped", reached: [])
+    unknown = call("stow", [["str", "::String"]], line: 9, kind: "untyped", reached: [], receiver: "lvar")
 
-    assert_equal({ "item" => "::Integer" }, decide.([call, unknown], held.([PATH, 3, "stow"]), spelled))
-    refute_equal({ "item" => "::Integer" }, decide.([call, unknown], {}, spelled))
-    # The unknown value may be one of the kept objects where the texts say so.
-    refute_equal({ "item" => "::Integer" }, decide.([call, unknown], held.([PATH, 3, "stow"], [PATH, 9, "stow"])))
+    assert_equal({ "item" => "::Integer" }, decide.([call], held.([PATH, 3, "stow"]), spelled))
+    refute_equal({ "item" => "::Integer" }, decide.([call], {}, spelled))
+    # A call on an unknown value may run on one of the kept objects, also where
+    # the texts follow none to it: the way there may be one that nobody listed.
+    may = "the call at #{PATH}:9 passes ::String and may reach it, on a receiver the checker does not know, so sigfactory leaves it untyped"
+    assert_equal({ "item" => may }, decide.([call, unknown], held.([PATH, 3, "stow"]), spelled))
+    assert_equal({ "item" => "the check does not read the call at bin/run:4, #{left}" }, decide.([call], held.([PATH, 3, "stow"], maybe: [["bin/run", 4, "stow"]])))
     assert_equal({ "item" => "a text calls stow on it by its name, #{left}" }, decide.([call], held.([PATH, 3, "stow"], named: %w[stow])))
     assert_equal({ "item" => "the check does not read the call at bin/run:2, #{left}" }, decide.([call], held.([PATH, 3, "stow"], ["bin/run", 2, "stow"])))
-    assert_equal({ "item" => "no call the checker read reaches it, #{left}" }, decide.([unknown], held.()))
+    assert_equal({ "item" => "no call the checker read reaches it, #{left}" }, decide.([], held.()))
     assert_equal({ "item" => "Kernel is open, #{left}" }, decide.([call], held.([PATH, 3, "stow"]), open: "Kernel is open"))
+    # A call on self in a block runs on it where the texts say that it may.
+    alone = call("stow", [["str", "::String"]], line: 9, kind: "untyped", reached: [], receiver: nil)
+    assert_equal({ "item" => "::Integer" }, decide.([call, alone], held.([PATH, 3, "stow"])))
+    assert_equal({ "item" => may }, decide.([call, alone], held.([PATH, 3, "stow"], maybe: [[PATH, 9, "stow"]])))
+  end
+
+  # Those calls run a public method of any object as well.
+  def test_an_enumerator_of_a_computed_name_opens_a_public_method
+    typed = ->(line) { public_decide(method, [call], P.names_in(PATH, "class Other\n  def go(held, name, memo) = #{line}\nend\n")).fetch("item") }
+    ["held.to_enum(name).each(memo) {}", "held.enum_for(name, memo)", "assert_operator(held, name, memo)", "def_delegator(:@held, name, :other)"].each do |line|
+      assert_equal "a call at #{PATH}:2 names the method it calls at run time, so sigfactory leaves its parameters untyped", typed.(line), line
+    end
+    ["held.to_enum(:each, memo)", "assert_operator(held, :<, memo)"].each { assert_equal "::Integer", typed.(_1), _1 }
   end
 
   def public_decide(method, calls, names = [], unread = {}) = P.decide_public([method], calls, names, unread).to_h { [_1.parameter, _1.type || _1.reason] }

@@ -93,7 +93,8 @@ module Sigfactory
     # answered_by asks about a class the library made for a value of the
     # app, which answers the name with that module's def: the answer is
     # that def, with its parameters, and anything else that answers for
-    # the class or a class below it is ahead.
+    # the class or a class below it is ahead. A module that such classes
+    # include is asked about by them (hosts).
     # @rbs asked: Array[Hash[String, untyped]]
     # @rbs root: String
     # : (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
@@ -167,6 +168,17 @@ module Sigfactory
     # @rbs ancestor: Module
     # : (Module, Symbol, Module) -> UnboundMethod?
     def self.answered: (Module, Symbol, Module) -> UnboundMethod?
+
+    # The classes that a module stands for where it does not have the
+    # ancestor itself, as a concern of the controllers: its code runs on
+    # their objects, so each of them is to answer with the ancestor's def.
+    # nil for a class, for a module that has the ancestor, and where the
+    # module has a host without it.
+    # @rbs holder: Module
+    # @rbs ancestor: Module
+    # @rbs under: Array[Module]
+    # : (Module, Module, Array[Module]) -> Array[Module]?
+    def self.hosts: (Module, Module, Array[Module]) -> Array[Module]?
 
     # Who holds Ruby's own `new` for the class whose own object is given:
     # Class, or String's own object for a subclass of String, since String

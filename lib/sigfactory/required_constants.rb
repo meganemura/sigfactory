@@ -19,6 +19,10 @@ module Sigfactory
   # a require brings is what Reflect saw in a process of its own
   # (`Facts#required_constants`).
   #
+  # `Rails.application.load_tasks` at the top of a spec of a task is such a
+  # require too: it loads each file of lib/tasks, with the classes and modules
+  # that stand at the top of one.
+  #
   # The require shows the constant when it returns. Code that runs after it
   # can take the constant away, hide it, or give its name to something else,
   # and does so by writing the constant's name as a symbol or a string, or by
@@ -60,6 +64,11 @@ module Sigfactory
     REQUIRE = "require" #: String
     LOADED = %i[$" $LOADED_FEATURES].freeze #: Array[Symbol]
 
+    # What loads the files of lib/tasks, and those files.
+    LOAD_TASKS = "load_tasks" #: String
+    APPLICATION = "Rails.application" #: String
+    TASKS = %r{\Alib/tasks/.*\.rake\z} #: Regexp
+
     # A text that may define `require`, or run a text that does: what is
     # left of it without the lines that only call it.
     REQUIRES = /^\s*require\s*\(?\s*(?:"[^"\n]*"|'[^'\n]*')\s*\)?\s*$/ #: Regexp
@@ -81,13 +90,17 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Hash[String, Integer]
     def self.requires(text)
-      return {} unless text.include?("require")
+      return {} unless text.include?("require") || text.include?(LOAD_TASKS)
 
       program = Prism.parse(text).value
       found = {} #: Hash[String, Integer]
       program.statements.body.each do |statement|
         next unless statement.is_a?(Prism::CallNode)
 
+        if statement.name.to_s == LOAD_TASKS && statement.receiver&.slice&.delete_prefix("::") == APPLICATION && statement.arguments.nil?
+          found[LOAD_TASKS] ||= statement.location.start_line
+          next
+        end
         kind, feature = Specs.required(statement)
         found[feature] ||= statement.location.start_line if feature && kind == :require
       end
@@ -103,6 +116,7 @@ module Sigfactory
     # @rbs @assigned: Set[String]
     # @rbs @read: Set[String]
     # @rbs @open: Hash[String, bool]
+    # @rbs @in_tasks: Set[String]?
 
     # texts gives the text of every file of the app by its path from the
     # root, asked for only where a file has a constant to settle, and text
@@ -120,6 +134,7 @@ module Sigfactory
       @changed = {}
       @assigned = Set.new
       @open = {}
+      @in_tasks = nil
     end
 
     # Whether the diagnostic is of a constant that a require above it
@@ -136,6 +151,8 @@ module Sigfactory
 
       name = names[place] or return false
       brings = requires.any? do |feature, line|
+        next line < diagnostic.line && in_tasks.include?(name) if feature == LOAD_TASKS
+
         line < diagnostic.line && @facts.required_constants.fetch(feature, []).include?(name) && !held?(feature)
       end
       return false unless brings
@@ -148,6 +165,29 @@ module Sigfactory
     ANY = "*" #: String
 
     private
+
+    # The classes and modules that the files of lib/tasks open at their top,
+    # with the ones in them.
+    #: () -> Set[String]
+    def in_tasks
+      @in_tasks ||= texts.select { |path, _| TASKS.match?(path) }.each_value.with_object(Set.new) { |text, found| opened(Prism.parse(text).value.statements, nil, found) }
+    end
+
+    # @rbs body: Prism::Node?
+    # @rbs around: String?
+    # @rbs found: Set[String]
+    #: (Prism::Node?, String?, Set[String]) -> void
+    def opened(body, around, found)
+      return unless body.is_a?(Prism::StatementsNode)
+
+      body.body.each do |node|
+        next unless node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+
+        name = [around, node.constant_path.slice.delete_prefix("::")].compact.join("::")
+        found << name
+        opened(node.body, name, found)
+      end
+    end
 
     # Whether the app has a file of that name, which a load path can give in
     # place of the gem's.

@@ -24,6 +24,8 @@ FORMS = {
   "when Integer (right)" => ["case v\n    when Integer then v\n    end", "1"],
   "a string (right)" => ["v.is_a?(String) ? v : nil", "\"a\""],
   "nil? that gives another value (right)" => ["v.nil? ? 0 : 1", "1"],
+  "nil? whose other branch may raise (right)" => ["if v.nil?\n      nil\n    elsif v.is_a?(String)\n      v\n    else\n      raise \"odd\"\n    end", "\"a\""],
+  "nil? whose other branch raises, read after" => ["if v.nil?\n      1\n    else\n      raise \"odd\"\n    end\n    v", nil],
   "a typed value (right)" => ["w = [1, \"a\"].first\n    w.is_a?(Integer) ? w : 0", "1"]
 }.freeze
 SHOP = {

@@ -195,7 +195,8 @@ module Sigfactory
     # answered_by asks about a class the library made for a value of the
     # app, which answers the name with that module's def: the answer is
     # that def, with its parameters, and anything else that answers for
-    # the class or a class below it is ahead.
+    # the class or a class below it is ahead. A module that such classes
+    # include is asked about by them (hosts).
     # @rbs asked: Array[Hash[String, untyped]]
     # @rbs root: String
     #: (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
@@ -215,9 +216,11 @@ module Sigfactory
         ancestor = ancestors[index]
         owner = row.fetch("owner") #: String
         name = row.fetch("name") #: String
+        shared = hosts(holder, ancestor, under.fetch(holder)) if holder && ancestor
         own = if row["public_call"]
                 # A public send sees inherited methods but cannot call a private override.
                 holder && public_target(holder, name.to_sym)
+              elsif shared then ancestor && answered(shared.fetch(0), name.to_sym, ancestor)
               elsif row["answered_by"] then holder && ancestor && answered(holder, name.to_sym, ancestor)
               else holder && own_method(holder, name.to_sym)
               end
@@ -233,8 +236,8 @@ module Sigfactory
                                  else definition(file, line, name, original: own.original_name.to_s, reader: !reads(own).nil?)
                                  end
         answer = { owner: owner, name: name, state: state, gem: gem, path: path, defined_as: defined_as, defined_by: defined_by, reads: own && reads(own),
-                   ahead: own && !row["public_call"] ? ahead(holder, name.to_sym, ancestor || holder, under.fetch(holder)) : [] } #: Hash[Symbol, untyped]
-        answer[:parameters] = own.parameters.map { |kind, parameter| parameter ? [kind.to_s, parameter.to_s] : [kind.to_s] } if own && (row["answered_by"] || row["public_call"])
+                   ahead: own && !row["public_call"] ? ahead(holder, name.to_sym, ancestor || holder, shared || under.fetch(holder)) : [] } #: Hash[Symbol, untyped]
+        answer[:parameters] = own.parameters.map { |kind, parameter| [kind, parameter].compact.map(&:to_s) } if own && (row["answered_by"] || row["public_call"])
         answer
       end
     end
@@ -385,6 +388,24 @@ module Sigfactory
       behind(Module.instance_method(:instance_method).bind_call(holder, name), ancestor)
     rescue NameError
       nil
+    end
+
+    # The classes that a module stands for where it does not have the
+    # ancestor itself, as a concern of the controllers: its code runs on
+    # their objects, so each of them is to answer with the ancestor's def.
+    # nil for a class, for a module that has the ancestor, and where the
+    # module has a host without it.
+    # @rbs holder: Module
+    # @rbs ancestor: Module
+    # @rbs under: Array[Module]
+    #: (Module, Module, Array[Module]) -> Array[Module]?
+    def self.hosts(holder, ancestor, under)
+      has = Module.instance_method(:<=)
+      return nil if Class === holder || has.bind_call(holder, ancestor)
+
+      same = BasicObject.instance_method(:equal?)
+      hosts = under.reject { same.bind_call(_1, holder) }
+      hosts unless hosts.empty? || !hosts.all? { has.bind_call(_1, ancestor) }
     end
 
     # Who holds Ruby's own `new` for the class whose own object is given:

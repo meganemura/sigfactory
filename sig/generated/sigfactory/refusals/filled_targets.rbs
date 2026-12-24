@@ -1,0 +1,61 @@
+# Generated from lib/sigfactory/refusals/filled_targets.rb with RBS::Inline
+
+module Sigfactory
+  # The names that a list is taken apart by, where the text gives its length:
+  #
+  #     first, second = create_list(:order, 2)
+  #     left, right = Array.new(2) { Queue.new }
+  #     open, paid = %w[open paid].map { |state| Order.new(state:) }
+  #
+  # The checker takes every name for one that may be missing. `edits` writes
+  # the list into a local and, behind the assignment, takes each name's own
+  # element from it: `first=_filled.fetch(0)`. An element that may be nil
+  # stays one, and the checker says what is left of its refusals
+  # (LiteralShapes).
+  #
+  # It is pure: the statements of a body, the methods the checker found for a
+  # call, and whether the project defines a method of a name in, the places
+  # of the text and what to write there out. It knows Prism and nothing of
+  # Steep or files.
+  module FilledTargets
+    # The lists of FactoryBot, each as long as its second argument says.
+    LISTS: Array[Symbol]
+
+    PAIRS: Array[Symbol]
+
+    # What gives an element for each one.
+    MAPS: Array[Symbol]
+
+    NAMES: Array[Symbol]
+
+    # Whose methods these have to be.
+    OWNERS: Regexp
+
+    LOCAL: String
+
+    # @rbs body: Prism::StatementsNode
+    # @rbs &reached: (Prism::CallNode) -> Array[String]
+    # : (Prism::StatementsNode) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
+    def self.edits: (Prism::StatementsNode) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
+
+    # How many elements the value has.
+    # @rbs node: Prism::Node
+    # @rbs &reached: (Prism::CallNode) -> Array[String]
+    # : (Prism::Node) { (Prism::CallNode) -> Array[String] } -> Integer?
+    def self.length: (Prism::Node) { (Prism::CallNode) -> Array[String] } -> Integer?
+
+    # How many elements a list written out has, or a count.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Integer?
+    def self.counted: (Prism::Node) -> Integer?
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Integer?
+    def self.number: (Prism::Node?) -> Integer?
+
+    # Whether a block may end the call before its last element.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.leaves?: (Prism::Node?) -> bool
+  end
+end

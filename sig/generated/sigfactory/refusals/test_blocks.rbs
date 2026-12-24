@@ -2,7 +2,7 @@
 
 module Sigfactory
   # The names that a block of a test reads and that only the object it runs on
-  # answers. Two shapes, each settled by one text.
+  # answers. Four shapes, each settled by one text.
   #
   # A group of RSpec may leave a name to the groups in it:
   #
@@ -27,8 +27,19 @@ module Sigfactory
   #
   # The block runs on the test, which has the module's own methods.
   #
+  # An example may say its own type, and RSpec puts the modules of that type
+  # into the one object it runs on:
+  #
+  #     it "sends an old address on", type: :request do
+  #       get "/old"
+  #       expect(response).to redirect_to("/new")
+  #     end
+  #
+  # And a group of rspec-rails under `spec/routing` hands `url_for` to the
+  # routes of the app.
+  #
   # It is pure: a text and a diagnostic in. It knows Prism, the names of
-  # RSpec's and Active Support's calls, and nothing of Steep or files.
+  # RSpec's, rspec-rails', and Active Support's calls, and nothing of Steep or files.
   class TestBlocks
     GROUP: Regexp
 
@@ -42,6 +53,12 @@ module Sigfactory
 
     # The arguments of a hook that runs once for each example.
     EACH: Set[Symbol]
+
+    EXAMPLES: Set[Symbol]
+
+    # What rspec-rails gives an example of a request, and no group of
+    # another type.
+    REQUEST: Set[String]
 
     SETUPS: Set[Symbol]
 
@@ -70,6 +87,18 @@ module Sigfactory
     # @rbs &block: (Prism::Node) -> bool
     # : (Prism::Node) { (Prism::Node) -> bool } -> Array[Prism::Node]?
     def down: (Prism::Node) { (Prism::Node) -> bool } -> Array[Prism::Node]?
+
+    # Whether the call is of an example that says that it is a request.
+    # @rbs way: Array[Prism::Node]
+    # @rbs name: String
+    # : (Array[Prism::Node], String) -> bool
+    def request?: (Array[Prism::Node], String) -> bool
+
+    # Whether the call is in a group that has its type from its folder.
+    # @rbs way: Array[Prism::Node]
+    # @rbs path: String
+    # : (Array[Prism::Node], String) -> bool
+    def routing?: (Array[Prism::Node], String) -> bool
 
     # Whether each example that can run the call is in a group that declares
     # the name.

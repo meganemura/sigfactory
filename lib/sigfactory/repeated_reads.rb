@@ -9,6 +9,7 @@ require_relative "doubts/collection_flow"
 require_relative "next_values"
 require_relative "outline"
 require_relative "redefined"
+require_relative "trees"
 
 module Sigfactory
   # The defs that read a value again where it may not be the one that an
@@ -175,7 +176,7 @@ module Sigfactory
         end
         computed = definitions.select { _1.names.nil? && !_1.label.start_with?("prepend", "extend", "load of") }.to_set(&:path)
         texts.each do |path, text|
-          pending = [Prism.parse(text).value] #: Array[Prism::Node]
+          pending = [Trees.of(text).value] #: Array[Prism::Node]
           pending.each do |node|
             names << node.name if node.is_a?(Prism::DefNode)
             code = Outline.code(node)
@@ -238,6 +239,8 @@ module Sigfactory
         end
         reads.each do |key, same|
           same.each do |node|
+            next if dropped?(node)
+
             same.each do |earlier|
               next if earlier.equal?(node) || !before?(earlier, node, node) || !narrows?(earlier)
 
@@ -247,6 +250,24 @@ module Sigfactory
           end
         end
         nil
+      end
+
+      # Whether the read is only handed to a writer that takes nil too
+      # (ONE_READER), in a statement whose value nobody takes, as in
+      # `link.scheme = uri.scheme`. No type of the project comes from what the
+      # read gives there.
+      # @rbs read: Prism::Node
+      #: (Prism::Node) -> bool
+      def dropped?(read)
+        call = @parents[read]
+        call = @parents[call] if call.is_a?(Prism::ArgumentsNode)
+        return false unless call.is_a?(Prism::CallNode) && !call.receiver.equal?(read) && !@defined.include?(call.name)
+
+        statements = @parents[call]
+        return false unless statements.is_a?(Prism::StatementsNode) && !statements.body.last.equal?(call)
+
+        reached = calls_at(call).flat_map(&:reached)
+        !reached.empty? && reached.all? { ONE_READER.key?(_1) }
       end
 
       # Whether the checker may learn something of the value from the way the
@@ -346,7 +367,7 @@ module Sigfactory
       # @rbs read: Prism::Node
       #: (Array[Prism::Node], String, Prism::Node, Prism::Node) -> Prism::Node?
       def change_between(nodes, key, earlier, read)
-        retried = nodes.any?(Prism::RetryNode)
+        retried = nodes.any? { |node| node.is_a?(Prism::RetryNode) && again_after?(node, earlier, read) }
         again = loop_around(read, earlier) || retried
         first = retried ? nil : bodies(earlier)
         nodes.find do |node|
@@ -359,6 +380,22 @@ module Sigfactory
 
           before?(earlier, node, read) && before?(node, read, read) && !other_branch?(node, read) && !left?(node, read)
         end
+      end
+
+      # Whether a `retry` runs one of the reads again: it goes back to the
+      # `begin` whose rescue it stands in, and to nothing outside.
+      # @rbs node: Prism::RetryNode
+      # @rbs earlier: Prism::Node
+      # @rbs read: Prism::Node
+      #: (Prism::RetryNode, Prism::Node, Prism::Node) -> bool
+      def again_after?(node, earlier, read)
+        child = node #: Prism::Node
+        while (parent = @parents[child])
+          return inside?(earlier, parent) || inside?(read, parent) if parent.is_a?(Prism::BeginNode) && child.is_a?(Prism::RescueNode)
+
+          child = parent
+        end
+        true
       end
 
       # Whether a node that holds one of the reads, or both, runs between

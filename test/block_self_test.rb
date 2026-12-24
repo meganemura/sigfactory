@@ -101,7 +101,7 @@ class BlockSelfTest < Minitest::Test
     end
   end
 
-  def lands?(reader, writer, **known) = Sigfactory::Workspace.lands?(hierarchy(**known), reader, writer)
+  def lands?(reader, writer, **known) = Sigfactory::Receivers.lands?(hierarchy(**known), reader, writer)
 
   def hierarchy(parents: {}, modules: [], mixins: {}, open: [], views: [], lineages: {})
     Sigfactory::Receivers.hierarchy(parents:, modules: modules.to_set, mixins:, open: open.to_set, views: views.to_set, lineages:)
@@ -119,6 +119,10 @@ class BlockSelfTest < Minitest::Test
     refute lands?("Jar", "Keeps", **mixed)
     refute lands?("Reads", "Keeps", **mixed)
     assert lands?("Reads", "Jar", **mixed)
+    refute lands?("Reads", "Box", **mixed), "a class that does not mix the module in"
+    assert lands?("Keeps", "Lid", **mixed), "a class below the one that does"
+    assert lands?("Reads", "Box", **mixed, open: ["Reads"])
+    assert lands?("Reads", "Module", parents: { **parents, "Module" => "Object" }, modules: ["Reads"], mixins: { "Jar" => ["Reads"] }), "Jar may extend it"
     assert lands?("Jar", "Keeps", **mixed, open: ["Keeps"])
     assert lands?("Jar", "Alone", parents:, modules: ["Alone"])
   end

@@ -13,7 +13,9 @@ module Sigfactory
   # value may be one that it takes: a Hash with symbol keys from a variable,
   # as in `Customer.create!(attributes)`, whose type holds no names, a list
   # of them for a bulk create, a String or a Symbol for the names of an enum
-  # or a direction, and `order(column => :desc)`. The signatures name the
+  # or a direction, `order(column => :desc)`, and a list of records in the
+  # place of their ids, as in `Order.where(id: [first, second])`, which Rails
+  # asks for each one's id. The signatures name the
   # keys and the values, and an overload that took any Hash with symbol keys
   # would take a misspelled keyword too, so the refusal is left out here.
   #
@@ -41,6 +43,7 @@ module Sigfactory
     # @rbs @text: ^(String) -> String?
     # @rbs @programs: Hash[String, Prism::Node]
     # @rbs @writers: Hash[String, Array[String]]?
+    # @rbs @listed: Hash[String, String]
 
     # text gives the text of a file by its path from the root.
     # @rbs facts: Facts
@@ -50,6 +53,7 @@ module Sigfactory
       @facts = facts
       @text = text
       @programs = {}
+      @listed = {}
     end
 
     # The diagnostic with the call as it stands without the arguments that
@@ -64,7 +68,10 @@ module Sigfactory
         model, receiver = Diagnosis.receiver_of(call.receiver, @facts)
         entry = Registry.find(call.method, receiver) if model && receiver
         taken = model && entry && taken(model, entry)
-        return queried(diagnostic, call, taken, receiver) if taken
+        if taken
+          @listed = model && entry&.kind == :conditions ? listed(model) : {}
+          return queried(diagnostic, call, taken, receiver)
+        end
       end
       named?(diagnostic) ? nil : [diagnostic, call]
     end
@@ -256,7 +263,39 @@ module Sigfactory
 
       argument = call.arguments.find { _1.keyword == key.unescaped }
       accepted = taken[key.unescaped.to_s]
-      kind(argument.type, accepted, path + [pair.value]) if argument && accepted
+      return unless argument && accepted
+
+      kind(argument.type, accepted, path + [pair.value]) || (:wide if records?(argument.type, accepted, key.unescaped.to_s))
+    end
+
+    # The model whose id each column of the model holds.
+    # @rbs model: Facts::Model
+    #: (Facts::Model) -> Hash[String, String]
+    def listed(model)
+      found = {} #: Hash[String, String]
+      model.associations.each do |one|
+        key = one.foreign_key
+        found[key] = one.model.to_s if one.macro == "belongs_to" && one.model && !one.polymorphic && key.is_a?(String)
+      end
+      key = model.primary_key
+      found[key] = model.name if key.is_a?(String)
+      found
+    end
+
+    # Whether the type is a list of records whose id the column holds, beside
+    # values that it takes. Rails reads the id of each record in a list, and
+    # of none that stands alone. One of another model has the id of another
+    # table.
+    # @rbs type: String
+    # @rbs accepted: String
+    # @rbs name: String
+    #: (String, String, String) -> bool
+    def records?(type, accepted, name)
+      model = @listed[name]
+      held = type[/\A::Array\[(.+)\]\z/m, 1]
+      return false unless model && held
+
+      Diagnosis.members(Diagnosis.saved(held)).all? { |one| fit(one, accepted) == :sure || kin?(one.delete_prefix("::"), model) }
     end
 
     # `column => :desc`: a key that code computes may name a column. The call

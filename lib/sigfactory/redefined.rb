@@ -3,14 +3,16 @@
 
 require_relative "literal"
 require "prism"
-require_relative "app_paths"
-require_relative "block_symbols"
+require_relative "names/app_paths"
+require_relative "names/block_symbols"
 require_relative "closed_world"
-require_relative "folds"
-require_relative "held_constants"
+require_relative "names/folds"
+require_relative "names/held_constants"
 require_relative "outline"
-require_relative "ruby_calls"
-require_relative "stubs"
+require_relative "names/ruby_calls"
+require_relative "names/stubs"
+require_relative "trees"
+
 require "set"
 
 module Sigfactory
@@ -260,7 +262,7 @@ module Sigfactory
     def self.runs_text?(text)
       return false unless text.match?(RUNS)
 
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
       nodes.any? do |node|
         nodes.concat(node.compact_child_nodes)
         next false unless node.is_a?(Prism::CallNode)
@@ -437,7 +439,7 @@ module Sigfactory
     SHOWN = 3 #: Integer
 
     # How many sets of texts keep what was read of them.
-    KEPT = 4 #: Integer
+    KEPT = 8 #: Integer
 
     # The definitions, the runners' aliases, and the places that make an
     # alias of any name, of the last sets of texts read (KEPT), kept since
@@ -449,8 +451,12 @@ module Sigfactory
       key = [texts, GivenNames.known, GivenNames.whole?].hash #: Integer
       kept = @read ||= {} #: Hash[Integer, [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]
       read = kept.delete(key) || analyze(texts)
-      kept.shift while kept.size >= KEPT
-      kept[key] = read
+      # One text alone, as each template is asked for, is read faster than
+      # the sets it would push out.
+      if texts.size > 1
+        kept.shift while kept.size >= KEPT
+        kept[key] = read
+      end
       found, aliases, places = read
       [found.dup, aliases.dup, places]
     end
@@ -460,7 +466,7 @@ module Sigfactory
     def self.analyze(texts)
       trees = [] #: Array[[String, Prism::Node]]
       texts.each do |path, text|
-        result = Prism.parse(text)
+        result = Trees.of(text)
         trees << [path, result.value] if result.success?
       end
       tables = tables(trees.map(&:last))
@@ -864,7 +870,7 @@ module Sigfactory
     #: (Hash[String, String]) -> Set[String]
     def self.loaded(texts)
       found = Set.new #: Set[String]
-      calls = texts.filter_map { |path, text| [path, Prism.parse(text).value] if text.match?(/\bload\b/) } #: Array[[String, Prism::Node]]
+      calls = texts.filter_map { |path, text| [path, Trees.of(text).value] if text.match?(/\bload\b/) } #: Array[[String, Prism::Node]]
       own = defined_names([]) #: ^(String) -> bool
       calls.each do |path, tree|
         nodes = [tree] #: Array[Prism::Node]
@@ -1051,7 +1057,7 @@ module Sigfactory
 
       trees = [] #: Array[[String, Prism::Node]]
       texts.each do |path, text|
-        result = Prism.parse(text)
+        result = Trees.of(text)
         trees << [path, result.value] if result.success?
       end
       return {} if trees.any? { |_, tree| binds?(tree) }
@@ -2784,6 +2790,9 @@ end
 
     # One walk of one text.
     class Walk
+      # The calls whose block runs on a class or a module.
+      CLASS_BLOCKS = [*HOOKS, *AT_LOAD, :module_eval, :class_exec, :module_exec].freeze #: Array[Symbol]
+
       # @rbs @path: String
       # @rbs @tables: Hash[Symbol, Prism::ArrayNode]
       # @rbs @found: Array[Definition]
@@ -2802,6 +2811,8 @@ end
       # @rbs @pathed: Integer
       # @rbs @scopes: Integer
       # @rbs @body: bool
+      # @rbs @class_blocks: Hash[Prism::Node, bool]
+      # @rbs @runs_on_class: bool
       # @rbs @keys: Set[Integer]
       # The tree of the walk, and the lists its splats hand on (attribute_lists).
       # @rbs @root: Prism::Node?
@@ -2852,6 +2863,9 @@ end
         # Whether self is the class or module whose body is innermost, as
         # in a body inside a block, which still opens that class.
         @body = false
+        blocks = {} #: Hash[Prism::Node, bool]
+        @class_blocks = blocks.compare_by_identity
+        @runs_on_class = false
         @keys = Set.new
         @aliases = aliases
         # What the aliases say of each name the file calls: a name with
@@ -3013,6 +3027,7 @@ end
           receiver = node.receiver
           arguments = node.arguments
           block = node.block
+          @class_blocks[block] = true if block && (CLASS_BLOCKS.include?(node.name) || (%i[new define].include?(node.name) && %w[Class Module Struct Data].include?(receiver&.slice&.delete_prefix("::"))))
           if Redefined::HOOKS.include?(node.name) && block && !receiver
             # A concern runs the block of class_methods once, in the module
             # that it keeps under this name.
@@ -3110,10 +3125,11 @@ end
             return
           end
         when Prism::BlockNode, Prism::LambdaNode
-          body = @body
+          body, runs_on_class = @body, @runs_on_class
           @body = false
+          @runs_on_class = @class_blocks.key?(node)
           node.compact_child_nodes.each { visit(_1, scope.with(settled: false)) }
-          @body = body
+          @body, @runs_on_class = body, runs_on_class
           return
         end
         node.compact_child_nodes.each { visit(_1, scope) }
@@ -3144,13 +3160,16 @@ end
         # definers still put a method ahead of its class's: a singleton
         # method, a module it extends, or a string it runs.
         name = Redefined::SAME_AS.fetch(name, name)
-        if on_self && scope.instance
-          if OBJECT_DEFINERS.include?(name)
-            first = %i[define_singleton_method].include?(name) ? names(arguments.first, scope) : nil
-            add(node, scope, Redefined.here(scope.nesting)&.then { @hierarchy.descendants(_1) }, false, first, "#{name} on the object")
-          end
-          return
+        # A block in a class body may run on an object of the class, as a
+        # callback's does, and the text does not say which blocks do, but for
+        # those that Rails and Ruby run on a class.
+        around = scope.nesting.reverse.find { _1 != Redefined::ANY } if on_self && !scope.instance && !scope.settled && !@body && @def.nil? && !@runs_on_class
+        if on_self && (scope.instance || around) && OBJECT_DEFINERS.include?(name)
+          first = %i[define_singleton_method].include?(name) ? names(arguments.first, scope) : nil
+          home = around ? [around] : scope.nesting
+          add(node, scope, Redefined.here(home)&.then { @hierarchy.descendants(_1) }, false, first, "#{name} on the object")
         end
+        return if on_self && scope.instance
 
         # A call of an alias of a runner runs that runner; one of an alias
         # the texts do not settle may run any of them.
@@ -4049,9 +4068,9 @@ end
 end
 
 # Both read this file's module, so they come after it.
-require_relative "computed_names"
-require_relative "elsewhere"
+require_relative "names/computed_names"
+require_relative "names/elsewhere"
 # PlainShadows reads DEFINERS at load, so it comes after it, whichever of
 # these files is asked for first.
-require_relative "given_names"
+require_relative "names/given_names"
 require_relative "plain_shadows"

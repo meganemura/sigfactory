@@ -51,6 +51,19 @@ module ShopFacts
       # The committed signatures stay as they are on the Ruby that wrote
       # them, so a test sees where a change left them behind.
       run(dir, Sigfactory::Inputs::RUBY == SIGNATURES_RUBY ? "facts" : "rbs")
+      keep_library_texts(dir)
+    end
+  end
+
+  # Types from bodies ask the gems' texts for more than the shop itself does.
+  # Each test that turns them on read those texts anew, about 5 s each time.
+  def self.keep_library_texts(dir)
+    Dir.mktmpdir do |inferring|
+      FileUtils.cp_r(File.join(dir, "."), inferring)
+      File.write(File.join(inferring, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
+      run(inferring, "facts")
+      cache = ".sigfactory/cache/libraries.json"
+      FileUtils.cp(File.join(inferring, cache), File.join(dir, cache))
     end
   end
 

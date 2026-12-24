@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "redefined"
+require_relative "trees"
 
 module Sigfactory
   # Pure: the methods to type, every definition the texts make, and what
@@ -100,7 +101,7 @@ module Sigfactory
     #: (Enumerable[String]) -> Set[String]
     def self.open(texts)
       found = Set.new #: Set[String]
-      nodes = texts.map { Prism.parse(_1).value } #: Array[Prism::Node]
+      nodes = texts.map { Trees.of(_1).value } #: Array[Prism::Node]
       while (node = nodes.pop)
         nodes.concat(node.compact_child_nodes)
         case node

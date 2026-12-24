@@ -54,7 +54,7 @@ module Sigfactory
     # variable: what the checker reports a type for at the node's first line.
     CARRIERS = [Prism::CallNode, Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::InstanceVariableWriteNode,
                 Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableOrWriteNode,
-                Prism::InstanceVariableAndWriteNode].freeze #: Array[singleton(Prism::Node)]
+                Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode].freeze #: Array[singleton(Prism::Node)]
 
     # What the text holds: the reason for each def, by its first line, and
     # the lines of the calls and writes in the defs and bodies that hold

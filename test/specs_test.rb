@@ -454,4 +454,11 @@ class SpecsTest < Minitest::Test
     refute Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.include Helpers }")
     assert Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.prepend Helpers }")
   end
+
+  def test_the_names_that_a_let_gives
+    named, unnamed = Sigfactory::Specs.let_names({ "spec/a_spec.rb" => "RSpec.describe Order do\n  let(:total) { 1 }\n  let! \"tax\" do\n    2\n  end\n  subject(:order) { Order.new }\nend\n", "lib/a.rb" => "let(:other) { 1 }\n" })
+    assert_equal %w[order tax total], named.keys.sort
+    assert_nil unnamed
+    assert_equal "spec/b_spec.rb", Sigfactory::Specs.let_names({ "spec/b_spec.rb" => "describe Order do\n  NAMES.each { |name| let(name) { 1 } }\nend\n" }).last
+  end
 end

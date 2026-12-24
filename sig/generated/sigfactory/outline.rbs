@@ -232,6 +232,13 @@ module Sigfactory
     # : (String) -> Array[String]
     def self.environment_questions: (String) -> Array[String]
 
+    # The questions a text asks of any value but self, as
+    # `authenticated_by.session?`: a text that inquiry made answers each name
+    # that ends so, whoever asks.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.questions: (String) -> Array[String]
+
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
     def self.environment?: (Prism::Node?) -> bool
@@ -728,6 +735,10 @@ module Sigfactory
 
     HOOKED: Array[Symbol]
 
+    # What makes a module of the methods of another one, which a class may then
+    # mix in by the name of the copy.
+    COPIES: Array[Symbol]
+
     # Every name that a send may take to put a module's methods on an object.
     MIXING: Array[Symbol]
 
@@ -737,7 +748,8 @@ module Sigfactory
     # receiver, in a def or a block, by send, or in a string an eval runs
     # (a statement of a class or module body is the static one Outline
     # reads), and a method taken out of a module (instance_method, then
-    # bind, bind_call, or define_method with it; unbind of any method).
+    # bind, bind_call, or define_method with it; unbind of any method), and a
+    # module that the text copies.
     # known holds the offsets of the mixers the caller has from the booted
     # app (boot_mixers), which are left out.
     # @rbs text: String
@@ -749,11 +761,21 @@ module Sigfactory
     # the booted app can say once it ran them: one with no receiver, or on a
     # constant that `held` says names a class or a module, by its last name.
     # Left out is one that mixes in on an object, or in a class that a block
-    # makes, which may have no name.
+    # makes, which may have no name. The parameter of a block that runs over a
+    # list of such constants, written out (`[One, Two].each do |host|`), stands
+    # for each of them.
     # @rbs text: String
     # @rbs held: Set[String]
     # : (String, Set[String]) -> Set[Integer]
     def self.boot_mixers: (String, Set[String]) -> Set[Integer]
+
+    # The reads of the parameter of a block that a call runs over a list of
+    # what `stands` takes, written out, where nothing in the block writes the
+    # name again.
+    # @rbs call: Prism::CallNode
+    # @rbs stands: ^(Prism::Node?) -> bool
+    # : (Prism::CallNode, ^(Prism::Node?) -> bool) -> Array[Prism::Node]
+    def self.listed: (Prism::CallNode, ^(Prism::Node?) -> bool) -> Array[Prism::Node]
 
     # The last names of the constants that a text gives a value other than
     # a new module, as `Rows = Listing`, which may be a module under a
@@ -858,10 +880,12 @@ module Sigfactory
     # the file that defines the module, so the class's own file never
     # says it. Only the top of the text counts, where a written name is
     # looked up from the top and settles which class it is; a statement
-    # in a body or a block may not run, or may name another class.
+    # in a body or a block may not run, or may name another class. A
+    # `prepend` counts where the caller asks for it.
     # @rbs text: String
-    # : (String) -> Array[[String, String, Reference]]
-    def self.mixed_at_top: (String) -> Array[[ String, String, Reference ]]
+    # @rbs ways: Array[String]
+    # : (String, ?Array[String]) -> Array[[String, String, Reference]]
+    def self.mixed_at_top: (String, ?Array[String]) -> Array[[ String, String, Reference ]]
 
     # Walks a whole tree for the constants it names, keeping the nesting.
     class Referrer < Prism::Visitor

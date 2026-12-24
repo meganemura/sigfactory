@@ -5,9 +5,11 @@ require "prism"
 require_relative "asked_nils"
 require_relative "child_status"
 require_relative "../diagnosis"
+require_relative "filled_targets"
 require_relative "../filtered_lists"
 require_relative "filtered_readers"
 require_relative "leading_slices"
+require_relative "literal_rows"
 require_relative "match_values"
 require_relative "../parameters"
 require_relative "../passed_blocks"
@@ -36,7 +38,8 @@ module Sigfactory
   # missing. And a range that goes on by a whole number gives what its
   # signature's Numeric hides, the class it starts with. `CSV.parse` gives
   # what `CSV.read` and `CSV.foreach` do, whose signatures know the headers.
-  # And `unpack1("H*")` gives a string, an empty one at the least.
+  # And `unpack1("H*")` gives a string, an empty one at the least, as
+  # `unpack1("N")` does a number where the bytes are `random_bytes(4)`.
   #
   # The tests of a block that picks elements say more too (FilteredLists),
   # and so does what it asked of their readers (FilteredReaders). A call that
@@ -45,7 +48,8 @@ module Sigfactory
   # tests that ask for a nil in other words (AskedNils), and a block that is
   # handed on where there may be none (PassedBlocks), what a match gave behind
   # that match (MatchValues), what a process left behind (ChildStatus), a slice
-  # from the start (LeadingSlices), a StringIO in the place of `$stdout`
+  # from the start (LeadingSlices), the rows of a list written out
+  # (LiteralRows), a list whose length is (FilledTargets), a StringIO in the place of `$stdout`
   # (StringStreams), and the path of a Tempfile (TempPaths). The caller hands
   # in what else is to be written, as a value that a test in front of it
   # settles (TestedValues).
@@ -69,7 +73,7 @@ module Sigfactory
     }.freeze #: Hash[Symbol, Array[String]]
 
     # The methods whose owner a text here is written by.
-    NAMES = [*OWN.keys, *FilteredLists::NAMES, *FilteredReaders::KEEPS, *FilteredReaders::JOINS, :pluck, *LeadingSlices::NAMES, :not].to_set.freeze #: Set[Symbol]
+    NAMES = [*OWN.keys, *FilteredLists::NAMES, *FilteredReaders::KEEPS, *FilteredReaders::JOINS, :pluck, *LeadingSlices::NAMES, *LiteralRows::NAMES, *FilledTargets::NAMES, :not].to_set.freeze #: Set[Symbol]
 
     # What gives the type of a `scan` by how many groups its pattern has, and
     # what gives the pairs of a list.
@@ -79,6 +83,13 @@ module Sigfactory
 
     # What `unpack1` reads a string by, however short the bytes are.
     TEXTS = /\A[aAZbBhHmMu](?:\d+|\*)?\z/ #: Regexp
+
+    # What it reads a number by, with how many bytes that takes, and what gives
+    # as many bytes as it is asked for.
+    NUMBERS = {
+      "C" => 1, "c" => 1, "S" => 2, "s" => 2, "n" => 2, "v" => 2, "L" => 4, "l" => 4, "N" => 4, "V" => 4, "Q" => 8, "q" => 8, "J" => 8, "j" => 8
+    }.freeze #: Hash[String, Integer]
+    BYTES = /\A(?:::)?(?:OpenSSL::Random\.random_bytes|SecureRandom\.(?:random_)?bytes|Random\.bytes)\z/ #: Regexp
 
     # What the checker says of the value of a def as a whole. With a block,
     # `each_cons` gives the list back, and the pairs in its place are another
@@ -203,8 +214,10 @@ module Sigfactory
         waiting.concat(node.compact_child_nodes)
         SavedRecords.edits(node, @saved) { reached_by(_1, reached) }.each { found << placed(_1) } unless @saved.empty?
         RescuedLocals.edits(node, scope_of(@program, node.location.start_line)).each { found << placed(_1) } if node.is_a?(Prism::BeginNode)
-        AskedNils.edits(node).each { found << placed(_1) } if node.is_a?(Prism::CallNode)
-        LeadingSlices.edits(node) { reached_by(_1, reached) }.each { found << placed(_1) } if node.is_a?(Prism::CallNode)
+        AskedNils.edits(node, @program).each { found << placed(_1) } if node.is_a?(Prism::CallNode)
+        LeadingSlices.edits(node, scope_of(@program, node.location.start_line), @program) { reached_by(_1, reached) }.each { found << placed(_1) } if node.is_a?(Prism::CallNode)
+        LiteralRows.edits(node, scope_of(@program, node.location.start_line)) { reached_by(_1, reached) }.each { found << placed(_1) } if node.is_a?(Prism::CallNode)
+        FilledTargets.edits(node) { reached_by(_1, reached) }.each { found << placed(_1) } if node.is_a?(Prism::StatementsNode)
         PassedBlocks.edits(node).each { found << placed(_1) }
         next unless node.is_a?(Prism::CallNode) && node.receiver && (selector = node.message_loc)
 
@@ -251,7 +264,7 @@ module Sigfactory
 
       only = given.first
       return unless given.one?
-      return ("to_s" if only.is_a?(Prism::StringNode) && TEXTS.match?(only.unescaped)) if call.name == :unpack1
+      return (unpacked(call, only.unescaped) if only.is_a?(Prism::StringNode)) if call.name == :unpack1
       return (call.name == :each_slice ? SLICES : PAIRS if only.is_a?(Prism::IntegerNode) && only.value == 2) unless call.name == :scan
 
       text = case only
@@ -264,6 +277,44 @@ module Sigfactory
       # does.
       text == LISTS.first ? "each_line" : "#{text}.each"
     end
+
+    # @rbs call: Prism::CallNode
+    # @rbs format: String
+    #: (Prism::CallNode, String) -> String?
+    def unpacked(call, format)
+      return "to_s" if TEXTS.match?(format)
+
+      bytes = call.receiver
+      if bytes.is_a?(Prism::LocalVariableReadNode)
+        scope = scope_of(@program, call.location.start_line)
+        writes = nodes(scope).select { FilteredLists.gives?(_1, bytes.name) }
+        write = writes.first
+        return unless writes.one? && write.is_a?(Prism::LocalVariableWriteNode) && nodes(scope).none? { cuts?(_1, bytes.name) }
+
+        bytes = write.value
+      end
+      return unless bytes.is_a?(Prism::CallNode) && bytes.block.nil? && BYTES.match?("#{bytes.receiver&.slice}.#{bytes.name}")
+
+      asked = bytes.arguments&.arguments || [] #: Array[Prism::Node]
+      count = asked.first
+      size = NUMBERS[format]
+      "bytesize" if size && asked.one? && count.is_a?(Prism::IntegerNode) && count.value >= size
+    end
+
+    # Whether the call may leave the text of the local a shorter one.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> bool
+    def cuts?(node, name)
+      return false unless node.is_a?(Prism::CallNode)
+
+      text = node.receiver
+      text.is_a?(Prism::LocalVariableReadNode) && text.name == name && (node.name.end_with?("!") || MatchedSizes::CHANGES.include?(node.name))
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def nodes(node) = [node, *node.compact_child_nodes.flat_map { nodes(_1) }]
 
     # A range gives its own elements, and a number written out counts up to
     # another one.

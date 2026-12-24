@@ -27,6 +27,9 @@ module Sigfactory
     # since a comment above a declaration may end with one of the words.
     DECLARED = /\b(?:class|module|interface)(?=(?:\s|#[^\n]*\n)+((?:::)?[^\s:\[<(#]+(?:::[^\s:\[<(#]+)*))/ #: Regexp
 
+    # The members that give a method with one type.
+    ATTRIBUTES = [::RBS::AST::Members::AttrReader, ::RBS::AST::Members::AttrWriter, ::RBS::AST::Members::AttrAccessor].freeze #: Array[untyped]
+
     # @rbs @texts: Hash[String, String]
     # @rbs @named: Hash[String, [String, Set[String]]]
     # @rbs @files: Hash[String, Array[String]]
@@ -66,9 +69,38 @@ module Sigfactory
     def agree?(names, shapes)
       !names.empty? && names.all? do |name|
         overloads = of(name)
-        !overloads.nil? && shapes.all? { Overloads.agree?(overloads, _1) }
+        !overloads.nil? && shapes.all? { Overloads.agree?(overloads, Overloads.taken(name, _1)) }
       end
     end
+
+    # What the methods that a call reached give, one type a method, as the
+    # texts write it, and "instance" for a `new` that RBS makes of initialize.
+    # nil where two overloads that the call can reach give two types, where one
+    # has type variables of its own, or where no text settles a method.
+    # @rbs names: Array[String]
+    # @rbs shapes: Array[Overloads::Call]
+    #: (Array[String], Array[Overloads::Call]) -> Array[String]?
+    def returns(names, shapes)
+      return if names.empty?
+
+      found = names.map do |name|
+        own = members(name)
+        next "instance" if name.end_with?("#initialize") || (name.end_with?(".new") && own.nil? && members("#{name.delete_suffix(".new")}#initialize"))
+
+        member = own&.first
+        next member.type.to_s if own&.size == 1 && ATTRIBUTES.any? { member.is_a?(_1) }
+
+        reached = (of(name) || []).select { |overload| shapes.any? { Overloads.reachable?(overload, Overloads.taken(name, _1)) } }.map(&:returns).uniq
+        reached.first if reached.size == 1 && !reached.fetch(0).start_with?(Overloads::GENERIC)
+      end
+      found.compact.uniq if found.none?(&:nil?)
+    end
+
+    # The texts that write the class or module of a method as a call names
+    # it: the ones whose declarations can hold the method.
+    # @rbs name: String
+    #: (String) -> Array[String]
+    def files_of(name) = @files.fetch(name[/\A(.+?)[#.]/, 1].to_s.split("::").last.to_s, []).select { parsed(_1).key?(name) }
 
     # The overloads of a method as a call names it ("::Shop#price",
     # "::Shop.new"), nil where the texts do not settle them.

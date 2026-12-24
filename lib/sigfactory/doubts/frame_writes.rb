@@ -5,8 +5,9 @@ require "prism"
 require "set"
 require_relative "../assigned"
 require_relative "../binding_uses"
-require_relative "../given_names"
+require_relative "../names/given_names"
 require_relative "../outline"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: the app's Ruby texts in, the defs whose locals code may write
@@ -83,7 +84,7 @@ module Sigfactory
       texts.sort.each do |path, text|
         next unless text.match?(MAY)
 
-        result = Prism.parse(text)
+        result = Trees.of(text)
         unless result.success?
           return path if named?(text)
 
@@ -192,7 +193,7 @@ module Sigfactory
 
         texts = [""]
         given.each { |part| texts = texts.flat_map { |text| part.map { "#{text}#{_1}" } } }
-        first, *others = texts.map { Prism.parse(_1) }
+        first, *others = texts.map { Trees.of(_1) }
         # A text that does not parse without an id raises and runs nothing.
         first&.success? && [first, *others.select(&:success?)].all? { reach(_1.value, false).none? }
       end
@@ -245,7 +246,7 @@ module Sigfactory
       texts.none? do |_, text|
         next false unless text.match?(MAKES)
 
-        result = Prism.parse(text)
+        result = Trees.of(text)
         next text.match?(DEFINES) unless result.success?
 
         !!result.value.breadth_first_search { |node| node.is_a?(Prism::CallNode) && gives_id?(node) }
@@ -317,7 +318,7 @@ module Sigfactory
       found = Found.new(defs:, lines:)
       return found unless place || text.match?(MAY)
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return found unless result.success?
 
       own = result.value.breadth_first_search { |node| node.is_a?(Prism::CallNode) && asserts?(node) }&.location&.start_line

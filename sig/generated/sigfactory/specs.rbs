@@ -46,6 +46,19 @@ module Sigfactory
     # too.
     LETS: Array[String]
 
+    # A `let` or one of its kind with the name written out, and one with
+    # another argument.
+    LET_NAMED: Regexp
+
+    LET_COMPUTED: Regexp
+
+    # The place of a `let` for each name that the texts give one, and of one
+    # whose name no text shows. A group answers the name before the modules
+    # that it includes.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> [Hash[String, String], String?]
+    def self.let_names: (Hash[String, String]) -> [ Hash[String, String], String? ]
+
     # rspec-core's let, whose forwarding contract says what the method it
     # defines returns: what its block gives.
     LET: String

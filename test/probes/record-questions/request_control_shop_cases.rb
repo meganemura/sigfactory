@@ -9,4 +9,4 @@ SHOP = {
 
   ]
 }.freeze
-CASES = [["control, get?", nil, ":odd", "AsksController#asked"], ["control, post?", nil, ":odd", "AsksController#sent"]].freeze
+CASES = [["control, get?", nil, "true", "AsksController#asked"], ["control, post?", nil, "true", "AsksController#sent"]].freeze

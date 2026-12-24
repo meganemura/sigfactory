@@ -56,6 +56,8 @@ module Sigfactory
 
       HASH: untyped
 
+      FOLDS: Array[Symbol]
+
       # The arms of an `if` and a `case`. Steep keeps the larger of two
       # types where one holds the other. `::Array[untyped]` and
       # `::Array[::String]` hold each other for it, so it may keep either:
@@ -88,8 +90,19 @@ module Sigfactory
 
       private
 
+      # Whether a fold hands on a value that its type leaves out. Steep solves
+      # the type from the first value alone, and takes any untyped part of what
+      # the block gives to fit it.
+      # @rbs pair: untyped
+      # @rbs send_node: untyped
+      # @rbs body: untyped
+      # : (untyped, untyped, untyped) -> bool
+      def folds_open?: (untyped, untyped, untyped) -> bool
+
       # Two types of which one holds the other, as one type that leaves no
-      # untyped part of either out: untyped where neither can stand for both.
+      # untyped part of either out. nil where neither can stand for both, as
+      # with `{ a: untyped, b: String }` and `{ a: Integer, b: untyped }`:
+      # the union then keeps the two.
       # @rbs one: untyped
       # @rbs other: untyped
       # : (untyped, untyped) -> untyped
@@ -165,6 +178,28 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
+    @raking: bool
+
+    @modules_at: Hash[String, Hash[Integer, String]]
+
+    @mixed_at: Hash[String, Hash[Integer, String]]
+
+    @written_out: Hash[String, String]
+
+    @said_anew: Hash[String, String]
+
+    @in_place: Hash[String, String]
+
+    @told_at: Hash[String, Array[ReaderTests::Place]]
+
+    @locals_at: Hash[String, Hash[Integer, [ String, String ]]]
+
+    @guarded_at: Hash[String, Hash[Integer, String]]
+
+    @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
+
+    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
+
     @unsaved_at: Hash[String, Hash[Integer, String]]
 
     @instance_of: ^(String) -> String?
@@ -201,41 +236,23 @@ module Sigfactory
 
     @plain_inference: bool
 
-    @alias_builder: untyped
+    @library_texts: [ untyped, Hash[String, String] ]?
 
-    @unmarked: String?
-
-    @failed: Hash[String, String]
-
-    @checked: Hash[Pathname, untyped]
-
-    @loaded: bool
-
-    @templates: Hash[String, Templates::Read]
+    @overloads: DeclaredOverloads?
 
     @file_owners: Hash[String, String]
 
-    @raking: bool
+    @templates: Hash[String, Templates::Read]
 
-    @modules_at: Hash[String, Hash[Integer, String]]
+    @loaded: bool
 
-    @mixed_at: Hash[String, Hash[Integer, String]]
+    @checked: Hash[Pathname, untyped]
 
-    @written_out: Hash[String, String]
+    @failed: Hash[String, String]
 
-    @said_anew: Hash[String, String]
+    @unmarked: String?
 
-    @in_place: Hash[String, String]
-
-    @told_at: Hash[String, Array[ReaderTests::Place]]
-
-    @locals_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @guarded_at: Hash[String, Hash[Integer, String]]
-
-    @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
+    @alias_builder: untyped
 
     # The diagnostics about a call's arguments. Any other diagnostic is about
     # something else, even when it sits inside the arguments.
@@ -309,6 +326,8 @@ module Sigfactory
     # Ruby, although the app turns check_tests, check_db, or check_scripts
     # on, nil when it reads them or every switch is off.
     attr_reader tests_unread: String?
+
+    @sent: Hash[String, String]?
 
     # @rbs root: String
     def initialize: (String root) -> void
@@ -655,6 +674,16 @@ module Sigfactory
     # : () -> Array[String]
     def signature_paths: () -> Array[String]
 
+    # What the signatures say of the overloads of a method, as they stand on
+    # disk now.
+    # : () -> DeclaredOverloads
+    def declared_overloads: () -> DeclaredOverloads
+
+    # The library signatures by their paths. Another Steepfile text may name
+    # other libraries (reading).
+    # : () -> Hash[String, String]
+    def library_texts: () -> Hash[String, String]
+
     # Every Ruby file some target of the Steepfile type checks, by its path
     # from the root, found as Steep finds them: by the check patterns.
     # : () -> Array[String]
@@ -823,6 +852,8 @@ module Sigfactory
 
     # Reads the files as the other project does: the same Steepfile's text
     # with the libraries it added, the same notes, and the same templates.
+    # What Steep holds of the signatures stays where the Steepfile's text is
+    # the one it was read by, for refused_by_choice, which says what changed.
     # @rbs other: Project
     # : (Project) -> self
     def read_as: (Project) -> self
@@ -1591,6 +1622,14 @@ module Sigfactory
     # : (untyped, untyped) -> bool
     def partial_call?: (untyped, untyped) -> bool
 
+    # Whether a refused call still gives what its method declares
+    # (NilArguments).
+    # @rbs node: untyped
+    # @rbs call: untyped
+    # @rbs typing: untyped
+    # : (untyped, untyped, untyped) -> bool
+    def nil_refused?: (untyped, untyped, untyped) -> bool
+
     # The type Steep gives the value of a body. Steep types `@x ||= value`
     # on the write it makes, and leaves the whole expression without a type.
     # @rbs node: untyped
@@ -1731,8 +1770,9 @@ module Sigfactory
     # What a call passes, as Overloads reads it.
     # @rbs arguments: Array[untyped]
     # @rbs block: bool
-    # : (Array[untyped], bool) -> Overloads::Call
-    def call_shape: (Array[untyped], bool) -> Overloads::Call
+    # @rbs typing: untyped
+    # : (Array[untyped], bool, untyped) -> Overloads::Call
+    def call_shape: (Array[untyped], bool, untyped) -> Overloads::Call
 
     # Each overload of a method as Overloads reads it. An overload that uses
     # type parameters of its own returns what each call makes of them, so

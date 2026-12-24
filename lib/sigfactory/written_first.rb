@@ -5,7 +5,7 @@ require "prism"
 require "set"
 require_relative "assigned"
 require_relative "facts"
-require_relative "ruby_calls"
+require_relative "names/ruby_calls"
 
 module Sigfactory
   # Pure: the app's texts and the booted app's controllers in, whether each
@@ -384,6 +384,25 @@ module Sigfactory
       family = [owner, *Receivers.descendants(@hierarchy, owner.delete_prefix("::")).map { "::#{_1}" }]
       family.each do |each|
         why = on(each, name.to_sym)
+        return why if why
+      end
+      nil
+    end
+
+    # The same for a module, whose defs run on the classes that take it: nil
+    # where each of them is a controller and none reads the variable before
+    # a write. A module that some unknown class may take, or that a class or
+    # a module extends, has other objects too.
+    # @rbs source: String
+    # @rbs name: String
+    # @rbs hosted: Receivers::Hierarchy
+    #: (String, String, Receivers::Hierarchy) -> String?
+    def module_reason(source, name, hosted)
+      takers = Receivers.takers(hosted, source.delete_prefix("::")) or return "code outside the app may take the module, or nothing does"
+      takers.each do |taker|
+        return "#{taker} takes the module and is no controller" unless controller?("::#{taker}")
+
+        why = reason("::#{taker}", name)
         return why if why
       end
       nil
