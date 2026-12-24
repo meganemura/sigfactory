@@ -30,7 +30,7 @@ module Sigfactory
       return {} if names.empty? || [texts, others].any? { |all| all.each_value.any? { _1.b.match?(WRITERS) } }
 
       kept = names.select { |name| [texts, others].all? { |all| all.each_value.none? { changes?(_1.b, name) } } }
-      kept.empty? ? {} : texts.reduce({}) { |found, (path, text)| found.merge(calls(path, text, kept)) }
+      kept.empty? ? {} : texts.flat_map { |path, text| calls(path, text, kept).to_a }.to_h
     end
 
     # Whether a text may give the name another class, or the class another
