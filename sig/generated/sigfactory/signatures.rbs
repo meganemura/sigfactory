@@ -959,6 +959,9 @@ module Sigfactory
 
       @answered: Hash[String, Array[String]]
 
+      # by model, what its relations run on it
+      @run_on_the_class: Hash[String, Array[String]]
+
       @registered: Hash[[ String, String ], String]
 
       @answered_names: Hash[String, Array[[ String, String ]]]
@@ -976,8 +979,6 @@ module Sigfactory
       @routed: Set[String]
 
       @controller_tests: Set[String]
-
-      @tested_routes: Array[String]?
 
       @mixing: Hash[String, Array[Facts::Namespace]]?
 
@@ -1016,6 +1017,8 @@ module Sigfactory
       @outside: Set[String]
 
       @library: Hash[String, Facts::Outside]
+
+      @tested_routes: Array[String]?
 
       @column_tags: Hash[bool, Hash[String, Integer]]
 
@@ -1606,6 +1609,14 @@ module Sigfactory
       # @rbs owner: String
       # : (String) -> Array[[String, String]]
       def answered: (String) -> Array[[ String, String ]]
+
+      # The class methods of a model that a contract types and that a
+      # relation of it runs: those whose member stands on the method that a
+      # relation hands such a call on with. The booted app has said that no
+      # relation class answers the name itself.
+      # @rbs model: String
+      # : (String) -> Array[[String, String]]
+      def run_on_the_class: (String) -> Array[[ String, String ]]
 
       # The methods a contract would give such a class, where it stands
       # nowhere here: a contract that does not stand takes the type away,
@@ -3552,6 +3563,10 @@ module Sigfactory
       # : (String) -> Array[String]
       def unanswered: (String) -> Array[String]
 
+      # @rbs model: String
+      # : (String) -> Array[[String, String]]
+      def run_on_the_class: (String) -> Array[[ String, String ]]
+
       # Where a text reads a value of the model from before a change
       # (Writer#earlier_read).
       # @rbs model: String
@@ -4403,8 +4418,10 @@ module Sigfactory
       def to_rbs: () -> String
 
       # Whether no relation of the model can carry an extending module into
-      # a merge: no scope with a block, no association whose records are the
-      # model's that extends its relation, no scope Reflect does not show to
+      # a merge, but one that only adds names no relation and no model
+      # answers (Reflect.adds_names?): no scope with a block, no association
+      # whose records are the model's that extends its relation with another,
+      # no scope Reflect does not show to
       # give a plain relation, no all of the app's own, and no collection
       # with disable_joins, whose relation is not one the types name.
       # : () -> bool

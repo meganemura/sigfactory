@@ -301,6 +301,8 @@ class ContractsTest < Minitest::Test
     assert_equal <<~TYPES, withdrawn.map { "#{_1.name}\n" }.join
       actionmailbox/mailbox_mail: ActionMailbox::Base#inbound_email
       actionmailbox/mailbox_mail: ActionMailbox::Base#mail
+      actionmailer/later_deliveries: ActionMailer::MessageDelivery#deliver_later
+      actionmailer/later_deliveries: ActionMailer::MessageDelivery#deliver_later!
       actionmailer/mailer_mail: ActionMailer::Base#headers
       actionmailer/mailer_mail: ActionMailer::Base#mail
       actionmailer/mailer_mail: ActionMailer::Base#message
@@ -397,6 +399,7 @@ class ContractsTest < Minitest::Test
       activesupport/made_texts: String#squish
       activesupport/made_texts: String#truncate
       activesupport/made_texts: String#underscore
+      activesupport/text_questions: String#inquiry
       activesupport/zone_times: ActiveSupport::TimeZone#at
       activesupport/zone_times: ActiveSupport::TimeZone#now
       activesupport/zone_times: Time::<<self#current

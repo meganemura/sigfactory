@@ -232,6 +232,13 @@ module Sigfactory
     # : (String) -> Array[String]
     def self.environment_questions: (String) -> Array[String]
 
+    # The questions a text asks of any value but self, as
+    # `authenticated_by.session?`: a text that inquiry made answers each name
+    # that ends so, whoever asks.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.questions: (String) -> Array[String]
+
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
     def self.environment?: (Prism::Node?) -> bool
