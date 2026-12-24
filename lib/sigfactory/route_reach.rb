@@ -805,21 +805,26 @@ module Sigfactory
     end
 
     # Whether a text names the module in another place than its own
-    # definition and an `include` of a class or a module body, so an object
-    # that no route reached may hold its methods. The last name of a path
-    # stands for the whole of it.
-    #: (String, String) -> bool
-    def self.handed_module?(text, name)
+    # definition and an `include` that stands straight in the body of a class or
+    # a module which holds the module in the booted app too, so an object
+    # that no route reached may hold its methods. An `include` in a block, as
+    # that of RSpec's anonymous controller, or of a class that only a test
+    # loads may be on any object. The last name of a path stands for the
+    # whole of it.
+    # @rbs text: String
+    # @rbs name: String
+    #: (String, String) { (String) -> bool } -> bool
+    def self.handed_module?(text, name, &holds)
       last = name.split("::").last.to_s
       return false unless text.match?(/\b#{Regexp.escape(last)}\b/)
 
       known = Set.new.compare_by_identity #: Set[Prism::Node]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      tree = Prism.parse(text).value
+      included_in(tree, []).each { |path, arguments| known.merge(arguments) if holds.call(path) }
+      nodes = [tree] #: Array[Prism::Node]
       nodes.any? do |node|
         case node
         when Prism::ModuleNode then known << node.constant_path
-        when Prism::CallNode
-          known.merge(node.arguments&.arguments || []) if node.name == :include && node.receiver.nil?
         when Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::ConstantWriteNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode
           next true if node.name.to_s == last && !known.include?(node)
         when Prism::StringNode, Prism::SymbolNode, Prism::XStringNode
@@ -827,6 +832,30 @@ module Sigfactory
         end
         nodes.concat(node.compact_child_nodes)
         false
+      end
+    end
+
+    # What each `include` straight in the body of a class or a module takes,
+    # with the path of the class or module.
+    # @rbs tree: Prism::Node
+    # @rbs nesting: Array[String]
+    #: (Prism::Node, Array[String]) -> Array[[String, Array[Prism::Node]]]
+    def self.included_in(tree, nesting)
+      body = tree.is_a?(Prism::ProgramNode) ? tree.statements : (tree.body if tree.is_a?(Prism::ClassNode) || tree.is_a?(Prism::ModuleNode))
+      return [] unless body
+
+      body.compact_child_nodes.flat_map do |node| #$ [String, Array[Prism::Node]]
+        case node
+        when Prism::ClassNode, Prism::ModuleNode
+          path = node.constant_path
+          path.is_a?(Prism::ConstantReadNode) || path.is_a?(Prism::ConstantPathNode) ? included_in(node, [*nesting, path.slice]) : []
+        when Prism::CallNode
+          next [] unless node.name == :include && node.receiver.nil? && !nesting.empty?
+
+          row = [nesting.join("::"), node.arguments&.arguments || []] #: [String, Array[Prism::Node]]
+          [row]
+        else []
+        end
       end
     end
 

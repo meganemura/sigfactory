@@ -2323,7 +2323,8 @@ def self.check_scripts = @check_scripts
         texts = Dir.glob("app/**/*.rb", base: root).sort.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8")] }
         views = Dir.glob("app/{views,helpers}/**/*.*", base: root).sort.select { File.file?(File.join(root, _1)) }
           .to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8").scrub] }
-        views = views.merge(elsewhere(dispatched.keys, root)).to_h { |path, text| compiled(path, text) }
+        pages = views.merge(elsewhere(dispatched.keys, root))
+        views = pages.to_h { |path, text| compiled(path, text) }
         summary = RouteReach.summary(texts)
         # Code under lib/ may run an action outside the router, or be
         # handed a controller, too.
@@ -2339,7 +2340,12 @@ def self.check_scripts = @check_scripts
         none = [] #: Array[String]
         summary = summary.transform_values { |rows| rows.transform_values { _1.merge("writes" => none) } }
         every = Dir.glob("{app,lib,config,db,test,spec}/**/*.{rb,rake}", base: root).sort.map { File.read(File.join(root, _1), encoding: "UTF-8").scrub }
-        shared = shared(dispatched, root).reject { |name, _| every.any? { RouteReach.handed_module?(_1, name) } }
+        shared = shared(dispatched, root).reject do |name, _|
+          mod = Object.const_get(name)
+          # A page runs on a view, which can extend itself with the module.
+          word = /\b#{Regexp.escape(name.split("::").last.to_s)}\b/
+          pages.each_value.any? { _1.match?(word) } || every.any? { |text| RouteReach.handed_module?(text, name) { |path| holds?(path, mod) } }
+        end
         observed = observed.merge("shared" => shared)
         reads = RouteReach.held(summary, observed, calls.merge("writes" => false), direct:)
         reads = reads.transform_values { |list| list.map { (_1.fetch("key") || "").match?(KEY) || _1["reason"] ? _1 : _1.merge("reason" => "the key is no plain name") } }
@@ -2357,6 +2363,18 @@ def self.check_scripts = @check_scripts
         end
       rescue StandardError, ScriptError
         []
+      end
+
+      # Whether the booted app has a class or module of the path that holds
+      # the module.
+      # @rbs path: String
+      # @rbs mod: untyped
+      #: (String, untyped) -> bool
+      def self.holds?(path, mod)
+        found = Object.const_get(path) #: untyped
+        Module === found && Module.instance_method(:ancestors).bind_call(found).include?(mod)
+      rescue NameError
+        false
       end
 
       # Whether a file is the app's own.
