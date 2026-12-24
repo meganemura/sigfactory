@@ -50,6 +50,10 @@ module Sigfactory
     # : (Array[Prism::Node]) -> Set[String]
     def self.defined: (Array[Prism::Node]) -> Set[String]
 
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Set[String]
+    def self.defined_in: (Prism::Node) -> Set[String]
+
     # The calls that stub a method of the constant that the text names there:
     # `allow(StoryImage).to receive(:new).with(one)`, `Mailer.stubs(:new)`.
     # : (Prism::CallNode) -> Array[Prism::Node]

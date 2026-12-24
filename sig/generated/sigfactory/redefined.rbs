@@ -494,8 +494,9 @@ module Sigfactory
     # @rbs aliases: Hash[Symbol | Regexp, Symbol]?
     # @rbs procs: bool
     # @rbs gem_bin: bool
-    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool) -> Array[Definition]
-    def self.runners: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool) -> Array[Definition]
+    # @rbs own: ^(String) -> bool
+    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool, ?own: ^(String) -> bool) -> Array[Definition]
+    def self.runners: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool, ?own: ^(String) -> bool) -> Array[Definition]
 
     # The places that make a proc of a value whose name the texts do not
     # show (BlockSymbols), each a definition of any name on any owner, since
@@ -964,6 +965,10 @@ module Sigfactory
     # @rbs trees: Array[Prism::Node]
     # : (Array[Prism::Node]) -> Set[Symbol]
     def self.assigned_constants: (Array[Prism::Node]) -> Set[Symbol]
+
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Set[Symbol]
+    def self.assigned_in: (Prism::Node) -> Set[Symbol]
 
     # The constants written once in all the texts, each to a frozen
     # literal array, by name. A constant written twice, anywhere,
