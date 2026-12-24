@@ -29,7 +29,7 @@ module Sigfactory
                env= cache= logger= backtrace_cleaner=].to_set.freeze #: Set[Symbol]
     # The classes whose methods put a path together, and those methods.
     MAKERS = %w[File Pathname].freeze #: Array[String]
-    JOINERS = %i[join expand_path dirname to_s to_path new].to_set.freeze #: Set[Symbol]
+    JOINERS = %i[join expand_path dirname to_s to_path new + /].to_set.freeze #: Set[Symbol]
     # The calls that give a class or its own object methods.
     OPENERS = %i[extend include prepend singleton_class class_eval class_exec module_eval module_exec instance_eval instance_exec define_method
                  define_singleton_method alias_method remove_method undef_method send __send__ public_send].to_set.freeze #: Set[Symbol]
@@ -301,11 +301,20 @@ module Sigfactory
       if %w[File ::File].include?(receiver&.slice) then @own.("File") ? nil : of_file(node.name, paths)
       elsif @own.("Pathname") then nil
       elsif %i[to_s to_path].include?(node.name) then paths.empty? ? resolve(receiver) : nil
-      elsif node.name == :join
+      elsif node.name == :join || (%i[+ /].include?(node.name) && paths.size == 1 && pathname?(receiver))
         base = resolve(receiver)
         # Pathname#join starts again at an argument that is a whole path.
         paths.inject(base) { |path, part| part.start_with?(ROOT) ? part : "#{path}/#{part}" } if base&.start_with?(ROOT)
       end
+    end
+
+    # Whether the text shows that a value is a Pathname, where a String of
+    # the same path has another `+`.
+    #: (Prism::Node?) -> bool
+    def pathname?(node)
+      return false unless node.is_a?(Prism::CallNode) && !%w[File ::File].include?(node.receiver&.slice)
+
+      node.name == :root || (%i[join + /].include?(node.name) && pathname?(node.receiver))
     end
 
     # What a method of File makes of paths.

@@ -151,6 +151,11 @@ module Sigfactory
     # : (Prism::CallNode) -> String?
     def joined: (Prism::CallNode) -> String?
 
+    # Whether the text shows that a value is a Pathname, where a String of
+    # the same path has another `+`.
+    # : (Prism::Node?) -> bool
+    def pathname?: (Prism::Node?) -> bool
+
     # What a method of File makes of paths.
     # : (Symbol, Array[String]) -> String?
     def of_file: (Symbol, Array[String]) -> String?

@@ -13,12 +13,12 @@ class AppPathsTest < Minitest::Test
   end
 
   def test_a_path_that_starts_at_the_folder_of_the_app
-    ['Rails.root.join("script/reset")', 'Rails.root.join("script", "reset").to_s', '::Rails.root.join("script").join("reset")', 'File.join(Rails.root, "script/reset")', '"#{Rails.root}/script/reset"',
+    ['Rails.root.join("script/reset")', 'Rails.root.join("script", "reset").to_s', '::Rails.root.join("script").join("reset")', 'Rails.root + "script/reset"', 'Rails.root / "script" / "reset"', 'Rails.root.join("lib") + "../script/reset"', 'File.join(Rails.root, "script/reset")', '"#{Rails.root}/script/reset"',
      'File.expand_path("../../script/reset", __dir__)', 'File.expand_path("../../../script/reset", __FILE__)', 'File.join(File.dirname(__FILE__), "../../script/reset")'].each { assert_equal "script/reset", placed("load #{_1}"), _1 }
   end
 
   def test_a_path_that_the_text_does_not_settle
-    ['Rails.root.join("script", name)', 'Rails.root.join("/etc/reset")', '"script/reset"', 'Rails.root + "script/reset"', "path", 'Rails.root.join("reset").sub("a", "b")', 'File.expand_path("script/reset")', 'File.join("~", "reset")',
+    ['Rails.root.join("script", name)', 'Rails.root.join("/etc/reset")', '"script/reset"', 'Rails.root + "/etc/reset"', 'Rails.root + name', 'Rails.root.to_s + "/script/reset"', 'File.join(Rails.root, "script") + "/reset"', "path", 'Rails.root.join("reset").sub("a", "b")', 'File.expand_path("script/reset")', 'File.join("~", "reset")',
      'Engine.root.join("script/reset")'].each { assert_nil placed("load #{_1}"), _1 }
     assert_equal "../reset", placed('load Rails.root.join("../reset")'), "no text of the app has such a path"
   end
@@ -26,7 +26,7 @@ class AppPathsTest < Minitest::Test
   def test_a_text_that_may_give_the_app_another_folder
     ["class << Rails\n  def root = 1\nend", "def Rails.root = 1", "module Rails\nend", "Rails = other", "allow(Rails).to receive(:root)", "Rails.stub(:root, other) { go }", "Rails.define_singleton_method(:root) { other }", "app = Rails",
      "config.root = other", "Rails.application = other", "class Pathname\n  def join(*) = other\nend", "refine(Pathname) { def join = 1 }", "File.extend(Loud)"].each { assert_nil placed('load Rails.root.join("reset").to_s, File', [_1]), _1 unless _1.start_with?("File") }
-    ["File.extend(Loud)", "File.stubs(join: 1)", "allow(File).to receive(:join)", "class File\nend", "def File.join(*) = 1", "path.stubs(:join)", "allow(path).to receive(:join)", "Paths = File\nallow(Paths).to receive(:join)",
+    ["File.extend(Loud)", "File.stubs(join: 1)", "allow(File).to receive(:join)", "class File\nend", "def File.join(*) = 1", "path.stubs(:join)", "path.stubs(:+)", "allow(path).to receive(:join)", "Paths = File\nallow(Paths).to receive(:join)",
      "allow(Mailer).to receive(:new) { allow(File).to receive(:join) }"].each { assert_nil placed('load File.join(Rails.root, "reset")', [_1]), _1 }
   end
 

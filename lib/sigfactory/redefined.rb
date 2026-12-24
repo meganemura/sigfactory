@@ -497,6 +497,7 @@ module Sigfactory
         # Aliases of aliases that four walks did not settle may be any.
         aliases = walks == 4 ? { WILD => WILD } : seen
       end
+      found = without_options(found)
       # A gem's executable by literal names is settled only where nothing
       # may give Gem another bin_path.
       # The names of each prepend say whether that one may.
@@ -507,6 +508,55 @@ module Sigfactory
         named = handed_blocks(found, prepends, hierarchy, trees)
       end
       [named, aliases, wild]
+    end
+
+    # The literals in a node that name a method and run none there: a key of
+    # a hash, a value that is compared (`node["action"] == "prepend"`, one
+    # that a `when` gives, one in a list that `include?` asks), and the name
+    # that a send gives, which the walk reads as the call itself.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def self.said(node)
+      case node
+      when Prism::AssocNode then [node.key]
+      when Prism::WhenNode then node.conditions
+      when Prism::CallNode
+        given = node.arguments&.arguments || []
+        case node.name
+        when :==, :!=, :eql?, :equal? then [node.receiver, *given].compact
+        when :include? then (list = node.receiver).is_a?(Prism::ArrayNode) ? list.elements : []
+        # A prepend of no argument is one the walk does not read.
+        when :send, :__send__, :public_send then given.size > 1 ? given.take(1) : []
+        else []
+        end
+      else []
+      end
+    end
+
+    # The values of the options that a call writes, each a literal under a
+    # literal key: `app.use(Metrics, instrument: :prepend)`.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Prism::Node]
+    def self.options(call)
+      options = call.arguments&.arguments&.last
+      return [] unless options.is_a?(Prism::KeywordHashNode)
+
+      options.elements.filter_map { |each| each.value if each.is_a?(Prism::AssocNode) && each.key.is_a?(Prism::SymbolNode) }
+    end
+
+    # The definitions without a prepend that the texts name only as an option
+    # of a library's method, which is a word to it, as `:define_method` is
+    # there. A method of the texts may run the name on.
+    # @rbs found: Array[Definition]
+    #: (Array[Definition]) -> Array[Definition]
+    def self.without_options(found)
+      return found if found.none? { _1.label.include?(" for an option of ") }
+
+      names = found.flat_map { _1.names || [] }
+      found.reject do |each|
+        to = each.label[/\Aprepend(?:_features)? named as a value for an option of (.*)\z/, 1]
+        to && [to, *("initialize" if to == "new")].none? { |name| names.any? { |own| own === name } }
+      end
     end
 
     # Whether each line of the text that names class_methods calls it with
@@ -827,6 +877,7 @@ module Sigfactory
       paths = trees.map { |path, _| File.expand_path(path, "/") }
       code = RUNNERS + CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
       own = defined_names(trees.map(&:last))
+      answered = nil #: Set[Prism::Node]?
       trees.each do |path, tree|
         nodes = [tree] #: Array[Prism::Node]
         nodes.each do |node|
@@ -854,7 +905,9 @@ module Sigfactory
                   when :eval then "eval of an instruction sequence" if arguments.empty? && node.receiver
                   when :result, :run, :result_with_hash, :def_method, :def_class, :def_module then "#{name} of a template" if template?(node.receiver, templates, path)
                   when :load
-                    if kernel?(node.receiver) && !into_main?(arguments) then "load into a module"
+                    # The call may reach a def of the class it is in.
+                    if name == node.name && kernel?(node.receiver) && (answered ||= OwnLoads.new(trees.map(&:last)).calls).include?(node) then nil
+                    elsif kernel?(node.receiver) && !into_main?(arguments) then "load into a module"
                     elsif kernel?(node.receiver) && computed?(arguments.first) && !(gem_bin && gem_bin?(arguments.first)) &&
                        !(aliases && !procs && script_load?(arguments.first, tree, path, paths, aliases)) &&
                        !(arguments.first.is_a?(Prism::CallNode) && (file = AppPaths.new(path, tree, linked: true, own:).placed(arguments.first)) && paths.include?("/#{file}"))
@@ -1936,6 +1989,16 @@ module Sigfactory
       end.uniq
     end
 
+    # Whether a call with the arguments may be one of alias_method, which
+    # takes two names and raises for a hash or for a third value.
+    # @rbs arguments: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def self.two_names?(arguments)
+      plain = arguments.reject { |each| each.is_a?(Prism::SplatNode) || each.is_a?(Prism::KeywordHashNode) }
+      plain.size <= 2 && plain.none?(Prism::HashNode) &&
+        arguments.grep(Prism::KeywordHashNode).all? { |options| options.compact_child_nodes.all?(Prism::AssocSplatNode) }
+    end
+
     # Whether the aliases settle the name itself, and not only because any
     # name may be one.
     # @rbs aliases: Hash[Symbol | Regexp, Symbol]
@@ -2901,6 +2964,8 @@ end
       # @rbs @class_blocks: Hash[Prism::Node, bool]
       # @rbs @runs_on_class: bool
       # @rbs @keys: Set[Integer]
+      # The method that a call gives each value of its options to.
+      # @rbs @options: Hash[Integer, String]
       # The tree of the walk, and the lists its splats hand on (attribute_lists).
       # @rbs @root: Prism::Node?
       # @rbs @lists: Hash[Prism::SplatNode, Prism::ArrayNode]?
@@ -2944,6 +3009,7 @@ end
         @class_blocks = blocks.compare_by_identity
         @runs_on_class = false
         @keys = Set.new
+        @options = {}
         @aliases = aliases
         # What the aliases say of each name the file calls: a name with
         # none is matched against every pattern among them.
@@ -2997,10 +3063,13 @@ end
         # The name of a prepend as a value (a send, an alias, a method
         # object) is no shape the walk lists: it may prepend any module to
         # any class.
-        # A hash key, as `prepend: true` of a callback, names an option.
-        @keys << node.key.object_id if node.is_a?(Prism::AssocNode)
+        # A hash key, as `prepend: true` of a callback, names an option, and
+        # some values run nothing (Redefined.said).
+        Redefined.said(node).each { @keys << _1.object_id }
+        Redefined.options(node).each { @options[_1.object_id] = node.name.to_s } if node.is_a?(Prism::CallNode)
         if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && !@keys.include?(node.object_id) && Redefined::PREPENDERS.map(&:to_s).include?(node.unescaped)
-          add(node, scope, nil, nil, nil, "#{node.unescaped} named as a value")
+          to = @options[node.object_id]
+          add(node, scope, nil, nil, nil, "#{node.unescaped} named as a value#{" for an option of #{to}" if to}")
         end
         nesting = scope.nesting
         case node
@@ -3307,7 +3376,7 @@ end
             # The name may be an eval, which runs a string on any class.
             owners = defined.nil? && Redefined.code?(arguments.drop(1)) ? nil : owners_of(receiver, scope)
             # The name may be alias_method, which may make a runner of another.
-            @pairs << [names(arguments[1], scope), names(arguments[2], scope), place(node)] if arguments.size > 2
+            @pairs << [names(arguments[1], scope), names(arguments[2], scope), place(node)] if arguments.size > 2 && Redefined.two_names?(arguments.drop(1))
             add(node, scope, owners, nil, defined, "#{name} of a computed name")
             return
           end
@@ -4131,4 +4200,5 @@ require_relative "elsewhere"
 # PlainShadows reads DEFINERS at load, so it comes after it, whichever of
 # these files is asked for first.
 require_relative "given_names"
+require_relative "own_loads"
 require_relative "plain_shadows"

@@ -355,6 +355,27 @@ module Sigfactory
     # : (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.analyze: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]
 
+    # The literals in a node that name a method and run none there: a key of
+    # a hash, a value that is compared (`node["action"] == "prepend"`, one
+    # that a `when` gives, one in a list that `include?` asks), and the name
+    # that a send gives, which the walk reads as the call itself.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.said: (Prism::Node) -> Array[Prism::Node]
+
+    # The values of the options that a call writes, each a literal under a
+    # literal key: `app.use(Metrics, instrument: :prepend)`.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node]
+    def self.options: (Prism::CallNode) -> Array[Prism::Node]
+
+    # The definitions without a prepend that the texts name only as an option
+    # of a library's method, which is a word to it, as `:define_method` is
+    # there. A method of the texts may run the name on.
+    # @rbs found: Array[Definition]
+    # : (Array[Definition]) -> Array[Definition]
+    def self.without_options: (Array[Definition]) -> Array[Definition]
+
     # Whether each line of the text that names class_methods calls it with
     # a block, so the text gives no other body to Active Support's method.
     # @rbs text: String
@@ -961,6 +982,12 @@ module Sigfactory
     # : (Array[String | Regexp]? | Symbol, Hash[Symbol | Regexp, Symbol], bool, Array[Symbol]) -> Array[Symbol]
     def self.stands: (Array[String | Regexp]? | Symbol, Hash[Symbol | Regexp, Symbol], bool, Array[Symbol]) -> Array[Symbol]
 
+    # Whether a call with the arguments may be one of alias_method, which
+    # takes two names and raises for a hash or for a third value.
+    # @rbs arguments: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def self.two_names?: (Array[Prism::Node]) -> bool
+
     # Whether the aliases settle the name itself, and not only because any
     # name may be one.
     # @rbs aliases: Hash[Symbol | Regexp, Symbol]
@@ -1363,37 +1390,37 @@ module Sigfactory
       # The calls whose block runs on a class or a module.
       CLASS_BLOCKS: Array[Symbol]
 
-      @path: String
-
-      @tables: Hash[Symbol, Prism::ArrayNode]
-
-      @found: Array[Definition]
-
-      @at: Prism::Node?
-
-      @objects: Hash[Symbol, Array[Prism::Location]]
-
-      @hierarchy: Hierarchy
-
-      @forwarding: [ Symbol, Symbol?, Symbol? ]?
-
-      @guard: Guard
-
-      @guards: Hash[Symbol, Guard]
-
-      @module_function: bool
-
-      @aliases: Hash[Symbol | Regexp, Symbol]
-
-      @looked_up: Hash[Symbol, [ Symbol?, bool ]]
-
-      @pairs: Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]]
-
-      @call: Prism::CallNode?
+      @pathed: Integer
 
       @prepends: Array[[ Definition, Array[String]? ]]
 
-      @pathed: Integer
+      @call: Prism::CallNode?
+
+      @pairs: Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]]
+
+      @looked_up: Hash[Symbol, [ Symbol?, bool ]]
+
+      @aliases: Hash[Symbol | Regexp, Symbol]
+
+      @module_function: bool
+
+      @guards: Hash[Symbol, Guard]
+
+      @guard: Guard
+
+      @forwarding: [ Symbol, Symbol?, Symbol? ]?
+
+      @hierarchy: Hierarchy
+
+      @objects: Hash[Symbol, Array[Prism::Location]]
+
+      @at: Prism::Node?
+
+      @found: Array[Definition]
+
+      @tables: Hash[Symbol, Prism::ArrayNode]
+
+      @path: String
 
       @scopes: Integer
 
@@ -1404,6 +1431,8 @@ module Sigfactory
       @runs_on_class: bool
 
       @keys: Set[Integer]
+
+      @options: Hash[Integer, String]
 
       @root: Prism::Node?
 

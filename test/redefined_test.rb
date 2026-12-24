@@ -402,6 +402,25 @@ class RedefinedTest < Minitest::Test
     end
   end
 
+  # The name of prepend as a value may be run anywhere. Where it is only
+  # compared, or is an option of a method that no text defines, it is a word.
+  def test_the_name_of_prepend_as_a_word_is_no_prepend
+    held = ->(text) { Sigfactory::Redefined.definitions({ PATH => text }).any? { _1.owners.nil? && _1.names.nil? } }
+    ["def go(node) = node[\"action\"] == \"prepend\"\n", "def go(node) = \"prepend\" != node\n", "def go(how) = %w[append prepend].include?(how)\n", "def go(app) = app.use(:metrics, instrument: :prepend)\n",
+     "def go(how)\n  case how\n  when :append, \"prepend\" then 1\n  end\nend\n"].each { |text| refute held.(text), text }
+    ["def go(app) = app.use(:metrics, :prepend)\n", "HOW = [:prepend]\n", "def use(kit, how:) = [Box, kit].inject(how)\ndef go(kit) = use(kit, how: :prepend)\n", "class Kit\n  def initialize(how:) = [Box, Loud].inject(how)\nend\ndef go = Kit.new(how: :prepend)\n",
+     "def go(app) = app.use({ how: :prepend })\n", "def go(kit) = kit.send(:prepend)\n", "def go(kit) = kit.each(&Box.method(:prepend))\n", "def go(kit) = [Box, kit].reduce(:prepend)\n", "def go(how) = how == \"append\" ? \"prepend\" : how\n"].each { |text| assert held.(text), text }
+    assert_equal [["Bell"], "prepend of Loud"], Sigfactory::Redefined.definitions({ PATH => "Bell.singleton_class.send(:prepend, Loud)\n" }).then { |(only, *rest)| rest.empty? && [only.owners, only.label] }
+  end
+
+  # A send of a computed name may be alias_method, which gives a definer
+  # another name, but only with two names after it.
+  def test_a_send_of_more_than_two_names_makes_no_alias
+    any = ->(line) { !Sigfactory::Redefined.any_call({ PATH => "class Box\n  def go(how, a, b, *all, **options, &blk)\n    #{line}\n  end\nend\n" }).nil? }
+    ["shelf.send(how, a, b)", "shelf.send(how, a, *all)", "shelf.send(how, a, b, **options)"].each { |line| assert any.(line), line }
+    ["shelf.send(how, a)", "shelf.send(how, a, b, 1)", "shelf.send(how, *all, tag: 1)", "shelf.send(how, a, tag: 1, **options)", "shelf.send(how, a, { tag: 1 })", "shelf.send(how, *all, a, b, 1)"].each { |line| refute any.(line), line }
+  end
+
   # A Bundler binstub loads `bin/bundle` beside it, through a local, and
   # its gem's executable: both are settled where nothing in the binstub
   # may set the local another way and `bin/bundle` is one of the texts.
