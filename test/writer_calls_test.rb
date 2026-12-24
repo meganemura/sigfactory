@@ -36,10 +36,10 @@ class WriterCallsTest < Minitest::Test
     end
   RUBY
 
-  ON = { "SIGFACTORY_CLOSED_WORLD" => "1", "SIGFACTORY_WRITER_CALLS" => "1" }.freeze
+  ON = { "SIGFACTORY_WRITER_CALLS" => "1" }.freeze
 
   def test_an_uncalled_writer_of_a_plain_class_stores_nothing
-    assert_equal({ "@size" => nil }, types(BOX, { "SIGFACTORY_CLOSED_WORLD" => "1" }), "off without the switch")
+    assert_equal({ "@size" => nil }, types(BOX, {}), "off without the switch")
     assert_equal({ "@size" => "::Integer" }, types(BOX, ON))
   end
 

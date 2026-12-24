@@ -34,6 +34,13 @@ module Sigfactory
     # : (String, String) -> String
     def self.ending: (String, String) -> String
 
+    # The type without the parentheses that the checker prints around a whole
+    # union or proc type. In a note they are a syntax error to the checker,
+    # which then reads nothing of the file.
+    # @rbs type: String
+    # : (String) -> String
+    def self.bare: (String) -> String
+
     # The text with a note at the end of each named line that says what
     # self is in the def or block that opens there: the line, and the type.
     # The caller names lines that end where a note can go, so no line and

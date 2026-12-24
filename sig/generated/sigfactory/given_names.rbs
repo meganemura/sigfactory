@@ -50,10 +50,19 @@ module Sigfactory
     # `Sigfactory.does_not_hold` takes the reading away.
     PREMISE: String
 
+    # Whether a file is one the app is made of. A test, a task, or a script
+    # stands apart, though a check reads it: what it spells for its own
+    # ends names no method of a class it never mentions.
+    # @rbs path: String
+    # : (String) -> bool
+    def self.own?: (String) -> bool
+
     # Whether Ruby may call a method of the name by itself.
     # @rbs name: Symbol
     # : (Symbol) -> bool
     def self.rubys?: (Symbol) -> bool
+
+    @parents: Hash[String, Array[String?]]
 
     @looked_up: bool
 
@@ -73,8 +82,6 @@ module Sigfactory
 
     @words: Array[String]?
 
-    @parents: Hash[String, Array[String?]]
-
     @supers: Set[Symbol]
 
     @renamed: Set[String]
@@ -83,7 +90,9 @@ module Sigfactory
 
     @spelled: Set[String]
 
-    @apart: Array[[ Set[String], Set[String] ]]
+    @computes: bool
+
+    @apart: Array[[ Set[String], Set[String], bool ]]
 
     @named: Set[String]
 
@@ -328,9 +337,12 @@ module Sigfactory
 
     # Whether a text may name the method for a call by name on its class. In
     # a file apart, only where the file mentions the class, or asks a value
-    # for its class.
+    # for its class. One such file may hand the name to a call of another
+    # that computes the name it calls, so there the other one is asked.
     # : (String, String) -> bool
     def spelled?: (String, String) -> bool
+
+    EVALS: Array[String]
 
     # Whether no text hands the class on: each place that names it calls a
     # method of it, derives from it, or looks a constant up in it, no string
@@ -388,6 +400,12 @@ module Sigfactory
     # that the run computes may be `send`, which takes the next name.
     # : (Prism::Node) -> bool
     def callable?: (Prism::Node) -> bool
+
+    # Whether a call runs or shows a method, public or not, by a name that
+    # the text does not write: a send, a method object, a macro or a fold,
+    # and a value made a block.
+    # : (Prism::CallNode) -> bool
+    def computes?: (Prism::CallNode) -> bool
 
     # Keeps the names that a call by a partly computed name, such as
     # `send("#{key}_at", value)`, can have. Assigned lets such a call pass

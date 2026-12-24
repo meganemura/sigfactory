@@ -20,6 +20,7 @@ Contracts::Conformance.run("transaction", application: false, plan: :required) d
     forward = "lib/active_record/transactions.rb"
     active = {
       record.method(:transaction) => forward, record.instance_method(:transaction) => forward,
+      record.instance_method(:with_lock) => "lib/active_record/locking/pessimistic.rb",
       connection.method(:transaction) => "lib/active_record/connection_adapters/abstract/database_statements.rb",
       connection.transaction_manager.method(:within_new_transaction) => "lib/active_record/connection_adapters/abstract/transaction.rb",
       ActiveRecord::Transaction.instance_method(:closed?) => "lib/active_record/transaction.rb"
@@ -89,6 +90,13 @@ Contracts::Conformance.run("transaction", application: false, plan: :required) d
         cases[label.to_sym] = [result.(inner)]
       end
     end
+  end
+  check.observing do
+    locked = record.create!(label: "locked")
+    check.holds("with_lock gives what its block gives, false and nil too") { [:done, false, nil].all? { |value| locked.with_lock { value } == value } }
+    check.holds("with_lock hands its block nothing") { locked.with_lock { |*given| given.empty? } }
+    check.holds("with_lock takes a lock and the options of a transaction") { locked.with_lock("FOR UPDATE", requires_new: true, joinable: false) { :done } == :done }
+    check.holds("with_lock gives nil after a rollback") { locked.with_lock { raise ActiveRecord::Rollback }.nil? }
   end
   %w[joined_rollback savepoint_rollback].each do |label|
     cases.fetch(label.to_sym) << record.exists?(label:)

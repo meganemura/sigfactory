@@ -78,8 +78,9 @@ module Sigfactory
     # their block gives.
     TESTS = %i[select filter reject any? all? none? one? count find detect find_index partition take_while drop_while].freeze #: Array[Symbol]
 
-    # Whose method such a call reached.
-    TESTED = /\A::(?:Array|Hash|Set|Range|Enumerable|Enumerator(?:::Lazy)?|ActiveRecord::[\w:]+)#/ #: Regexp
+    # Whose method such a call reached. The classes of a model's queries bear
+    # its name, and declare what Active Record's own answer.
+    TESTED = /\A::(?:Array|Hash|Set|Range|Enumerable|Enumerator(?:::Lazy)?|ActiveRecord::[\w:]+|[\w:]+::ActiveRecord_(?:Relation|AssociationRelation|Associations_CollectionProxy))#/ #: Regexp
 
     #: () -> void
     def initialize
@@ -171,6 +172,17 @@ module Sigfactory
       @lines = lines
       @stands = stands
       changed
+    end
+
+    # The notes without the ones on a line that another note of the same round
+    # takes (LocalNotes): the checker reads one annotation to a line, and two
+    # leave the whole file unread. read finds the other note in the text then,
+    # and lets no def with one stand.
+    # @rbs lines: Hash[String, Hash[Integer, [String, String]]]
+    # @rbs others: Hash[String, Hash[Integer, [String, String]]]
+    #: (Hash[String, Hash[Integer, [String, String]]], Hash[String, Hash[Integer, [String, String]]]) -> Hash[String, Hash[Integer, [String, String]]]
+    def self.beside(lines, others)
+      lines.to_h { |path, notes| [path, notes.reject { |line, _| others.dig(path, line) }] }
     end
 
     # Where a note of a local can go in a def: at the end of a statement of

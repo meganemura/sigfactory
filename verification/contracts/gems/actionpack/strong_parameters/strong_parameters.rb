@@ -47,8 +47,9 @@ module Contracts
     stands_on "rack-test", "lib/rack/test/uploaded_file.rb" => ["class UploadedFile"]
     # permit builds a new Parameters of its own class and returns it once
     # permit! has marked it, whatever the request holds. The call shapes of
-    # Sigfactory::CallShapes end in this result: require(:key).permit, since
-    # only Parameters among the values a parameter can be answers permit,
+    # Sigfactory::CallShapes end in this result: require(:key).permit and
+    # fetch(:key, {}).permit, since only Parameters among the values a
+    # parameter can be answers permit, and fetch gives a hash as Parameters,
     # and expect(key: [:a]), since permit_hash keeps the key only when its
     # value is Parameters and expect returns the one value it required.
     stands_on "actionpack", "lib/action_controller/metal/strong_parameters.rb" => [
@@ -57,28 +58,40 @@ module Contracts
       "ActionController::Parameters#permit_filters: params.permit!",
       "ActionController::Parameters#permit!: @permitted = true",
       "ActionController::Parameters#require: value = self[key]",
+      "ActionController::Parameters#fetch: @parameters.fetch(key) {",
+      "ActionController::Parameters#fetch: args.fetch(0) { raise ActionController::ParameterMissing.new(key, @parameters.keys) }",
       "ActionController::Parameters#hash_filter: params[key] = result unless result.nil?",
       "ActionController::Parameters#permit_value: elsif explicit_arrays # Declaration { user: { address: ... } } or { user: [:name, ...] } (only allows hash value)",
       "ActionController::Parameters#permit_hash: return unless value.is_a?(Parameters)"
     ]
-    # merge and reverse_merge build a new Parameters of their own class from
-    # the merged hash, as permit does, so a shape may end in either.
+    # merge, reverse_merge, compact, slice, and except build a new Parameters
+    # of their own class from the changed hash, as permit does, so a shape may
+    # end in any of them. merge of Rails 8.2 takes several hashes.
     stands_on "actionpack", "lib/action_controller/metal/strong_parameters.rb" => [
-      "ActionController::Parameters#merge: @parameters.merge(other_hash.to_h)",
+      ["ActionController::Parameters#merge: @parameters.merge(other_hash.to_h)", "ActionController::Parameters#merge: @parameters.merge(*other_hashes.map!(&:to_h), &block)"],
+      "ActionController::Parameters#compact: new_instance_with_inherited_permitted_status(@parameters.compact)",
+      "ActionController::Parameters#slice: new_instance_with_inherited_permitted_status(@parameters.slice(*keys))",
+      "ActionController::Parameters#except: new_instance_with_inherited_permitted_status(@parameters.except(*keys))",
       "ActionController::Parameters#reverse_merge: other_hash.to_h.merge(@parameters)",
       "ActionController::Parameters#new_instance_with_inherited_permitted_status: self.class.new(hash, @logging_context).tap do |new_instance|"
     ]
     MERGE = "(untyped) -> ::ActionController::Parameters"
-    gives "ActionController::Parameters#merge", MERGE,
+    MERGES = "(*untyped) ?{ (untyped, untyped, untyped) -> untyped } -> ::ActionController::Parameters"
+    gives "ActionController::Parameters#merge", MERGES,
       by: %w[merge new_instance_with_inherited_permitted_status].map { "ActionController::Parameters##{_1}" }
     gives "ActionController::Parameters#reverse_merge", MERGE,
       by: %w[reverse_merge new_instance_with_inherited_permitted_status].map { "ActionController::Parameters##{_1}" }
+    PARTS = { "compact" => "()", "slice" => "(*untyped)", "except" => "(*untyped)" }.transform_values { "#{_1} -> ::ActionController::Parameters" }.freeze
+    PARTS.each do |name, type|
+      gives "ActionController::Parameters##{name}", type,
+        by: [name, "new_instance_with_inherited_permitted_status"].map { "ActionController::Parameters##{_1}" }
+    end
     PERMIT = "(*untyped) -> ::ActionController::Parameters"
     # The type itself reads permit, permit_filters, and permit!. The call
     # shapes stand on this member, so it also names the methods they read:
     # a change in one of them takes the type away, which is never wrong.
     gives "ActionController::Parameters#permit", PERMIT,
-      by: %w[permit permit_filters permit! require expect hash_filter permit_value permit_hash].map { "ActionController::Parameters##{_1}" }
+      by: %w[permit permit_filters permit! require fetch convert_value_to_parameters expect hash_filter permit_value permit_hash].map { "ActionController::Parameters##{_1}" }
     at_run_time "ActionController::Parameters::PERMITTED_SCALAR_TYPES",
       guarded: "the classes in SCALARS; the contract stops when the locked source lists other classes. The list is read from the source, not from the running app. The Lean checker of the alias takes the list as an argument, as the source gives it"
     # It reads each Lean case through Parameters and a controller.
@@ -102,6 +115,7 @@ module Contracts
       probe.accepts "v.presence", v: "::String", as: "::String?"
       probe.accepts "p.permit(:note, :status)", p: PARAMETERS, as: PARAMETERS
       probe.accepts "p.merge(note: 1)", p: PARAMETERS, as: PARAMETERS
+      probe.accepts "p.compact.slice(:note).except(:status)", p: PARAMETERS, as: PARAMETERS
       probe.refuses "p.expect(:value)", p: PARAMETERS, as: "::String"
       probe.refuses "p[:value]", p: PARAMETERS, as: "::ActionController::scalar_parameter"
       probe.refuses "v.presence", v: "::String", as: "::String"
@@ -143,8 +157,11 @@ module Contracts
           def expect: (::Symbol) -> ::ActionController::scalar_parameter
                       | (::Hash[::Symbol, ::Array[::Symbol]]) -> untyped
           def permit: #{PERMIT}
-          def merge: #{MERGE}
+          def merge: #{MERGES}
           def reverse_merge: #{MERGE}
+          def compact: #{PARTS.fetch("compact")}
+          def slice: #{PARTS.fetch("slice")}
+          def except: #{PARTS.fetch("except")}
         end
         class ::ActionController::Base
           def params: #{PARAMS}

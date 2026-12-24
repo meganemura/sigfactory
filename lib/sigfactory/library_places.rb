@@ -23,15 +23,24 @@ module Sigfactory
     # without. passes says which of nil and false it takes beside those.
     # any says that no way through the method asks the value for a method
     # that some object lacks, keeps it, gives it back, or hands it to code
-    # that may do one of these. shapes says which calls it is about, by the
-    # number of arguments and whether a block comes with them ("2&"); nil is
-    # any call.
+    # that may do one of these. asks then holds methods that every object
+    # answers and that some way calls on it, as to_s. calls names the methods
+    # that the way runs on an object of the app's own, such as a view: the
+    # row says nothing where the app may answer one of them. shapes says which
+    # calls it is about, by the number of arguments and whether a block comes
+    # with them ("2&"); nil is any call.
+    #
+    # A method that ends in #* is every method of the class that no row names
+    # and that the caller found the class to answer (Interfaces.elements), and
+    # the place ** is each value of its keyword rest, one at a key with no row
+    # of its own among them.
     Place = Data.define(
       :method, #: String
       :place, #: Integer | String
       :asks, #: Array[String]
       :passes, #: Array[String]
       :any, #: bool
+      :calls, #: Array[String]
       :shapes #: Array[String]?
     )
 
@@ -46,7 +55,7 @@ module Sigfactory
     RUBIES = SEEN.fetch("rubies").map { |version| version[/\A\d+\.\d+/] }.freeze #: Array[String]
 
     RUBY = SEEN.fetch("places").map do |row|
-      Place.new(method: row.fetch("method"), place: row.fetch("place"), asks: row.fetch("asks"), passes: row.fetch("passes"), any: row.fetch("any"), shapes: row.fetch("shapes"))
+      Place.new(method: row.fetch("method"), place: row.fetch("place"), asks: row.fetch("asks"), passes: row.fetch("passes"), any: row.fetch("any"), calls: [], shapes: row.fetch("shapes"))
     end.freeze #: Array[Place]
 
     # The methods those rows speak of, which the booted app is asked about,
@@ -77,7 +86,12 @@ module Sigfactory
     # @rbs shapes: Array[String]? -- the shapes the call may have, nil where its text does not show them
     #: (String, Integer | String, Array[String]?) -> Place?
     def at(method, place, shapes)
-      @places[[method, place]]&.find { |row| row.shapes.nil? || (shapes && (shapes - row.shapes).empty?) }
+      every = "#{method[/\A.*#/]}*"
+      rows = @places[[method, place]] || @places[[every, place]] || (@places[[every, KEYS]] if place.is_a?(String))
+      rows&.find { |row| row.shapes.nil? || (shapes && (shapes - row.shapes).empty?) }
     end
+
+    KEYS = "**" #: String
+    private_constant :KEYS
   end
 end
