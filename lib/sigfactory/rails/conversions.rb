@@ -2,8 +2,8 @@
 # rbs_inline: enabled
 
 require "prism"
-require_relative "closed_world"
-require_relative "outline"
+require_relative "../closed_world"
+require_relative "../outline"
 
 module Sigfactory
   # Finds where the app's code gives an object a conversion that the text

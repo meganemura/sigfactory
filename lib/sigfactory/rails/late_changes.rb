@@ -3,13 +3,13 @@
 
 require "prism"
 require "set"
-require_relative "closed_world"
+require_relative "../closed_world"
 require_relative "form_writes"
 require_relative "grouped_scopes"
-require_relative "literal"
-require_relative "outline"
-require_relative "redefined"
-require_relative "registry"
+require_relative "../literal"
+require_relative "../outline"
+require_relative "../redefined"
+require_relative "../registry"
 
 module Sigfactory
   # The calls that may give a column or an association of a model another

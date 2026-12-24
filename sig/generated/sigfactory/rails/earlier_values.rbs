@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/earlier_values.rb with RBS::Inline
+# Generated from lib/sigfactory/rails/earlier_values.rb with RBS::Inline
 
 module Sigfactory
   # The models of which some text reads a value from before a change, as

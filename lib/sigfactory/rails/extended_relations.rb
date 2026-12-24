@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
-require_relative "facts"
-require_relative "scope_bodies"
+require_relative "../facts"
+require_relative "../scope_bodies"
 
 module Sigfactory
   # Which relations of a model a module may extend, so that a method of the

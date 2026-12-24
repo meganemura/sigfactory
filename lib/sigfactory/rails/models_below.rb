@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
-require_relative "facts"
+require_relative "../facts"
 
 module Sigfactory
   # The methods Rails makes for a model that a model below it answers another

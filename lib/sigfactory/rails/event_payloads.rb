@@ -3,7 +3,7 @@
 
 require "prism"
 require "set"
-require_relative "outline"
+require_relative "../outline"
 
 module Sigfactory
   # Says whether a text may get the transaction that an event of Active

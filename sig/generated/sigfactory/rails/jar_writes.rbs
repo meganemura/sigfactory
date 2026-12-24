@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/jar_writes.rb with RBS::Inline
+# Generated from lib/sigfactory/rails/jar_writes.rb with RBS::Inline
 
 module Sigfactory
   # Which text of the app may put another object in place of a request's

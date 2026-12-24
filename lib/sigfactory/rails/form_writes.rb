@@ -2,9 +2,9 @@
 # rbs_inline: enabled
 
 require "prism"
-require_relative "closed_world"
-require_relative "loaders"
-require_relative "outline"
+require_relative "../closed_world"
+require_relative "../loaders"
+require_relative "../outline"
 
 module Sigfactory
   # Finds where the app's code may change what an attribute of

@@ -2,10 +2,10 @@
 # rbs_inline: enabled
 
 require "prism"
-require_relative "closed_world"
-require_relative "binding_uses"
+require_relative "../closed_world"
+require_relative "../binding_uses"
 require_relative "form_writes"
-require_relative "outline"
+require_relative "../outline"
 
 module Sigfactory
   # Finds where the app's code may hand a GraphQL resolver or an input

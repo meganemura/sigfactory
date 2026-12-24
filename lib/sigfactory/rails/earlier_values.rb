@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
-require_relative "facts"
+require_relative "../facts"
 
 module Sigfactory
   # The models of which some text reads a value from before a change, as

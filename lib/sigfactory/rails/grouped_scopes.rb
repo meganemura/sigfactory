@@ -2,7 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
-require_relative "scope_bodies"
+require_relative "../scope_bodies"
 
 module Sigfactory
   # Where the checked code may group a relation out of a signature's sight:

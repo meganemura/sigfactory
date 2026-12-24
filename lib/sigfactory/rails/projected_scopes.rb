@@ -3,8 +3,8 @@
 
 require "prism"
 require "set"
-require_relative "literal"
-require_relative "scope_bodies"
+require_relative "../literal"
+require_relative "../scope_bodies"
 
 module Sigfactory
   # Where code loads records of a model with some of its columns through a
