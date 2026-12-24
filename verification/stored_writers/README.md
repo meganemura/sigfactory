@@ -27,3 +27,22 @@ The causes are four:
 - `super`, a send, a method object, and a multiple write are calls of the same methods without their name in front of an argument.
 - A hash for one record holds the hash of another under a key that ends in `_attributes`.
 - `Object#with` writes to an object of any class, so a splat there has no class to stop at.
+
+## The head e19b696ad, with SIGFACTORY_STORED_WRITERS=1
+
+The 34 forms of `shop_cases.rb` have no type any more, and the two controls keep theirs.
+`more_shop_cases.rb` has 41 further forms, two of them right. Ten of them were typed `::String | nil` and held 1:
+
+| Cause | Forms |
+| --- | --- |
+| `permit` takes names that no text spells (`params.permit(*names)`, `params.permit(Card.instance_methods(false).map(&:to_s))`), in a call, a local, or a method | wxap, wxaq, wxar, wxas, wxbi |
+| a relation keeps a hash for its next `new`: `where!`, `merge(hash)`, and `with_options(hash)` | wxam, wxan, wxao |
+| the receiver is a class above: `ApplicationRecord.subclasses.each { \|kind\| kind.new(data) }` | wxaf |
+| a string that runs as code spells the name: `eval("new(title: 1)")` | wxat |
+
+Ways out, in the same order:
+
+- Take a type of parameters for keyless only while every `permit` and `expect` in the texts spells its names, as the rule does now for `permit!`.
+- Count `where!`, `merge`, `merge!`, and `with_options` among the calls that fill, or ask which calls of a relation surely keep no hash.
+- Let a receiver typed as a class above the writer's count as one that may be the writer's class.
+- Read the words of a string that runs as code as names.
