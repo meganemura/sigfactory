@@ -94,5 +94,7 @@ class ListPrependsTest < Minitest::Test
     refute open.("def go(rows, first) = rows.to_a.prepend(first)\n")
     refute open.("def go(first) = turbo_stream.prepend(first, partial: \"orders/order\")\n")
     assert open.("def go(rows, first) = rows.prepend(first)\n")
+    # Ruby hands on no hash here.
+    ["**{}", "**none"].each { |empty| assert open.("def go(rows, none = {}) = rows.prepend(Late, #{empty})\n"), empty }
   end
 end

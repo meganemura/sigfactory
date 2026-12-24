@@ -16,6 +16,7 @@ class ToolFilesTest < Minitest::Test
     assert_empty apart("bin/setup" => "name=send(which)\n")
     assert_empty apart("bin/setup" => "name=other\nreset!\n")
     assert_empty apart("lib/setup.rb" => "limit=3\n")
+    assert_empty apart("script/reset" => "#!/usr/bin/env ruby\norder.total = order.count\n", "app/views/orders/show.html.ruby" => "@order.total = @order.count\n")
   end
 
   def test_a_gemfile_runs_before_the_app
@@ -52,6 +53,27 @@ class ToolFilesTest < Minitest::Test
     assert_equal example.keys, apart(example)
     assert_empty apart(example.merge("lib/tasks/backup.rake" => "load 'doc/examples/backup.rb'\n"))
     assert_empty apart(example.merge("lib/tasks/backup.rake" => "Dir['doc/examples/*'].each { load _1 }\n"))
+  end
+
+  # A folder that anything of the app is given may be loaded from: the texts
+  # that name it are asked, and not which method they give it to.
+  def test_a_folder_that_a_text_of_the_app_names_counts
+    example = { "docs/late/patch.rb" => "Order.define_method(:total) { 1 }\n" }
+    ["config.autoload_paths << Rails.root.join('docs', 'late')", "config.eager_load_paths += %W[\#{config.root}/docs/late]", "config.paths['config/initializers'] << 'docs/late'", "loader.push_dir(root.join('docs'))",
+     "Rake.add_rakelib 'docs/late'", "autoload :Patch, File.join(__dir__, '..', 'docs', 'late', 'patch')", "require_dependency Rails.root.join('docs', 'late', 'patch').to_s", "prepend_view_path 'docs'",
+     "Dir['lib/ext/*.rb'].each { require _1 }\nload ENV.fetch('PATCH')", "def go(path) = load(path)\nDir['lib/ext/*.rb'].each { |path| go(path) }"].each { |line| assert_empty apart(example.merge("config/initializers/late.rb" => "#{line}\n")), line }
+    ["link_to 'Docs', 'https://shop.example/docs/late'", "# see docs/late", "puts 'see /docs/ for more'", "save('docs/images')", "save(root.join('docs', 'images', name))", "config.default_formatter = 'docs'", "Dir['lib/ext/*.rb'].each { |path| require path }", "Dir['lib/ext/*.rb'].sort.each { load it }"].each { |line| assert_equal example.keys, apart(example.merge("config/initializers/late.rb" => "#{line}\n")), line }
+    assert_empty Sigfactory::ToolFiles.of(example, commands: ["#!/bin/sh\nfor f in docs/late/*.rb; do bin/rails runner \"$f\"; done\n"])
+    assert_equal example.keys, Sigfactory::ToolFiles.of(example, commands: ["#!/bin/sh\necho mkdocs/late\n"]).to_a
+    assert_equal DEPLOY.keys, apart(DEPLOY.merge("Rakefile" => "gem 'capistrano'\ntask 'deploy'\n"))
+    assert_empty apart(DEPLOY.merge("Rakefile" => "Rake.add_rakelib(File.join('lib', 'capistrano'))\n"))
+    assert_empty apart(DEPLOY.merge("lib/capistrano/sync.rb" => "Capistrano::Sync = Module.new\n"))
+  end
+
+  def test_a_tool_that_starts_the_app_by_another_file_runs_beside_it
+    started = { "lib/started.rb" => "require_relative '../config/environment'\n", "lib/twice.rb" => "require 'started'\n", "lib/quiet.rb" => "require 'json'\n" }
+    ["require_relative 'lib/started'", "require './lib/twice'", "Dir['lib/*.rb'].each { require _1 }"].each { |line| assert_empty apart(started.merge("Thorfile" => "#{line}\n")), line }
+    assert_equal ["Thorfile"], apart(started.merge("Thorfile" => "require './lib/quiet'\n"))
   end
 
   def test_a_file_at_the_root_that_another_tool_reads_counts_once_a_text_names_it

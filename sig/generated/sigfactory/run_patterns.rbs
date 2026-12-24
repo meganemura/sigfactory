@@ -35,6 +35,8 @@ module Sigfactory
     # : (String) -> Array[String]
     def self.of: (String) -> Array[String]
 
+    @given: Set[Symbol]
+
     @lists: Array[String]
 
     @seen: Set[Symbol]
@@ -68,6 +70,10 @@ module Sigfactory
     # @rbs node: Prism::Node
     # : (Prism::Node) -> Array[String]
     def run: (Prism::Node) -> Array[String]
+
+    # The names of the parameters of blocks that no def has too.
+    # : () -> Set[Symbol]
+    def given: () -> Set[Symbol]
 
     # The pattern of a call that lists files, nil for a call of the same name
     # on another value, as `names[0]` and `Order.find(1)`.

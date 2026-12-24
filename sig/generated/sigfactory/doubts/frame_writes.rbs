@@ -94,6 +94,8 @@ module Sigfactory
     # : (Hash[String, String], ?Array[String], ?numbers: bool) -> Place?
     def self.anywhere: (Hash[String, String], ?Array[String], ?numbers: bool) -> Place?
 
+    SENDERS: Array[Symbol]
+
     # Whether a text may have a Binding made of a frame that holds no block
     # and no computed name: by a TracePoint, or by a second name of
     # Kernel#binding, which gives the frame that calls it.
