@@ -1640,6 +1640,7 @@ module Sigfactory
       # @rbs @ancestors_of: Hash[[String, bool], Array[[String, Symbol]]]?
       # @rbs @namespaces_by_last: Hash[String, Array[String]]?
       # @rbs @patches_by_name: Hash[String, Facts::Patch]?
+      # @rbs @library_adds: Hash[String, Set[[String, bool]]]?
       # @rbs @class_lines: Hash[String, [Array[String], Array[String]]]?
       # @rbs @handed_on: Hash[[String, String], String?]?
       # @rbs @texts: Array[[Results::Decisions, Array[String], Hash[String, String]]]?
@@ -4340,6 +4341,16 @@ module Sigfactory
         holders.fetch([owner, kind], Set.new).intersect?(holders.fetch([other, kind], Set.new))
       end
 
+      # Whether some class or module that is the one named, or has it above
+      # it, answers itself with the methods that the other gives its objects,
+      # as a class does with those of a module that extends it.
+      # @rbs owner: String
+      # @rbs other: String
+      #: (String, String) -> bool
+      def class_answers?(owner, other)
+        holders.fetch([owner, :singleton], Set.new).intersect?(holders.fetch([other, :instance], Set.new))
+      end
+
       # Whether a class or module outside the app's code answers the method
       # on an object that runs the owner's: then a library may call it there.
       # A module has none above it, so each class that holds it is asked, the
@@ -4358,6 +4369,21 @@ module Sigfactory
 
         above = [[owner, side], *held].uniq.flat_map { |name, kind| ancestors_of(name, kind == :singleton) } + outer.flat_map { |name, kind| [[name, kind], *ancestors_of(name, kind == :singleton)] } #: Array[[String, Symbol]]
         above.uniq.any? { |name, kind| !but.include?(name) && outside?(name) && answers?(name, kind, method) }
+      end
+
+      # Whether a library adds the method to a class or module of Ruby's own
+      # that an object which runs the owner's answers from, as Active Support
+      # adds `as_json` and `to_param` to every object, a class included. Then
+      # the library calls it on whatever it is given.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs method: String
+      #: (String, bool, String) -> bool
+      def library_adds?(owner, singleton, method)
+        added = @library_adds ||= @facts.patches.select(&:ruby).to_h { |patch| [patch.name, patch.library_methods.to_set { [_1.name, _1.singleton] }] } #: Hash[String, Set[[String, bool]]]
+        side = singleton ? :singleton : :instance #: Symbol
+        held = [[owner, side], *holders.fetch([owner, side], Set.new)] #: Array[[String, Symbol]]
+        held.flat_map { |name, kind| ancestors_of(name, kind == :singleton) }.uniq.any? { |name, kind| added[name]&.include?([method, kind == :singleton]) }
       end
 
       # The class named with what else its objects answer from.

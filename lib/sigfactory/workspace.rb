@@ -6754,7 +6754,7 @@ module Sigfactory
         # What runs a job or a channel drops the value of any body that
         # answers, so one that a text puts ahead changes nothing there.
         next if method.replaced && !job && !listens && !connects
-        next if !action && !job && !moves && !listens && !connects && (method.library || writer.library_above?(name, method.singleton, method.name))
+        next if !action && !job && !moves && !listens && !connects && (method.library || writer.library_above?(name, method.singleton, method.name) || writer.library_adds?(name, method.singleton, method.name))
 
         through = if moves then VoidResults::RUNS_MIGRATION
                   elsif job then VoidResults::RUNS_JOB
@@ -6768,7 +6768,9 @@ module Sigfactory
       types = calls.group_by { [_1.path, _1.line, _1.name] }.transform_values { |rows| rows.map { _1.receiver_type || "untyped" }.uniq } #: Hash[[String, Integer, String], Array[String]]
       reader = void_reader(texts, writer, facts, types)
       related = meeting(writer)
-      dropped = reader.dropped(asked, related).to_set { [_1.owner, _1.name, _1.singleton] } & untyped
+      # A macro of a concern runs on the class itself.
+      called = ->(one, other) { related.call(one, other) || writer.class_answers?(one.to_s.delete_prefix("::"), other.delete_prefix("::")) } #: ^(String?, String) -> bool
+      dropped = reader.dropped(asked, related, called:).to_set { [_1.owner, _1.name, _1.singleton] } & untyped
       decisions.with(methods: decisions.methods.map { |row| dropped.include?([row.owner, row.name, row.singleton]) ? row.with(type: "void", reason: nil) : row })
     end
 
