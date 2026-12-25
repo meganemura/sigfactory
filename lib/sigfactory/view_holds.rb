@@ -44,6 +44,8 @@ module Sigfactory
     # @rbs @open: bool?
     # @rbs @sent: Set[Symbol?]?
     # @rbs @later: Set[Symbol]?
+    # @rbs @above: ^(String, String) -> bool
+    # @rbs @cleared: Hash[[String, String], bool]
 
     # making gives the walk of Guarded for a class and a variable. others holds
     # the app's files that texts leaves out.
@@ -53,11 +55,14 @@ module Sigfactory
     # @rbs replaced: Set[Symbol]?
     # @rbs making: ^(String, Symbol) -> Walk
     # @rbs others: Hash[String, String]
-    #: (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?, making: ^(String, Symbol) -> Walk, ?others: Hash[String, String]) -> void
-    def initialize(texts, facts, templates, making:, replaced: nil, others: {})
+    # @rbs above: ^(String, String) -> bool -- whether a library answers the method on the controller, under the def of the app
+    #: (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?, making: ^(String, Symbol) -> Walk, above: ^(String, String) -> bool, ?others: Hash[String, String]) -> void
+    def initialize(texts, facts, templates, making:, above:, replaced: nil, others: {})
       super(texts, facts, templates, replaced:)
       @run = texts.merge(others).reject { |path, _| HelperSelf.test?(path) }
       @making = making
+      @above = above
+      @cleared = {}
       @walks = {}
     end
 
@@ -72,8 +77,9 @@ module Sigfactory
     # @rbs truths: Set[[String, Integer, Integer, String]]
     # @rbs others: Hash[String, String]
     # @rbs replaced: Set[Symbol]?
-    #: (Hash[String, String], Facts, Array[Facts::Template], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?) -> ViewHolds
-    def self.over(files, facts, templates, seen: Set.new, written: Set.new, truths: Set.new, others: {}, replaced: nil)
+    # @rbs above: ^(String, String) -> bool
+    #: (Hash[String, String], Facts, Array[Facts::Template], above: ^(String, String) -> bool, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?) -> ViewHolds
+    def self.over(files, facts, templates, above:, seen: Set.new, written: Set.new, truths: Set.new, others: {}, replaced: nil)
       code = Assigned::Code.new(files, replaced:)
       truths = Guarded.library_only(truths, files, others)
       modules = Guarded.module_defs(files)
@@ -81,7 +87,7 @@ module Sigfactory
       callbacks = Guarded.callback_names([*files.values, *others.values])
       blocks = HeldBlocks.new([*files.values, *Assigned.run(others).values])
       making = ->(owner, name) { Walk.new(code, modules, facts.controllers, owner, name, seen:, written:, truths:, unwalked:, callbacks:, blocks:) } #: ^(String, Symbol) -> Walk
-      new(files, facts, templates, making:, replaced:, others:)
+      new(files, facts, templates, making:, above:, replaced:, others:)
     end
 
     # The variables of each template, by its path, that hold a value in every
@@ -114,16 +120,31 @@ module Sigfactory
     end
 
     # The walk of the class that holds the variable's one type: the topmost
-    # one that writes it.
+    # one that writes it. None where Rails may run a def of the app's that
+    # writes it between the action and the page.
     # @rbs controller: Facts::Controller
     # @rbs name: String
     #: (Facts::Controller, String) -> Walk?
     def walk(controller, name)
       owner = row(controller.name, name)&.owner or return nil
       key = [owner, name] #: [String, String]
-      return @walks.fetch(key) if @walks.key?(key)
+      walk = @walks.fetch(key) { @walks[key] = @code.classes.key?(owner) ? @making.call(owner, name.to_sym) : nil }
+      walk unless walk.nil? || cleared?(controller, name, walk)
+    end
 
-      @walks[key] = @code.classes.key?(owner) ? @making.call(owner, name.to_sym) : nil
+    # Whether a def of the app's that can write the variable stands in place
+    # of a method that a library answers on the controller, such as
+    # `def default_render = (@grant = nil; super)`: Rails calls such a method
+    # between the action and the page, where no walk of a def comes.
+    # @rbs controller: Facts::Controller
+    # @rbs name: String
+    # @rbs walk: Walk
+    #: (Facts::Controller, String, Walk) -> bool
+    def cleared?(controller, name, walk)
+      key = [controller.name, name] #: [String, String]
+      return @cleared.fetch(key) if @cleared.key?(key)
+
+      @cleared[key] = controller.defined.each_key.any? { walk.writes?(controller.name, _1.to_sym) && @above.call(controller.name, _1) }
     end
 
     # @rbs controller: Facts::Controller

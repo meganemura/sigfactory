@@ -26,6 +26,10 @@ module Sigfactory
   #
   # It is pure, as ViewVariables is, and knows nothing of the checker or files.
   class ViewHolds < ViewVariables::Decision
+    @cleared: Hash[[ String, String ], bool]
+
+    @above: ^(String, String) -> bool
+
     @later: Set[Symbol]?
 
     @sent: Set[Symbol?]?
@@ -46,8 +50,9 @@ module Sigfactory
     # @rbs replaced: Set[Symbol]?
     # @rbs making: ^(String, Symbol) -> Walk
     # @rbs others: Hash[String, String]
-    # : (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?, making: ^(String, Symbol) -> Walk, ?others: Hash[String, String]) -> void
-    def initialize: (Hash[String, String], Facts, Array[Facts::Template], making: ^(String, Symbol) -> Walk, ?replaced: Set[Symbol]?, ?others: Hash[String, String]) -> void
+    # @rbs above: ^(String, String) -> bool -- whether a library answers the method on the controller, under the def of the app
+    # : (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?, making: ^(String, Symbol) -> Walk, above: ^(String, String) -> bool, ?others: Hash[String, String]) -> void
+    def initialize: (Hash[String, String], Facts, Array[Facts::Template], making: ^(String, Symbol) -> Walk, above: ^(String, String) -> bool, ?replaced: Set[Symbol]?, ?others: Hash[String, String]) -> void
 
     # The finder for an app, whose walks read what Guarded reads for a def of a
     # controller: seen, written, truths, others, and replaced are those of
@@ -60,8 +65,9 @@ module Sigfactory
     # @rbs truths: Set[[String, Integer, Integer, String]]
     # @rbs others: Hash[String, String]
     # @rbs replaced: Set[Symbol]?
-    # : (Hash[String, String], Facts, Array[Facts::Template], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?) -> ViewHolds
-    def self.over: (Hash[String, String], Facts, Array[Facts::Template], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String], ?replaced: Set[Symbol]?) -> ViewHolds
+    # @rbs above: ^(String, String) -> bool
+    # : (Hash[String, String], Facts, Array[Facts::Template], above: ^(String, String) -> bool, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?) -> ViewHolds
+    def self.over: (Hash[String, String], Facts, Array[Facts::Template], above: ^(String, String) -> bool, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String], ?replaced: Set[Symbol]?) -> ViewHolds
 
     # The variables of each template, by its path, that hold a value in every
     # render of it. names holds the ones that may be nil, by the view.
@@ -80,11 +86,22 @@ module Sigfactory
     def given?: (Facts::Template, String) -> bool
 
     # The walk of the class that holds the variable's one type: the topmost
-    # one that writes it.
+    # one that writes it. None where Rails may run a def of the app's that
+    # writes it between the action and the page.
     # @rbs controller: Facts::Controller
     # @rbs name: String
     # : (Facts::Controller, String) -> Walk?
     def walk: (Facts::Controller, String) -> Walk?
+
+    # Whether a def of the app's that can write the variable stands in place
+    # of a method that a library answers on the controller, such as
+    # `def default_render = (@grant = nil; super)`: Rails calls such a method
+    # between the action and the page, where no walk of a def comes.
+    # @rbs controller: Facts::Controller
+    # @rbs name: String
+    # @rbs walk: Walk
+    # : (Facts::Controller, String, Walk) -> bool
+    def cleared?: (Facts::Controller, String, Walk) -> bool
 
     # @rbs controller: Facts::Controller
     # @rbs action: String

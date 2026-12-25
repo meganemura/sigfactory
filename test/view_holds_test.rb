@@ -63,7 +63,7 @@ class ViewHoldsTest < Minitest::Test
     facts = Shop.facts.with(controllers: [controller], views: [view], routes:, nil_answers: nils)
     templates = [*pages.map { page(_1) }, *more]
     row = Sigfactory::Results::Variable.new(owner: OWNER, name: "@parcel", type: "::Parcel | nil", reason: nil)
-    Sigfactory::ViewHolds.over({ path => text, **files }, facts, templates, written:).held([row], { VIEW => ["@parcel"] }).keys.map { File.basename(_1, ".html.erb") }
+    Sigfactory::ViewHolds.over({ path => text, **files }, facts, templates, written:, above: ->(_, name) { %w[default_render render lookup_context].include?(name) }).held([row], { VIEW => ["@parcel"] }).keys.map { File.basename(_1, ".html.erb") }
   end
 
   def page(name, code = "@parcel.weight\n", rendered_by: nil)
@@ -110,6 +110,18 @@ class ViewHoldsTest < Minitest::Test
     }.each { |what, text| assert_equal %w[sent], held(files: { "app/models/other.rb" => text }), what }
     around = "module Sets\n  def render(...)\n    @parcel = nil\n    super\n  end\nend\n"
     assert_equal [], held(files: { "app/controllers/concerns/sets.rb" => around })
+  end
+
+  # Rails calls its own methods between the action and the page, so one that
+  # the app puts in their place and that writes the variable ends every answer.
+  # A super counts as a write, since another def of the app's may stand above.
+  def test_a_def_in_place_of_a_method_of_the_library_keeps_the_nil
+    with = ->(code) { held(PARCELS.sub("  private\n", "  private\n\n  #{code}\n")) }
+
+    assert_equal [], with.("def default_render = (@parcel = nil; super)")
+    assert_equal [], with.("def lookup_context = (forget if action_name == \"show\"; super)\n  def forget = @parcel = nil")
+    assert_equal %w[confirm sent], with.("def default_render = (@other = nil; head(:ok))")
+    assert_equal %w[confirm sent], with.("def forget = @parcel = nil")
   end
 
   # A send runs an action with no callback before it: one that spells the name,

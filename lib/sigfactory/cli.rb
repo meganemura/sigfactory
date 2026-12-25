@@ -1153,7 +1153,9 @@ module Sigfactory
       others = @workspace.other_texts(files.keys + facts.templates.map(&:path))
       seen, written, _, truths = guard_starts(project, facts, declared, sources, files)
       pages = Templates.viewed(facts, @workspace.contracts)
-      @view_holds = ViewHolds.over(files, facts, pages, seen:, written:, truths:, others:, replaced: @workspace.replaced_halts(files, facts)).held(decisions.variables, ViewVariables.nilable(decisions.variables))
+      writer = Signatures::Writer.new(facts, declared, sources, @workspace.contracts)
+      above = ->(controller, name) { writer.library_above?(controller.delete_prefix("::"), false, name) || writer.replaces?(controller.delete_prefix("::"), false, name) } #: ^(String, String) -> bool
+      @view_holds = ViewHolds.over(files, facts, pages, above:, seen:, written:, truths:, others:, replaced: @workspace.replaced_halts(files, facts)).held(decisions.variables, ViewVariables.nilable(decisions.variables))
       @held = held
       @built = made
       project.held_at(held)
