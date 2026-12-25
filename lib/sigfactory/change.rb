@@ -27,10 +27,14 @@ module Sigfactory
 
     # @rbs @before: Written
     # @rbs @texts: Hash[String, String]
+    # @rbs @ruby: Array[String]
 
     # The lines the change adds, by path. A line that the change also
     # removes, whatever its indentation, was moved and is no new code.
     attr_reader :added #: Hash[String, Set[Integer]]
+
+    # The signature files of the commit, each as its text.
+    attr_reader :signatures #: Array[String]
 
     # The commit the change starts from.
     attr_reader :commit #: String
@@ -60,10 +64,13 @@ module Sigfactory
       signatures = listed.select { _1.end_with?(".rbs") }
       raise Unknown, "#{base[0, 10]} holds no sig/sigfactory/, so nothing says which places had no type before; commit the output of `sigfactory rbs` there first" if signatures.empty?
 
-      ruby = added.keys.grep(/\.rb\z/)
+      # A file with nothing but lines taken out, and one taken away, are in
+      # no list of added lines. A moved file stands under both its paths.
+      named = git(root, "diff", "--name-only", "--no-renames", "-z", "--relative", base, "--", "*.rb") or raise Unknown, "git diff #{base} failed"
+      ruby = added.keys.grep(/\.rb\z/) | named.split("\0")
       held = contents(root, base, signatures + ruby)
       ruby.each { |path| held[path]&.then { texts[path] = _1 } }
-      new(base, added, held.values_at(*signatures).compact, texts)
+      new(base, added, held.values_at(*signatures).compact, texts, ruby)
     end
 
     # @rbs root: String
@@ -131,13 +138,22 @@ module Sigfactory
     # @rbs added: Hash[String, Set[Integer]]
     # @rbs signatures: Array[String]
     # @rbs texts: Hash[String, String]
-    #: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String]) -> void
-    def initialize(commit, added, signatures, texts)
+    # @rbs ruby: Array[String]
+    #: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String]) -> void
+    def initialize(commit, added, signatures, texts, ruby)
       @commit = commit
       @added = added
+      @signatures = signatures
       @before = Written.new(signatures)
       @texts = texts
+      @ruby = ruby
     end
+
+    # The Ruby texts as the commit had them, from the ones on disk: only a
+    # file that the change names had another text, or none.
+    # @rbs now: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, String]
+    def ruby_before(now) = now.except(*@ruby).merge(@texts)
 
     # What the commit's signatures gave a place, nil where it had none. An
     # instance variable with no type is in no signature, so one that a

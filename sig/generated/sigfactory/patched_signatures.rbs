@@ -1,0 +1,144 @@
+# Generated from lib/sigfactory/patched_signatures.rb with RBS::Inline
+
+module Sigfactory
+  # The signatures of the methods a change touches, as they were and as they
+  # are, for whoever reads the patch. It is pure: the app's Ruby texts and
+  # signature files of both sides and the decisions of the last run in, one
+  # row per method out, and the rows as text. It knows Prism and RBS, and
+  # nothing of git, files, or the checker. It gives no type: it prints what
+  # the signature files say, and ValueOrigins says where a value with no type
+  # comes from.
+  #
+  # A method counts as touched where its code differs, comments and layout
+  # left out, so one that only moved to another line or file is not. It does
+  # not read the lines of the diff: a line taken out of a method changes the
+  # method, and no line of the patch stands in it any more.
+  module PatchedSignatures
+    # A def of the app: its owner and name as the signature files write them,
+    # `self.` in front of the name of one of the class.
+    class Def < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader node(): Prism::DefNode
+
+      def self.new: (String owner, String name, String path, Integer line, Prism::DefNode node) -> instance
+                  | (owner: String, name: String, path: String, line: Integer, node: Prism::DefNode) -> instance
+
+      def self.members: () -> [ :owner, :name, :path, :line, :node ]
+
+      def members: () -> [ :owner, :name, :path, :line, :node ]
+    end
+
+    # A method with its signature on each side, nil where it has none there.
+    # touched is false where the change alters the signature and not the code.
+    class Row < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader before(): String?
+
+      attr_reader after(): String?
+
+      attr_reader touched(): bool
+
+      attr_reader notes(): Array[String]
+
+      def self.new: (String owner, String name, String path, Integer line, String? before, String? after, bool touched, Array[String] notes) -> instance
+                  | (owner: String, name: String, path: String, line: Integer, before: String?, after: String?, touched: bool, notes: Array[String]) -> instance
+
+      def self.members: () -> [ :owner, :name, :path, :line, :before, :after, :touched, :notes ]
+
+      def members: () -> [ :owner, :name, :path, :line, :before, :after, :touched, :notes ]
+    end
+
+    type signature = RBS::AST::Members::MethodDefinition
+
+    type signatures = Hash[[ String, String ], signature]
+
+    # @rbs before: Hash[String, String]
+    # @rbs after: Hash[String, String]
+    # @rbs signed_before: Array[String]
+    # @rbs signed_after: Array[String]
+    # @rbs decisions: Results::Decisions
+    # : (before: Hash[String, String], after: Hash[String, String], signed_before: Array[String], signed_after: Array[String], decisions: Results::Decisions) -> Array[Row]
+    def self.rows: (before: Hash[String, String], after: Hash[String, String], signed_before: Array[String], signed_after: Array[String], decisions: Results::Decisions) -> Array[Row]
+
+    # The rows as a diff of RBS, which a pull request shows in color. The
+    # methods whose code did not change stand apart and last, since the patch
+    # does not show them at all.
+    # @rbs rows: Array[Row]
+    # : (Array[Row]) -> String
+    def self.text: (Array[Row]) -> String
+
+    # @rbs rows: Array[Row]
+    # : (Array[Row]) -> String
+    def self.fenced: (Array[Row]) -> String
+
+    # Every def that stands in a class or module by name, with the last one of
+    # a name, which is the one Ruby runs.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[[String, String], Def]
+    def self.defs: (Hash[String, String]) -> Hash[[ String, String ], Def]
+
+    # @rbs node: Prism::Node
+    # @rbs owner: String
+    # @rbs singleton: bool
+    # : (Prism::Node, String, bool) { (String, String, Prism::DefNode) -> void } -> void
+    def self.walk: (Prism::Node, String, bool) { (String, String, Prism::DefNode) -> void } -> void
+
+    # @rbs one: Def?
+    # @rbs other: Def?
+    # : (Def?, Def?) -> bool
+    def self.same?: (Def?, Def?) -> bool
+
+    # The code of a def as its tokens say it, with no comment and no layout.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> String
+    def self.code: (Prism::DefNode) -> String
+
+    # The methods the signature files write.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> signatures
+    def self.signed: (Array[String]) -> signatures
+
+    # @rbs declaration: untyped
+    # @rbs outer: String
+    # @rbs methods: signatures
+    # : (untyped, String, signatures) -> void
+    def self.read: (untyped, String, signatures) -> void
+
+    # A signature as a person would write it: with no `::` in front, with no
+    # block where the file only says that Ruby lets one be passed, and without
+    # the overload that no caller fits, which is there for the checker alone.
+    # @rbs member: signature
+    # : (signature) -> String
+    def self.written: (signature) -> String
+
+    # @rbs type: String
+    # : (String) -> String
+    def self.short: (String) -> String
+
+    # Where a value comes from whose class the signature does not name. An
+    # interface says in its name what the body asks of the value.
+    # @rbs at: Def
+    # @rbs member: signature
+    # @rbs origins: ValueOrigins
+    # : (Def, signature, ValueOrigins) -> Array[String]
+    def self.notes: (Def, signature, ValueOrigins) -> Array[String]
+
+    # @rbs function: untyped
+    # : (untyped) -> Array[[String, String]]
+    def self.parameters: (untyped) -> Array[[ String, String ]]
+  end
+end

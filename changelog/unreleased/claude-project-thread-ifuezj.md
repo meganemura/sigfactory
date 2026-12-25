@@ -1,0 +1,1 @@
+- `sigfactory rbs --since REF` prints the signatures of the methods a change touches, before and after, as a diff of RBS that fits a pull request. Below a type that names no class it says where the value comes from, and at the end it lists the calls outside the change that may now be given a value they were not given before.

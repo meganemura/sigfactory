@@ -17,13 +17,18 @@ module Sigfactory
 
     HUNK: Regexp
 
-    @before: Written
+    @ruby: Array[String]
 
     @texts: Hash[String, String]
+
+    @before: Written
 
     # The lines the change adds, by path. A line that the change also
     # removes, whatever its indentation, was moved and is no new code.
     attr_reader added: Hash[String, Set[Integer]]
+
+    # The signature files of the commit, each as its text.
+    attr_reader signatures: Array[String]
 
     # The commit the change starts from.
     attr_reader commit: String
@@ -59,8 +64,15 @@ module Sigfactory
     # @rbs added: Hash[String, Set[Integer]]
     # @rbs signatures: Array[String]
     # @rbs texts: Hash[String, String]
-    # : (String, Hash[String, Set[Integer]], Array[String], Hash[String, String]) -> void
-    def initialize: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String]) -> void
+    # @rbs ruby: Array[String]
+    # : (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String]) -> void
+    def initialize: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String]) -> void
+
+    # The Ruby texts as the commit had them, from the ones on disk: only a
+    # file that the change names had another text, or none.
+    # @rbs now: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def ruby_before: (Hash[String, String]) -> Hash[String, String]
 
     # What the commit's signatures gave a place, nil where it had none. An
     # instance variable with no type is in no signature, so one that a

@@ -54,6 +54,31 @@ Where `config/sigfactory.rb` turns them on (`Sigfactory.infer_types = true`), `s
 
 ### Library signatures and caching
 
+### `sigfactory rbs --since REF`
+
+Writes the signatures, and then prints the ones that a change since `REF` touches, before and after, for whoever has to know what a patch does without reading `sig/sigfactory/`: a coding agent before it hands its work on, or a person who opens the pull request.
+
+````
+```diff
+# app/models/account.rb
+ class Account
+-  def owner: () -> User
++  def owner: () -> (User | nil)
++  def note: (Hash[String, untyped] row) -> untyped
+     # returns from `row["note"]` (app/models/account.rb:12)
+ end
+```
+
+`Account#owner` may now give `nil`, and these calls outside the change take it:
+- app/views/accounts/_header.html.erb:3 `<%= account.owner.name %>`
+````
+
+- A method is in the list where its code differs, comments and layout left out, or where its signature does. The ones whose signature alone differs stand apart, since the patch does not show them.
+- A type that names no class has a line below it that says where the value comes from: the expression, with its file and line. `not known` stands in front of the reason where no one place gives it. Where neither is sure, there is no line.
+- The calls at the end are the ones that no line of the change touches and that may now be given a value they were not given before. `sigfactory check` says which of them break.
+
+The change is what the files on disk hold, committed or not, since the commit where the branch left `REF`, as for [`untyped --since`](#sigfactory-untyped---since-ref). It reads the `sig/sigfactory/` committed there. Tests and `db/` are left out.
+
 `sigfactory rbs` reads the library signatures the `Steepfile` names, so it requires a `Steepfile`.
 
 In a target that reads no RBS collection, it also reads the signatures RBS ships for each standard library the booted app can call, even when the `Steepfile` does not name it: a library with a file the app has loaded (such as `json` or `tmpdir`), and one that is a gem of the app's bundle (such as `bigdecimal`). The `Steepfile` on disk stays as it is, and `sigfactory check` reads the same libraries. The app is asked with those libraries declared, so the first read of an app with no collection boots it twice. A collection's lock names the standard libraries itself.
