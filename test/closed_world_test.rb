@@ -278,7 +278,7 @@ end
   def test_what_a_module_mixed_in_later_goes_into
     { "class Low\n  include Loud\nend\n" => [%w[Low Loud]], "class Low\n  class << self\n    include Loud\n  end\nend\n" => [%w[Low Loud]],
       "class Low\n  def go = self.class.include(Loud)\n  def self.gone = include(Loud)\nend\n" => [[nil, "Loud"]], "Shop::Low.prepend(Loud)\n" => [%w[Low Loud]],
-      "Low.class_eval { include Loud }\n" => [[nil, "Loud"]],
+      "Low.class_eval { include Loud }\n" => [[nil, "Loud"]], "Loud.extend_object(Low)\n" => [[nil, "Loud"]], "Loud.send(:extend_object, Low)\n" => [[nil, "Loud"]], "Low.send(:include, Loud)\n" => [%w[Low Loud]],
       "Shop::Low.singleton_class.prepend(Loud)\n" => [%w[Low Loud]], "Low.new.singleton_class.prepend(Loud)\n" => [[nil, "Loud"]], "Object.singleton_class.include(Loud)\n" => [[nil, "Loud"]],
       "singleton_class.include(Loud)\n" => [[nil, "Loud"]], "Object.extend(Loud)\n" => [[nil, "Loud"]], "class Object\n  class << self\n    include Loud\n  end\nend\n" => [[nil, "Loud"]], "include Loud\n" => [%w[Object Loud]], "Other = Low\nOther.include(Loud)\n" => [[nil, "Loud"]], "class Low\n  def self.go(any) = include(any)\nend\n" => nil }.each do |text, wanted|
       boot = Sigfactory::ClosedWorld.boot({ "lib/late.rb" => text }, {}, [])
@@ -296,7 +296,8 @@ end
   # A module that no name in the text stands for, where the caller asks what it goes into.
   def test_what_a_module_with_no_name_goes_into
     { "class Low\n  include Retry.new(limit: 6)\nend\n" => [%w[Low *]], "class Low\n  def self.go(any) = include(any)\nend\n" => [[nil, "*"]],
-      "Low.include(Module.new { def to_str = name })\n" => [%w[Low *]], "Other = Low\nOther.include(Retry.new)\n" => [[nil, "*"]] }.each do |text, wanted|
+      "Low.include(Module.new { def to_str = name })\n" => [%w[Low *]], "Other = Low\nOther.include(Retry.new)\n" => [[nil, "*"]],
+      "Loud.method(:extend_object)\n" => [[nil, "*"]], "Low.method(:include).unbind.bind(Other).call(Loud)\n" => [[nil, "*"]], "Module.instance_method(:include).bind_call(Low, Loud)\n" => [[nil, "*"]] }.each do |text, wanted|
       boot = Sigfactory::ClosedWorld.boot({ "lib/late.rb" => text }, {}, [])
       asked = ->(**more) { Sigfactory::ClosedWorld.mixins_later({ "lib/late.rb" => text }, ran: Set.new, held: Set["Low", "Object"], boot: boot, **more) }
       assert_equal [wanted, nil], [asked.(unnamed: true)&.uniq, asked.()], text

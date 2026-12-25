@@ -257,6 +257,12 @@ module Sigfactory
     # : (String) -> Hash[[Integer, Integer], String]
     def self.hosts: (String) -> Hash[[ Integer, Integer ], String]
 
+    # Whether the call mixes into something else than its receiver, itself or
+    # by a send: `Loud.append_features(Low)` goes into Low, and so may a
+    # method object, which `bind` gives another receiver.
+    # : (Prism::CallNode) -> bool
+    def self.turned?: (Prism::CallNode) -> bool
+
     # The last names of the classes that a text puts below another, and of
     # the ones that it mixes a module into.
     # @rbs texts: Hash[String, String]

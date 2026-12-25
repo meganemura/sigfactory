@@ -407,13 +407,26 @@ module Sigfactory
           # A module that Object is extended with stands on every class. At
           # the top of a text it goes on the main object alone.
           host = nil if host == "Object" && (single || node.name != :include) && !(own && top)
-          found[[node.location.start_offset, node.location.end_offset]] = host if host && !%i[append_features prepend_features extend_object].include?(node.name)
+          found[[node.location.start_offset, node.location.end_offset]] = host if host && !turned?(node)
         end
         node.compact_child_nodes.each { pending << [_1, around, top] }
       end
       found
     end
     private_class_method :hosts
+
+    # Whether the call mixes into something else than its receiver, itself or
+    # by a send: `Loud.append_features(Low)` goes into Low, and so may a
+    # method object, which `bind` gives another receiver.
+    #: (Prism::CallNode) -> bool
+    def self.turned?(node)
+      return true if METHOD_OBJECTS.include?(node.name)
+
+      first = node.arguments&.arguments&.first if SENDS.include?(node.name)
+      name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped.to_sym : node.name
+      MIXES_INTO.include?(name)
+    end
+    private_class_method :turned?
 
     # The last names of the classes that a text puts below another, and of
     # the ones that it mixes a module into.
