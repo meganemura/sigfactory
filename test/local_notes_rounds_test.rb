@@ -20,6 +20,15 @@ class LocalNotesRoundsTest < Minitest::Test
             x
           end
 
+          def kept
+            x = self.class.found
+            x ||= self.class.spare if @on
+            x
+          end
+
+          def self.found = [new, nil].sample
+          def self.spare = "spare"
+
           def beside
             x = 1
             [1].each { x = "a" }
@@ -36,6 +45,8 @@ class LocalNotesRoundsTest < Minitest::Test
       rbs = File.read(File.join(root, "sig/sigfactory/noted.rbs"))
       assert_match(/def either: .* -> \(?(?:::Integer \| ::String|::String \| ::Integer)\)?$/, rbs)
       assert_match(/def beside: .* -> ::String$/, rbs)
+      # The first round reads both writes before their methods have a type.
+      assert_match(/def kept: .* -> \(?::Noted \| ::String \| nil\)?$/, rbs)
     end
   end
 end

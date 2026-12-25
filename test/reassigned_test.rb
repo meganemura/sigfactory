@@ -94,6 +94,18 @@ class ReassignedTest < Minitest::Test
     ["[1].map { |a, b = 1| a }", "->(a, b = 1) { b }", "[1].map { |a, b| b }"].each { assert_empty defs("def get = #{_1}"), _1 }
   end
 
+  # A note of untyped on a local leaves `x ||= y` untyped, whatever y is.
+  def test_a_note_hides_only_a_write_that_keeps_the_local
+    write = ->(line, column, type) { [[line, column], Sigfactory::Reassigned::LocalWrite.new(path: "a.rb", line:, column:, name: "x", type:, loose: false)] }
+    unhidden = ->(body, *writes) { Sigfactory::Reassigned.unhidden(Sigfactory::Reassigned.scan("def get\n#{body}\nend\n").checks, writes.to_h, Set.new).size }
+    kept = "x = one\nx ||= two\nx"
+    assert_equal 1, unhidden.(kept, write.(2, 0, "(::A | nil)"), write.(3, 0, "untyped"))
+    assert_equal 0, unhidden.(kept, write.(2, 0, "untyped"), write.(3, 0, "untyped"))
+    assert_equal 0, unhidden.(kept, write.(2, 0, "::A"), write.(3, 0, "::B")), "the checker typed it"
+    replaced = "x = one\n[1].each { x = two }\nx"
+    assert_equal 0, unhidden.(replaced, write.(2, 0, "::A"), write.(3, 11, "untyped"))
+  end
+
   # The checkers join what the local held before a body with a rescue and what
   # the last write in it gave.
   def test_a_write_that_a_rescue_may_leave_as_the_last_counts

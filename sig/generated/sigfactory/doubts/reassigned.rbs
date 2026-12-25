@@ -389,6 +389,15 @@ module Sigfactory
     # : (Array[Check], Hash[[Integer, Integer], LocalWrite], Set[Integer]) -> Array[Check]
     def self.followed: (Array[Check], Hash[[ Integer, Integer ], LocalWrite], Set[Integer]) -> Array[Check]
 
+    # The checks that may stand once their local has no note: a note of
+    # untyped leaves `x ||= y` untyped as well, whatever y is, so what those
+    # writes print under it says nothing. The checker says it without one.
+    # @rbs checks: Array[Check]
+    # @rbs writes: Hash[[Integer, Integer], LocalWrite]
+    # @rbs reported: Set[Integer]
+    # : (Array[Check], Hash[[Integer, Integer], LocalWrite], Set[Integer]) -> Array[Check]
+    def self.unhidden: (Array[Check], Hash[[ Integer, Integer ], LocalWrite], Set[Integer]) -> Array[Check]
+
     # The members of a type that a `||=` or a `&&=` may leave in a local.
     # @rbs type: String
     # @rbs keeps: Symbol

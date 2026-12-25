@@ -546,6 +546,28 @@ end
       end
     end
 
+    # The checks that may stand once their local has no note: a note of
+    # untyped leaves `x ||= y` untyped as well, whatever y is, so what those
+    # writes print under it says nothing. The checker says it without one.
+    # @rbs checks: Array[Check]
+    # @rbs writes: Hash[[Integer, Integer], LocalWrite]
+    # @rbs reported: Set[Integer]
+    #: (Array[Check], Hash[[Integer, Integer], LocalWrite], Set[Integer]) -> Array[Check]
+    def self.unhidden(checks, writes, reported)
+      checks.select do |check|
+        shown = writes.dup
+        check.kept.group_by { _2 }.each do |last, each|
+          at = [last.line, last.column] #: [Integer, Integer]
+          hidden = writes.fetch(at, nil)
+          next unless hidden && hidden.name == check.name && hidden.type == "untyped"
+
+          types = each.map { |early, _, _| early && shown.fetch([early.line, early.column], nil)&.type }
+          shown[at] = hidden.with(type: types.compact.uniq.join(" | ")) if types.none? { _1.nil? || _1 == "untyped" }
+        end
+        followed([check], shown, reported).any?
+      end
+    end
+
     # The members of a type that a `||=` or a `&&=` may leave in a local.
     # @rbs type: String
     # @rbs keeps: Symbol

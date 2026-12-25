@@ -28,5 +28,10 @@ CASES = [
   ["a refused write before", *kept.("Integer(\"1\", 10, 3, 4) rescue 1", "a ||= \"s\"", "[a].first")],
   ["after a rescue", "class Desk\n  def pick\n    begin\n      a = 1\n      raise \"x\"\n    rescue\n      a ||= \"s\"\n    end\n    [a].first\n  end\nend\n", "Desk.new.pick", "Desk#pick"],
   ["a writer in a block", "class Desk\n  def pick\n    a = nil\n    set = -> { a = 1 }\n    set.call\n    a ||= \"s\"\n    [a].first\n  end\nend\n", "Desk.new.pick", "Desk#pick"],
+  ["a method typed late", *kept.("found", "a ||= spare", "[a].first", "  private def found = held(1)\n  private def spare = held(\"s\")\n  private def held(one) = one\n")],
+  ["a method typed late, on a condition", *kept.("found", "a ||= spare unless @on", "a", "  private def found = @on ? 1 : nil\n  private def spare = [\"s\"].first\n")],
+  ["a method typed late, then replaced in a block", *kept.("found", "a ||= found\n    [1].each { a = spare }", "[a].first", "  private def found = @on ? 1 : nil\n  private def spare = \"s\"\n")],
+  ["a method typed late, tested", *kept.("found", "a ||= spare if @on\n    a.to_s if a", "[a].first", "  private def found = @on ? 1 : nil\n  private def spare = \"s\"\n")],
+  ["a method typed late, after a rescue", "class Desk\n  def pick\n    a = found\n    begin\n      a = spare\n      raise \"x\"\n    rescue\n      a &&= :b\n    end\n    [a].first\n  end\n  private def found = 1\n  private def spare = nil\nend\n", "Desk.new.pick", "Desk#pick"],
   ["right, no write before", "class Desk\n  def pick\n    a ||= \"s\"\n    [a].first\n  end\nend\n", "Desk.new.pick", "Desk#pick"]
 ].freeze

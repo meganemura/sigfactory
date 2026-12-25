@@ -77,6 +77,8 @@ module Sigfactory
 
       @kept: Hash[[ String, Integer ], Wanted]
 
+      @wanted: Hash[[ String, Integer ], Wanted]
+
       # By path, the line of each note, with the local's name and type, as
       # Project#locals_at takes them.
       attr_reader notes: Hash[String, Hash[Integer, [ String, String ]]]
@@ -93,7 +95,21 @@ module Sigfactory
       # : (Hash[[String, Integer], Wanted], ?Hash[String, Hash[Integer, [String, String]]]) -> Set[[String, Integer]]
       def take: (Hash[[ String, Integer ], Wanted], ?Hash[String, Hash[Integer, [ String, String ]]]) -> Set[[ String, Integer ]]
 
+      # Takes the notes of these locals away, by path, the def's first line,
+      # and the name, once for each: the notes were asked for before the
+      # rounds had typed what the locals read, and hide what they hold now.
+      # One that is asked for again stays. Says whether any went.
+      # @rbs locals: Array[[String, Integer, Symbol]]
+      # : (Array[[String, Integer, Symbol]]) -> bool
+      def free: (Array[[ String, Integer, Symbol ]]) -> bool
+
       private
+
+      # Writes the notes of these locals, and gives the defs as take does.
+      # @rbs wanted: Hash[[String, Integer], Wanted]
+      # @rbs had: Hash[String, Hash[Integer, [String, String]]]
+      # : (Hash[[String, Integer], Wanted], ?Hash[String, Hash[Integer, [String, String]]]) -> Set[[String, Integer]]
+      def note: (Hash[[ String, Integer ], Wanted], ?Hash[String, Hash[Integer, [ String, String ]]]) -> Set[[ String, Integer ]]
 
       # The wanted locals, with the ones kept: those that come back.
       # @rbs wanted: Hash[[String, Integer], Wanted]
