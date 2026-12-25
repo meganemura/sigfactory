@@ -1,0 +1,1 @@
+- Account for writes through a second name for a module and through classes and mixins supplied by `const_missing`.
