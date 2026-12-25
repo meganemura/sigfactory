@@ -2602,15 +2602,13 @@ module Sigfactory
 
     # The sends and the strings of code whose names every caller writes
     # (SettledSends). A Binding that code apart takes could give a
-    # parameter another value, so none stands beside one.
+    # parameter another value, so only the names of a `let` stand beside one.
     # @rbs texts: Hash[String, String]
     # @rbs by_name: FrameWrites::Place?
     # @rbs outside: Assigned::Library
     #: (Hash[String, String], FrameWrites::Place?, Assigned::Library) -> SettledSends::Found
     def sends_seen(texts, by_name, outside)
-      return SettledSends::NONE if by_name
-
-      SettledSends.of(by_own_names(texts), outside.callers)
+      SettledSends.of(by_own_names(texts), outside.callers, by_name: !by_name.nil?)
     end
 
     # A text that does not parse, or a template of which no one reads the

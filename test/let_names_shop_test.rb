@@ -29,6 +29,31 @@ class LetNamesShopTest < Minitest::Test
     end
   end
 
+  # A Binding writes a local by its name, and what `let` makes is a method. So
+  # the send still runs `get` alone, and a private method of another name has
+  # only the callers that the checker sees.
+  def test_a_binding_in_another_file_leaves_the_names
+    Shop.require!(self)
+    Dir.mktmpdir do |top|
+      dir = File.join(top, "shop")
+      FileUtils.mkdir_p(dir)
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\n", mode: "a")
+      Probe.write(dir, "app/models/greets.rb", "class Greets\n  def greeting = tidy(\"Dear\", 1)\n\n  private\n\n  def tidy(word, size) = word * size\nend\n")
+      Probe.write(dir, "app/models/bound.rb", "class Bound\n  def keep(name, value) = binding.local_variable_set(name, value)\nend\n")
+      Probe.write(dir, SPEC, spec)
+      assert_equal "::String", taken(dir)
+      Probe.write(dir, SPEC, spec.sub("send(verb,", "send(ENV[\"VERB\"],"))
+      assert_nil taken(dir)
+    end
+  end
+
+  # What the private method's first parameter takes.
+  def taken(dir)
+    greeting(dir)
+    JSON.parse(File.read(File.join(dir, ".sigfactory/results.json"))).fetch("parameters").find { _1["owner"] == "::Greets" && _1["parameter"] == "word" }&.fetch("type")
+  end
+
   def greeting(dir)
     status, _out, err = Shop.sigfactory(dir, "rbs")
     assert_equal 0, status, err

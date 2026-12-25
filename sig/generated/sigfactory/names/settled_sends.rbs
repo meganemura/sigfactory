@@ -91,11 +91,14 @@ module Sigfactory
     MAY: Regexp
 
     # callers holds what the calls of the libraries pass each method, by the
-    # keys `asked` gives. A method it lacks is not settled.
+    # keys `asked` gives. A method it lacks is not settled. With by_name, code
+    # may write a local by its name, so only the reads that call a method, as
+    # that of a `let` (LetNames), keep their names.
     # @rbs texts: Hash[String, String]
     # @rbs callers: Hash[String, Array[Array[String?]?]]
-    # : (Hash[String, String], Hash[String, Array[Array[String?]?]]) -> Found
-    def self.of: (Hash[String, String], Hash[String, Array[Array[String?]?]]) -> Found
+    # @rbs by_name: bool
+    # : (Hash[String, String], Hash[String, Array[Array[String?]?]], ?by_name: bool) -> Found
+    def self.of: (Hash[String, String], Hash[String, Array[Array[String?]?]], ?by_name: bool) -> Found
 
     # The names of each read, and the code of each call, that are settled as
     # long as all of them are; nil where none is.

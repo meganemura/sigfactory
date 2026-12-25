@@ -1076,7 +1076,7 @@ module Sigfactory
 
     # The sends and the strings of code whose names every caller writes
     # (SettledSends). A Binding that code apart takes could give a
-    # parameter another value, so none stands beside one.
+    # parameter another value, so only the names of a `let` stand beside one.
     # @rbs texts: Hash[String, String]
     # @rbs by_name: FrameWrites::Place?
     # @rbs outside: Assigned::Library
