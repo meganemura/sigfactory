@@ -70,6 +70,9 @@ module Sigfactory
     # A text that makes a length of time.
     UNITS: Regexp
 
+    # The types that may be a length of time with no word of it.
+    LOOSE: Regexp
+
     WRITER: Regexp
 
     NO_OVERLOAD: Regexp
@@ -137,21 +140,24 @@ module Sigfactory
     # The readers that give a Duration where the signatures of a library say
     # a number, since code writes one there: `http.open_timeout = 5.seconds`,
     # or the same in a multiple write, an addition, a loop, or a send, for
-    # which the checker gives no call. An alias, or a delegate with a prefix,
-    # gives the value under another name.
+    # which the checker gives no call. Such a write counts too where a library
+    # says that the reader is a number and no literal shows that the value is
+    # none: a member of a Struct, or an element of a list, may be a length. So
+    # does a call of the writer whose value has no type. An
+    # alias, or a delegate with a prefix, gives the value under another name.
     # @rbs calls: Array[Parameters::Call]
     # @rbs texts: Hash[String, String]
     # @rbs library: ^(String) -> bool -- as scan takes it
-    # : (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool) -> Set[String]
-    def self.given: (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool) -> Set[String]
+    # @rbs numbers: Set[String] -- the names of a library's numbers that have a writer (Declarations#written_numbers)
+    # : (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool, ?numbers: Set[String]) -> Set[String]
+    def self.given: (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool, ?numbers: Set[String]) -> Set[String]
 
-    # The readers whose value a write with no call of the writer may make a
-    # Duration.
+    # The readers whose value a write with no call of the writer changes, each
+    # with the value where the text shows which one it takes, nil where it does
+    # not, and all that the write is given.
     # @rbs node: Prism::Node
-    # @rbs held: Set[String] -- the names that hold a length (lengths)
-    # @rbs scope: String
-    # : (Prism::Node, Set[String], String) -> Array[String]
-    def self.written: (Prism::Node, Set[String], String) -> Array[String]
+    # : (Prism::Node) -> Array[[String, Prism::Node?, Prism::Node?]]
+    def self.written: (Prism::Node) -> Array[[ String, Prism::Node?, Prism::Node? ]]
 
     # The readers of what a target writes, in a target inside of it too.
     # @rbs target: Prism::Node
@@ -163,8 +169,8 @@ module Sigfactory
     # @rbs node: Prism::Node
     # @rbs held: Set[String]
     # @rbs scope: String
-    # : (Prism::Node, Set[String], String) -> bool
-    def self.length?: (Prism::Node, Set[String], String) -> bool
+    # : (Prism::Node?, Set[String], String) -> bool
+    def self.length?: (Prism::Node?, Set[String], String) -> bool
 
     # The variables, the constants, and the methods whose value may be a
     # length, by name, with the parameters of a method that a call hands a
@@ -208,6 +214,12 @@ module Sigfactory
     # @rbs library: ^(String) -> bool
     # : (Parameters::Call, bool, ^(String) -> bool) -> String?
     def self.why: (Parameters::Call, bool, ^(String) -> bool) -> String?
+
+    # Whether a method is one of a library.
+    # @rbs reached: String
+    # @rbs library: ^(String) -> bool
+    # : (String, ^(String) -> bool) -> bool
+    def self.from?: (String, ^(String) -> bool) -> bool
 
     # Whether the call is Ruby's Timeout.timeout, which waits that long and
     # gives what its block gives.

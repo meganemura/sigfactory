@@ -5458,7 +5458,7 @@ module Sigfactory
         turned_calls, turned_lines = blocks.affected(observed)
         by_file = observed.group_by(&:path)
         dated = DurationSums.dated([*project.local_writes(typed), *assigned])
-        lengths = DurationSums.given(observed, every_text, library: declared_library)
+        lengths = DurationSums.given(observed, every_text, library: declared_library, numbers: class_tests.timed? ? declared.written_numbers : Set.new)
         (by_file.keys | tested | dated.keys).each do |path|
           found_there = by_file.fetch(path) { [] } #: Array[Parameters::Call]
           text = texts[path] or next
