@@ -10,6 +10,7 @@ end
 ready = "one.set_request!(ActionDispatch::Request.new(Rack::MockRequest.env_for(\"/\")))\n    one.set_response!(ActionDispatch::Response.new)"
 
 SHOP = {
+  "insert" => [["config/application.rb", "require \"action_mailer/railtie\"", "require \"action_controller/railtie\"\n"]],
   "write" => [
     made.("settled"), made.("opened"), made.("kept"), made.("handed"),
     ["app/models/opener.rb", "class Opener\n  def open(kind)\n    one = kind.new\n    #{ready}\n    one.act_opened\n  end\nend\n"],

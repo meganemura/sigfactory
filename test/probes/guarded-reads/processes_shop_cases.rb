@@ -11,6 +11,7 @@ made = lambda do |name, top, gate: "head :not_found unless @item", base: "Action
 end
 
 SHOP = {
+  "insert" => [["config/application.rb", "require \"action_mailer/railtie\"", "require \"action_controller/railtie\"\n"]],
   "write" => [
     made.("settled", guard),
     made.("skipped", "#{guard}skip_before_action :require_item if ENV[\"OPEN\"]\n"),
