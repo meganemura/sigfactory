@@ -22,6 +22,12 @@ group :scarp do
   gem "scarp", "0.4.6", require: false
 end
 
+# mutineer breaks a rule in small ways and asks whether its test notices. It is
+# run by hand on changed lines, and no job of CI stands on it.
+group :mutants do
+  gem "mutineer", "1.12.0", require: false
+end
+
 # CI holds what sigfactory reads of Grape APIs to real requests
 # (verification/grape/), and the shop has no API of its own to do it with.
 group :grape do

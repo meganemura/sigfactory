@@ -8,3 +8,4 @@ test/fixture/shop/.bundle/
 /.bundle/
 
 /verification/contracts/INDEX.md
+/.mutineer/
