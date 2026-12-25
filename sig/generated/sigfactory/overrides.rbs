@@ -277,10 +277,20 @@ module Sigfactory
     # whether a struct counts whose members the text does not spell and that no
     # constant names, as `Struct.new(*names)` in a method that makes one. So
     # does a call the text does not show (`Struct.send(:new, name)`).
+    # read holds the owners of the app's own whose method the checker read, each
+    # with its side: a signature of the app's says what that method gives, so
+    # its own def is no other body.
     # @rbs name: String
     # @rbs unnamed: bool
-    # : (String, ?unnamed: bool) -> String?
-    def anywhere: (String, ?unnamed: bool) -> String?
+    # @rbs read: Set[[String, bool]]
+    # : (String, ?unnamed: bool, ?read: Set[[String, bool]]) -> String?
+    def anywhere: (String, ?unnamed: bool, ?read: Set[[ String, bool ]]) -> String?
+
+    # Whether a definition is on one of the owners and on nothing else.
+    # @rbs definition: Redefined::Definition
+    # @rbs owners: Set[[String, bool]]
+    # : (Redefined::Definition, Set[[String, bool]]) -> bool
+    def of?: (Redefined::Definition, Set[[ String, bool ]]) -> bool
 
     # The place of a struct or another class that a call makes with a member of
     # the name.
