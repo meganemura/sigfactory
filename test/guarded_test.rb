@@ -512,6 +512,13 @@ end
     assert_equal held, noted.("instance_variable_set(:@other, nil)")
     assert_empty noted.("instance_variable_set(:@item, nil)")
 
+    # A block that a model hands to its own macro runs on no controller.
+    after = ->(more) { noted.("1", more: "end\n#{more}\nclass Rest") }
+    ["class Parcel < Record\n  scope :late, -> { set_item }\nend", "class Parcel < Record\n  validate { @item = nil }\nend", "class Parcel < Record\n  rule(:item) { set_item }\nend"].each { |more| assert_equal held, after.(more), more }
+    ["class Base < ActionController::Base\n  etag { set_item }\nend", "class Pages\n  etag { set_item }\nend", "module Tags\n  included { set_item }\nend", "class Parcel < Record\n  WIPE = -> { @item = nil }\nend",
+     "class Parcel < Record\n  Pages.etag { @item = nil }\nend", "class Parcel < Record\n  WIPE = proc { @item = nil }\nend", "class Parcel\n  etag { set_item }\nend", "class Parcel < Record\n  module Tags\n    included { set_item }\n  end\nend",
+     "class Parcel < Record\n  class << self\n    keep { @item = nil }\n  end\nend"].each { |more| assert_empty after.(more), more }
+
     # A call that nil does not answer leaves nothing of the way with nil.
     ["@title = @item.label", "log { 1 }\n@item.label(1)", "@item.label.then { 1 }"].each { |line| assert_equal held, noted.("1", "#{line}\nrender :show", pages: %i[show other]), line }
     ["@title = @item.size", "@item&.label", "item.label", "@item.label if ready?", "keep { @item.label }", "@item.label(@item = nil)", "@item.label\n@item = nil", "begin\n@item.label\nrescue\n1\nend"].each { |line| assert_empty noted.("1", "#{line}\nrender :show", pages: %i[show other]), line }

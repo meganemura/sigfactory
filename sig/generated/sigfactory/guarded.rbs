@@ -226,17 +226,28 @@ module Sigfactory
     # @rbs others: Hash[String, String]
     # @rbs code: Assigned::Code
     # @rbs modules: Hash[Symbol, Array[[String, Prism::DefNode]]]
-    # : (Hash[String, String], Hash[String, String], Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]]) -> Strays
-    def self.strays: (Hash[String, String], Hash[String, String], Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]]) -> Strays
+    # @rbs controllers: Array[Facts::Controller]
+    # : (Hash[String, String], Hash[String, String], Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller]) -> Strays
+    def self.strays: (Hash[String, String], Hash[String, String], Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller]) -> Strays
 
     # The variables that the blocks of a text outside its defs write, and the
     # calls they make on self: a library may run one on an object at any time,
     # as `etag { ... }` does before the page. What the block of a callback does
-    # the walk of the callbacks says.
+    # the walk of the callbacks says. A block that the body of another class
+    # hands to its own macro, as `scope :paid, -> { ... }` in a model does, runs
+    # on no controller.
     # @rbs root: Prism::Node
     # @rbs found: Set[Symbol?]
-    # : (Prism::Node, Set[Symbol?]) -> void
-    def self.in_blocks: (Prism::Node, Set[Symbol?]) -> void
+    # @rbs above: Set[String] -- the last names of the controllers and the classes above them
+    # : (Prism::Node, Set[Symbol?], Set[String]) -> void
+    def self.in_blocks: (Prism::Node, Set[Symbol?], Set[String]) -> void
+
+    # Whether the class is one that no controller descends from: it names a
+    # class above it, and neither is one of theirs by its last name.
+    # @rbs node: Prism::ClassNode
+    # @rbs above: Set[String]
+    # : (Prism::ClassNode, Set[String]) -> bool
+    def self.apart?: (Prism::ClassNode, Set[String]) -> bool
 
     # @rbs aliases: Hash[Symbol?, Array[Symbol]]
     # @rbs new_name: Prism::Node?
