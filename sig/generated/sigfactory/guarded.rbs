@@ -288,6 +288,10 @@ module Sigfactory
       # : () -> Array[Assigned::Def]
       def guarded: () -> Array[Assigned::Def]
 
+      # The defs of the class and its subclasses, each with its class and name.
+      # : () -> Array[[String, Symbol, Assigned::Def]]
+      def all_defs: () -> Array[[ String, Symbol, Assigned::Def ]]
+
       # The defs of the class and its subclasses that read the variable.
       # : () -> Array[Assigned::Def]
       def reading: () -> Array[Assigned::Def]

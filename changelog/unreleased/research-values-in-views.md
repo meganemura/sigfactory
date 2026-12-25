@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses `@order.number` in a template as a call on nil where every render of the template comes after a test of `@order` in the controller, as `if @order` then `render :confirm` is, or after a call on it that nil does not answer. The signatures keep the nil.

@@ -12,6 +12,7 @@ require_relative "changed_reads"
 require_relative "refusals/condition_self"
 require_relative "refusals/given_paths"
 require_relative "guarded"
+require_relative "view_holds"
 require_relative "guards"
 require_relative "refusals/handed_nils"
 require_relative "refusals/module_self"
@@ -87,6 +88,7 @@ module Sigfactory
     # @rbs @steady_results: Hash[String, bool]?
     # @rbs @decisions: Results::Decisions?
     # @rbs @test_classes: TestHelperSelf::Known?
+    # @rbs @view_holds: Hash[String, Array[String]]
     # @rbs @built: Set[[String, String]]?
     # @rbs @unanswered: Hash[String, String]
     # @rbs @left_to_tests: Array[Diagnostic]
@@ -1122,7 +1124,7 @@ module Sigfactory
       guarded, = guarded_code(project, facts, declared, sources, unsaved)
       mixed_code(project, facts, declared, sources)
       held_code(project, facts, decisions, unsaved, guarded, declared, sources)
-      project.view_locals(ViewVariables.nilable(decisions.variables))
+      project.view_locals(ViewVariables.nilable(decisions.variables), @view_holds)
       unsaved
     end
 
@@ -1137,6 +1139,7 @@ module Sigfactory
     # @rbs sources: Array[Outline::Namespace]
     #: (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace]) -> void
     def held_code(project, facts, decisions, unsaved, guarded, declared, sources)
+      @view_holds = {}
       variables = decisions.variables.filter_map { |variable| (type = variable.type) && [variable.owner, variable.name, type] } #: Array[[String, String, String]]
       return if variables.empty?
 
@@ -1146,6 +1149,8 @@ module Sigfactory
       @built = made = built(facts, files, variables, written)
       others = @workspace.other_texts(files.keys + facts.templates.map(&:path))
       replaced = @workspace.replaced_halts(files, facts)
+      pages = Templates.viewed(facts, @workspace.contracts)
+      @view_holds = ViewHolds.over(files, facts, pages, seen:, written:, truths:, others:, replaced:).held(decisions.variables, ViewVariables.nilable(decisions.variables))
       noted = lambda do |texts|
         notes = Guarded.notes(texts, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others:, replaced:)
         notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } }

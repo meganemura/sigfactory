@@ -541,7 +541,7 @@ module Sigfactory
       # guarded.
       #: () -> Array[Assigned::Def]
       def guarded
-        defs = @code.family(@owner).flat_map { |klass| @code.classes.fetch(klass).defs.map { |name, found| [klass, name, found] } } #: Array[[String, Symbol, Assigned::Def]]
+        defs = all_defs
         entries = settle(defs)
         defs.filter_map do |klass, name, found|
           walk = Path.new(self, klass, @name, found.path, halts: false)
@@ -549,6 +549,10 @@ module Sigfactory
           found if walk.needed.positive? && walk.bare.empty?
         end
       end
+
+      # The defs of the class and its subclasses, each with its class and name.
+      #: () -> Array[[String, Symbol, Assigned::Def]]
+      def all_defs = @code.family(@owner).flat_map { |klass| @code.classes.fetch(klass).defs.map { |name, found| [klass, name, found] } }
 
       # The defs of the class and its subclasses that read the variable.
       #: () -> Array[Assigned::Def]

@@ -385,6 +385,7 @@ module Sigfactory
     # @rbs @templates: Hash[String, Templates::Read]
     # @rbs @pages: Array[Templates::Read]
     # @rbs @view_locals: Hash[String, Array[String]]
+    # @rbs @view_holds: Hash[String, Array[String]]
     # @rbs @loaded: bool
     # @rbs @checked: Hash[Pathname, untyped]
     # @rbs @failed: Hash[String, String]
@@ -517,6 +518,7 @@ module Sigfactory
       @templates = {}
       @pages = []
       @view_locals = {}
+      @view_holds = {}
       @loaded = false
       @checked = {}
       @failed = {}
@@ -847,7 +849,7 @@ module Sigfactory
     #: (Array[Templates::Read]) -> void
     def templating(reads)
       @pages = reads
-      @templates = reads.to_h { [_1.checked, Templates.with_locals(_1, @view_locals.fetch(_1.view.to_s, []))] }
+      @templates = reads.to_h { [_1.checked, Templates.with_locals(_1, @view_locals.fetch(_1.view.to_s, []), @view_holds.fetch(_1.path, []))] }
     end
 
     # The text the checker reads for a template, by the path it reads it at.
@@ -858,13 +860,16 @@ module Sigfactory
     # Names the instance variables that may hold nil in a view, by the view
     # class, which no code writes while a page renders. The templates then
     # read each through a local (Templates.with_locals). Gives whether that
-    # changed what the checker reads.
+    # changed what the checker reads. held names, by the path of a template,
+    # the ones that hold a value in every render of it (ViewHolds).
     # @rbs names: Hash[String, Array[String]]
-    #: (Hash[String, Array[String]]) -> bool
-    def view_locals(names)
-      return false if @view_locals == names
+    # @rbs held: Hash[String, Array[String]]
+    #: (Hash[String, Array[String]], ?Hash[String, Array[String]]) -> bool
+    def view_locals(names, held = {})
+      return false if @view_locals == names && @view_holds == held
 
       @view_locals = names
+      @view_holds = held
       templating(@pages)
       !@pages.empty?
     end

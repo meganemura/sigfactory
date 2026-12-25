@@ -26,6 +26,8 @@ module Sigfactory
 
     @test_classes: TestHelperSelf::Known?
 
+    @view_holds: Hash[String, Array[String]]
+
     @built: Set[[ String, String ]]?
 
     @unanswered: Hash[String, String]
