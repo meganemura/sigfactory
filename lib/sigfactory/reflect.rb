@@ -1277,6 +1277,7 @@ def self.check_scripts = @check_scripts
       "default_time_zone" => [], #: Array[String]
       "current_time" => [], #: Array[String]
       "zoned_times" => [], #: Array[String]
+      "plain_calendars" => [], #: Array[String]
       "whole_responses" => [], #: Array[String]
       "plain_verifiers" => [], #: Array[String]
       "token_models" => %w[model],
@@ -1639,6 +1640,15 @@ def self.check_scripts = @check_scripts
       # than a Time. The value is a gate.
       "zoned_times" => lambda do
         Subclasses.none?("ActiveSupport::TimeWithZone") ? [{}] : [] #: Array[Hash[String, String]]
+      end,
+      # A class below Time or Date moves to a plain Time or Date, not to one
+      # of its own. TZInfo's two classes are never written in an app's
+      # signatures. The value is a gate.
+      "plain_calendars" => lambda do
+        next [] unless Object.const_defined?(:DateTime) && Object.const_defined?(:ActiveSupport)
+
+        plain = Subclasses.none?("Time", but: ["TZInfo::TimeWithOffset"]) && Subclasses.none?("Date", but: %w[DateTime TZInfo::DateTimeWithOffset])
+        plain ? [{}] : [] #: Array[Hash[String, String]]
       end,
       # What the bodies of Active Support's and Action Text's own methods
       # read at run time (LibraryTexts). Each value is a gate.
