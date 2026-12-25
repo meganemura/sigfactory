@@ -449,4 +449,16 @@ end
     assert_empty noted.("class Other\n  def go = keep { @page = nil }\nend\n")
     assert_empty noted.("class Other\n  def go(job) = job.instance_exec { keep { run(nil) } }\nend\n")
   end
+
+  # A test that may not run guards nothing after it, and a body that runs
+  # again finds what its own write left.
+  def test_code_that_may_not_run_or_runs_again_does_not_guard
+    noted = ->(body) { Sigfactory::Guarded.notes({ "shop.rb" => "class Shelf\n  attr_writer :box\n  def pack\n    #{body}\n  end\nend\n" }, [], [["::Shelf", "@box", "::Box | nil"]]).any? }
+    stop = "return unless @box"
+
+    ["#{stop}\n    @box.size", "#{stop}\n    names.each { @box.size }", "#{stop}\n    begin\n      @box.size\n    rescue KeyError\n      retry\n    end"].each { assert noted.(_1), _1 }
+    ["for one in names do #{stop} end\n    @box.size", "title ||= (#{stop})\n    @box.size", "#{stop}\n    names.each { @box.size; @box = nil }", "#{stop}\n    (@one, @box), = names\n    @box.size",
+     "#{stop}\n    self.box, @one = names\n    @box.size", "#{stop}\n    self.box &&= nil\n    @box.size", "#{stop}\n    begin\n      @one = 1\n    ensure\n      @box = nil\n    end\n    @box.size",
+     "#{stop}\n    begin\n      @box.size\n      @box = nil\n      load\n    rescue KeyError\n      retry\n    end", "begin\n      @box.size\n    end while @box"].each { refute noted.(_1), _1 }
+  end
 end
