@@ -110,10 +110,11 @@ class FrameWritesTest < Minitest::Test
     end
     assert_nil of.()
     assert_nil of.("row.public_send(name + '=', nil)", "clear(rows, \"a\#{b}\")\nclear([], \"x\")", "box.send(kind, late: 1)\n[1].inject(:+)\nclear(1, \"y\", &late)\n")
+    assert_nil of.("row.send(name + \"=\", nil)", "clear(rows, \"size\")", "class Shelf\n  def +(other) = Shelf.new\nend\n")
     ["row.send(name + other, nil)", "row.send(name + \"et\", nil)", "row.send(name + \"\", nil)", "row.send(name, nil)", "row.send(row + \"=\", nil)", "row.send(name.+(\"=\", 1), nil)", "name = late; row.send(name + \"=\", nil)"].each { assert of.(_1), _1 }
     ["clear(rows, late)", "clear(rows, :size)", "clear(*rows)", "clear(*rows, \"size\")", "clear(rows)", "send(:clear, rows, late)", "method(:clear).call(rows, late)", "send(kind, rows, late)", "send(kind, *rows)", "method(kind).call(rows, late)", "alias other clear",
      "eval(\"clear(rows, late)\")"].each { assert of.("row.send(name + \"=\", nil)", "clear(rows, \"size\")\n#{_1}"), _1 }
-    ["class Shelf\n  def +(other) = :binding\nend\n", "class String\n  alias + late\nend\n", "String.define_method(:+) { |x| late }\n", "class Low\n  def clear(rows, name) = super(rows, late)\nend\n"].each { assert of.("row.send(name + \"=\", nil)", "clear(rows, \"size\")", _1), _1 }
+    ["module Shelf\n  def +(other) = :binding\nend\n", "class Shelf\n  included { def +(other) = :binding }\nend\n", "Shelf = String\nclass Shelf\n  def +(other) = :binding\nend\n", "class Object\n  def +(other) = :binding\nend\n", "def +(other) = :binding\n", "class String\n  alias + late\nend\n", "String.define_method(:+) { |x| late }\n", "class Low\n  def clear(rows, name) = super(rows, late)\nend\n"].each { assert of.("row.send(name + \"=\", nil)", "clear(rows, \"size\")", _1), _1 }
     assert of.("row.send(name + \"=\", nil)", "clear(rows, \"size\")", "", ["clear(rows, late)\n<%"])
   end
 

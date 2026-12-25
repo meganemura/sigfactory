@@ -137,25 +137,42 @@ module Sigfactory
         given = WrittenArguments.of(root, name, texts, mails, blocks: true)
         next if given.nil? || !given.all? { _1.is_a?(Prism::StringNode) || _1.is_a?(Prism::InterpolatedStringNode) }
 
-        found << node.location.start_offset if texts.each_value.none? { plus?(_1) } && unread.none? { |other| other.b.match?(/\b(?:def|alias\w*)\b[^\n]*/n) || other.b.include?(around(root, name)) }
+        found << node.location.start_offset if texts.each_value.none? { plus?(_1, texts) } && unread.none? { |other| other.b.match?(/\b(?:def|alias\w*)\b[^\n]*/n) || other.b.include?(around(root, name)) }
       end
       found
     end
 
-    # Whether a text may give an object another `+`.
-    #: (String) -> bool
-    def self.plus?(text)
+    # Whether a text may give a String another `+`. A def in the body of a
+    # class of another name does not, unless a text gives that name a value,
+    # which may be String.
+    #: (String, Hash[String, String]) -> bool
+    def self.plus?(text, texts)
       return false unless text.match?(/\b(?:def|alias)\s*(?:\S+\.)?:?\+|:\+|["']\+["']/)
 
-      Trees.nodes(Trees.of(text).value).any? do |node|
+      nodes = Trees.nodes(Trees.of(text).value)
+      nodes.any? do |node|
         case node
-        when Prism::DefNode then node.name == :+
-        when Prism::AliasMethodNode then [node.new_name].any? { _1.is_a?(Prism::SymbolNode) && _1.unescaped == "+" }
+        when Prism::DefNode then node.name == :+ && !elsewhere?(node, nodes, texts)
+        when Prism::AliasMethodNode then node.new_name.then { _1.is_a?(Prism::SymbolNode) && _1.unescaped == "+" }
         when Prism::CallNode then PLUS.include?(node.name) && (node.arguments&.arguments || []).any? { (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && _1.unescaped == "+" }
         else false
         end
       end
     end
+
+    # Whether a def is one of a class that no String is an object of.
+    #: (Prism::DefNode, Array[Prism::Node], Hash[String, String]) -> bool
+    def self.elsewhere?(method, nodes, texts)
+      at = method.location.start_offset
+      around = nodes.select { |node| BODIES.any? { node.is_a?(_1) } && node.location.start_offset < at && at < node.location.end_offset }.max_by { _1.location.start_offset }
+      return false unless around.is_a?(Prism::ClassNode) && method.receiver.nil?
+
+      name = around.name.to_s
+      !%w[String Object BasicObject].include?(name) && texts.each_value.none? { _1.match?(/\b#{name}\s*(?:[|&]{2})?=(?![=~])|const_set/) }
+    end
+
+    # What may give the defs in it another owner.
+    BODIES = [Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::DefNode, Prism::BlockNode, Prism::LambdaNode].freeze #: Array[Class]
 
     # The calls that give an object a method of a name they are handed.
     PLUS = %i[define_method define_singleton_method alias_method send __send__ public_send delegate def_delegator def_delegators receive stub stubs expects].freeze #: Array[Symbol]
