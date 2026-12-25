@@ -8878,9 +8878,10 @@ module Sigfactory
 
     # Whether a def of the class keeps its instance variable (`Desk@user`)
     # while code that is not its own runs, as a callback of a record that a
-    # query loads. Only a controller's is known to: nothing holds one but what
-    # it hands itself to (OutsideWrites). A test's text writes the variables of
-    # the test.
+    # query loads. Only a controller's is known to: Rails makes it for one
+    # request, and code that holds it all the same must name a method that
+    # writes the variable (OutsideWrites#still?). A test's text writes the
+    # variables of the test.
     # @rbs held: String
     # @rbs facts: Facts
     # @rbs pages: Hash[String, String]
@@ -8895,7 +8896,7 @@ module Sigfactory
 
       others = pages.reject { |path, _| path.start_with?("test/", "spec/") }
       outside = OutsideWrites.new(code, {}, others, controllers, Set.new)
-      hosts.none? { outside.open?(_1, "@#{name}", any: true) }
+      hosts.all? { outside.still?(_1, "@#{name}") }
     end
 
     # The calls with the type of what they hand on from the parameters of a

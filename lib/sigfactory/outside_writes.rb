@@ -40,6 +40,10 @@ module Sigfactory
     # The calls that give their receiver on, or run a block on it.
     HANDS = %i[itself presence tap then yield_self instance_exec instance_eval class_exec dup clone].to_set.freeze #: Set[Symbol]
 
+    # The macros of a controller that run a method ahead of its action, or after
+    # it, and never while it runs.
+    CALLBACKS = /\A(?:prepend_|append_|skip_)?(?:before|after)_action\z/ #: Regexp
+
     # @rbs @code: Assigned::Code
     # @rbs @controllers: Set[String]
     # @rbs @written: Set[[String, Integer, String]]
@@ -60,6 +64,9 @@ module Sigfactory
     # @rbs @passed: bool -- whether a text hands `controller` on
     # @rbs @any: bool -- whether one calls a name on it that the text does not give
     # @rbs @revived: bool
+    # @rbs @named: Set[String] -- the names that a text calls on a receiver or spells, but for the ones that a controller's callbacks are given
+    # @rbs @block_calls: Set[String] -- the names that a block calls on self
+    # @rbs @accessors: Set[String] -- the names that a text gives a macro of Ruby's or of a library's that makes writers
 
     # @rbs code: Assigned::Code
     # @rbs files: Hash[String, String] -- the texts that code was made of
@@ -89,8 +96,16 @@ module Sigfactory
       @passed = false
       @any = false
       @revived = false
+      @named = Set.new
+      @block_calls = Set.new
+      @accessors = Set.new
       @open = {}
-      files.merge(others).each { |path, text| read(path, Trees.of(text).value) }
+      # The strings given to a method of another object, each with that
+      # method's name and the place among the arguments.
+      told = [] #: Array[[String, String, Integer]]
+      defs = {} #: Hash[String, Array[Prism::DefNode]]
+      files.merge(others).each { |path, text| read(path, Trees.of(text).value, told, defs) }
+      told.each { |word, method, at| @named << word unless defs.fetch(method, []).then { |all| all.any? && all.all? { |one| shows_alone?(one, at) } } }
     end
 
     # Whether code outside the object may take the variable's value away while
@@ -102,6 +117,25 @@ module Sigfactory
     def open?(owner, name, any: false)
       key = [owner, name, any] #: [String, String, bool]
       @open.fetch(key) { @open[key] = @variables.include?(name) || (any ? @block_writes : @blocks).include?(name) || reached?(owner, name, any) }
+    end
+
+    # Whether the variable keeps its value while a call of the object's own
+    # method runs, whatever that call reaches: a query loads a record, whose
+    # callback may hold the object, or it runs a block that subscribes to it.
+    # Nothing here asks who holds the object, so a method that writes the
+    # variable may be named in no way but by the object's own calls, outside
+    # of a block, and by its callbacks.
+    # @rbs owner: String
+    # @rbs name: String
+    #: (String, String) -> bool
+    def still?(owner, name)
+      return false if open?(owner, name, any: true)
+
+      emptying = emptying(own_defs(owner), name, true)
+      # `comment.user = one` writes a variable only where Ruby makes the writer.
+      plain = name.delete_prefix("@")
+      emptying.delete("#{plain}=") unless @accessors.include?(plain)
+      !emptying.intersect?(@named) && !emptying.intersect?(@block_calls) && emptying.none? { RubyCalls.may_call?(_1.to_sym) }
     end
 
     # Whether some code may take a response back, so that a request that a
@@ -140,11 +174,14 @@ module Sigfactory
     # its blocks empty, the files that hand self on, and the defs of modules.
     # @rbs path: String
     # @rbs root: Prism::Node
-    #: (String, Prism::Node) -> void
-    def read(path, root)
+    # @rbs told: Array[[String, String, Integer]]
+    # @rbs defs: Hash[String, Array[Prism::DefNode]]
+    #: (String, Prism::Node, Array[[String, String, Integer]], Hash[String, Array[Prism::DefNode]]) -> void
+    def read(path, root, told, defs)
       pending = [[root, false, nil, false, [[path, nil]]]] #: Array[[Prism::Node, bool, String?, bool, Array[[String?, Integer?]]]]
       asked = Set.new.compare_by_identity #: Set[Prism::Node]
       receivers = Set.new.compare_by_identity #: Set[Prism::Node]
+      given = Set.new.compare_by_identity #: Set[Prism::Node]
       pending.each do |node, block, in_class, object, within|
         on = nil #: Prism::Node?
         @revived ||= revives?(node)
@@ -153,23 +190,41 @@ module Sigfactory
         when Prism::CallNode
           on = node.receiver
           asked.merge((node.arguments&.arguments || []).first(1)) if READS.include?(node.name)
-          @spoken << node.name.to_s if on && !on.is_a?(Prism::SelfNode)
+          given.merge(parts(node.arguments)) if on.nil? && node.arguments && CALLBACKS.match?(node.name)
+          @named.merge(node.arguments.slice.scrub.split(/[^\w?!=]+/)) if node.arguments && node.name.end_with?("eval")
+          if on && !on.is_a?(Prism::SelfNode)
+            @spoken << node.name.to_s
+            @named << node.name.to_s
+            (node.arguments&.arguments || []).each_with_index do |each, at|
+              break if each.is_a?(Prism::SplatNode)
+              next unless each.is_a?(Prism::StringNode)
+
+              told << [each.unescaped.scrub, node.name.to_s, at]
+              given << each
+            end
+          elsif block
+            @block_calls << node.name.to_s
+          end
           called(node, on) if on && !on.is_a?(Prism::SelfNode)
           if on && holder?(on)
             receivers << on
             sent(node)
           end
           @helpers.merge(literals(node)) if node.name == :helper_method
+          @accessors.merge(literals(node)) if node.name.match?(/attr|accessor|writer/)
         when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode
           on = node.receiver
           @spoken << node.read_name.to_s << node.write_name.to_s unless on.nil? || on.is_a?(Prism::SelfNode)
+          @named << node.read_name.to_s << node.write_name.to_s
           @sent << node.read_name.to_s << node.write_name.to_s if on && holder?(on)
         when Prism::CallTargetNode
           on = node.receiver
           @spoken << node.name.to_s unless on.is_a?(Prism::SelfNode)
+          @named << node.name.to_s
           @sent << node.name.to_s if holder?(on)
         when Prism::SymbolNode, Prism::StringNode
           spelled(node.unescaped) unless asked.include?(node)
+          @named << node.unescaped.scrub unless given.include?(node)
         when Prism::SelfNode then @handed.merge(within) if object
         when Prism::BlockNode, Prism::LambdaNode then block = object = true
         when Prism::ClassNode, Prism::SingletonClassNode
@@ -181,6 +236,7 @@ module Sigfactory
           object = false
           within = [[nil, nil]] #: Array[[String?, Integer?]]
         when Prism::DefNode
+          (defs[node.name.to_s] ||= []) << node
           @module_defs << Assigned::Def.new(node:, path:, visibility: :public) if !in_class && node.receiver.nil?
           block = false
           object = node.receiver.nil?
@@ -199,6 +255,37 @@ module Sigfactory
         end
         node.compact_child_nodes.each { |child| pending << [child, block, in_class, object, within] unless child.equal?(on) && on.is_a?(Prism::SelfNode) }
       end
+    end
+
+    # Whether a def does no more with a parameter than to write it into a
+    # sentence, so a name that it is given stays a word: `"no #{what} here"`.
+    # @rbs node: Prism::DefNode
+    # @rbs at: Integer
+    #: (Prism::DefNode, Integer) -> bool
+    def shows_alone?(node, at)
+      taken = node.parameters&.requireds&.at(at)
+      return false unless taken.is_a?(Prism::RequiredParameterNode)
+
+      nodes = parts(node)
+      sentences = nodes.filter_map { |each| each if each.is_a?(Prism::InterpolatedStringNode) && each.parts.any? { |part| part.is_a?(Prism::StringNode) && part.unescaped.include?(" ") } }
+      shown = Set.new.compare_by_identity #: Set[Prism::Node]
+      sentences.each { |each| each.parts.each { |part| shown.merge(part.statements&.body || []) if part.is_a?(Prism::EmbeddedStatementsNode) } }
+      nodes.none? do |each|
+        case each
+        when Prism::LocalVariableReadNode then each.name == taken.name && !shown.include?(each)
+        when Prism::ForwardingSuperNode then true
+        when Prism::CallNode then each.name == :binding || each.name.end_with?("eval")
+        else false
+        end
+      end
+    end
+
+    # The node and all below it.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def parts(node)
+      nodes = [node] #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
     end
 
     # Whether the node names what holds the response of a controller, or
@@ -292,13 +379,38 @@ module Sigfactory
     # @rbs any: bool
     #: (String, String, bool) -> bool
     def reached?(owner, name, any)
-      classes = (@code.family(owner) | @code.chain(owner)).filter_map { @code.classes.fetch(_1, nil) }
-      defs = classes.flat_map { _1.defs.values } + @module_defs
+      defs = own_defs(owner)
+      emptying = emptying(defs, name, any)
+      if alone?(owner, own_classes(owner))
+        return true if @any && defs.any? { emptying.include?(_1.node.name.to_s) }
+
+        return emptying.intersect?(@helpers) || emptying.intersect?(@sent) || (@passed && emptying.intersect?(@spoken))
+      end
+
+      return true if @published && defs.any? { emptying.include?(_1.node.name.to_s) && _1.visibility == :public }
+
+      emptying.intersect?(@spoken) || emptying.any? { RubyCalls.may_call?(_1.to_sym) }
+    end
+
+    # @rbs owner: String
+    #: (String) -> Array[Assigned::Body]
+    def own_classes(owner) = (@code.family(owner) | @code.chain(owner)).filter_map { @code.classes.fetch(_1, nil) }
+
+    # @rbs owner: String
+    #: (String) -> Array[Assigned::Def]
+    def own_defs(owner) = own_classes(owner).flat_map { _1.defs.values } + @module_defs
+
+    # The names of the methods that may empty the variable, themselves or
+    # through a call on self.
+    # @rbs defs: Array[Assigned::Def]
+    # @rbs name: String
+    # @rbs any: bool
+    #: (Array[Assigned::Def], String, bool) -> Set[String]
+    def emptying(defs, name, any)
       emptying = Set["#{name.delete_prefix("@")}="] #: Set[String]
       calls = {} #: Hash[Assigned::Def, Set[String]]
       defs.each do |found|
-        nodes = [found.node] #: Array[Prism::Node]
-        nodes.each { nodes.concat(_1.compact_child_nodes) }
+        nodes = parts(found.node)
         # Nothing holds the object before initialize ends but what it is
         # handed to, and no read of another method comes ahead of that.
         emptying << found.node.name.to_s if found.node.name != :initialize && nodes.any? { emptied(found.path, _1, any:).include?(name) }
@@ -309,15 +421,7 @@ module Sigfactory
         calls.each { |found, names| emptying << found.node.name.to_s if emptying.intersect?(names) }
         break if emptying.size == size
       end
-      if alone?(owner, classes)
-        return true if @any && defs.any? { emptying.include?(_1.node.name.to_s) }
-
-        return emptying.intersect?(@helpers) || emptying.intersect?(@sent) || (@passed && emptying.intersect?(@spoken))
-      end
-
-      return true if @published && defs.any? { emptying.include?(_1.node.name.to_s) && _1.visibility == :public }
-
-      emptying.intersect?(@spoken) || emptying.any? { RubyCalls.may_call?(_1.to_sym) }
+      emptying
     end
 
     # Whether the objects are all controllers whose code hands self to nobody.

@@ -134,7 +134,7 @@ SHOP = {
 
         private
 
-        def set = @loud = Customer.first
+        def take_first = @loud = Customer.first
 
         def a_find(key)
           found = Customer.find_by(name: key)

@@ -56,6 +56,24 @@ class OutsideWritesTest < Minitest::Test
     assert ask.("card.show", "class CardsController\n  def show = Board.new(self)\nend\n")
   end
 
+  # A query runs code that may hold the controller by a way no text shows.
+  def test_a_variable_that_a_call_of_the_controller_leaves_alone
+    text = "class CardsController\n  before_action :wipe\n%s\n  def show = @top\n  def wipe = @top = nil\n  def leave = wipe\nend\n"
+    still = lambda do |own, more = ""|
+      files = { "app/a.rb" => format(text, own) }
+      Sigfactory::OutsideWrites.new(Sigfactory::Assigned::Code.new(files), files, { "app/b.rb" => more }, Set["::CardsController"], Set.new).still?("::CardsController", "@top")
+    end
+    log = "class Log\n  def note(what) = \"no #{"\#{what}"} here\"\nend\n"
+    assert still.("")
+    ["  prepend_before_action :leave", "  skip_before_action :wipe, only: :show"].each { |own| assert still.(own), own }
+    ["card.top = nil", "card.show", "# card.wipe", "#{log}Log.new.note(\"wipe\")"].each { |more| assert still.("", more), more }
+    ["  before_action { wipe }", "  def later = -> { leave }", "  attr_writer :top\n  def low(card) = card.top = nil", "  around_action :wipe", "  layout :wipe", "  helper_method :leave"].each { |own| refute still.(own), own }
+    ["card.wipe", "card&.leave", "card.leave ||= 1", "card.instance_eval(\"x = 1; wipe\")", "NAMES = %i[wipe]", "NAME = \"leave\"", "Log.new.note(\"wipe\")", "#{log}Log.new.note(:wipe)",
+     log.sub("here\"", "here\" + send(what)") + "Log.new.note(\"wipe\")", log.sub("no \#{what} here", "\#{what}") + "Log.new.note(\"wipe\")", "#{log}#{log.sub("(what)", "(*what)")}Log.new.note(\"wipe\")"].each do |more|
+      refute still.("", more), more
+    end
+  end
+
   def test_a_controller_is_reached_by_its_own_code
     text = "class CardsController\n%s  def show = @top\n  def wipe\n    @top = nil\n  end\nend\n"
     ask = ->(more, other = "card.wipe") { open?(format(text, more), other, owner: "::CardsController", controllers: ["::CardsController"]) }

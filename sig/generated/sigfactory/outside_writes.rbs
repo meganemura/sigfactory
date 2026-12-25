@@ -33,29 +33,35 @@ module Sigfactory
     # The calls that give their receiver on, or run a block on it.
     HANDS: Set[Symbol]
 
-    @controllers: Set[String]
+    # The macros of a controller that run a method ahead of its action, or after
+    # it, and never while it runs.
+    CALLBACKS: Regexp
 
-    @written: Set[[ String, Integer, String ]]
+    # the defs that code holds, by path and place
+    @known: Set[[ String, Integer ]]
 
-    @spoken: Set[String]
-
-    @published: bool
-
-    @helpers: Set[String]
-
-    @variables: Set[String]
-
-    @blocks: Set[String]
-
-    @block_writes: Set[String]
+    @module_defs: Array[Assigned::Def]
 
     # each def whose code hands self on, by its path and place; no place for a block outside of a def, and no path either for one in a module. A def that code does not hold, as one under a condition or the first of two of a name, stands under the last part of its class's name, with the place 0
     @handed: Set[[ String?, Integer? ]]
 
-    @module_defs: Array[Assigned::Def]
+    @block_writes: Set[String]
 
-    # the defs that code holds, by path and place
-    @known: Set[[ String, Integer ]]
+    @blocks: Set[String]
+
+    @variables: Set[String]
+
+    @helpers: Set[String]
+
+    @published: bool
+
+    @spoken: Set[String]
+
+    @written: Set[[ String, Integer, String ]]
+
+    @controllers: Set[String]
+
+    @code: Assigned::Code
 
     @open: Hash[[ String, String, bool ], bool]
 
@@ -76,7 +82,14 @@ module Sigfactory
 
     @revived: bool
 
-    @code: Assigned::Code
+    # the names that a text calls on a receiver or spells, but for the ones that a controller's callbacks are given
+    @named: Set[String]
+
+    # the names that a block calls on self
+    @block_calls: Set[String]
+
+    # the names that a text gives a macro of Ruby's or of a library's that makes writers
+    @accessors: Set[String]
 
     # @rbs code: Assigned::Code
     # @rbs files: Hash[String, String] -- the texts that code was made of
@@ -94,6 +107,17 @@ module Sigfactory
     # @rbs any: bool -- whether a write of another value counts too
     # : (String, String, ?any: bool) -> bool
     def open?: (String, String, ?any: bool) -> bool
+
+    # Whether the variable keeps its value while a call of the object's own
+    # method runs, whatever that call reaches: a query loads a record, whose
+    # callback may hold the object, or it runs a block that subscribes to it.
+    # Nothing here asks who holds the object, so a method that writes the
+    # variable may be named in no way but by the object's own calls, outside
+    # of a block, and by its callbacks.
+    # @rbs owner: String
+    # @rbs name: String
+    # : (String, String) -> bool
+    def still?: (String, String) -> bool
 
     # Whether some code may take a response back, so that a request that a
     # callback has answered goes on to its action.
@@ -127,8 +151,22 @@ module Sigfactory
     # its blocks empty, the files that hand self on, and the defs of modules.
     # @rbs path: String
     # @rbs root: Prism::Node
-    # : (String, Prism::Node) -> void
-    def read: (String, Prism::Node) -> void
+    # @rbs told: Array[[String, String, Integer]]
+    # @rbs defs: Hash[String, Array[Prism::DefNode]]
+    # : (String, Prism::Node, Array[[String, String, Integer]], Hash[String, Array[Prism::DefNode]]) -> void
+    def read: (String, Prism::Node, Array[[ String, String, Integer ]], Hash[String, Array[Prism::DefNode]]) -> void
+
+    # Whether a def does no more with a parameter than to write it into a
+    # sentence, so a name that it is given stays a word: `"no #{what} here"`.
+    # @rbs node: Prism::DefNode
+    # @rbs at: Integer
+    # : (Prism::DefNode, Integer) -> bool
+    def shows_alone?: (Prism::DefNode, Integer) -> bool
+
+    # The node and all below it.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def parts: (Prism::Node) -> Array[Prism::Node]
 
     # Whether the node names what holds the response of a controller, or
     # what asks for it.
@@ -176,6 +214,22 @@ module Sigfactory
     # @rbs any: bool
     # : (String, String, bool) -> bool
     def reached?: (String, String, bool) -> bool
+
+    # @rbs owner: String
+    # : (String) -> Array[Assigned::Body]
+    def own_classes: (String) -> Array[Assigned::Body]
+
+    # @rbs owner: String
+    # : (String) -> Array[Assigned::Def]
+    def own_defs: (String) -> Array[Assigned::Def]
+
+    # The names of the methods that may empty the variable, themselves or
+    # through a call on self.
+    # @rbs defs: Array[Assigned::Def]
+    # @rbs name: String
+    # @rbs any: bool
+    # : (Array[Assigned::Def], String, bool) -> Set[String]
+    def emptying: (Array[Assigned::Def], String, bool) -> Set[String]
 
     # Whether the objects are all controllers whose code hands self to nobody.
     # @rbs owner: String
