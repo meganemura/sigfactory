@@ -1737,6 +1737,7 @@ module Sigfactory
       alone = shown.nil? ? [] : plain_classes(shown, every.values) #: Array[String]
       lines = closed.empty? ? {} : ancestries(facts, texts, alone) #: Hash[String, Set[String]]
       plain = facts.namespaces.select { _1.kind == "class" }.map(&:name).reject { MAKERS.include?(_1) }.to_set #: Set[String]
+      run = texts.merge(whole.slice(*loaded))
       closed.each do |member|
         # A made object comes from its class's new, which a text may answer
         # on one class or object after the boot.
@@ -1749,7 +1750,7 @@ module Sigfactory
         # `def self.day` of the app takes no type from the day of a time.
         reached.group_by { !_1.first.to_s.include?(Signatures::SINGLETON) }.each do |instance, pairs|
           names = pairs.map { _1.last.to_s }.uniq
-          answered_ahead(texts, names, apart, inventory, late[in_sight], in_sight:, instance:, plain:).each { |name, place| found[Signatures.call_key(member, name)] ||= place }
+          answered_ahead(run, names, apart, inventory, late[in_sight], in_sight:, instance:, plain:).each { |name, place| found[Signatures.call_key(member, name)] ||= place }
         end
       end
       found.merge!(replaced_readers(typed, resting, whole, facts, definitions, boot, mixed, alone, expanded.flat_map(&:answered).select(&:where_typed))) unless typed.empty? && facts.forms.nil? && facts.graphql.nil? && !Signatures.rich_texts?(facts)

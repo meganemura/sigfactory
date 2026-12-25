@@ -43,6 +43,12 @@ class ListedLoadsShopTest < Minitest::Test
       # A file of the list is read as any other text.
       Probe.write(dir, "lib/tally/tasks/late.rake", "class Greets\n  def greeting = 7\nend\n")
       assert_equal [nil, "::Integer"], types(dir)
+      # A call that may run any method counts at each call, in the files of
+      # the list too.
+      Probe.write(dir, "lib/tally/tasks/late.rake", "namespace :late do\n  desc \"Late\"\n  task(:late) { Greets.new.greeting }\nend\n")
+      Probe.write(dir, "lib/tally/open.rb", "module Tally\n  def self.open(given) = given.send(ENV[\"NAME\"], ENV[\"BODY\"])\nend\n")
+      assert_equal [nil, nil], types(dir)
+      File.delete(File.join(dir, "lib/tally/open.rb"))
       Probe.write(dir, ENGINE, engine('Dir["#{ENV["TALLY"]}/*.rake"]'))
       assert_equal [nil, nil], types(dir)
     end
