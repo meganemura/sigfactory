@@ -1,0 +1,7 @@
+# A class of the app below a class of a gem whose compiled file writes a variable. The app reads the variable itself.
+[["below", { "app/services/zsql.rb" => "class Zsql < SQLite3::Exception\n  def zcode = @code\n  def zsqlt = @sql\nend\n",
+  "app/services/zjson.rb" => "class Zjson < JSON::ParserError\n  def zline = @line\n  def zcol = @column\nend\n",
+  "app/services/zdoc.rb" => "class Zdoc < Nokogiri::XML::Document\n  def zerrs = @errors\n  def zdecs = @decorators\n  def zcache = @node_cache\nend\n",
+  "app/services/zdb.rb" => "class Zdb < SQLite3::Database\n  def zbusy = @busy_handler\n  def zro = @readonly\n  def zcoll = @collations\n  def zagg = @functions\n  def zhash = @results_as_hash\nend\n",
+  "app/services/zread.rb" => "class Zread < Nokogiri::XML::Reader\n  def zsrc = @source\n  def zerr = @errors\nend\n",
+  "app/services/qq.rb" => "class Qq\n  def zq0 = Zdoc.new.zerrs\n  def zq1 = Zdoc.new.zdecs\n  def zq2 = Zdoc.new.zcache\n  def zq3 = Zdb.new(\":memory:\").zbusy\n  def zq4 = Zdb.new(\":memory:\").zro\n  def zq5 = Zdb.new(\":memory:\").zcoll\n  def zq6 = Zdb.new(\":memory:\").zagg\n  def zq7 = Zread.from_memory(\"<a/>\").zsrc\n  def zq8 = Zread.from_memory(\"<a/>\").zerr\n  def zq9 = Zdoc.parse(\"<a>\").zerrs\n  def zq10 = Zjson.new(\"a\").zline\n  def zq11 = Zdb.new(\":memory:\").zhash\n  def zq12 = Zdb.new(\":memory:\").tap { |d| d.create_function(\"a\", 1) { 1 } }.zagg\nend\n" }, "Qq"]]
