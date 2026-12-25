@@ -1,6 +1,3 @@
-# frozen_string_literal: true
-
-# Right and wrong uses of times and columns, for check, and defs that hand a value on to a column's writer.
 z = "class Zthing < ApplicationRecord\n  attribute :odd, :date\nend\n"
 right = {
  "gone" => "Time.now - Time.current", "less" => "Time.now < Time.current", "dated" => "Time.now >= DateTime.now", "minus_dt" => "Time.now - DateTime.now",
@@ -20,7 +17,7 @@ wrong = {
 cols = {
  "day_text" => "Zthing.new(day: \"x\")", "day_int" => "Zthing.new(day: 5)", "day_day" => "Zthing.new(day: 1.day)", "at_text" => "Zthing.new(at: \"x\")", "at_int" => "Zthing.new(at: 5)", "clock_date" => "Zthing.new(clock: Date.today)", "whole_f" => "Zthing.new(whole: 1.5)", "cost_text" => "Zthing.new(cost: \"1\")", "cost_rat" => "Zthing.new(cost: Rational(1, 3))", "ratio_text" => "Zthing.new(ratio: \"1\")",
  "ok_day" => "Zthing.new(day: Time.current)", "ok_at" => "Zthing.new(at: Date.today)", "ok_cost" => "Zthing.new(cost: 1.5)", "ok_ratio" => "Zthing.new(ratio: BigDecimal(\"1\"))",
- "ok_where" => "Zthing.where(day: Time.now..Time.current).to_a", "ok_list" => "Zthing.where(day: [Time.now, Date.today, nil]).to_a", "ok_cost_r" => "Zthing.where(cost: 1.5..2.5).to_a", "ok_from" => "Zthing.new(day: Date.today).day_changed?(to: Time.now)", "ok_from2" => "Zthing.new(cost: 1.5).cost_changed?(to: 1.5)", "ok_not" => "Zthing.where.not(at: Date.today).to_a", "ok_endless" => "Zthing.where(at: Date.today..).to_a", "ok_up" => "Zthing.where(id: 0).update_all(day: Time.now)",
+ "up_at" => "Zthing.create!.update_columns(at: Date.today)", "up_ok" => "Zthing.create!.update_columns(at: Time.now, day: Time.now, cost: 1.5)", "up_hash" => "Zthing.create!.update_columns({ at: Date.today })", "ok_where" => "Zthing.where(day: Time.now..Time.current).to_a", "ok_list" => "Zthing.where(day: [Time.now, Date.today, nil]).to_a", "ok_cost_r" => "Zthing.where(cost: 1.5..2.5).to_a", "ok_from" => "Zthing.new(day: Date.today).day_changed?(to: Time.now)", "ok_from2" => "Zthing.new(cost: 1.5).cost_changed?(to: 1.5)", "ok_not" => "Zthing.where.not(at: Date.today).to_a", "ok_endless" => "Zthing.where(at: Date.today..).to_a", "ok_up" => "Zthing.where(id: 0).update_all(day: Time.now)",
  "rd1" => "Zthing.new(day: Time.now).day&.hour", "rd2" => "Zthing.new(at: Date.today).at&.no_such"
 }
 params = "class Zpar < Zthing\n  def go = [stamp(Time.now), stamp2(Time.current), kept(Date.today), kept2(1.5)]\n  def put(v) = self.day = v\n  def last = [due(Time.now), due(Date.today)].last\n  def first = due(Time.now)\n  def cost_of = price(1.5)\n  def cost_op = price2(BigDecimal(\"1\"))\n  private\n  def stamp(v)\n    self.day = v\n    v\n  end\n  def stamp2(v)\n    self.at = v\n    at\n  end\n  def kept(v)\n    self.day = v\n    day\n  end\n  def kept2(v)\n    self.cost = v\n    cost\n  end\n  def due(v) = (self.day = v)\n  def price(v) = (self.cost ||= v)\n  def price2(v)\n    x = (self.ratio = v)\n    x\n  end\nend\n"

@@ -25,10 +25,10 @@ groups = []
   if file == "merged"
     alone = alone.select { |word, _| %w[md nb nc ne na mp mg].include?(word) }
   else
-    apart = %w[ak ao ap aq ar as at au av aw ax]
+    apart = %w[dk ak ao ap aq ar as at au av aw ax dc de df dg dh dl dt du]
     together, alone = alone.partition { |word, _| !apart.include?(word) }
     named = together.map { |word, (name, files, body, value)|
-      [word, [name, files.to_h { |path, text| [path.sub("zz.rb", "zz_#{word}.rb"), text.gsub(/\bcode\b/, "zcode_#{word}").gsub("Zcode", "Zcode#{word.capitalize}")] }, body.gsub(/\bcode\b/, "zcode_#{word}"), value]] }
+      [word, [name, files.to_h { |path, text| [path.sub("zz.rb", "zz_#{word}.rb"), text.gsub(/\bcode\b/, "zcode_#{word}").gsub("Zcode", "Zcode#{word.capitalize}").gsub("ZCODES", "ZCODES_#{word.upcase}")] }, body.gsub(/\bcode\b/, "zcode_#{word}"), value]] }
     groups << shop.("named apart", named)
     groups.last[1]["app/models/coupon.rb"].sub!(/^  # A class-level switch/) { named.map { |word, _| "  def zcode_#{word} = 1\n" }.join + "\n#{$&}" }
   end
