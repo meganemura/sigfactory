@@ -1,1 +1,1 @@
-- Where the types of a project never settle, the types that still change are taken away, and what was read from them is now read again. Before, a type could stay that left out what such a value gives.
+- Where the types of a project never settle, the types that still change are taken away, and what was read from them is now read again. Before, a type could stay that left out what such a value gives. One such type no longer takes away the types read from the bodies of gems.

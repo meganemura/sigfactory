@@ -1,1 +1,1 @@
-- `params[:id]` is a String in a method of a concern that only a callback runs, where every route of the callback's actions gives `:id`, as in `before_action :set_leaf, only: %i[show edit]`
+- `params[:id]` is a String in a method of a concern that only a callback runs, where every route of the callback's actions gives `:id`, as in `before_action :set_leaf, only: %i[show edit]`. This holds too where another class or concern defines a method of the same name.
