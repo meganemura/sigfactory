@@ -456,8 +456,8 @@ Trusted input
 <strong>Observe Rails</strong>Read definitions, method lookup and writes.
 <strong>Rails を観測する</strong>定義、メソッドの探索、書き込みを読みます。
 
-Proved in Lean
-Lean で証明済み
+Rule proved in Lean
+規則を Lean で証明済み
 
 <a1>Select candidates</a>Check the premises behind each type.
 <a1>候補を選ぶ</a>それぞれの型を支える前提を確かめます。
@@ -471,8 +471,41 @@ Checked per run
 <a1>Read back RBS</a>Match supported definitions and overloads against the plan.
 <a1>RBS を読み返す</a>対応している定義とオーバーロードを、計画と突き合わせます。
 
-Lean proves properties of these checks. We rely on Ruby to collect evidence and parse RBS. The proof does not cover all generator paths or the type checker itself.
-Lean が証明するのは、これらの確認の性質です。根拠を集めることと RBS を読むことは、Ruby を信頼しています。生成のすべての経路や、型チェッカーそのものは、証明の範囲に入っていません。
+We rely on Ruby to collect evidence and parse RBS. The proof does not cover all generator paths or the type checker itself.
+根拠を集めることと RBS を読むことは、Ruby を信頼しています。生成のすべての経路や、型チェッカーそのものは、証明の範囲に入っていません。
+
+Derived is not proved
+「導出済み」は「証明済み」ではない
+
+A type on this page is <strong>derived</strong>: the rules of sigfactory worked it out from code. Two kinds of evidence support those rules, and they do not promise the same.
+このページで「型がついた」と書いているのは、sigfactory の規則がコードから導いた、<strong>導出済み</strong>の型です。その規則を支える根拠は 2 種類あり、保証できることが違います。
+
+Proved in Lean
+Lean で証明した規則
+
+Rules that choose contract types, withdraw them and check the written RBS, and the types of many contracts.
+契約の型を選ぶ規則、取り下げる規則、書き出した RBS を確かめる規則と、多くの契約の型です。
+
+<strong>What it shows:</strong> the statement holds in every case the Lean model covers, not only in the cases we tried.
+<strong>言えること:</strong> 試した場合だけでなく、Lean の模型(model)が扱うすべての場合で成り立ちます。
+
+<strong>What it leaves open:</strong> the proof is about the model. It does not show that the running Ruby code does the same. Tests and comparisons with real runs check that.
+<strong>言えないこと:</strong> 証明したのは模型についてです。実際に動く Ruby のコードが模型と同じ動きをすることは、証明していません。そこは、テストと、実際に動かした結果との比較で確かめています。
+
+Tested with counterexamples
+反例を探して確かめた規則
+
+Most rules that derive types from your app’s own code. We write Ruby programs meant to break a rule, run them, and compare each value with its type. We fix the holes we find, or record them as known.
+アプリ自身のコードから型を導く規則の多くです。規則が破れそうな Ruby のプログラムを書いて動かし、出てきた値と型を比べます。見つけた穴は、直すか、わかっている穴として記録します。
+
+<strong>What it shows:</strong> the rule held in the programs we tried, except for the known holes.
+<strong>言えること:</strong> わかっている穴を除いて、試したプログラムでは規則が破れませんでした。
+
+<strong>What it leaves open:</strong> a case nobody has thought of can still break the rule.
+<strong>言えないこと:</strong> まだ誰も思いついていない場合に、規則が破れる可能性は残ります。
+
+Contract types with no proof rest on a comparison with real runs of the library. The shares of typed places do not yet say which kind of evidence each type has. <a1>See the counterexamples</a>
+証明のない契約の型は、ライブラリを実際に動かした結果と比べて確かめています。型がついた場所の割合は、それぞれの型がどちらの根拠に支えられているかを、まだ分けて示していません。<a1>反例の一覧を見る(英語)</a>
 
 03 / Change · Verified Ruby Development
 03 / 変更 · 検証された Ruby 開発
@@ -828,14 +861,14 @@ Instance variables
 What the typed slots stand on
 型を支えているもの
 
-the booted app's facts and the core and standard library signatures alone (a theorem)
-起動したアプリの facts と、組み込みと標準ライブラリのシグネチャだけ(定理)
+derived from the booted app's facts and the core and standard library signatures alone
+起動したアプリの facts と、組み込みと標準ライブラリのシグネチャだけから導出済み
 
-also a hypothesis about a library that a shipped contract assumes (a conditional theorem). The bar's full width is every slot, which is the goal of 100%.
-それに加えて、同梱の契約が置く、ライブラリについての仮定(条件つきの定理)。棒の全体の幅が、型をつける場所のすべてで、目標の 100% です。
+derived also from a hypothesis about a library that a shipped contract assumes. The bar's full width is every slot, which is the goal of 100%.
+それに加えて、同梱の契約が置く、ライブラリについての仮定も使って導出済み。棒の全体の幅が、型をつける場所のすべてで、目標の 100% です。
 
-also a hypothesis about a library that a shipped contract assumes (a conditional theorem). It counts what the gem's own rounds type, so its total can differ from the chart above.
-それに加えて、同梱の契約が置く、ライブラリについての仮定(条件つきの定理)。gem 自身の推論がつけた型を数えるので、合計は上のグラフと違うことがあります。
+derived also from a hypothesis about a library that a shipped contract assumes. It counts what the gem's own rounds type, so its total can differ from the chart above.
+それに加えて、同梱の契約が置く、ライブラリについての仮定も使って導出済み。gem 自身の推論がつけた型を数えるので、合計は上のグラフと違うことがあります。
 
 {1}: {2} on facts and core signatures, {3} also on a library hypothesis, {4} untyped, {5}
 {1}: facts と組み込みのシグネチャだけ {2}、ライブラリについての仮定も {3}、型なし {4}、{5}
@@ -939,8 +972,8 @@ Close
 Theorems about how sigfactory itself reasons. They hold for every app and every gem, and Lean checks each proof.
 sigfactory 自身の考え方についての定理です。どのアプリ、どの gem でも成り立ち、Lean がそれぞれの証明を確かめます。
 
-A derived type is a conditional theorem: it records the hypotheses it stands on. Withdrawing a refuted hypothesis withdraws exactly the types that stand on it.
-導いた型は条件つきの定理で、自分を支える仮定を記録しています。間違いとわかった仮定を取り下げると、それに支えられた型だけが、もれなく取り下げられます。
+A derived type records the hypotheses it stands on. Withdrawing a refuted hypothesis withdraws exactly the types that stand on it.
+導出済みの型は、自分を支える仮定を記録しています。間違いとわかった仮定を取り下げると、それに支えられた型だけが、もれなく取り下げられます。
 
 An untyped skeleton of a method accepts exactly the positional calls that Ruby accepts.
 型のないメソッドのスケルトンは、Ruby が受け取る位置引数の呼び出しを、過不足なく受け取ります。
