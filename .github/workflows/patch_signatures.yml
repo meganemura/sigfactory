@@ -1,0 +1,68 @@
+name: Patch signatures
+
+# Research, on its own branch alone: the signatures of ten commits of the
+# target apps, before and after (verification/research/patch_signatures/run.sh).
+# It keeps nothing on another branch and has no rights to write.
+on:
+  push:
+    branches: [claude/project-thread-ifuezj]
+    paths: [.github/workflows/patch_signatures.yml, verification/research/patch_signatures/run.sh]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: patch-signatures
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: writebook, commit: 6089f7ca0c8a4b0e565beda980e43db086861870}
+          - {target: writebook, commit: bc8e6a3b389df8c60422567b3b2407b9dc2faf5b}
+          - {target: writebook, commit: 1b8ef1be1404108aeb0f576a8a8d22e6c05a2e34}
+          - {target: campfire, commit: 017e5feb6b59ff30f8464420676722950fa82b0f}
+          - {target: campfire, commit: ff95bb3974b9feab6e461be4388299be16efda61}
+          - {target: campfire, commit: 54ee4d2e6fb9085de901dc15dd9be51654b4b723}
+          - {target: codetriage, commit: c57c35cd6be477593fc8165fe07a2a961212b54c}
+          - {target: codetriage, commit: 3e77748b65c3e89dbe854ebe7428ac28a9992807}
+          - {target: lobsters, commit: 61184cd4f9d0f2a538c26494c313db2433271903}
+          - {target: lobsters, commit: 915a4a40f05d78fa7c5c50bfac72501a1c52fe7e}
+    services:
+      postgres:
+        image: ${{ matrix.target == 'codetriage' && 'postgres:16' || '' }}
+        env:
+          POSTGRES_PASSWORD: password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      LANG: C.UTF-8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: git submodule update --init --depth 1 "verification/targets/${{ matrix.target }}"
+      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      - if: matrix.target != 'codetriage'
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libvips
+      - run: bash verification/research/patch_signatures/run.sh "${{ matrix.target }}" "${{ matrix.commit }}" "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: patch-${{ matrix.target }}-${{ matrix.commit }}
+          path: |
+            ${{ runner.temp }}/out/kept.tgz
+            ${{ runner.temp }}/out/*.log
+            ${{ runner.temp }}/out/*.err
+            ${{ runner.temp }}/out/status.txt
+          retention-days: 7
