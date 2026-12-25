@@ -15,6 +15,10 @@ module Sigfactory
       # How Rails names the module that it makes of an association's block.
       BLOCK: String
 
+      @blocks: Hash[Classes, Array[String]]
+
+      @answered: Hash[Classes, Hash[[ Entry, Set[Atom] ], bool]]
+
       @lines: Hash[[ Classes, Atom ], Array[Array[String]]]
 
       @named: Hash[Classes, Hash[String, Array[String]]]
@@ -45,6 +49,13 @@ module Sigfactory
       def answers?: (Entry, Set[Atom], Classes) -> bool
 
       private
+
+      # @rbs mixins: Array[[String?, String?]]
+      # @rbs entry: Entry
+      # @rbs on: Set[Atom]
+      # @rbs classes: Classes
+      # : (Array[[String?, String?]], Entry, Set[Atom], Classes) -> bool
+      def ahead_later?: (Array[[ String?, String? ]], Entry, Set[Atom], Classes) -> bool
 
       # Whether a module with a method of the name goes into a class or module
       # in which Ruby looks on one of the receivers before it is past the

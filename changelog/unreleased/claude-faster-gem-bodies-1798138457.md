@@ -1,0 +1,1 @@
+- `sigfactory rbs` with types from bodies takes about a quarter less time to read the bodies of libraries: whether code of the app may answer in place of a method is asked once for each method and receiver, where each reading of a body asked it again. The types it writes are the same.
