@@ -165,11 +165,12 @@ module Sigfactory
     # @rbs sends: Hash[String, Array[[Prism::CallNode, Array[Symbol]]]]
     #: (Hash[String, String], Array[Symbol], Hash[String, Array[[Prism::CallNode, Array[Symbol]]]]) -> bool
     def self.stubbed?(texts, names, sends)
+      held = nil #: Set[String]?
       texts.each_value.any? do |text|
         next false unless text.match?(STUBBED)
 
         root = Trees.of(text).value
-        unsaid(root).any? do |given|
+        unsaid(root, -> { held ||= constants(texts) }).any? do |given|
           said = given.is_a?(Prism::LocalVariableReadNode) ? handed(root, given, texts, sends.transform_values { |list| list.map(&:first).select { names.include?(_1.name) } }) : nil
           said.nil? || said.intersect?(names)
         end
@@ -177,16 +178,43 @@ module Sigfactory
     end
     private_class_method :stubbed?
 
-    # What the stubs of a tree take for a name and do not spell.
-    #: (Prism::Node) -> Array[Prism::Node]
-    def self.unsaid(root)
+    # The names of the constants that a text gives a value, which may be an
+    # example: `Me = self`, `stub_const("Me", self)`. A name that such a call
+    # does not spell may be any, as "" says.
+    #: (Hash[String, String]) -> Set[String]
+    def self.constants(texts)
+      texts.each_value.flat_map { Trees.nodes(Trees.of(_1).value) }.each_with_object(Set.new) do |node, found| #$ Set[String]
+        case node
+        when Prism::ConstantWriteNode, Prism::ConstantTargetNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantPathTargetNode then found << node.name.to_s
+        when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode then found << node.target.name.to_s
+        when Prism::CallNode
+          next unless %i[stub_const const_set].include?(node.name)
+
+          first = node.arguments&.arguments&.first
+          # "#{described_class}::LIMIT" still says the name.
+          said = first.is_a?(Prism::InterpolatedStringNode) ? first.parts.last : first
+          word = said.is_a?(Prism::SymbolNode) || said.is_a?(Prism::StringNode) ? said.unescaped : ""
+          found << (first.is_a?(Prism::InterpolatedStringNode) && !word.include?("::") ? "" : word.split("::").last.to_s)
+        when Prism::SymbolNode, Prism::StringNode then found << "" if %w[stub_const const_set].include?(node.unescaped)
+        end
+      end
+    end
+    private_class_method :constants
+
+    # What the stubs of a tree take for a name and do not spell. One on the
+    # class of a constant is left out, where no text gives the constant a value
+    # and it is none of RSpec's, whose groups are examples' classes.
+    #: (Prism::Node, ^() -> Set[String]) -> Array[Prism::Node]
+    def self.unsaid(root, held)
       elsewhere = Set.new #: Set[Integer]
       nodes = Trees.nodes(root)
       nodes.each do |node|
         next unless node.is_a?(Prism::CallNode) && AppPaths::SAYS.include?(node.name) && (on = node.receiver).is_a?(Prism::CallNode) && on.receiver.nil? && AppPaths::FOR.include?(on.name)
 
         target = on.arguments&.arguments || []
-        next unless target.size == 1 && (target.fetch(0).is_a?(Prism::ConstantReadNode) || target.fetch(0).is_a?(Prism::ConstantPathNode))
+        constant = target.first
+        next unless target.size == 1 && (constant.is_a?(Prism::ConstantReadNode) || constant.is_a?(Prism::ConstantPathNode))
+        next if constant.slice.match?(/\A(?:::)?RSpec\b/) || held.().intersect?(["", constant.name.to_s])
 
         stub = node.arguments&.arguments&.first
         stub = (_ = stub.receiver) while stub.is_a?(Prism::CallNode) && stub.receiver

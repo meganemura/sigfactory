@@ -36,8 +36,10 @@ class LetNamesTest < Minitest::Test
   def test_a_stub_of_a_name_the_text_does_not_spell
     stub = ->(text) { of(SEND, LET, { "spec/a_spec.rb" => "RSpec.describe(\"a\") do\n#{text}\nend\n" }) }
     ["before { allow(self).to receive(ENV.fetch(\"NAME\")).and_return(1) }", "before { allow(self).to receive_messages(JSON.parse(\"{}\")) }", "before { allow(late).to receive(name) }", "before { stubs(name) }",
-     "before { allow(self).to receive_messages(name => 1) }", "before { allow(self).to receive_messages(**all) }", "before { allow_any_instance_of(described_class).to receive(name) }", "before { allow(self).to receive(\"ve\#{x}\") }"].each { assert_empty stub.(_1), _1 }
-    ["before { allow(self).to receive(:other).with(name).and_return(1) }", "before { allow(Order).to receive(name) }", "before { %w[a b].each { |m| allow_any_instance_of(Shop::Logger).to receive(m) } }", "before { allow(late).to receive_messages(size: name) }"].each { assert_equal [["get"]], stub.(_1), _1 }
+     "before { allow(self).to receive_messages(name => 1) }", "before { allow(self).to receive_messages(**all) }", "before { allow_any_instance_of(described_class).to receive(name) }", "before { allow(self).to receive(\"ve\#{x}\") }",
+     "before { stub_const(\"Me\", self); allow(Me).to receive(name) }", "before { Shop::Me = self; allow(Me).to receive(name) }", "Me = self\nbefore { allow(Shop::Me).to receive(name) }", "before { stub_const(late, self); allow(Me).to receive(name) }", "before { stub_const(\"A::M\#{x}\", self); allow(Me).to receive(name) }", "before { Object.send(:const_set, :Me, self); allow(Me).to receive(name) }",
+     "before { allow(RSpec::ExampleGroups::A).to receive(name) }", "before { allow_any_instance_of(::RSpec::Core::ExampleGroup).to receive(name) }"].each { assert_empty stub.(_1), _1 }
+    ["before { allow(self).to receive(:other).with(name).and_return(1) }", "before { allow(Order).to receive(name) }", "before { stub_const(\"Me\", 1); allow(Order).to receive(name) }", "before { stub_const(\"\#{described_class}::LIMIT\", 1); allow(Order).to receive(name) }", "before { %w[a b].each { |m| allow_any_instance_of(Shop::Logger).to receive(m) } }", "before { allow(late).to receive_messages(size: name) }"].each { assert_equal [["get"]], stub.(_1), _1 }
   end
 
   # Where a def is handed the name, what its callers write counts.
