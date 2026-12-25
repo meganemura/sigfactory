@@ -286,6 +286,20 @@ class AssignedTest < Minitest::Test
     assert_equal "Ruby itself may call ::ParcelsController#coerce, private or not, before a write", parcel.reason
   end
 
+  # What `one ||= value` or a `for` holds may never run, so a write there
+  # leaves the variable unset, and a return there ends nothing.
+  def test_a_write_that_may_not_run_leaves_the_variable_unset
+    settled = lambda do |line|
+      text = "class Crate\n  def initialize(one, two)\n    #{line}\n  end\n  def label = @label\nend\nCrate.new(1, 2)\n"
+      verdicts(files: PLAIN.merge("app/models/crate.rb" => text)).fetch("::Crate @label").settled?
+    end
+    write = "@label = two"
+
+    [write, "one = [1, (#{write})]", "one = \"a \#{#{write}}\"", "one.push((#{write}))", "@one = (#{write})", "@label ||= two", "case one\n    when (#{write}) then 1\n    else @label = 1\n    end"].each { assert settled.(_1), _1 }
+    ["one ||= (#{write})", "one &&= (#{write})", "@one ||= (#{write})", "@one &&= (#{write})", "$one ||= (#{write})", "one[0] ||= (#{write})", "one.a ||= (#{write})", "one&.push((#{write}))",
+     "for _ in one do #{write} end", "for _ in one do return end\n    one ||= (#{write})", "defined?((#{write}))", "1 if (one)..(#{write})", "case one\n    when 1, (#{write}) then 1\n    else @label = 1\n    end"].each { refute settled.(_1), _1 }
+  end
+
   def test_a_method_a_symbol_names_can_run_before_a_write
     parcel = verdicts(files: FILES).fetch("::ParcelsController @parcel")
     refute parcel.settled?
