@@ -14,7 +14,7 @@ require_relative "../../../contract"
 module Contracts
   class MovedTimes < Contract
     about "+, since, ago, and advance of an ActiveSupport::TimeWithZone give another, and so does each move by the calendar that it sends to its Time, as beginning_of_day and next_week. " \
-      "The same moves of a Time give a Time, and those of DateAndTime::Calculations give the class of the receiver."
+      "The same moves of a Time give a Time, and those of a Date a Date."
 
     ZONED = "ActiveSupport::TimeWithZone"
     CALENDAR = "DateAndTime::Calculations"
@@ -129,7 +129,7 @@ module Contracts
     at_run_time "what a time is moved by", free: "Ruby's own Time#+ gives a Time or raises, and each other move ends in change or since of the time itself. A Date adds a count of days with Ruby's own +, " \
       "but a Duration of hours makes a time of it, so the moves that take a count have their type for an Integer alone"
     at_run_time "Date.beginning_of_week", free: "any day of the week gives the same class, and another value raises"
-    at_run_time "a class below ActiveSupport::TimeWithZone, Time, or Date", guarded: "the booted app and its texts say whether there is one (the zoned_times and plain_calendars gates), since change gives a plain Time or Date"
+    at_run_time "a class below ActiveSupport::TimeWithZone, Time, or Date", guarded: "the booted app and its texts say whether there is one (the zoned_times gate). Below Time and Date each move gives a Time or a Date, whatever class it was asked of"
     at_run_time "the methods of Time, Date, and DateTime that the bodies call", guarded: "the booted app says that Ruby or a def the contract read answers each (core:), and the texts of the app are read on each run"
     observed_by "moved_times_conformance"
 
@@ -174,17 +174,19 @@ module Contracts
     TIMED.each do |name, takes|
       [name, *HOURS.filter_map { |other, of| other if of == name }].each do |each|
         gives "Time##{each}", "#{takes} -> ::Time", by: ["Time##{name}", *MOVED].uniq, core: %w[Time#+ Time#change Time#advance Time#since Time#to_date Date#advance Date#+],
-          core_as: CORE_AS.slice("Time#+", "Date#+"), closed: true, library_value: true, expands: "plain_calendars", **(each == name ? {} : { alias_of: name })
+          core_as: CORE_AS.slice("Time#+", "Date#+"), closed: true, library_value: true, **(each == name ? {} : { alias_of: name })
       end
     end
-    gives "Time#seconds_since_midnight", "() -> ::Float", by: %w[Time#seconds_since_midnight Time#change], core: %w[Time#change Time#to_i Time#usec], closed: true, library_value: true, expands: "plain_calendars"
-    gives "Time#seconds_until_end_of_day", "() -> ::Integer", by: %w[Time#seconds_until_end_of_day Time#end_of_day Time#change], core: %w[Time#change Time#end_of_day Time#to_i], closed: true, library_value: true,
-      expands: "plain_calendars"
+    gives "Time#seconds_since_midnight", "() -> ::Float", by: %w[Time#seconds_since_midnight Time#change], core: %w[Time#change Time#to_i Time#usec], closed: true, library_value: true
+    gives "Time#seconds_until_end_of_day", "() -> ::Integer", by: %w[Time#seconds_until_end_of_day Time#end_of_day Time#change], core: %w[Time#change Time#end_of_day Time#to_i], closed: true, library_value: true
 
-    # A method of the module that Time, Date, and DateTime mix in. Each
+    # A method of the module that Time and Date mix in, DateTime with it. Each
     # class has its own change and advance, and its own beginning_of_day
-    # and end_of_day, which only what acts like a time is asked for.
+    # and end_of_day, which only what acts like a time is asked for. The type
+    # is written on Time and on Date, since a class below one of them, as
+    # Zip::DOSTime, may give a plain one.
     CLASSES_OF = %w[Time Date DateTime].freeze
+    GIVEN = %w[Time Date].freeze
     OWN = %w[change advance beginning_of_day end_of_day].freeze
     COUNT = "(bot) -> untyped | (::Integer) -> self | (untyped) -> untyped"
     def self.type(name)
@@ -217,8 +219,8 @@ module Contracts
         elsif each == "midnight" then [call, "#{on}#beginning_of_day"]
         end
       end.to_h
-      [name, *ALIASES.filter_map { |other, of| other if of == name }].each do |each|
-        gives "#{CALENDAR}##{each}", type(name), by:, core: [*core, "Time#+", "Date#+"].uniq, core_as: core_as.merge(CORE_AS.slice("Time#+", "Date#+")), closed: true, library_value: true, expands: "plain_calendars",
+      GIVEN.product([name, *ALIASES.filter_map { |other, of| other if of == name }]).each do |on, each|
+        gives "#{on}##{each}", type(name).gsub(/\bself\b/, "::#{on}"), answered_by: CALENDAR, expands: "zoned_times", by:, core: [*core, "Time#+", "Date#+"].uniq, core_as: core_as.merge(CORE_AS.slice("Time#+", "Date#+")), closed: true, library_value: true,
           **(each == name ? {} : { alias_of: name })
       end
     end
@@ -245,7 +247,7 @@ module Contracts
     PUT = "(bot) -> untyped | (?(::ActiveSupport::TimeZone | ::String)) -> ::#{ZONED} | (untyped) -> untyped"
     gives ZONES.first, PUT, by: [*ZONES, *FOUND], calls: ZONES.drop(1), core: ["Time::<<self#find_zone!", "Time::<<self#zone"], through: "Time::<<self#zone_default", makes: [ZONED],
       expands: "default_time_zone", closed: true, library_value: true
-    gives "#{ZONED}#in_time_zone", PUT, by: ["#{ZONED}#in_time_zone", "#{ZONED}#utc", "#{ZONED}#incorporate_utc_offset", *MADE, *ZONES, *FOUND], calls: ["#{ZONED}#utc", "#{ZONED}#incorporate_utc_offset", *MADE.drop(1)],
+    gives "#{ZONED}#in_time_zone", PUT, by: ["#{ZONED}#in_time_zone", *HELD, *MADE, *ZONES, *FOUND].uniq, calls: [*HELD, *MADE.drop(1)],
       core: ["Time::<<self#find_zone!", "Time::<<self#zone", "Time#in_time_zone", "Time#+"], core_as: CORE_AS.slice("Time#in_time_zone"), through: "Time::<<self#zone_default", makes: [ZONED], variables: %w[@time @utc],
       expands: "default_time_zone", closed: true, library_value: true
 
@@ -253,23 +255,22 @@ module Contracts
     # puts a time in the zone again, and each end of a range of times.
     WRAPPED = ["#{ZONED}#method_missing", "#{ZONED}#wrap_with_time_zone", "#{ZONED}#time", "#{ZONED}#incorporate_utc_offset"].freeze
     def self.sent(type)
-      type.sub(COUNT, "(untyped) -> self").sub("::Range[untyped]", "::Range[self]").sub(/(?<=[\[ ])(?:self|::Time)(?=\]|\z)/, "::#{ZONED}")
+      type.sub(type("days_ago").gsub(/\bself\b/, "::Time"), "(untyped) -> ::Time").sub("::Range[untyped]", "::Range[::Time]").sub(/(?<=[\[ ])::Time(?=\]|\z)/, "::#{ZONED}")
     end
     gives.map { [_1.fetch(:method), _1.fetch(:type)] }.each do |method, type|
       owner, name = method.split("#")
-      next if owner == ZONED || owner == "DateAndTime::Zones" || %w[change advance since in ago seconds_since_midnight].include?(name)
+      next if owner != "Time" || %w[change advance since in ago seconds_since_midnight].include?(name)
 
       answers "#{ZONED}##{name}", sent(type), by: WRAPPED, answered_by: WRAPPED.first, where_typed: method
     end
 
     # The classes that the conformance must see, by the receiver's: for a
     # range, the class of its ends beside it.
-    GIVEN = %w[Time Date DateTime].freeze
     def self.seen(type, receiver)
       case type.split(/ \| (?=\()/).then { |ways| ways.fetch(1, type) }.split(" -> ").last
-      when "self" then [receiver]
-      when "::Range[self]" then ["Range of #{receiver}"]
+      when /\A::Range\[::(?:Time|Date)\]\z/ then ["Range of #{receiver}"]
       when "::Range[untyped]" then [receiver == "Date" ? "Range of #{ZONED}" : "Range of #{receiver}"]
+      when "::Time", "::Date" then [receiver]
       when "bool" then %w[FalseClass TrueClass]
       when "::Range[::#{ZONED}]" then ["Range of #{ZONED}"]
       when "::#{ZONED}" then [ZONED]
@@ -278,7 +279,8 @@ module Contracts
     end
     CLASSES = [*gives, *answers].flat_map do |row|
       owner, name = row.fetch(:method).split("#")
-      ([CALENDAR, "DateAndTime::Zones"].include?(owner) ? GIVEN : [owner]).map { |on| ["#{on}##{name}", seen(row.fetch(:type), on)] }
+      # A DateTime is a Date, and its moves give a DateTime.
+      { "DateAndTime::Zones" => CLASSES_OF, "Date" => %w[Date DateTime] }.fetch(owner, [owner]).map { |on| ["#{on}##{name}", seen(row.fetch(:type), on)] }
     end.sort.to_h.freeze
     SEEN = { classes: CLASSES }.freeze
 
