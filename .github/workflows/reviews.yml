@@ -91,6 +91,11 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
+      # Two pull requests merged close together leave code that no run has
+      # tried, so every case runs here: 260 minutes of machines. All twelve at
+      # once took them from the next pull request, whose jobs waited up to 14
+      # minutes. No pull request waits for this one, so it takes half of them.
+      max-parallel: 6
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     env:
