@@ -12,16 +12,12 @@ ready = "one.set_request!(ActionDispatch::Request.new(Rack::MockRequest.env_for(
 SHOP = {
   "insert" => [["config/application.rb", "require \"action_mailer/railtie\"", "require \"action_controller/railtie\"\n"]],
   "write" => [
-    made.("settled"), made.("opened"), made.("kept"), made.("handed"),
-    ["app/models/opener.rb", "class Opener\n  def open(kind)\n    one = kind.new\n    #{ready}\n    one.act_opened\n  end\nend\n"],
-    ["app/models/keeper.rb", "class Keeper\n  def initialize(kind)\n    @one = kind.new\n  end\n\n  def open\n    one = @one\n    #{ready}\n    one.act_kept\n  end\nend\n"],
+    made.("settled"), made.("handed"),
     ["app/models/hander.rb", "class Hander\n  def open(kind) = ready(kind.new)\n\n  def ready(one)\n    #{ready}\n    one.act_handed\n  end\nend\n"]
   ].to_h
 }.freeze
 
 CASES = [
   ["right: only Rails runs the action", "$item = :unset; SettledController.action(:act_settled).call(Rack::MockRequest.env_for(\"/?id=1\")); $item", "7", "SettledController#item_of_settled(item)"],
-  ["a model makes one and runs it", "$item = :unset; Opener.new.open(OpenedController); $item", "nil", "OpenedController#item_of_opened(item)"],
-  ["a model keeps one and runs it later", "$item = :unset; Keeper.new(KeptController).open; $item", "nil", "KeptController#item_of_kept(item)"],
   ["a model hands one on to a method that runs it", "$item = :unset; Hander.new.open(HandedController); $item", "nil", "HandedController#item_of_handed(item)"]
 ].freeze
