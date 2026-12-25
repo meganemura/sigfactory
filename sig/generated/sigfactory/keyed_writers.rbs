@@ -163,6 +163,9 @@ module Sigfactory
     # Text that lets a request choose the keys.
     PERMITS_ANY: Regexp
 
+    # Text that gives a controller other parameters than the request's.
+    GIVES_PARAMS: Regexp
+
     # What a library class above brings that writes no attribute from a hash.
     # Ruby, Active Support, pp, json, and debug mix the ones of the second
     # and third line into every object.
@@ -187,8 +190,8 @@ module Sigfactory
 
     type place = [ String, Integer, String ]
 
-    # what the keys that a call joins from parts look like, where it has no other unspelled key
-    @shaped: Hash[place, Array[Regexp]]
+    # the classes, each with a module that it mixes in
+    @mixes: Array[[ String, String ]]
 
     # the calls that hand on a key that no text spells, whatever the checker says of the types
     @sure: Set[place]
@@ -219,6 +222,8 @@ module Sigfactory
     # how often the texts define each name
     @defines: Hash[String, Integer]
 
+    @given_params: bool
+
     @permits: String?
 
     @mixed: Set[String]
@@ -242,9 +247,6 @@ module Sigfactory
 
     # those calls, each with the class and the method around it
     @open: Array[[ place, String?, Prism::CallNode, Prism::Node? ]]
-
-    # the classes, each with a module that it mixes in
-    @mixes: Array[[ String, String ]]
 
     # the last names of the classes that mix in a module of a library's
     @lent: Set[String]
@@ -305,6 +307,9 @@ module Sigfactory
 
     # a place that hands on the name of a call of FILLS
     @handed: String?
+
+    # what the keys that a call joins from parts look like, where it has no other unspelled key
+    @shaped: Hash[place, Array[Regexp]]
 
     # mixed names each module that the booted app mixes into something. A
     # module that is not one of them may still be put into any class. answers
@@ -815,10 +820,16 @@ module Sigfactory
     # : (String) -> bool
     def carried?: (String) -> bool
 
-    # `params`, or `params.require(:name)`.
+    # `params`, or `params.require(:name)`. Another object may stand under the
+    # name in a class that is no controller, as a member of a Struct does.
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
     def request?: (Prism::Node?) -> bool
+
+    # Whether the def around is one of a controller of the booted app that has
+    # no `params` of the app's own.
+    # : () -> bool
+    def controller?: () -> bool
 
     # Whether what `permit` takes is written out. An empty hash permits any key
     # under its own, and the attributes of a nested record are keys too. A

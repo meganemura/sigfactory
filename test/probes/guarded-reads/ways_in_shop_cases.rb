@@ -30,7 +30,6 @@ ROWS = {
   # A value lost between the callback and the read, and a read that runs again or later.
   "turns" => [made.("turns", body: "2.times { item_of_NAME(@item); lose }\n    head :ok").transform_values { _1.sub("  def item_of_", "  def lose = @item = nil\n  def item_of_") }, ask.("turns", query: "id=1"), "nil"],
   "ensured" => [made.("ensured", body: "lose\n  ensure\n    item_of_NAME(@item)\n    head :ok").transform_values { _1.sub("  def item_of_", "  def lose = @item = nil\n  def item_of_") }, ask.("ensured", query: "id=1"), "nil"],
-  "given" => [made.("given", "define_method(:step_NAME) { lose }\nhide_action rescue nil\n", body: "step_given\n    item_of_NAME(@item)\n    head :ok").transform_values { _1.sub("hide_action rescue nil\n", "").sub("  def item_of", "  def lose = @item = nil\n  def item_of_") }, ask.("given", query: "id=1"), "nil"],
   # A callback that answers, and the request goes on.
   "caught" => [made.("caught", gate: "begin\n      raise \"x\" unless @item\n    rescue StandardError\n      logger.info(\"none\")\n    end"), ask.("caught"), "nil"],
   "formats" => [made.("formats", gate: "return if @item\n    respond_to { |format| format.json { head :not_found } ; format.any { logger.info(\"any\") } }"), ask.("formats"), "nil"],

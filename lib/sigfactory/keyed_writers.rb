@@ -173,6 +173,9 @@ module Sigfactory
     # Text that lets a request choose the keys.
     PERMITS_ANY = /\b(?:permit!|permit_all_parameters)/ #: Regexp
 
+    # Text that gives a controller other parameters than the request's.
+    GIVES_PARAMS = /@_params\b|\.params\s*=(?![=~])|[:"']params=|\bparams\.(?:extend|singleton_class|define_singleton_method|instance_eval|instance_exec)\b/ #: Regexp
+
     # What a library class above brings that writes no attribute from a hash.
     # Ruby, Active Support, pp, json, and debug mix the ones of the second
     # and third line into every object.
@@ -212,6 +215,7 @@ module Sigfactory
     # @rbs @modules: Set[String]
     # @rbs @mixed: Set[String]
     # @rbs @permits: String?
+    # @rbs @given_params: bool
     # @rbs @defines: Hash[String, Integer] -- how often the texts define each name
     # @rbs @answers: Hash[String, Set[String]]
     # @rbs @builds: bool
@@ -277,6 +281,7 @@ module Sigfactory
       @nesting = []
       @around = nil
       @permits = texts.find { |_, text| text.match?(PERMITS_ANY) }&.first
+      @given_params = texts.each_value.any? { _1.match?(GIVES_PARAMS) }
       @shells = Set.new
       trees = texts.map do |path, text|
         parsed = Trees.parse(text)
@@ -1541,7 +1546,7 @@ module Sigfactory
       receiver = node.receiver
       return false if receiver.nil?
 
-      if %i[permit expect].include?(node.name) then given.all? { listed?(_1) } && request?(receiver)
+      if %i[permit expect].include?(node.name) then !@defined.include?(node.name.to_s) && given.all? { listed?(_1) } && request?(receiver)
       else KEEPS.include?(node.name) && ends?(receiver, seen) && given.all? { spelled?(_1) }
       end
     end
@@ -1560,17 +1565,27 @@ module Sigfactory
       end
     end
 
-    # `params`, or `params.require(:name)`.
+    # `params`, or `params.require(:name)`. Another object may stand under the
+    # name in a class that is no controller, as a member of a Struct does.
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> bool
     def request?(node)
       return false unless node.is_a?(Prism::CallNode) && node.block.nil? && !carried?(node.name.to_s)
-      return node.receiver.nil? && node.arguments.nil? && !@defined.include?("params") if node.name == :params
+      return node.receiver.nil? && node.arguments.nil? && !@defined.include?("params") && !@given_params && controller? if node.name == :params
 
       given = node.arguments&.arguments || []
       return given.size == 2 && name?(given[0]) && given[1].slice == "{}" && request?(node.receiver) if node.name == :fetch
 
       node.name == :require && given.all? { name?(_1) } && request?(node.receiver)
+    end
+
+    # Whether the def around is one of a controller of the booted app that has
+    # no `params` of the app's own.
+    #: () -> bool
+    def controller?
+      owner = @scope && @owners[@scope]
+      answers = owner && @answers[owner]
+      !answers.nil? && !answers.include?("params")
     end
 
     # Whether what `permit` takes is written out. An empty hash permits any key
