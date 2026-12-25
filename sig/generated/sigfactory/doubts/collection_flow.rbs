@@ -53,6 +53,9 @@ module Sigfactory
     # through a binding or a string.
     FRAMES: Array[Symbol]
 
+    # The calls that run a text.
+    TEXT_RUNS: Array[Symbol]
+
     # The methods of Array and Hash, and of every object, that can give
     # back their receiver itself, as `to_h` on a Hash or `itself` does,
     # beside those that end in `!` or take a block.
@@ -411,10 +414,18 @@ module Sigfactory
     # object's own methods' text, as `instance_variable_get(:@x)`, with
     # ANY_VARIABLE for a name the text does not give. Code outside the
     # texts reading a variable by reflection is outside what sigfactory
-    # sees, as a write by reflection there is.
+    # sees, as a write by reflection there is. A text that is run, as
+    # `instance_eval("@x")`, reads the variables it spells.
     # @rbs texts: Array[String]
     # : (Array[String]) -> Set[String]
     def self.reflected: (Array[String]) -> Set[String]
+
+    # The variables that the text a call runs may read. A class_eval mostly
+    # defines methods, and one that only fills in their names reads the
+    # variables it spells.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Set[String]
+    def self.spelled_in: (Prism::CallNode) -> Set[String]
 
     # exposed holds, by owner, the instance variables an attribute reader
     # hands out or the texts read by reflection (ANY_OWNER for every
