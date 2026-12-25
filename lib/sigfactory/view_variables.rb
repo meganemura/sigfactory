@@ -842,7 +842,7 @@ module Sigfactory
       # @rbs name: String
       #: (String) -> Array[String]?
       def names_kept(name)
-        nodes = [*@texts.values, *@templates.map { _1.code.to_s }].select { _1.include?(name) }.flat_map { Assigned::Code.write_nodes(Prism.parse(_1).value) }
+        nodes = [*@texts.values, *@templates.map { _1.code.to_s }].select { _1.include?(name) }.flat_map { Assigned::Code.write_nodes(Trees.parse(_1).value) }
         nodes = nodes.select { Assigned::Code.written_names([_1]).include?(name.to_sym) }
         return if nodes.empty? || changed_elsewhere?(name)
 

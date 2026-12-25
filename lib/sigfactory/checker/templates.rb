@@ -148,7 +148,7 @@ module Sigfactory
 
       locals = found.invert
       text = read.text.b
-      nodes(Prism.parse(read.text).value).each do |node|
+      nodes(Trees.parse(read.text).value).each do |node|
         next unless node.is_a?(Prism::InstanceVariableReadNode)
 
         local = locals[node.name.to_s] or next
@@ -171,7 +171,7 @@ module Sigfactory
       return if code.match?(/\b#{local}\b/)
       return local unless code.match?(ODD)
 
-      nodes(Prism.parse(code).value).each do |node|
+      nodes(Trees.parse(code).value).each do |node|
         case node
         when Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then return
         when Prism::CallNode then return if %i[binding eval instance_eval instance_exec].include?(node.name)

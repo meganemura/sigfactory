@@ -143,7 +143,7 @@ module Sigfactory
     def defs(path)
       @defs[path] ||= begin
         found = {} #: Hash[Integer, Prism::DefNode]
-        every(Prism.parse(@texts.fetch(path, "")).value) { found[_1.location.start_offset] = _1 if _1.is_a?(Prism::DefNode) }
+        every(Trees.parse(@texts.fetch(path, "")).value) { found[_1.location.start_offset] = _1 if _1.is_a?(Prism::DefNode) }
         found
       end
     end
@@ -154,7 +154,7 @@ module Sigfactory
     #: (String) -> bool
     def quiet_test?(text)
       held = [] #: Array[Prism::Node]
-      every(Prism.parse(text).value) do |node|
+      every(Trees.parse(text).value) do |node|
         case node
         when Prism::SelfNode then return false if held.none? { _1.equal?(node) }
         when Prism::DefNode

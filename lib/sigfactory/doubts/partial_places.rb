@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../outside_renders"
+require_relative "../trees"
 
 module Sigfactory
   # Where the code of an app may render a partial of a name. The booted app
@@ -51,7 +52,7 @@ module Sigfactory
       @handed = Set.new
       @lent = [] #: Array[Prism::Node?]
       @builders = Set.new
-      texts.sort.each { |path, text| read(Prism.parse(text).value, [], Place.new(path:, owner: nil, def_node: nil, module: false, given: nil)) }
+      texts.sort.each { |path, text| read(Trees.parse(text).value, [], Place.new(path:, owner: nil, def_node: nil, module: false, given: nil)) }
       # A Markdown renderer or a component is asked to `render` too, and runs
       # no template unless it was given a view or a controller.
       @open += @asked.select { @builders.include?(_1.owner) }

@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../closed_world"
+require_relative "../trees"
 
 module Sigfactory
   # The variables that code writes on a view by the names it gives. Action
@@ -31,7 +32,7 @@ module Sigfactory
       texts.each do |path, text|
         next unless text.scrub.match?(/\bassigns?\b|\bview_assigns\b|\bActionView\b/)
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.parse(text).value] #: Array[Prism::Node]
         while (node = nodes.pop)
           nodes.concat(node.compact_child_nodes)
           names(node)&.each { |name| found[name] ||= "#{path}:#{node.location.start_line}" }

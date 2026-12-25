@@ -4405,7 +4405,7 @@ module Sigfactory
           skipped = ClosedWorld.skipped(text, boot)
           found = found.reject { |offset| skipped.any? { _1.cover?(offset) } }.to_set
         end
-        found |= HandedModules.matchers(Prism.parse(text).value).map { _1.location.start_offset } if expected && ClosedWorld.spec?(path)
+        found |= HandedModules.matchers(Trees.parse(text).value).map { _1.location.start_offset } if expected && ClosedWorld.spec?(path)
         # A send whose every name the callers write, none of them a mixer's.
         [path, found | GivenNames.names_in(path, text).reject { |_, names| names.any? { Outline::MIXING.include?(_1.to_sym) } }.keys]
       end

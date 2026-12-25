@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../assigned"
+require_relative "../trees"
 
 module Sigfactory
   # The methods of a view that write one of its variables while it renders.
@@ -53,7 +54,7 @@ module Sigfactory
       @named = Set.new
       @found = {}
       texts.each_value do |text|
-        read(Prism.parse(text).value, around: [], module_of: false, passes: text.scrub.match?(PASSES_ON), told: false)
+        read(Trees.parse(text).value, around: [], module_of: false, passes: text.scrub.match?(PASSES_ON), told: false)
       end
       owners = [*@entries.map(&:owner), *@loose.values.flat_map(&:to_a)].compact.uniq
       apart = owners.reject(&on_view).to_set
@@ -81,7 +82,7 @@ module Sigfactory
       return false if names.empty?
       return true if code.scan(WORD).any? { names.include?(_1) }
 
-      code.match?(COMPUTING) && computed?(Prism.parse(code).value)
+      code.match?(COMPUTING) && computed?(Trees.parse(code).value)
     end
 
     # Whether the code runs a method whose name it does not spell out.

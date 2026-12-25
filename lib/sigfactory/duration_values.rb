@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "trees"
 
 module Sigfactory
   # Pure: an expression in, the names its value may come from out, for
@@ -45,7 +46,7 @@ module Sigfactory
     # @rbs file: String -- what tells the text from another
     #: (String, String) -> Array[[Prism::Node, String]]
     def self.scoped(text, file)
-      nodes = [[Prism.parse(text).value, file]] #: Array[[Prism::Node, String]]
+      nodes = [[Trees.parse(text).value, file]] #: Array[[Prism::Node, String]]
       nodes.each do |node, scope|
         node.compact_child_nodes.each { |child| nodes << [child, child.is_a?(Prism::DefNode) ? "#{file}:#{child.location.start_offset}" : scope] }
       end
