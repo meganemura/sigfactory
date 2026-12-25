@@ -38,7 +38,8 @@ module Sigfactory
     # takes one value, which merges a hash written out into another, or the
     # record is asked for what no Array answers before anything else sees it.
     # Two calls of one name on a line are told apart by nothing, so both have
-    # to.
+    # to. What Active Record gives for a list is what the list's own `collect`
+    # gives, which is an Array only where no code gives a list another one.
     # @rbs text: String?
     # @rbs given: ^(String) -> bool
     # @rbs listed: ^(String) -> bool
