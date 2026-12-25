@@ -196,6 +196,18 @@ class OverridesTest < Minitest::Test
     assert_nil overrides("class Late\n  def length = 1\nend").anywhere("size")
   end
 
+  # The def that a signature of the app's own speaks of is the method the
+  # checker read, and any other body of the name still counts.
+  def test_a_def_that_the_checker_read_is_no_other_body
+    read = Set[["Late", false]]
+    late = "class Late\n  def size = 1\nend\n"
+    assert_nil overrides(late).anywhere("size", read:)
+    assert_equal "def at lib/late.rb:2", overrides(late).anywhere("size", read: Set[["Late", true]])
+    assert_equal "def at lib/late.rb:5", overrides("#{late}class Lamp\n  def size = nil\nend\n").anywhere("size", read:)
+    assert_equal "def at lib/late.rb:4", overrides("#{late}def Late.size = nil\n").anywhere("size", read:)
+    assert_equal "attr_reader at lib/late.rb:5", overrides("#{late}class Lamp\n  attr_reader(*NAMES)\nend\n").anywhere("size", read:)
+  end
+
   # A file that the boot does not load, and that no outline holds.
   def test_an_unread_text_shows_its_classes_and_their_writes
     late = "class Late < Box\n  include Loud\n  def title = @mine = 1\nend\nBox.class_eval { def go = @any = 1 }\n@top = 1\ntask(:go) { @rake = 1 }\n"

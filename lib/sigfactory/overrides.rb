@@ -330,15 +330,29 @@ module Sigfactory
     # whether a struct counts whose members the text does not spell and that no
     # constant names, as `Struct.new(*names)` in a method that makes one. So
     # does a call the text does not show (`Struct.send(:new, name)`).
+    # read holds the owners of the app's own whose method the checker read, each
+    # with its side: a signature of the app's says what that method gives, so
+    # its own def is no other body.
     # @rbs name: String
     # @rbs unnamed: bool
-    #: (String, ?unnamed: bool) -> String?
-    def anywhere(name, unnamed: true)
-      found = @definitions.find { ClosedWorld.gives?(_1, name) } || @definitions.find { _1.names.nil? && !_1.owners.nil? && !_1.label.match?(PREPENDED) }
+    # @rbs read: Set[[String, bool]]
+    #: (String, ?unnamed: bool, ?read: Set[[String, bool]]) -> String?
+    def anywhere(name, unnamed: true, read: Set.new)
+      found = @definitions.find { ClosedWorld.gives?(_1, name) && !of?(_1, read) } || @definitions.find { _1.names.nil? && !_1.owners.nil? && !_1.label.match?(PREPENDED) }
       return "#{found.label} at #{found.path}:#{found.line}" if found
 
       place = made_with(name) || (@unnamed if unnamed)
       place && "a member of the class made at #{place}"
+    end
+
+    # Whether a definition is on one of the owners and on nothing else.
+    # @rbs definition: Redefined::Definition
+    # @rbs owners: Set[[String, bool]]
+    #: (Redefined::Definition, Set[[String, bool]]) -> bool
+    def of?(definition, owners)
+      side = definition.singleton
+      on = definition.owners
+      !side.nil? && !on.nil? && !on.empty? && on.all? { owners.include?([_1.delete_prefix("::"), side]) }
     end
 
     # The place of a struct or another class that a call makes with a member of

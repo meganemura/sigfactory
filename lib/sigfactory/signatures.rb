@@ -3917,7 +3917,7 @@ module Sigfactory
               else
                 found = seen || Set.new #: Set[[String, bool]]
                 open = (anything && !outside?(owner)) || loose.include?(own) || holders.fetch(own, Set.new).intersect?(loose) || (!singleton && namespace_named(owner)&.kind == "module" && (given.nil? || given.include?(last_name(owner))))
-                overrides.unlisted(name, above | beside, ->(one, side) { listed.(one, side, name) || found.include?([one, side]) }, ran, of_class: !any && (singleton || other_class?(owner))) || (overrides.anywhere(name) if open)
+                overrides.unlisted(name, above | beside, ->(one, side) { listed.(one, side, name) || found.include?([one, side]) }, ran, of_class: !any && (singleton || other_class?(owner))) || (overrides.anywhere(name, read: found.reject { |one, _| outside?(one) }.to_set) if open)
               end
           end
         end

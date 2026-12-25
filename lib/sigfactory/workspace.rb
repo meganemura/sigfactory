@@ -5696,7 +5696,7 @@ module Sigfactory
       # where one that no text shows may hold the module, the rounds read it
       # with no word of its known holders. The signatures that stay keep the
       # self type, since a check only looks for what none of those answers.
-      held_unseen = ->(name) { elsewhere.held_unseen?(name, declared.module?(name)) } #: ^(String) -> bool
+      held_unseen = ->(name) { elsewhere.held_unseen?(name, declared.library_module?(name)) } #: ^(String) -> bool
       project.held_elsewhere(held_unseen)
       bare = facts.namespaces.map { _1.self_type && held_unseen.call(_1.name) ? _1.with(self_type: nil) : _1 }
       reading = bare == facts.namespaces ? writer : Signatures::Writer.new(facts.with(namespaces: bare), declared, outlines, @contracts, written: writes, calls:)

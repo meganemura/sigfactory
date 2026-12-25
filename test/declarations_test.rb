@@ -22,6 +22,16 @@ class DeclarationsTest < Minitest::Test
       repo_dir: gems
   YAML
 
+  # A file of the app's that opens a module for one method makes it no
+  # library's, and it may open a library's too.
+  def test_a_module_that_the_app_alone_declares_is_no_librarys
+    Dir.mktmpdir do |dir|
+      Probe.write(dir, "sig/app.rbs", "module Stamped\n  def code: () -> String\nend\nmodule Comparable\n  def code: () -> String\nend\nmodule Ordered = Comparable\nmodule Marked = Stamped\nclass Shelf\nend\n")
+      declared = Sigfactory::Declarations.read(dir, [RBS::EnvironmentLoader.new])
+      assert_equal %w[Comparable Ordered], %w[Stamped Comparable Ordered Marked Shelf String Nowhere].select { declared.library_module?(_1) }
+    end
+  end
+
   # A collection of one invented gem in two versions, and a lock that picks
   # one of them, as `rbs collection install` leaves it: each version beside
   # the metadata Steep checks it against.

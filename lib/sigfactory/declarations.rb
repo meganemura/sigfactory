@@ -556,6 +556,13 @@ module Sigfactory
     #: (String) -> bool
     def module?(name) = @entries.dig(real_name(name), :module) || false
 
+    # Whether a library's signatures declare the name as a module, or an alias
+    # stands for one of theirs. A module of the app's own that its signature
+    # files open, for one method of it, is none.
+    # @rbs name: String
+    #: (String) -> bool
+    def library_module?(name) = module?(name) && library?(real_name(name))
+
     # @rbs name: String
     #: (String) -> bool
     def self_type?(name) = @entries.dig(real_name(name), :self_type) || false
