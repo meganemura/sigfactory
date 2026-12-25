@@ -9543,10 +9543,13 @@ module Sigfactory
 
         found = @model.queries.find do |key, _|
           one = key.delete_prefix("self.")
-          one == key || (receiver == :class && (one == name || CLASS_RELATIONS.include?(one)))
+          one == key || key.include?("#") || RECORD_MAKERS.include?(one) || (receiver == :class && (one == name || CLASS_RELATIONS.include?(one)))
         end
         found && "#{found.last} answers #{found.first.delete_prefix("self.")} in place of Active Record"
       end
+
+      # The class methods that make the records of every query from its rows.
+      RECORD_MAKERS = %w[find_by_sql _query_by_sql _load_from_sql instantiate instantiate_instance_of discriminate_class_for_record allocate].freeze #: Array[String]
 
       # The class methods that give the relation a query starts from.
       CLASS_RELATIONS = %w[all relation unscoped default_scoped scope_for_association current_scope build_default_scope].freeze #: Array[String]

@@ -5411,7 +5411,8 @@ def self.check_scripts = @check_scripts
     # runs many of the relation's methods, private ones too, and a replaced
     # `find_with_ids` changes what `find` gives. A method of the class is
     # named with `self.` in front. The app's own class methods are left out,
-    # since the model's namespace has them.
+    # since the model's namespace has them, but for the ones that make the
+    # records of every query. What a query is read from is named with its class.
     # @rbs klass: untyped
     #: (untyped) -> Hash[String, String]
     def self.replaced_queries(klass)
@@ -5424,10 +5425,37 @@ def self.check_scripts = @check_scripts
           next if records_own?(method) || method.source_location.nil?
 
           key = base == ActiveRecord::Base ? "self.#{name}" : name.to_s
-          found[key] ||= definer(method.owner) unless key.start_with?("self.") && method.owner.equal?(relation)
+          found[key] ||= definer(method.owner) unless key.start_with?("self.") && method.owner.equal?(relation) && !RECORD_MAKERS.include?(name)
         end
       end
-      found.sort.to_h
+      made = Reflect.ask(klass, :method, :allocate)
+      found["self.allocate"] = definer(made.owner) if made.source_location
+      found.merge(replaced_rows).sort.to_h
+    end
+
+    # The class methods of a model that make each record of a query.
+    RECORD_MAKERS = %i[find_by_sql _query_by_sql _load_from_sql instantiate instantiate_instance_of discriminate_class_for_record].freeze #: Array[Symbol]
+    # What holds the rows that a query reads its records and values from.
+    ROWS = %w[ActiveRecord::Result ActiveRecord::Result::IndexedRow ActiveModel::AttributeSet ActiveModel::AttributeSet::Builder ActiveModel::LazyAttributeSet].freeze #: Array[String]
+
+    # @rbs self.@replaced_rows: Hash[String, String]?
+
+    # The methods of those classes that something else answers.
+    #: () -> Hash[String, String]
+    def self.replaced_rows
+      none = {} #: Hash[String, String]
+      @replaced_rows ||= ROWS.each_with_object(none) do |path, found|
+        base = Object.const_defined?(path) ? Object.const_get(path) : next #: untyped
+        names = Module.instance_method(:instance_methods).bind_call(base) + Module.instance_method(:private_instance_methods).bind_call(base)
+        names.each do |name|
+          method = Module.instance_method(:instance_method).bind_call(base, name) #: untyped
+          next if method.source_location.nil? || records_own?(method)
+
+          below = method.super_method #: untyped
+          below = below.super_method until below.nil? || records_own?(below)
+          found["#{path}##{name}"] = definer(method.owner) if below
+        end
+      end
     end
 
     # @rbs self.@query_names: Hash[untyped, Array[Symbol]]?

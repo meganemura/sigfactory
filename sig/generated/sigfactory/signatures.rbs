@@ -4862,6 +4862,9 @@ module Sigfactory
       # : (String?, Symbol) -> String?
       def query_replaced: (String?, Symbol) -> String?
 
+      # The class methods that make the records of every query from its rows.
+      RECORD_MAKERS: Array[String]
+
       # The class methods that give the relation a query starts from.
       CLASS_RELATIONS: Array[String]
 
