@@ -547,10 +547,25 @@ end
     assert_equal [2], at.([*callbacks, own])
   end
 
+  # The last write of the callbacks says what an action reads, but not where a
+  # callback runs that action ahead of the write.
+  def test_an_action_that_a_callback_runs_too_does_not_take_the_type_of_the_last_write
+    text = "class Pages\n  def show\n    @kept = @item\n  end\n\n  private\n\n  def set_item = @item = Item.new\nend\n"
+    defined = { "show" => 2, "set_item" => 8 }.transform_values { Sigfactory::Facts::Place.new(path: "pages.rb", line: _1) }
+    writes = [Sigfactory::Results::Assignment.new(owner: "::Pages", name: "@item", singleton: false, type: "::Item", within: "set_item", path: "pages.rb", line: 8)]
+    at = lambda do |*names|
+      chain = names.map { Sigfactory::Facts::ActionCallback.new(method: _1, only: nil, except: [], conditional: false) }
+      controller = Sigfactory::Facts::Controller.new(name: "::Pages", actions: ["show"], callbacks: chain, defined:)
+      Sigfactory::Guarded.notes({ "pages.rb" => text }, [controller], [["::Pages", "@item", "::Item | nil"]], writes:).map(&:line)
+    end
+    assert_equal [2], at.("set_item")
+    assert_empty at.("show", "set_item")
+  end
+
   # What the walk says of each place that renders a page stands on the page.
   def test_a_page_reads_a_value_where_each_render_of_it_is_guarded
     callbacks = %w[set_item require_item].map { Sigfactory::Facts::ActionCallback.new(method: _1, only: ["show"], except: [], conditional: false) }
-    noted = lambda do |body, other = "1", pages: %i[show], ends: true, type: "::Item | nil", more: "", above: ->(_, name) { name == "default_render" }, raising: ->(name) { name == "label" }, sets: ->(_) { {} }|
+    noted = lambda do |body, other = "1", pages: %i[show], ends: true, type: "::Item | nil", more: "", above: ->(_, name) { name == "default_render" }, raising: ->(name) { name == "label" }, sets: ->(_) { {} }, others: {}|
       text = "class Pages\n  def show\n    #{body}\n  end\n  def other\n    #{other}\n  end\n\n  private\n\n  def set_item = @item = Item.find_by(id: 1)\n\n  def require_item\n    head :not_found unless @item\n  end\n#{more}\nend\n"
       code = Sigfactory::Assigned::Code.new({ "pages.rb" => text })
       places = (%w[show other set_item require_item] + code.classes["::Pages"].defs.keys.map(&:to_s)).uniq.to_h { |name| [name, Sigfactory::Facts::Place.new(path: "pages.rb", line: code.find("::Pages", name.to_sym).last.node.location.start_line)] }
@@ -561,7 +576,7 @@ end
         Sigfactory::ViewVariables::Page.new(controller: "::Pages", owner: "::Pages", action: name, found:, calls:, ends: name == :show && ends)
       end
       variables = [["::Pages", "@item", type], ["::Sigfactory::Views::Pages", "@item", type]]
-      Sigfactory::Guarded.notes({ "pages.rb" => text }, [controller], variables, pages: ->(_, _) { { "show.erb" => asked } }, above:, raising:, sets: sets.call(text)).select { _1.path == "show.erb" }.map { [_1.name, _1.type] }
+      Sigfactory::Guarded.notes({ "pages.rb" => text }, [controller], variables, pages: ->(_, _) { { "show.erb" => asked } }, above:, raising:, others:, sets: sets.call(text)).select { _1.path == "show.erb" }.map { [_1.name, _1.type] }
     end
     held = [["@item", "::Item"]]
     assert_equal held, noted.("1")
@@ -570,6 +585,17 @@ end
     ["@item = find", "@item = nil\nrender :show", "render(:show, locals: { a: (@item = nil) })", "respond_to { |format| @item = nil }"].each { |body| assert_empty noted.(body), body }
     assert_empty noted.("1", "render :show", pages: %i[show other])
     assert_equal held, noted.("1", "return unless @item\nrender :show", pages: %i[show other])
+
+    # A file that the check does not read may reach the controller between the
+    # action and its page.
+    wipe = "  def wipe = @item = nil\n  def keep = 1"
+    ["one.wipe", "one.item = nil", "one.send(:wipe)", "all.each(&:wipe)", "one.instance_variable_set(:@item, nil)"].each { |line| assert_empty noted.("1", more: wipe, others: { "config/a.rb" => "def run(one) = #{line}" }), line }
+    assert_equal held, noted.("1", more: wipe, others: { "config/a.rb" => "one.wipe" })
+    script = "#!/usr/bin/env ruby\ndef run(one) = one.wipe"
+    assert_equal held, noted.("1", more: wipe, others: { "script/sweep.rb" => script, "test/sweep_test.rb" => "require_relative \"../script/sweep\"" })
+    assert_empty noted.("1", more: wipe, others: { "script/sweep.rb" => script, "config/a.rb" => "require_relative \"../script/sweep\"" })
+    assert_equal held, noted.("1", more: wipe, others: { "test/a_test.rb" => "def run(one) = one.wipe" })
+    ["one.keep", "one.wipe(1)", "Page.wipe", "one.instance_variable_set(:@other, nil)"].each { |line| assert_equal held, noted.("1", more: wipe, others: { "config/a.rb" => "def run(one) = #{line}" }), line }
 
     # A write by a computed name is one of the variable unless the caller says
     # which it writes, and one by another name is none.

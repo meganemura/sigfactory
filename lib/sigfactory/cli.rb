@@ -1241,7 +1241,9 @@ module Sigfactory
       object = facts.namespace("Object")&.defined_methods.to_a.to_set(&:name)
       above = lambda do |controller, name|
         owner = controller.delete_prefix("::")
-        object.include?(name) || declared.answers?("Object", :instance, name) || writer.library_above?(owner, false, name, but: ["Object"]) || writer.replaces?(owner, false, name, but: ["Object"])
+        # Rails and Ruby ask an object whether it has one of ForeignDefs::ASKED,
+        # though no library defines it on a controller.
+        object.include?(name) || ForeignDefs::ASKED.include?(name) || declared.answers?("Object", :instance, name) || writer.library_above?(owner, false, name, but: ["Object"]) || writer.replaces?(owner, false, name, but: ["Object"])
       end #: ^(String, String) -> bool
       noted = lambda do |texts|
         notes = Guarded.notes(texts, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others:, replaced:, typing:, replaceable: @workspace.replaceable, made: @workspace.made_elsewhere(files, facts), published: facts.read_from == "text", ways_known: (->(owner, name, variable) { @workspace.ways_known?(owner, name, variable) } if typing), pages: @workspace.pages(files, facts, decisions.variables), above:, raising: @workspace.raising(facts, declared, files, others, project), sets: @workspace.named_sets(files, facts, typing:), hosts: ForeignDefs.hosts(facts.controllers.map(&:name)) { |name| facts.namespace(name)&.superclass },
