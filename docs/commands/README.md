@@ -167,11 +167,12 @@ These are the forms it names. A test runs both sides of each, so what the messag
 | a list or a hash that starts empty and is filled in `each` | `map`, or `to_h` with a block |
 | `2 * 5.minutes` | `5.minutes * 2` |
 | `public_send(name)`, `map(&name)`, `instance_variable_set`, or `class_eval` with a name or code that the text does not write out, `Marshal.load` | the call, the variable, or the method written out; JSON in place of `Marshal` |
+| `Import.new(json, **import_options)`, with a hash whose keywords the call does not name | each keyword in the call, `limit: 5` |
 | a parameter of a method that no code calls | a call, a test, or no method |
 
-A line that needs no failure is said as advice: where a gem or Ruby calls a method of the same name as a new one, as `build(client)`, sigfactory cannot tell the calls apart, and the parameters stay untyped. A name that nothing else has gives them a type. The name is yours to choose, so the command says it as "advice, and no failure" and does not exit 1 for it.
+Two things are said as advice, with no failure. A method that hands on what its caller gave, as `new(self, **)` in `def statistics(**)`, gives the parameters no type, where `limit: limit` does. And where a gem or Ruby calls a method of the same name as a new one, as `build(client)`, sigfactory cannot tell the calls apart, and the parameters stay untyped; a name that nothing else has gives them a type. Both are good Ruby as they are, so the command does not exit 1 for them.
 
-A line that takes the types of other places away is named with them, as one `map(&name)` can do for most of an app. The rows on options and on a method that no code calls, and the advice on names, are not asked of a gem, whose callers are outside. The last row is asked only where `Sigfactory.check_templates = true`, since a template may be the caller. Where a line has to stay as it is, write the type of its method in a signature file of your own under `sig/`; sigfactory then leaves that method to you.
+A line that takes the types of other places away is named with them, as one `map(&name)` can do for most of an app. The rows on options, on `**`, and on a method that no code calls, and the advice, are not asked of a gem, whose callers are outside. The last row is asked only where `Sigfactory.check_templates = true`, since a template may be the caller. Where a line has to stay as it is, write the type of its method in a signature file of your own under `sig/`; sigfactory then leaves that method to you.
 
 `--json` prints one object per line of the change, with `path`, `line`, `form`, `what`, `write`, `places`, `lost`, and `fails`, which is false for advice.
 

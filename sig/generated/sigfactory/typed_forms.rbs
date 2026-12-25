@@ -108,7 +108,8 @@ module Sigfactory
     # every caller, which a gem does not.
     CALLERS: Array[Symbol]
 
-    # The forms that a finding only tells of. A name is the author's to choose,
+    # The forms that a finding only tells of. To hand on what a caller gave with
+    # `**` or `...` is good Ruby. A name is the author's to choose,
     # and what sigfactory cannot tell of a shared one today it may tell
     # tomorrow, so no change fails for it.
     ADVICE: Array[Symbol]
@@ -146,6 +147,8 @@ module Sigfactory
     WRITTEN: Regexp
 
     PASSED: Regexp
+
+    SPREAD: Regexp
 
     ON_LINE: Regexp
 
@@ -260,6 +263,12 @@ module Sigfactory
       # @rbs reason: String
       # : (String) -> [String, Match]?
       def own_def: (String) -> [ String, Match ]?
+
+      # A call that hands on keywords it does not name, so nothing says which
+      # value a parameter gets.
+      # @rbs reason: String
+      # : (String) -> [String, Match]?
+      def spread: (String) -> [ String, Match ]?
 
       # The value the reason names, followed to where it comes from.
       # @rbs reason: String

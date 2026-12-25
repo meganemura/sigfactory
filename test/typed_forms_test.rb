@@ -53,6 +53,7 @@ class TypedFormsTest < Minitest::Test
     options_hash: ["def self.limit(options = {}) = options.fetch(:limit)\n  def self.go = limit(limit: 3)", "def self.limit(limit: 1) = limit + 1\n  def self.go = limit(limit: 3)"],
     shared_name: ["def call(order) = order.total\n  def self.go = new.call(Order.first!)", "def total_with_postage(order) = order.total\n  def self.go = new.total_with_postage(Order.first!)"],
     shared_name_kept: ["def self.call(order) = order.total\n  def self.go = call(Order.first!)", "def initialize(order)\n    @order = order\n  end\n  def call = @order.total\n  def self.go = new(Order.first!).call"],
+    spread: ["def posted(order, postage:) = postage + 1\n  def chosen = { postage: 2 }\n  def parcel(order) = posted(order, **chosen)\n  def self.go = new.parcel(Order.first!)", "def posted(order, postage:) = postage + 1\n  def parcel(order) = posted(order, postage: 2)\n  def self.go = new.parcel(Order.first!)"],
     uncalled: ["def lonely(order) = order.total", "def lonely(order) = order.total\n  def self.go = new.lonely(Order.first!)"],
     duration: ["def wait = 2 * 5.minutes", "def wait = 5.minutes * 2"],
     outside: ["def phrase = params[:q]", "def phrase = String(params[:q])"],

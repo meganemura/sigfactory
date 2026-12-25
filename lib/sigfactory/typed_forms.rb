@@ -75,16 +75,17 @@ module Sigfactory
     )
 
     # The forms, by the name a finding gives them.
-    FORMS = %i[outside options collected duration computed shared_name uncalled].freeze #: Array[Symbol]
+    FORMS = %i[outside options spread collected duration computed forwarded shared_name uncalled].freeze #: Array[Symbol]
 
     # The forms whose other form has a type only where the project holds
     # every caller, which a gem does not.
-    CALLERS = %i[options shared_name uncalled].freeze #: Array[Symbol]
+    CALLERS = %i[options spread forwarded shared_name uncalled].freeze #: Array[Symbol]
 
-    # The forms that a finding only tells of. A name is the author's to choose,
+    # The forms that a finding only tells of. To hand on what a caller gave with
+    # `**` or `...` is good Ruby. A name is the author's to choose,
     # and what sigfactory cannot tell of a shared one today it may tell
     # tomorrow, so no change fails for it.
-    ADVICE = %i[shared_name].freeze #: Array[Symbol]
+    ADVICE = %i[forwarded shared_name].freeze #: Array[Symbol]
 
     # The readers of data that comes from outside, by the constant they are
     # called on, and the ones Rails gives a controller.
@@ -120,6 +121,7 @@ module Sigfactory
     DEF_AT = /\(the def at ([^():]+):(\d+)\)/ #: Regexp
     WRITTEN = /\Athe value written at ([^\s:]+):(\d+) is untyped/ #: Regexp
     PASSED = /\Athe value passed at ([^\s:]+):(\d+) is untyped/ #: Regexp
+    SPREAD = /\Athe call at ([^\s:]+):(\d+) passes (?:a keyword splat|forwarded arguments)/ #: Regexp
     ON_LINE = /, on line (\d+)/ #: Regexp
     AT = /\bat ([^\s:()]+\.rb):(\d+)/ #: Regexp
 
@@ -245,7 +247,7 @@ module Sigfactory
       #: () -> [String, Match]?
       def match
         reason = @place.reason.to_s
-        named(reason) || own_def(reason) || followed(reason) || duration(reason) || collected || options_taken
+        named(reason) || own_def(reason) || spread(reason) || followed(reason) || duration(reason) || collected || options_taken
       end
 
       # Whether the change wrote the place, or the line its reason names.
@@ -302,6 +304,30 @@ module Sigfactory
 
         kept(file, Match.new(form: :shared_name, node: found.node, what: "#{who} calls a method named `#{name}` too, and nothing says that it is not this one",
                              write: "give the method a name that nothing else has, one that says what it does here, or take the value in `initialize` and let `#{name}` take nothing"))
+      end
+
+      # A call that hands on keywords it does not name, so nothing says which
+      # value a parameter gets.
+      # @rbs reason: String
+      #: (String) -> [String, Match]?
+      def spread(reason)
+        at = SPREAD.match(reason) or return
+        file = file(at[1].to_s) or return
+        on(file, at[2].to_i).each do |node|
+          next unless node.is_a?(Prism::CallNode)
+
+          hash = node.arguments&.arguments&.last
+          given = (hash.is_a?(Prism::KeywordHashNode) ? hash.elements : [hash]).find { _1.is_a?(Prism::AssocSplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) } or next
+          handed = given.value if given.is_a?(Prism::AssocSplatNode)
+          rest = around(file, at[2].to_i)&.node&.parameters&.keyword_rest
+          if handed.nil? || (handed.is_a?(Prism::LocalVariableReadNode) && rest.is_a?(Prism::KeywordRestParameterNode) && rest.name == handed.name)
+            return kept(file, Match.new(form: :forwarded, node: node, what: "`#{given.slice}` hands on what the caller gives, and no line names it",
+                                        write: "take each keyword by its name in the def around, and pass it on by its name"))
+          end
+          return kept(file, Match.new(form: :spread, node: node, what: "`#{shown(given)}` hands on keywords that the call does not name",
+                                      write: "name each keyword in the call, with its value there, as `limit: 5`, and drop the hash"))
+        end
+        nil
       end
 
       # The value the reason names, followed to where it comes from.
