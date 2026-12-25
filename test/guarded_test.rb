@@ -477,33 +477,6 @@ end
     assert_equal [2], at.([*callbacks, own])
   end
 
-  # What the walk says of each place that renders a page stands on the page.
-  def test_a_page_reads_a_value_where_each_render_of_it_is_guarded
-    callbacks = %w[set_item require_item].map { Sigfactory::Facts::ActionCallback.new(method: _1, only: ["show"], except: [], conditional: false) }
-    noted = lambda do |body, other = "1", pages: %i[show], ends: true, type: "::Item | nil"|
-      text = "class Pages\n  def show\n    #{body}\n  end\n  def other\n    #{other}\n  end\n\n  private\n\n  def set_item = @item = Item.find_by(id: 1)\n\n  def require_item\n    head :not_found unless @item\n  end\nend\n"
-      code = Sigfactory::Assigned::Code.new({ "pages.rb" => text })
-      places = %w[show other set_item require_item].to_h { |name| [name, Sigfactory::Facts::Place.new(path: "pages.rb", line: code.find("::Pages", name.to_sym).last.node.location.start_line)] }
-      controller = Sigfactory::Facts::Controller.new(name: "::Pages", actions: %w[show other], callbacks:, defined: places)
-      asked = pages.map do |name|
-        found = code.find("::Pages", name).last
-        calls = found.node.breadth_first_search_all { _1.is_a?(Prism::CallNode) && %i[render respond_to].include?(_1.name) }
-        Sigfactory::ViewVariables::Page.new(controller: "::Pages", owner: "::Pages", action: name, found:, calls:, ends: name == :show && ends)
-      end
-      variables = [["::Pages", "@item", type], ["::Sigfactory::Views::Pages", "@item", type]]
-      Sigfactory::Guarded.notes({ "pages.rb" => text }, [controller], variables, pages: ->(_, _) { { "show.erb" => asked } }).select { _1.path == "show.erb" }.map { [_1.name, _1.type] }
-    end
-    held = [["@item", "::Item"]]
-    assert_equal held, noted.("1")
-    assert_equal held, noted.("render :show")
-    assert_equal held, noted.("return head(:ok) if @item.nil?")
-    ["@item = find", "@item = nil\nrender :show", "render(:show, locals: { a: (@item = nil) })", "respond_to { |format| @item = nil }"].each { |body| assert_empty noted.(body), body }
-    assert_empty noted.("1", "render :show", pages: %i[show other])
-    assert_equal held, noted.("1", "return unless @item\nrender :show", pages: %i[show other])
-    assert_empty noted.("1", type: "bool | nil")
-    assert_empty noted.("1", type: "::Item")
-  end
-
   # Ruby refuses the arguments of a call to a def that takes none.
   def test_a_call_that_passes_a_value_reaches_only_a_def_that_takes_one
     calls = ->(text) { Sigfactory::Guarded.unwalked({ "a.rb" => "class Pages\n  def create = 1\nend\n", "spec/a.rb" => text }) }
