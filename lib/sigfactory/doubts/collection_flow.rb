@@ -352,6 +352,11 @@ module Sigfactory
           end
         end
       end #: ^(String) -> bool?
+      # What a target of `a, b = value` takes from the value. No type stands on
+      # a part of an untyped one.
+      parts = lambda do |type|
+        Results.arms(type).all? { |arm| arm == "untyped" || arm.match?(FLAT) || ((each = arm[/\A::Array\[(.*)\]\z/, 1]) && (each == "untyped" || says.(each))) }
+      end #: ^(String) -> bool
       writes.each { found[[_1.path, _1.line, _1.column]] << says.(_1.type) }
       assignments.each { found[[_1.path, _1.line, _1.name]] << says.(_1.type.to_s) }
       calls.each do |row|
@@ -359,6 +364,7 @@ module Sigfactory
         on = row.receiver_type || "untyped"
         found[[*at, :on]] << says.(on)
         found[[*at, :value]] << (says.(on) && Results.arms(on).all? { _1.match?(FLAT) })
+        found[[*at, :parts]] << ((given = row.gives) && parts.(given))
         found[[*at, :each]] << (SINGLY.include?(row.name.to_sym) && (elements = on[/\A::(?:Array|Set|Enumerator)\[(.*)\]\z/, 1]) ? says.(elements) : says.(on))
         found[[*at, :one]] << (row.kind == "typed" && !row.reached.empty? ? one.(on) : false)
         next found[[*at, :spread]] << false unless row.spread.nil?
@@ -837,7 +843,7 @@ module Sigfactory
               edges << [to, to.delete_prefix("@")] if to.start_with?("@")
               literal << to if container?(value)
               sets << to if @typed.sets.include?(place)
-              arrays << to if listed?(entry.path, target, value)
+              arrays << to if listed?(entry.path, target, value, node.value)
               references(fn.name, value).each { edges << [to, _1] } if @unsure.include?(target) || !@typed.flat.include?(place)
             end
             # `key, list = pair` gives a name to a part of the value, which
@@ -1276,7 +1282,7 @@ module Sigfactory
               place = [entry.path, target.location.start_line, at] #: [String, Integer, Integer | String]
               held << name if @typed.places.include?(place)
               nested << name if @typed.nested.include?(place)
-              other << name if listed?(entry.path, target, value)
+              other << name if listed?(entry.path, target, value, node.value)
               same << [name, named_value(entry, value)] if value.is_a?(Prism::LocalVariableReadNode) || value.is_a?(Prism::InstanceVariableReadNode)
             end
           when Prism::CallNode
@@ -1358,12 +1364,13 @@ module Sigfactory
     # @rbs path: String
     # @rbs target: Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode
     # @rbs value: Prism::Node?
-    #: (String, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?) -> bool
-    def listed?(path, target, value)
+    # @rbs whole: Prism::Node
+    #: (String, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?, Prism::Node) -> bool
+    def listed?(path, target, value, whole)
       return true if container?(value)
       return @typed.variables.include?([path, target.location.start_line, target.name.to_s]) if target.is_a?(Prism::InstanceVariableTargetNode)
 
-      !(PLAIN.any? { value.is_a?(_1) } || (value.is_a?(Prism::CallNode) && says?(path, value, :value)))
+      !(PLAIN.any? { value.is_a?(_1) } || (value.is_a?(Prism::CallNode) && says?(path, value, :value)) || (value.nil? && whole.is_a?(Prism::CallNode) && says?(path, whole, :parts)))
     end
 
     # The names whose collection a value may be: the branches of a
