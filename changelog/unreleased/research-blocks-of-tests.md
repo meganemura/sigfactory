@@ -1,0 +1,3 @@
+- Fixed types that a test could prove wrong, for what a block of `setup`, `teardown`, or `test` writes:
+  - a value read from a local of the class body that is written again after the block, or from a local that a loop writes, is untyped now
+  - a list or a hash that another such block changes, or hands on, is untyped now

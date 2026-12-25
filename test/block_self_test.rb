@@ -143,6 +143,16 @@ class BlockSelfTest < Minitest::Test
     refute lands?("Views::Orders", "Box", **known)
     assert lands?("Views::Orders", "Form", **known)
   end
+  def test_a_value_that_a_block_of_a_test_may_change
+    changed = ->(body) { Sigfactory::BlockSelf.changed(["class OrderTest < Base\n#{body}\nend\n"]).to_a }
+    ["setup { @a << 1 }", "setup { @a[:b] = 1 }", "test(\"a\") { hand(@a) }", "test(\"a\") { [1].each { @a.push(_1) } }", "setup { @b = @a }", "setup { @a.first << 1 }", "setup { @a[:b] ||= 1 }"].each do |body|
+      assert_equal ["@a"], changed.(body), body
+    end
+    ["setup { @a = [1] }", "setup { @a.size }", "test(\"a\") { assert_equal 1, @a.size }", "test(\"a\") { assert_equal [1], @a }", "setup { 1 if @a.empty? }", "def go = @a << 1", "build { @a << 1 }"].each do |body|
+      assert_empty changed.(body), body
+    end
+  end
+
   def test_the_writes_of_blocks_that_run_on_the_test
     writes = lambda do |body|
       Sigfactory::BlockSelf.test_writes("class OrderTest < Base\n#{body}\nend\n").map { [_1.line, _1.call, _1.name] }

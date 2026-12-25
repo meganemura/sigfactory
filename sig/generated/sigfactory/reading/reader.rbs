@@ -22,6 +22,11 @@ module Sigfactory
 
       RECORD: String
 
+      # The classes whose library makes objects with allocate on a class that
+      # its text does not show: a record that a query loads, and a connection
+      # in a test of Action Cable.
+      ALLOCATED: Array[String]
+
       # Calls whose block may run on another object, or later.
       REBINDS: Array[Symbol]
 
@@ -32,9 +37,9 @@ module Sigfactory
 
       attr_reader signed: Signed
 
-      @seen: Set[untyped]
-
       @bodies: Hash[untyped, Body]
+
+      @withdrawn: Set[Symbol]
 
       @standard: String
 
@@ -51,6 +56,8 @@ module Sigfactory
       @signed: Signed
 
       @classes: Classes
+
+      @seen: Set[untyped]
 
       # the bodies that are being read
       @open: Set[untyped]
@@ -81,9 +88,10 @@ module Sigfactory
       # @rbs held: Set[[String, bool, Symbol]] -- the methods whose body another rule does not trust
       # @rbs held_variables: Set[[String, Symbol]]
       # @rbs standard: String -- the folder of Ruby's own library
+      # @rbs withdrawn: Set[Symbol] -- the premises that do not hold (Premises)
       # @rbs &replaced: (Entry, Set[Atom]) -> (:late | :signed)? -- why its body is not read on the value: code of the app may put another method in its place, or its signature speaks for it
-      # : (Classes, Signed, Sources, Writes, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]], ?standard: String) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
-      def initialize: (Classes, Signed, Sources, Writes, ?held: Set[[ String, bool, Symbol ]], ?held_variables: Set[[ String, Symbol ]], ?standard: String) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
+      # : (Classes, Signed, Sources, Writes, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]], ?standard: String, ?withdrawn: Set[Symbol]) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
+      def initialize: (Classes, Signed, Sources, Writes, ?held: Set[[ String, bool, Symbol ]], ?held_variables: Set[[ String, Symbol ]], ?standard: String, ?withdrawn: Set[Symbol]) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
 
       # What the method gives on an object of the class, or on the class
       # itself, whatever it is called with.

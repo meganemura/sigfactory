@@ -71,6 +71,15 @@ module Sigfactory
     # : (String) -> Array[TestWrite]
     def self.test_writes: (String) -> Array[TestWrite]
 
+    # What a test hands to an assertion of Minitest is as it was.
+    ASSERTS: Regexp
+
+    # The variables that such a block of the texts reads where the value may
+    # change there, or may go to code that changes it: `setup { @rows << 1 }`.
+    # @rbs texts: Enumerable[String]
+    # : (Enumerable[String]) -> Set[String]
+    def self.changed: (Enumerable[String]) -> Set[String]
+
     # The variables that the texts write in the body of a library's class or
     # module, each with the class and the first place: test_helper.rb may open
     # ActiveSupport::TestCase again, whose `setup` runs on every test. A body
