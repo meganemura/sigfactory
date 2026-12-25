@@ -68,6 +68,14 @@ module Sigfactory
     # template, as a `return` after them does.
     HALTING: Set[Symbol]
 
+    # The variables of the view classes that may hold nil, by the view.
+    # @rbs variables: Array[Results::Variable]
+    # : (Array[Results::Variable]) -> Hash[String, Array[String]]
+    def self.nilable: (Array[Results::Variable]) -> Hash[String, Array[String]]
+
+    # The names of the view classes (Templates).
+    OWNERS: Regexp
+
     # The keys of `render` that render no template.
     NO_TEMPLATE: Set[Symbol]
 
@@ -81,6 +89,9 @@ module Sigfactory
     # The templates Action View may take as a layout: one looked up under
     # `layouts/`, or named by a path this matches (Layouts#_normalize_layout).
     LAYOUT: Regexp
+
+    # The classes of Rails that a controller or a mailer of the app ends in.
+    ROOTS: Array[String]
 
     # The calls on self that render the page of the action that runs.
     DEFAULTS: Array[Symbol]
@@ -257,6 +268,27 @@ module Sigfactory
 
       @by_path: Hash[String, Facts::Template]
 
+      @may_run: Hash[String, Array[String]]
+
+      @early: Hash[[ String, String ], String]
+
+      @locals: Hash[[ String, String ], [ String? ]]
+
+      @writers: ViewWriters?
+
+      @layouts: Array[LayoutNames::Found]?
+
+      @places: PartialPlaces?
+
+      # what each open render may render
+      @rendered: Hash[PartialPlaces::Place, Array[String]?]
+
+      @lands: (^(String, String) -> bool)?
+
+      @mixed: (^(String, String) -> bool)?
+
+      @settled: (^(Results::Variable) -> Results::Variable)?
+
       @safe: Hash[[ String, String ], [ Array[String]?, String? ]]
 
       @writes: Hash[String, Array[Results::Assignment]]
@@ -273,13 +305,20 @@ module Sigfactory
       # : (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?, ?ahead: WrittenFirst?) -> void
       def initialize: (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?, ?ahead: WrittenFirst?) -> void
 
+      # Why a variable of a view may be read before a write, by the view and
+      # the name, for the ones that `variables` last gave.
+      attr_reader early: Hash[[ String, String ], String]
+
       # The rounds ask again with the rows and the writes of each round.
       # What the texts say of the renders does not change with them, and to
       # read it took seconds a round on a large app.
       # @rbs rows: Array[Results::Variable]
       # @rbs assignments: Array[Results::Assignment]
-      # : (Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
-      def variables: (Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
+      # @rbs lands: ^(String, String) -> bool -- whether a write by code of the second class can land on an object of the first
+      # @rbs settled: ^(Results::Variable) -> Results::Variable -- the variable with what a write by its name takes from it
+      # @rbs mixed: ^(String, String) -> bool -- whether an object made of the first class itself may have the module in it
+      # : (Array[Results::Variable], Array[Results::Assignment], ?lands: (^(String, String) -> bool)?, ?mixed: (^(String, String) -> bool)?, ?settled: (^(Results::Variable) -> Results::Variable)?) -> Array[Results::Variable]
+      def variables: (Array[Results::Variable], Array[Results::Assignment], ?lands: (^(String, String) -> bool)?, ?mixed: (^(String, String) -> bool)?, ?settled: (^(Results::Variable) -> Results::Variable)?) -> Array[Results::Variable]
 
       private
 
@@ -307,12 +346,146 @@ module Sigfactory
       # : (String, Array[Facts::Template], String) -> [String?, String?]
       def decide: (String, Array[Facts::Template], String) -> [ String?, String? ]
 
-      # The first helper of a view that the members run in which writes
-      # the variable.
+      # The types of what the helpers of a view that the members run in write
+      # to the variable, on the view itself, or none and the reason that one
+      # is not known.
+      # @rbs members: Array[Facts::Template]
+      # @rbs name: String
+      # : (Array[Facts::Template], String) -> [Array[String], String?]
+      def given_by_helpers: (Array[Facts::Template], String) -> [ Array[String], String? ]
+
+      # Whether self in the class or module may be a view.
+      # @rbs one: String
+      # : (String) -> bool
+      def on_view?: (String) -> bool
+
+      # Why the checker would not see a test of the variable in the members,
+      # or nil: a template that no local can stand in for it in, or one of the
+      # same views that calls a helper which writes the variable meanwhile.
       # @rbs members: Array[Facts::Template]
       # @rbs name: String
       # : (Array[Facts::Template], String) -> String?
-      def helper_writing: (Array[Facts::Template], String) -> String?
+      def unnarrowed: (Array[Facts::Template], String) -> String?
+
+      # The controllers whose views may run the template, whatever the order
+      # of their writes: all of them where no text says which.
+      # @rbs template: Facts::Template
+      # : (Facts::Template) -> Array[String]
+      def may_run: (Facts::Template) -> Array[String]
+
+      # @rbs template: Facts::Template
+      # @rbs seen: Set[String]
+      # : (Facts::Template, Set[String]) -> Array[String]
+      def read_may_run: (Facts::Template, Set[String]) -> Array[String]
+
+      # The controllers in whose views a partial may run that not every known
+      # render settles: those of each place that may render it, and those of
+      # its folder, where a library's page may ask for it by its bare name.
+      # @rbs template: Facts::Template
+      # @rbs seen: Set[String]
+      # : (Facts::Template, Set[String]) -> Array[String]
+      def placed: (Facts::Template, Set[String]) -> Array[String]
+
+      # : () -> PartialPlaces
+      def places: () -> PartialPlaces
+
+      # The places that may render the partial beside the callers in the facts,
+      # which hold each template and controller that spells it.
+      # @rbs template: Facts::Template
+      # : (Facts::Template) -> Array[PartialPlaces::Place]
+      def further_places: (Facts::Template) -> Array[PartialPlaces::Place]
+
+      # The renders that do not spell what they render and may render the
+      # partial: not one whose value is known to name others.
+      # @rbs template: Facts::Template
+      # : (Facts::Template) -> Array[PartialPlaces::Place]
+      def open_places: (Facts::Template) -> Array[PartialPlaces::Place]
+
+      # Until the names of a place are known, they may be any: what a place
+      # renders can hang on the views that it is in, and those on it.
+      # @rbs place: PartialPlaces::Place
+      # : (PartialPlaces::Place) -> Array[String]?
+      def rendered_names: (PartialPlaces::Place) -> Array[String]?
+
+      # The names of the partials that a render of a value may render, nil
+      # where that is not known: an instance variable that every write gives a
+      # literal, or that holds records, which name the partial of their class,
+      # and a helper that hands its own argument on.
+      # @rbs place: PartialPlaces::Place
+      # : (PartialPlaces::Place) -> Array[String]?
+      def rendered_at: (PartialPlaces::Place) -> Array[String]?
+
+      # Whether a def renders its own first argument, or all of them.
+      # @rbs node: Prism::DefNode
+      # @rbs given: Prism::Node
+      # : (Prism::DefNode, Prism::Node) -> bool
+      def hands_first_on?: (Prism::DefNode, Prism::Node) -> bool
+
+      # The names that the literals written to an instance variable give, as
+      # `@above = "active"` or `@above = { partial: "active" }`.
+      # @rbs name: String
+      # : (String) -> Array[String]?
+      def names_kept: (String) -> Array[String]?
+
+      # What a test of a name calls on it.
+      TESTS: Set[Symbol]
+
+      # Whether a literal in the variable may hold other text by the time it is
+      # rendered: a writer of its name gives one, or it is read anywhere but in
+      # a render and in a test, as `@above << "row"` reads it.
+      # @rbs name: String
+      # : (String) -> bool
+      def changed_elsewhere?: (String) -> bool
+
+      # @rbs tree: Prism::Node
+      # @rbs name: Symbol
+      # : (Prism::Node, Symbol) -> bool
+      def read_elsewhere?: (Prism::Node, Symbol) -> bool
+
+      # The names of the partials of the records that an instance variable
+      # holds in the views of the place.
+      # @rbs owners: Array[String]
+      # @rbs name: String
+      # : (Array[String], String) -> Array[String]?
+      def names_of_records: (Array[String], String) -> Array[String]?
+
+      # Whether code may write the variable of the class by its name.
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> bool
+      def set_by_name?: (String, String) -> bool
+
+      # The controllers whose views the code at a place may render in: the
+      # template's, the class's own, or those of each caller of a helper.
+      # @rbs path: String
+      # @rbs owner: String?
+      # @rbs node: Prism::DefNode?
+      # @rbs in_module: bool
+      # @rbs seen: Set[String] -- the templates read on the way
+      # @rbs helpers: Set[Symbol] -- the helpers read on the way
+      # : (String, String?, Prism::DefNode?, bool, Set[String], Set[Symbol]) -> Array[String]
+      def views_at: (String, String?, Prism::DefNode?, bool, Set[String], Set[Symbol]) -> Array[String]
+
+      # A template renders another in its own view.
+      # @rbs path: String
+      # @rbs seen: Set[String]
+      # : (String, Set[String]) -> Array[String]
+      def views_of: (String, Set[String]) -> Array[String]
+
+      # The controllers whose objects run code of a class, all of them where
+      # it is none of theirs.
+      # @rbs owner: String?
+      # : (String?) -> Array[String]
+      def running_views: (String?) -> Array[String]
+
+      # What may write the variable on a controller that has no row for it,
+      # or nil where nothing does, so that a read gives nil: a write of the
+      # texts that lands on it, a signature's declaration, or a library's
+      # class or module that is not Rails' own.
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> String?
+      def written_unseen: (String, String) -> String?
 
       # The controllers whose views run the template on a path that wrote
       # the variable first, or nil and why a render can come first.
@@ -367,15 +540,23 @@ module Sigfactory
       # a render outside an action, as a callback's or a rescue handler's:
       # any controller may name it (`layout`, `render layout:`), and one that
       # inherits it renders it with no site of its own. So its variable is
-      # typed only where every controller of the app of the kind writes the
-      # variable before any action runs (always_entered?), and no render
+      # typed only where every controller that may take the file (layout_users)
+      # writes the variable before any action runs (always_entered?), and no render
       # outside an action and a template can run before that.
       # @rbs template: Facts::Template
       # @rbs name: String
+      # @rbs users: Array[String]
+      # : (Facts::Template, String, Array[String]) -> [Array[String]?, String?]
+      def safe_layout: (Facts::Template, String, Array[String]) -> [ Array[String]?, String? ]
+
+      # The controllers that may take a layout: each of its owner's kind, and
+      # each of the other kind where a text of that kind names the file, or
+      # names a layout by a value. A mailer and a controller look a layout up
+      # in the same folder.
+      # @rbs full: String
       # @rbs owner: String
-      # @rbs mailer: bool
-      # : (Facts::Template, String, String, bool) -> [Array[String]?, String?]
-      def safe_layout: (Facts::Template, String, String, bool) -> [ Array[String]?, String? ]
+      # : (String, String) -> Array[String]
+      def layout_users: (String, String) -> Array[String]
 
       # Whether every request the controller handles writes the variable
       # before its action runs, whatever the action: its initialize does, or

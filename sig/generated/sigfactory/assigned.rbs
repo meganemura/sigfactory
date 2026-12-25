@@ -173,6 +173,15 @@ module Sigfactory
       def members: () -> [ :owner, :name, :source, :method_name, :path, :line, :reason ]
     end
 
+    class Concern
+      # Whether a write that the checker typed is the callback's own. The one
+      # that comes first has a line of its own; where none does, any write of
+      # the method may be the one that ran.
+      # @rbs write: Results::Assignment
+      # : (Results::Assignment) -> bool
+      def wrote?: (Results::Assignment) -> bool
+    end
+
     # @rbs code: Code
     # @rbs controllers: Array[Facts::Controller]
     # @rbs hierarchy: Receivers::Hierarchy
