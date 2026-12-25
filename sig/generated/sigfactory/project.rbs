@@ -178,77 +178,81 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @mixed_at: Hash[String, Hash[Integer, String]]
-
-    @written_out: Hash[String, String]
-
-    @read_texts: Hash[String, String]
-
-    @said_anew: Hash[String, String]
-
-    @in_place: Hash[String, String]
-
-    @told_at: Hash[String, Array[ReaderTests::Place]]
-
-    @locals_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @guarded_at: Hash[String, Hash[Integer, String]]
-
-    @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @unsaved_at: Hash[String, Hash[Integer, String]]
-
-    @instance_of: ^(String) -> String?
-
-    @self_of: ^(String) -> String?
-
-    @known: ^(String) -> bool
+    @overloads: DeclaredOverloads?
 
     @beside: Set[String]
 
-    @scripts: bool
+    @known: ^(String) -> bool
 
-    @db: bool
+    @self_of: ^(String) -> String?
 
-    @silent: { tests: bool, scripts: bool }
+    @instance_of: ^(String) -> String?
 
-    @only_read: [ [ String, Array[String] ], Set[String] ]?
+    @unsaved_at: Hash[String, Hash[Integer, String]]
 
-    @apart: bool
+    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
 
-    @tests: bool
+    @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
 
-    @libraries: Array[String]
+    @guarded_at: Hash[String, Hash[Integer, String]]
 
-    @steepfile: String
+    @locals_at: Hash[String, Hash[Integer, [ String, String ]]]
 
-    @untyped_answers: Hash[String, String]
+    @told_at: Hash[String, Array[ReaderTests::Place]]
 
-    @exact_joins: bool
+    @in_place: Hash[String, String]
 
-    @raise_ends: Set[[ String, Integer, Integer ]]
+    @said_anew: Hash[String, String]
 
-    @conversions: Set[[ Symbol, String ]]
+    @read_texts: Hash[String, String]
 
-    @picks: Array[Symbol]
+    @written_out: Hash[String, String]
 
-    @generic_tails: bool
+    @mixed_at: Hash[String, Hash[Integer, String]]
 
-    @plain_inference: bool
+    @modules_at: Hash[String, Hash[Integer, String]]
 
     @library_texts: [ untyped, Hash[String, String] ]?
 
-    @overloads: DeclaredOverloads?
+    @plain_inference: bool
 
-    @modules_at: Hash[String, Hash[Integer, String]]
+    @generic_tails: bool
+
+    @picks: Array[Symbol]
+
+    @conversions: Set[[ Symbol, String ]]
+
+    @raise_ends: Set[[ String, Integer, Integer ]]
+
+    @exact_joins: bool
+
+    @untyped_answers: Hash[String, String]
+
+    @steepfile: String
+
+    @libraries: Array[String]
+
+    @tests: bool
+
+    @apart: bool
+
+    @only_read: [ [ String, Array[String] ], Set[String] ]?
+
+    @silent: { tests: bool, scripts: bool }
+
+    @db: bool
+
+    @scripts: bool
 
     @raking: bool
 
     @file_owners: Hash[String, String]
 
     @templates: Hash[String, Templates::Read]
+
+    @pages: Array[Templates::Read]
+
+    @view_locals: Hash[String, Array[String]]
 
     @loaded: bool
 
@@ -517,6 +521,19 @@ module Sigfactory
     # @rbs reads: Array[Templates::Read]
     # : (Array[Templates::Read]) -> void
     def templating: (Array[Templates::Read]) -> void
+
+    # The text the checker reads for a template, by the path it reads it at.
+    # @rbs checked: String
+    # : (String) -> String
+    def template_text: (String) -> String
+
+    # Names the instance variables that may hold nil in a view, by the view
+    # class, which no code writes while a page renders. The templates then
+    # read each through a local (Templates.with_locals). Gives whether that
+    # changed what the checker reads.
+    # @rbs names: Hash[String, Array[String]]
+    # : (Hash[String, Array[String]]) -> bool
+    def view_locals: (Hash[String, Array[String]]) -> bool
 
     # Has the checker read the top level of each Rake file with self as
     # RakeFiles::MAIN, whose signature includes the modules Rake extends

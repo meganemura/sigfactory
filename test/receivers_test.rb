@@ -7,8 +7,8 @@ require "sigfactory/receivers"
 # of another one reads, from what the caller knows of the hierarchy. A
 # write is left out only where the hierarchy shows it lands elsewhere.
 class ReceiversTest < Minitest::Test
-  def hierarchy(parents: {}, modules: [], mixins: {}, closed: [], open: [], views: [])
-    Sigfactory::Receivers.hierarchy(parents:, modules: modules.to_set, mixins:, closed: closed.to_set, open: open.to_set, views: views.to_set)
+  def hierarchy(parents: {}, modules: [], mixins: {}, closed: [], open: [], views: [], lineages: {})
+    Sigfactory::Receivers.hierarchy(parents:, modules: modules.to_set, mixins:, closed: closed.to_set, open: open.to_set, views: views.to_set, lineages:)
   end
 
   def shared?(hierarchy, reader, writer) = Sigfactory::Receivers.shared?(hierarchy, reader, writer)
@@ -81,6 +81,32 @@ class ReceiversTest < Minitest::Test
   # no controller of the app's, even where the controller's ancestry above
   # the app is unknown. A module reader, and ActionView::Base where the app
   # opens it, still share.
+  # A spec's `assign` writes on a view that no class of the texts names.
+  def test_a_write_on_any_view_reaches_no_controller
+    lineages = { "ActionController::Base" => %w[ActionController::Metal Object BasicObject] }
+    shop = hierarchy(parents: { "ShopController" => "ActionController::Base", "Page" => "ActionView::Base", "Odd" => "Unknown" }, modules: %w[Tagging TagHelper],
+                     mixins: { "ShopController" => ["Tagging"], "Views::ShopController" => ["TagHelper"] }, views: ["Views::ShopController"], lineages:)
+    lands = ->(reader) { Sigfactory::Receivers.lands?(shop, reader, "ActionView::Base") }
+
+    assert_equal [false, false], [lands.("ShopController"), lands.("Tagging")]
+    assert_equal [true, true, true, true], [lands.("Page"), lands.("Odd"), lands.("TagHelper"), lands.("Views::ShopController")]
+  end
+
+  # The controllers below mix the concern in, and an object of the class
+  # above them has none of it.
+  def test_a_module_of_the_classes_below_is_in_no_object_of_the_class_itself
+    parents = { "ShopController" => "ActionController::Base", "RowsController" => "ShopController", "Odd" => "Unknown", "ActionController::Base" => nil }
+    mixins = { "RowsController" => ["Rows"], "Rows" => ["Inner"], "ShopController" => ["Above"], "Odd" => ["Odds"], "ShopController::<<self" => ["OfClass"] }
+    shop = hierarchy(parents:, modules: %w[Rows Inner Above Odds OfClass Loose Nowhere], mixins:, open: %w[Loose])
+    into = ->(klass, name) { Sigfactory::Receivers.mixed_into?(shop, klass, name) }
+
+    assert_equal [false, false, false], %w[Rows Inner OfClass].map { into.("ShopController", _1) }
+    assert_equal [true, true, true], %w[Rows Inner Above].map { into.("RowsController", _1) }
+    assert_equal [true, true, true], %w[Loose Nowhere Object].map { into.("ShopController", _1) }
+    assert into.("Unheard", "Rows"), "a class that nothing is known of"
+    assert Sigfactory::Receivers.lands?(shop, "ShopController", "Rows"), "an object of a class below"
+  end
+
   def test_a_helper_of_the_views_alone_writes_on_no_controller
     views = hierarchy(parents: { "ShopController" => "ActionController::Base", "LabelHelper" => nil }, modules: %w[TagHelper Tagging],
                       mixins: { "Views::ShopController" => ["TagHelper"] }, views: ["Views::ShopController"])

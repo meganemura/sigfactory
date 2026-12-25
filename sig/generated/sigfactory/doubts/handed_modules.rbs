@@ -66,6 +66,27 @@ module Sigfactory
 
     @matchers: Set[Prism::Node]
 
+    # Whether `expect` and `is_expected` are RSpec's alone, and given to
+    # examples alone.
+    # @rbs texts: Hash[String, String]
+    # @rbs boot: ClosedWorld::Boot
+    # : (Hash[String, String], ClosedWorld::Boot) -> bool
+    def self.expects?: (Hash[String, String], ClosedWorld::Boot) -> bool
+
+    # The calls of `include` that are RSpec's matcher: those in what an
+    # expectation is given, as `expect(page).to include(card.title)`. Ruby
+    # runs `expect` first, and on a class, where `include` would mix a module
+    # in, that raises.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.matchers: (Prism::Node) -> Array[Prism::Node]
+
+    # Whether a call on the node runs an expectation's first word before all
+    # else.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.expectation?: (Prism::Node?) -> bool
+
     # spaces are the classes and modules that the texts open, library says
     # of a name whether the signatures of a library declare it, and boot is
     # what the texts make modules with.
@@ -118,20 +139,6 @@ module Sigfactory
     # @rbs around: Array[String]
     # : (Prism::CallNode, home, Array[String]) -> void
     def call: (Prism::CallNode, home, Array[String]) -> void
-
-    # The calls of `include` that are RSpec's matcher: those in what an
-    # expectation is given, as `expect(page).to include(card.title)`. Ruby
-    # runs `expect` first, and on a class, where `include` would mix a module
-    # in, that raises.
-    # @rbs tree: Prism::Node
-    # : (Prism::Node) -> Array[Prism::Node]
-    def matchers: (Prism::Node) -> Array[Prism::Node]
-
-    # Whether a call on the node runs an expectation's first word before all
-    # else.
-    # @rbs node: Prism::Node?
-    # : (Prism::Node?) -> bool
-    def expects?: (Prism::Node?) -> bool
 
     # The block of a concern runs on the classes that the concern lands on.
     # @rbs node: Prism::CallNode

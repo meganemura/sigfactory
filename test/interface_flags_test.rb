@@ -62,4 +62,20 @@ class InterfaceFlagsTest < Minitest::Test
     assert_equal [[%w[size], [], nil]], left.map { [_1.decision.asks, _1.decision.given, _1.flag] }
     assert_empty gone
   end
+  # The calls give the flag its class, and the overload that takes any flag
+  # is held to it.
+  def test_a_flag_keeps_the_class_that_its_callers_give
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
+      File.write(File.join(root, "lib/shelf.rb"), "class Shelf\n  def initialize = @size = 1\n  def go(list) = caption(list, @size > 1)\n  private def caption(any, long) = (any.title if long)\nend\n")
+      assert_equal 0, Shop.sigfactory(root, "init").first
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      written = File.read(File.join(root, "sig/sigfactory/shelf.rbs"))
+      assert_includes written, "(top any, (false | nil) long)"
+      assert_includes written, "(::Sigfactory::_Needs_title any, bool long)"
+    end
+  end
 end

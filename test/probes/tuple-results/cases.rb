@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Run with --env SIGFACTORY_TUPLE_RESULTS=1: a def whose every exit is a new list of one fixed length
+# A def whose every exit is a new list of one fixed length
 # is typed as a tuple, place by place. The first cases must keep a type that holds; in the rest, code
 # puts another value in the list, or answers the method another way.
 LIST = "class Q\n  def pair = [1, \"a\"]\n"

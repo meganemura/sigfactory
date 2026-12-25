@@ -154,6 +154,13 @@ module Sigfactory
       end
 
       parents = hierarchy.parents
+      # A write on whatever view it is, as a spec's `assign` makes, lands on
+      # no object of a class that is known to have no view above it, such as
+      # a controller.
+      if writer == VIEW && parents.key?(reader)
+        above, rooted = lineage(hierarchy, reader)
+        return !rooted || above.include?(VIEW) || ancestry(parents, VIEW).first.include?(reader)
+      end
       # A view object is an instance of its view class, which nothing
       # inherits from, so it is a class of the app's only where that class
       # is ActionView::Base or one of its ancestors. Those are the
@@ -179,6 +186,29 @@ module Sigfactory
 
       family = [writer, *descendants(hierarchy, writer)]
       !family.all? { hierarchy.closed.include?(_1) && clear?(hierarchy, _1, reader) }
+    end
+
+    # Whether code of the module may run on an object that is made of the
+    # class itself. One of a class below it may hold what only that class
+    # mixes in, and lands? speaks of both.
+    # @rbs hierarchy: Hierarchy
+    # @rbs klass: String
+    # @rbs name: String -- the module
+    # @rbs seen: Set[String]
+    #: (Hierarchy, String, String, ?Set[String]) -> bool
+    def self.mixed_into?(hierarchy, klass, name, seen = Set.new)
+      above, rooted = lineage(hierarchy, klass)
+      return true if !rooted || !hierarchy.parents.key?(klass) || ROOTS.include?(name) || hierarchy.open.include?(name)
+
+      hosts = hierarchy.hosts.fetch(name, []) - [name]
+      return true if hosts.empty? || !seen.add?(name)
+
+      hosts.any? do |host|
+        next false if host.end_with?(SINGLETON)
+        next mixed_into?(hierarchy, klass, host, seen.dup) if hierarchy.modules.include?(host)
+
+        above.include?(host) || ROOTS.include?(host) || !hierarchy.parents.key?(host)
+      end
     end
 
     # Whether a write on self by code of the writer can land on an object
