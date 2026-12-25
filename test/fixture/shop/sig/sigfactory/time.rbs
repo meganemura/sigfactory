@@ -4,54 +4,54 @@ class ::Time
   include ::DateAndTime::Calculations
   include ::DateAndTime::Compatibility
   def acts_like_time?: () ?{ (untyped) -> untyped } -> untyped
-  def advance: (untyped options) ?{ (untyped) -> untyped } -> untyped
-  def ago: (untyped seconds) ?{ (untyped) -> untyped } -> untyped
-  def at_beginning_of_day: () ?{ (untyped) -> untyped } -> untyped
-  def at_beginning_of_hour: () ?{ (untyped) -> untyped } -> untyped
-  def at_beginning_of_minute: () ?{ (untyped) -> untyped } -> untyped
-  def at_end_of_day: () ?{ (untyped) -> untyped } -> untyped
-  def at_end_of_hour: () ?{ (untyped) -> untyped } -> untyped
-  def at_end_of_minute: () ?{ (untyped) -> untyped } -> untyped
-  def at_midday: () ?{ (untyped) -> untyped } -> untyped
-  def at_middle_of_day: () ?{ (untyped) -> untyped } -> untyped
-  def at_midnight: () ?{ (untyped) -> untyped } -> untyped
-  def at_noon: () ?{ (untyped) -> untyped } -> untyped
-  def beginning_of_day: () ?{ (untyped) -> untyped } -> untyped
-  def beginning_of_hour: () ?{ (untyped) -> untyped } -> untyped
-  def beginning_of_minute: () ?{ (untyped) -> untyped } -> untyped
+  def advance: (untyped) -> ::Time
+  def ago: (untyped) -> ::Time
+  def at_beginning_of_day: () -> ::Time
+  def at_beginning_of_hour: () -> ::Time
+  def at_beginning_of_minute: () -> ::Time
+  def at_end_of_day: () -> ::Time
+  def at_end_of_hour: () -> ::Time
+  def at_end_of_minute: () -> ::Time
+  def at_midday: () -> ::Time
+  def at_middle_of_day: () -> ::Time
+  def at_midnight: () -> ::Time
+  def at_noon: () -> ::Time
+  def beginning_of_day: () -> ::Time
+  def beginning_of_hour: () -> ::Time
+  def beginning_of_minute: () -> ::Time
   def blank?: () -> false
-  def change: (untyped options) ?{ (untyped) -> untyped } -> untyped
+  def change: (untyped) -> ::Time
   def compare_with_coercion: (untyped other) ?{ (untyped) -> untyped } -> untyped
   def compare_without_coercion: (untyped) ?{ (untyped) -> untyped } -> untyped
-  def end_of_day: () ?{ (untyped) -> untyped } -> untyped
-  def end_of_hour: () ?{ (untyped) -> untyped } -> untyped
-  def end_of_minute: () ?{ (untyped) -> untyped } -> untyped
+  def end_of_day: () -> ::Time
+  def end_of_hour: () -> ::Time
+  def end_of_minute: () -> ::Time
   def eql_with_coercion: (untyped other) ?{ (untyped) -> untyped } -> untyped
   def eql_without_coercion: (untyped) ?{ (untyped) -> untyped } -> untyped
   def formatted_offset: (?untyped colon, ?untyped alternate_utc_string) ?{ (untyped) -> untyped } -> untyped
-  def in: (untyped seconds) ?{ (untyped) -> untyped } -> untyped
-  def midday: () ?{ (untyped) -> untyped } -> untyped
-  def middle_of_day: () ?{ (untyped) -> untyped } -> untyped
-  def midnight: () ?{ (untyped) -> untyped } -> untyped
+  def in: (untyped) -> ::Time
+  def midday: () -> ::Time
+  def middle_of_day: () -> ::Time
+  def midnight: () -> ::Time
   def minus_with_coercion: (untyped other) ?{ (untyped) -> untyped } -> untyped
   def minus_with_duration: (untyped other) ?{ (untyped) -> untyped } -> untyped
   def minus_without_coercion: (untyped other) ?{ (untyped) -> untyped } -> untyped
   def minus_without_duration: (untyped) ?{ (untyped) -> untyped } -> untyped
-  def next_day: (?untyped days) ?{ (untyped) -> untyped } -> untyped
-  def next_month: (?untyped months) ?{ (untyped) -> untyped } -> untyped
-  def next_year: (?untyped years) ?{ (untyped) -> untyped } -> untyped
-  def noon: () ?{ (untyped) -> untyped } -> untyped
+  def next_day: (?untyped) -> ::Time
+  def next_month: (?untyped) -> ::Time
+  def next_year: (?untyped) -> ::Time
+  def noon: () -> ::Time
   def plus_with_duration: (untyped other) ?{ (untyped) -> untyped } -> untyped
   def plus_without_duration: (untyped) ?{ (untyped) -> untyped } -> untyped
   def present?: () -> true
-  def prev_day: (?untyped days) ?{ (untyped) -> untyped } -> untyped
-  def prev_month: (?untyped months) ?{ (untyped) -> untyped } -> untyped
-  def prev_year: (?untyped years) ?{ (untyped) -> untyped } -> untyped
+  def prev_day: (?untyped) -> ::Time
+  def prev_month: (?untyped) -> ::Time
+  def prev_year: (?untyped) -> ::Time
   def rfc3339: (*untyped) ?{ (untyped) -> untyped } -> untyped
   def sec_fraction: () ?{ (untyped) -> untyped } -> untyped
-  def seconds_since_midnight: () ?{ (untyped) -> untyped } -> untyped
-  def seconds_until_end_of_day: () ?{ (untyped) -> untyped } -> untyped
-  def since: (untyped seconds) ?{ (untyped) -> untyped } -> untyped
+  def seconds_since_midnight: () -> ::Float
+  def seconds_until_end_of_day: () -> ::Integer
+  def since: (untyped) -> ::Time
   def to_formatted_s: (?untyped format) ?{ (untyped) -> untyped } -> untyped
   def to_fs: (?untyped format) ?{ (untyped) -> untyped } -> untyped
   def self.at_with_coercion: (untyped time_or_number, *untyped args, **untyped) ?{ (untyped) -> untyped } -> untyped
@@ -68,4 +68,50 @@ class ::Time
   def self.zone=: (untyped time_zone) ?{ (untyped) -> untyped } -> untyped
   def self.zone_default: () -> ::ActiveSupport::TimeZone
   def self.zone_default=: (untyped) ?{ (untyped) -> untyped } -> untyped
+  def all_day: () -> ::Range[untyped]
+  def all_month: () -> ::Range[::Time]
+  def all_quarter: () -> ::Range[::Time]
+  def all_week: (?untyped) -> ::Range[::Time]
+  def all_year: () -> ::Range[::Time]
+  def at_beginning_of_month: () -> ::Time
+  def at_beginning_of_quarter: () -> ::Time
+  def at_beginning_of_week: (?untyped) -> ::Time
+  def at_beginning_of_year: () -> ::Time
+  def at_end_of_month: () -> ::Time
+  def at_end_of_quarter: () -> ::Time
+  def at_end_of_week: (?untyped) -> ::Time
+  def at_end_of_year: () -> ::Time
+  def beginning_of_month: () -> ::Time
+  def beginning_of_quarter: () -> ::Time
+  def beginning_of_week: (?untyped) -> ::Time
+  def beginning_of_year: () -> ::Time
+  def days_ago: (bot) -> untyped | (::Integer) -> ::Time | (untyped) -> untyped
+  def days_since: (bot) -> untyped | (::Integer) -> ::Time | (untyped) -> untyped
+  def end_of_month: () -> ::Time
+  def end_of_quarter: () -> ::Time
+  def end_of_week: (?untyped) -> ::Time
+  def end_of_year: () -> ::Time
+  def last_month: () -> ::Time
+  def last_quarter: () -> ::Time
+  def last_week: (?untyped, ?same_time: untyped) -> ::Time
+  def last_year: () -> ::Time
+  def monday: () -> ::Time
+  def months_ago: (bot) -> untyped | (::Integer) -> ::Time | (untyped) -> untyped
+  def months_since: (bot) -> untyped | (::Integer) -> ::Time | (untyped) -> untyped
+  def next_occurring: (untyped) -> ::Time
+  def next_quarter: () -> ::Time
+  def next_week: (?untyped, ?same_time: untyped) -> ::Time
+  def on_weekday?: () -> bool
+  def on_weekend?: () -> bool
+  def prev_occurring: (untyped) -> ::Time
+  def prev_quarter: () -> ::Time
+  def prev_week: (?untyped, ?same_time: untyped) -> ::Time
+  def quarter: () -> ::Integer
+  def sunday: () -> ::Time
+  def tomorrow: () -> ::Time
+  def weeks_ago: (bot) -> untyped | (::Integer) -> ::Time | (untyped) -> untyped
+  def weeks_since: (bot) -> untyped | (::Integer) -> ::Time | (untyped) -> untyped
+  def years_ago: (bot) -> untyped | (::Integer) -> ::Time | (untyped) -> untyped
+  def years_since: (bot) -> untyped | (::Integer) -> ::Time | (untyped) -> untyped
+  def yesterday: () -> ::Time
 end

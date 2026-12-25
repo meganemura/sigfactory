@@ -1737,13 +1737,32 @@ module Sigfactory
       # runs after the boot, so a mixin anywhere in it is a late one.
       loaded = closed.empty? ? Set.new : Redefined.loaded(whole) - texts.keys #: Set[String]
       mixing = loaded.sort.find { whole.fetch(_1).match?(ClosedWorld::MIXING) }
-      late = [true, false].to_h { |in_sight| [in_sight, closed.empty? ? nil : ClosedWorld.late_mixins(texts, in_sight:).first || mixing] } #: Hash[bool, String?]
-      inventory = closed.empty? || late.values.all? ? [] : definitions.select { texts.key?(_1.path) || loaded.include?(_1.path) } #: Array[Redefined::Definition]
+      # What the texts show of a module is in the definitions below, so one
+      # that they show whole says nothing by being mixed in. The files that the
+      # check leaves out are asked too: the boot ran an initializer, and what a
+      # method there does later, no answer of the booted app holds.
+      whole_modules = closed.empty? ? ->(*) { false } : modules_shown(whole, facts)
+      late = [true, false].to_h { |in_sight| [in_sight, closed.empty? ? nil : ClosedWorld.late_mixins(whole, in_sight:, &whole_modules).first || mixing] } #: Hash[bool, String?]
+      inventory = closed.empty? || late.values.all? ? [] : definitions #: Array[Redefined::Definition]
+      # A prepend of a module that the texts do not show whole may give any
+      # name, also where they show one of its last name.
+      inventory = inventory.filter_map do |each|
+        name = each.label[ClosedWorld::PREPENDED, 1] or next each
+        next each.with(names: nil) unless whole_modules.call(name, each.path, each.offset)
+
+        each unless each.names.nil?
+      end
       # All that answered_ahead asks of a definition with no name.
       inventory = ClosedWorld.first_unnamed(inventory) { [_1.path, _1.owners, _1.singleton, _1.label.match?(ClosedWorld::UNSEEN_BODY)] }
+      unread, inventory = inventory.partition { others.key?(_1.path) && !loaded.include?(_1.path) }
+      # A load of a path that an initializer computes runs a file of the texts,
+      # which are all here.
+      unread = unread.reject { _1.label.start_with?("load of a computed path") }
+      elsewhere = unread.empty? ? ->(*) { false } : defined_elsewhere(whole, facts)
+      near = {} #: Hash[Array[String], Array[Redefined::Definition]]
       shown = shown_classes(receivers(every.values, facts), texts, others, facts, declared) unless closed.empty? && readers.empty?
       alone = shown.nil? ? [] : plain_classes(shown, every.values) #: Array[String]
-      lines = closed.empty? ? {} : ancestries(facts, texts, alone) #: Hash[String, Set[String]]
+      lines = closed.empty? ? {} : ancestries(facts, texts, alone, shown ? derived_classes(shown, facts, every.values) : {}) #: Hash[String, Set[String]]
       plain = facts.namespaces.select { _1.kind == "class" }.map(&:name).reject { MAKERS.include?(_1) }.to_set #: Set[String]
       closed.each do |member|
         # A made object comes from its class's new, which a text may answer
@@ -1751,13 +1770,14 @@ module Sigfactory
         made = member.makes.map { [Contracts.factory(_1), "new"] }
         reached = member.core.map { _1.split("#", 2) }
         reached += [[member.owner, member.name], *member.calls.map { _1.split("#", 2) }, *made] if member.closed
-        apart = aside(facts, lines, reached.map { _1.first.to_s }.uniq)
+        owners = reached.map { _1.first.to_s }.uniq
+        apart = aside(facts, lines, owners)
         in_sight = resting.include?(member.method_name)
         # A method of a class's own object is asked for apart, so a
         # `def self.day` of the app takes no type from the day of a time.
         reached.group_by { !_1.first.to_s.include?(Signatures::SINGLETON) }.each do |instance, pairs|
           names = pairs.map { _1.last.to_s }.uniq
-          answered_ahead(texts, names, apart, inventory, late[in_sight], in_sight:, instance:, plain:).each { |name, place| found[Signatures.call_key(member, name)] ||= place }
+          answered_ahead(whole, names, apart, near[owners] ||= inventory + unread.reject { elsewhere.call(_1, owners) }, late[in_sight], in_sight:, instance:, plain:).each { |name, place| found[Signatures.call_key(member, name)] ||= place }
         end
       end
       found.merge!(replaced_readers(typed, resting, whole, facts, definitions, boot, mixed, alone, expanded.flat_map(&:answered).select(&:where_typed))) unless typed.empty? && facts.forms.nil? && facts.graphql.nil? && !Signatures.rich_texts?(facts)
@@ -3047,6 +3067,78 @@ module Sigfactory
       false
     end
 
+    # Whether the texts show all that a module gives a class that takes it,
+    # by its name as a text writes it at a place: the name is written outside
+    # every class and module, or from the root, since a body may hold another
+    # module of it; every text that opens the module makes it one; it mixes in
+    # and extends nothing, as a hook of what it extends may mix in more; the
+    # booted app holds it with no other method; and no text gives the name to
+    # another one, or a name that it does not spell. A module that goes into it
+    # later is asked for by itself.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> ^(String, String, Integer) -> bool
+    def modules_shown(texts, facts)
+      last = ->(name) { name.split("::").last.to_s } #: ^(String) -> String
+      ours = nil #: Hash[String, Array[Outline::Namespace]]?
+      named = known_classes(facts).first.group_by { |name, _| last.(name) }
+      given = {} #: Hash[String, bool]
+      lambda do |written, path, offset|
+        next false unless written.start_with?("::") || ClosedWorld.outside_bodies?(texts.fetch(path), offset)
+
+        full = written.delete_prefix("::")
+        named_here = ours ||= texts.values.flat_map { Outline.of(_1, hooks: HOOKS) }.group_by { _1.name.delete_prefix("::") }
+        shown = named_here[full] || [] #: Array[Outline::Namespace]
+        next false unless shown.any? && shown.all? { _1.kind == "module" && _1.includes.empty? && _1.extends.empty? }
+        next false if given.fetch(full) { given[full] = ClosedWorld.constants_given(texts.values, full.split("::")).any? }
+
+        methods = shown.flat_map(&:defined_methods).map { [_1.name, _1.singleton] } #: Array[[String, bool]]
+        booted = (named[last.(full)] || []).filter_map { |name, one| one if name == full } #: Array[Facts::Namespace]
+        booted.any? && booted.all? do |one|
+          one.includes.empty? && one.prepends.empty? && one.extends.empty? && one.defined_methods.all? { methods.include?([_1.name, _1.singleton]) }
+        end
+      end
+    end
+
+    # Whether a definition in a file that the check leaves out, such as a test
+    # or a Rake task, is on classes that have nothing to do with the owners of
+    # a member's methods: the booted app gives every ancestor of each class of
+    # that last name, none of them an owner, no owner stands on such a class,
+    # and no text gives its name to another one, or puts it below another parent
+    # than the booted app does. A module that a text opens may go into any
+    # class later, so only what is on its own object is elsewhere.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> ^(Redefined::Definition, Array[String]) -> bool
+    def defined_elsewhere(texts, facts)
+      last = ->(name) { name.split("::").last.to_s } #: ^(String) -> String
+      named, settled = known_classes(facts)
+      held = [*named.keys, *settled.keys].uniq.group_by(&last)
+      opened = texts.values.flat_map { Outline.of(_1, hooks: HOOKS) }.group_by { last.(_1.name) }
+      lines = {} #: Hash[String, Set[String]?]
+      above = ->(name) { lines.fetch(name) { lines[name] = ancestors_of(name, named, settled, Set.new) } } #: ^(String) -> Set[String]?
+      given = {} #: Hash[String, bool]
+      lambda do |definition, owners|
+        on = definition.owners || [] #: Array[String]
+        next false if on.empty? || on.include?(Redefined::ANY)
+
+        reached = owners.map { _1.delete_prefix("::").split("::<<").first.to_s }
+        next false if reached.any? { MAKERS.include?(_1) || _1 == "Kernel" }
+
+        beneath = reached.flat_map { [_1, *above.(_1)] }.to_set
+        on.all? do |owner|
+          name = last.(owner)
+          same = held[name] or next false
+          spaces = opened[name] || [] #: Array[Outline::Namespace]
+          next false if given.fetch(name) { given[name] = ClosedWorld.constants_given(texts.values, [name]).any? }
+          next false unless definition.singleton == true || spaces.none? { _1.kind == "module" }
+          next false unless spaces.all? { |one| one.superclass.nil? || same.all? { |full| last.(named[full]&.superclass.to_s) == last.(one.superclass&.path.to_s) } }
+
+          same.none? { |full| beneath.include?(full) || (line = above.(full)).nil? || line.intersect?(reached) }
+        end
+      end
+    end
+
     # The methods whose type rests on the premise of a library's values, and
     # the makers of what such types alone make. A method that a type off the
     # premise needs too is not among them.
@@ -3347,19 +3439,71 @@ module Sigfactory
     # The ancestors of each class that may be aside from a closed member
     # (aside), read once for all of the members: they differ only in the
     # modules they hold. Empty where a checked file mixes one of those in.
-    # plain holds more of them (plain_classes).
+    # plain holds more of them (plain_classes), and derived the ones that the
+    # texts put below another, each with that one (derived_classes).
     # @rbs facts: Facts
     # @rbs texts: Hash[String, String]
     # @rbs plain: Array[String]
-    #: (Facts, Hash[String, String], ?Array[String]) -> Hash[String, Set[String]]
-    def ancestries(facts, texts, plain = [])
+    # @rbs derived: Hash[String, String]
+    #: (Facts, Hash[String, String], ?Array[String], ?Hash[String, String]) -> Hash[String, Set[String]]
+    def ancestries(facts, texts, plain = [], derived = {})
       mixes = /\b(?:include|prepend|extend)\b[^\n]*\b(?:ActionController|AbstractController)::/
       return {} if texts.each_value.any? { mixes.match?(_1) }
 
       named, settled = known_classes(facts)
       settled_lines = named.select { |_, namespace| namespace.kind == "class" }
                            .filter_map { |name, _| (ancestors = ancestors_of(name, named, settled, Set.new)) && [name, ancestors] }.to_h
-      plain.to_h { [_1, Set[_1, "Object"]] }.merge(settled_lines)
+      found = plain.to_h { [_1, Set[_1, "Object"]] }.merge(settled_lines)
+      derived.each_key do |name|
+        below = [] #: Array[String]
+        at = name
+        while (parent = derived[at]) && !found.key?(at) && !below.include?(at)
+          below << at
+          at = parent
+        end
+        above = found[at] || ancestors_of(at, named, settled, Set.new) or next
+        below.reverse_each { |each| above = found[each] = above | [each] }
+      end
+      found
+    end
+
+    # The classes that the texts show whole and the booted app does not
+    # hold, each with its superclass where the booted app or another text
+    # knows that one: a migration, whose `def change` no value but a
+    # migration answers. As for a plain class, no text mixes a module into
+    # one or may give its name to another class.
+    # @rbs shown: Receivers::Hierarchy
+    # @rbs facts: Facts
+    # @rbs texts: Array[String]
+    #: (Receivers::Hierarchy, Facts, Array[String]) -> Hash[String, String]
+    def derived_classes(shown, facts, texts)
+      named, = known_classes(facts)
+      held = facts.namespaces.to_set(&:name)
+      found = {} #: Hash[String, String]
+      shown.parents.each do |name, parent|
+        next if parent.nil? || held.include?(name) || named.key?(name) || !shown.mixins.fetch(name, []).empty?
+
+        # A name with no `::` may stand for another in a namespace.
+        above = parent.delete_prefix("::")
+        above = facts.indexed.fetch(above, above)
+        next unless shown.parents.key?(above) || (named.key?(above) && (above.include?("::") || !name.include?("::")))
+
+        # Nor does the path of one where a body around may inherit its start.
+        around = name.split("::")[...-1] || [] #: Array[String]
+        spaces = around.each_index.map { |at| around.first(at + 1).join("::") }
+        found[name] = above if spaces.all? { shown.mixins.fetch(_1, []).empty? && shown.parents[_1].nil? }
+      end
+      return found if found.empty?
+
+      mixed = texts.flat_map { Outline.mixed(_1, bases: false, below: false) } #: Array[String]
+      # A parent's name may be a second one of another class too, and a text
+      # may put a class of the same name below another parent.
+      given = ClosedWorld.constants_given(texts, found.to_a.flatten.map { _1.split("::").last.to_s }.uniq)
+      lines = texts.flat_map { ClosedWorld.class_lines(_1) }.uniq.map(&:first).tally
+      found.reject do |name, above|
+        last = name.split("::").last.to_s
+        mixed.include?(last) || [last, above.split("::").last].any? { given.include?(_1) } || lines.fetch(last, 0) > 1
+      end
     end
 
     # The classes with nothing between them and Object that the texts show

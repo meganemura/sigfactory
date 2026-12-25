@@ -89,6 +89,26 @@ class ReflectTest < Minitest::Test
     end
   end
 
+  class Step
+    def go = 1
+    def other = 2
+  end
+  class LongStep < Step
+    def go = 3
+  end
+  class Walk < Step
+    def other = 4
+  end
+
+  # LongStep is a base of its own, so what it answers counts for none.
+  def test_the_classes_below_that_answer_no_listed_method_themselves
+    below = ->(*methods, bases: [Step, LongStep]) { Sigfactory::Reflect::Subclasses.below(bases, methods) }
+    assert_equal %w[ReflectTest::LongStep ReflectTest::Step ReflectTest::Walk], below.(:go).sort
+    assert_nil below.(:go, :other)
+    assert_nil below.(:go, bases: [Step])
+    assert_nil below.(:to_s, bases: [Object])
+  end
+
   def test_answers_treats_a_basic_object_constant_as_missing
     asked = { "instance" => [], "singleton" => [], "constants" => [], "ancestors" => false }
     answers = Sigfactory::Reflect::Answers.new({ "ReflectTest::SENTINEL" => asked, "ReflectTest::SENTINEL::Nested" => asked }).read

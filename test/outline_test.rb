@@ -889,6 +889,10 @@ end
     RUBY
     assert_equal %w[Base Child Extended Included Maker Opened Outside Reopened Sent], Sigfactory::Outline.mixed(text)
     assert_empty Sigfactory::Outline.mixed("class Plain < Object\nend\n")
+    # One that only names a superclass has nothing mixed in.
+    below = "class Low < High\nend\n\nclass Mixer < High\n  include Loud\nend\n"
+    assert_equal %w[High Low Mixer], Sigfactory::Outline.mixed(below)
+    assert_equal %w[Mixer], Sigfactory::Outline.mixed(below, bases: false, below: false)
     assert_empty Sigfactory::Outline.mixed("class Plain (\n")
   end
 
