@@ -303,12 +303,15 @@ module Sigfactory
 
     # The methods whose value nobody reads: the largest set in which each
     # one is only read by another of the set, since a ring of methods that
-    # give each other's value gives it to nobody.
+    # give each other's value gives it to nobody. called says of the class a
+    # call stands in whether it, or an object of it, answers with the owner's
+    # methods, as a class does with those of a concern's `class_methods`.
     # @rbs asked: Array[Asked]
     # @rbs related: ^(String?, String) -> bool
-    #: (Array[Asked], ^(String?, String) -> bool) -> Array[Asked]
-    def dropped(asked, related)
-      left = asked.select { |method| candidate?(method, related) }
+    # @rbs called: ^(String?, String) -> bool
+    #: (Array[Asked], ^(String?, String) -> bool, ?called: ^(String?, String) -> bool) -> Array[Asked]
+    def dropped(asked, related, called: related)
+      left = asked.select { |method| candidate?(method, related, called) }
       loop do
         lines = left.flat_map(&:places).to_set
         kept = left.select { |method| places(method, related).all? { |place| place.how != "given" || lines.include?([place.path, place.line]) } }
@@ -423,8 +426,9 @@ module Sigfactory
     # gives shows at its calls alone.
     # @rbs method: Asked
     # @rbs related: ^(String?, String) -> bool
-    #: (Asked, ^(String?, String) -> bool) -> bool
-    def candidate?(method, related)
+    # @rbs called: ^(String?, String) -> bool
+    #: (Asked, ^(String?, String) -> bool, ^(String?, String) -> bool) -> bool
+    def candidate?(method, related, called)
       return false if (method.places.empty? && !method.name.match?(/\w=\z/)) || method.places.any? { @opened[_1] > 1 }
       return false if method.through == RUNS_CHANNEL && @named.key?(EVERY)
       return false if GIVES.fetch(method.through, []).any? { |name| @named.fetch(name, []).any? { _1.line.nil? && _1.counts.nil? && _1.how != "dropped" } }
@@ -435,7 +439,7 @@ module Sigfactory
       found = places(method, related)
       # A call that only the method itself makes, as its own super, does not
       # say that the app is what calls it.
-      return false if !method.action && found.none? { !(_1.how == "given" && method.places.include?([_1.path, _1.line])) && reaches?(_1.owner, method.owner, related) }
+      return false if !method.action && found.none? { !(_1.how == "given" && method.places.include?([_1.path, _1.line])) && reaches?(_1.owner, method.owner, called) }
       found.all? { |place| %w[dropped given].include?(place.how) || (method.action && place.how == "symbol" && @computing.fetch(place.path, []).none? { reaches?(_1, method.owner, related) }) }
     end
 

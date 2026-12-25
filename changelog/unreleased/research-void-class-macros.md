@@ -1,0 +1,1 @@
+- A class method of a concern that classes only call in their bodies, as `allow_unauthenticated_access`, returns `void`.

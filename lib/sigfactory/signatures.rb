@@ -4314,6 +4314,16 @@ module Sigfactory
         holders.fetch([owner, kind], Set.new).intersect?(holders.fetch([other, kind], Set.new))
       end
 
+      # Whether some class or module that is the one named, or has it above
+      # it, answers itself with the methods that the other gives its objects,
+      # as a class does with those of a module that extends it.
+      # @rbs owner: String
+      # @rbs other: String
+      #: (String, String) -> bool
+      def class_answers?(owner, other)
+        holders.fetch([owner, :singleton], Set.new).intersect?(holders.fetch([other, :instance], Set.new))
+      end
+
       # Whether a class or module outside the app's code answers the method
       # on an object that runs the owner's: then a library may call it there.
       # A module has none above it, so each class that holds it is asked, the
