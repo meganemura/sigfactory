@@ -83,9 +83,17 @@ module Sigfactory
     # : (Hash[String, String], Array[Symbol], Hash[String, Array[[Prism::CallNode, Array[Symbol]]]]) -> bool
     def self.stubbed?: (Hash[String, String], Array[Symbol], Hash[String, Array[[ Prism::CallNode, Array[Symbol] ]]]) -> bool
 
-    # What the stubs of a tree take for a name and do not spell.
-    # : (Prism::Node) -> Array[Prism::Node]
-    def self.unsaid: (Prism::Node) -> Array[Prism::Node]
+    # The names of the constants that a text gives a value, which may be an
+    # example: `Me = self`, `stub_const("Me", self)`. A name that such a call
+    # does not spell may be any, as "" says.
+    # : (Hash[String, String]) -> Set[String]
+    def self.constants: (Hash[String, String]) -> Set[String]
+
+    # What the stubs of a tree take for a name and do not spell. One on the
+    # class of a constant is left out, where no text gives the constant a value
+    # and it is none of RSpec's, whose groups are examples' classes.
+    # : (Prism::Node, ^() -> Set[String]) -> Array[Prism::Node]
+    def self.unsaid: (Prism::Node, ^() -> Set[String]) -> Array[Prism::Node]
 
     # The names that the callers of the def around a read write for it, each as
     # a symbol in its place; nil where one writes something else, or where a

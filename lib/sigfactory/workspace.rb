@@ -2670,6 +2670,8 @@ module Sigfactory
     # name, since what a text defines in that module counts by itself. A macro
     # makes a method by the name it is given, as `scope :proc, -> { ... }` does,
     # so a text that spells one of the names anywhere says no.
+    # Neither does the definition say what gets a method in a block or in a
+    # string of code, as in `extend(Module.new { def proc(&) = super })`.
     # @rbs texts: Hash[String, String]
     # @rbs unread: Array[String]
     # @rbs known: GivenNames::Known
@@ -2678,14 +2680,27 @@ module Sigfactory
       names = Elsewhere::PROCS.map(&:to_s)
       return false if unread.any? { _1.scrub.match?(/\b(?:def|define_method|alias\w*)\b[^\n]*\b(?:proc|lambda)\b/) }
 
-      return false if texts.each_value.any? { |text| text.match?(/\b(?:proc|lambda)\b/) && Trees.nodes(Trees.of(text).value).any? { (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && names.include?(_1.unescaped.delete_prefix(":")) } }
+      return false if texts.each_value.any? do |text|
+        text.match?(/\b(?:proc|lambda)\b/) && Trees.nodes(Trees.of(text).value).any? do |node|
+          (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) || node.is_a?(Prism::XStringNode)) &&
+            (names.include?(node.unescaped.delete_prefix(":")) || node.unescaped.b.match?(/\b(?:def|alias)\b[^\n;]*\b(?:proc|lambda)\b/n))
+        end
+      end
 
       objects = known.plain - Redefined::Hierarchy::OBJECTS
       GivenNames.knowing(known) do
         Redefined.definitions(texts).none? do |each|
-          each.label != Redefined::COMPUTED_LOAD && !each.label.match?(/\Aprepend of (?:::)?[A-Z][\w:]*\z/) && may_give?(each, names) && !(each.singleton == false && each.owners&.all? { objects.include?(_1.delete_prefix("::")) })
+          each.label != Redefined::COMPUTED_LOAD && !each.label.match?(/\Aprepend of (?:::)?[A-Z][\w:]*\z/) && may_give?(each, names) && !(each.singleton == false && !in_block?(texts, each) && each.owners&.all? { objects.include?(_1.delete_prefix("::")) })
         end
       end
+    end
+
+    # Whether a definition stands in a block, whose self the caller of the
+    # block decides.
+    #: (Hash[String, String], Redefined::Definition) -> bool
+    def in_block?(texts, each)
+      text = texts[each.path]
+      text.nil? || Trees.nodes(Trees.of(text).value).any? { (_1.is_a?(Prism::BlockNode) || _1.is_a?(Prism::LambdaNode)) && _1.location.start_offset < each.offset && each.offset < _1.location.end_offset }
     end
 
     # The sends of the specs by a name that `let` writes (LetNames). A
