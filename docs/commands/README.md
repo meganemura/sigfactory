@@ -164,7 +164,8 @@ These are the forms it names. A test runs both sides of each, so what the messag
 
 | On a new line | Write instead |
 | --- | --- |
-| a value read out of `JSON.parse`, `YAML.safe_load`, `params`, or `session` | a comment behind the read, `q = params[:q] #: String?`, or for a whole document `#: { "name" => String?, "size" => Integer? }`. Where the value has to be right, `params[:q].to_s`, or `String(...)` around any other read, or `Integer(String(...))` or `Float(String(...))` for a number |
+| `params[:q]` | `params[:q].to_s`, or `Integer(String(...))` or `Float(String(...))` for a number. In code that has to stay as it is, a comment: `q = params[:q] #: String?` |
+| a value read out of `JSON.parse`, `YAML.safe_load`, `session`, or another read of `params` | a comment behind the read, `title = data["title"] #: String?`, or for a whole document `#: { "name" => String?, "size" => Integer? }`. Where the value has to be right, `String(...)` around the read, or `Integer(String(...))` or `Float(String(...))` for a number |
 | such a comment that says `untyped` itself | the names the code reads, with their classes |
 | `count = Order.count #: String`, where the code gives another class than the comment says | no comment, or a conversion |
 | `options[:limit]` of `**options` or `options = {}` | a keyword, `limit:` |
@@ -174,7 +175,7 @@ These are the forms it names. A test runs both sides of each, so what the messag
 | `Import.new(json, **import_options)`, with a hash whose keywords the call does not name | each keyword in the call, `limit: 5` |
 | a parameter of a method that no code calls | a call, a test, or no method |
 
-A comment changes nothing of what the code does, so it is the smaller step in code that exists. It is a claim, though: a request may send `q[]=1`, and `params[:q]` is then an Array whatever the comment says. A method of String then raises, behind `&.` too, so in new code `params[:q].to_s.strip` is the safer way: `to_s` answers whatever the request sends. `String(...)` and `to_s` make it a String while the code runs. The types that rest on a comment go on to the callers as any other, and [`sigfactory assumed`](#sigfactory-assumed---json-path-) lists each comment. In a gem the comments are not read, so there the command says to convert.
+A comment changes nothing of what the code does, so it is the smaller step in code that exists. It is a claim that nothing proves, though: a request may send `q[]=1`, and `params[:q]` is then an Array whatever the comment says, and a method of String raises on it, behind `&.` too. `params[:q].to_s` is a String for every request, so for `params` the command names it first. The types that rest on a comment go on to the callers as any other, and [`sigfactory assumed`](#sigfactory-assumed---json-path-) lists each comment. In a gem the comments are not read, so there the command says to convert.
 
 Two things are said as advice, with no failure. A method that hands on what its caller gave, as `new(self, **)` in `def statistics(**)`, gives the parameters no type, where `limit: limit` does. And where a gem or Ruby calls a method of the same name as a new one, as `build(client)`, sigfactory cannot tell the calls apart, and the parameters stay untyped; a name that nothing else has gives them a type. Both are good Ruby as they are, so the command does not exit 1 for them.
 

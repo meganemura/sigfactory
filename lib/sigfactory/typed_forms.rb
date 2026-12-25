@@ -480,7 +480,13 @@ module Sigfactory
                   asked = receiver.nil? && node.name == :params && value.is_a?(Prism::CallNode) && value.receiver.equal?(node) && value.name == :[]
                   text = asked ? "`#{shown}.to_s`, since a request can send a list or a hash there, and `#{shown}&.strip` raises for one" : "`String(#{shown})`"
                   convert = "#{text}, or `Integer(String(...))` or `Float(String(...))` for a number; #{empty.sub("String(nil)", asked ? "nil.to_s" : "String(nil)")}"
-                  comments ? "say what it is in a comment where you read it, `#{taken(value)} = #{shown} #: String?`; nothing holds the value to that while the code runs, so where it has to be right, or is a number, convert it: #{convert}" : "convert it where you read it, to the class you expect: #{convert}"
+                  if !comments || asked
+                    # What a commit holds is read as true, and a comment on a
+                    # request says more than anyone can hold it to.
+                    "convert it where you read it, to the class you expect: #{convert}#{"; where the code has to stay as it is, a comment gives it a type that nothing holds it to, `#{taken(value)} = #{shown} #: String?`" if comments}"
+                  else
+                    "say what it is in a comment where you read it, `#{taken(value)} = #{shown} #: String?`; nothing holds the value to that while the code runs, so where it has to be right, or is a number, convert it: #{convert}"
+                  end
                 else
                   convert = "`String(data[\"name\"])` or `Integer(String(data[\"size\"]))`, and return, keep, and pass on the converted values, not the data; #{empty}"
                   comments ? "say what it holds in a comment where you read it, `data = #{shown} #: { \"name\" => String?, \"size\" => Integer? }`; nothing holds the data to that while the code runs, so convert each value that has to be right: #{convert}" : "convert each value where you read it, to the class you expect, as #{convert}"

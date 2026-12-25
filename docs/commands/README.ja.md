@@ -278,7 +278,8 @@ app/services/import.rb:4: `JSON.parse(text)["title"]` is data from outside, and 
 
 | 追加した行 | 書き換え方 |
 | --- | --- |
-| `JSON.parse`、`YAML.safe_load`、`params`、`session` から取り出した値 | 取り出す行に型コメントを書く(`q = params[:q] #: String?`)。文書全体なら `#: { "name" => String?, "size" => Integer? }`。値の正しさが必要な所は `params[:q].to_s` とし、ほかの読み取りは `String(...)` で囲む。数値なら `Integer(String(...))` や `Float(String(...))` |
+| `params[:q]` | `params[:q].to_s` に変換する。数値なら `Integer(String(...))` や `Float(String(...))`。コードを変えられない所では型コメントを書く(`q = params[:q] #: String?`) |
+| `JSON.parse`、`YAML.safe_load`、`session`、および `params` のほかの読み方で取り出した値 | 取り出す行に型コメントを書く(`title = data["title"] #: String?`)。文書全体なら `#: { "name" => String?, "size" => Integer? }`。値の正しさが必要な所は `String(...)` で囲む。数値なら `Integer(String(...))` や `Float(String(...))` |
 | 型コメント自体が `untyped` を含む | コードが読む名前とそのクラスを書く |
 | `count = Order.count #: String` のように、コメントの型がコードの返すクラスと食い違う | コメントを消すか、値を変換する |
 | `**options` や `options = {}` から読む `options[:limit]` | キーワード引数 `limit:` |
@@ -289,11 +290,11 @@ app/services/import.rb:4: `JSON.parse(text)["title"]` is data from outside, and 
 | どのコードからも呼ばれないメソッドの引数 | 呼び出すかテストを書く。不要なら消す |
 
 型コメントはコードの動作を変えないので、既存のコードに導入しやすい方法です。
-ただし、コメントは書き手の宣言にすぎません。
+ただし、コメントは書き手の宣言で、正しいことを何も証明していません。
 リクエストが `q[]=1` を送れば、コメントに何と書いてあっても `params[:q]` は Array になります。
 そこで String のメソッドを呼ぶと、`&.` を付けていても例外になります。
-新しいコードでは、何が送られても例外にならない `params[:q].to_s.strip` の方が安全です。
-`String(...)` や `to_s` なら、実行時にも値が必ず String になります。
+`params[:q].to_s` なら、どのリクエストでも String になります。
+そのため `params` では、こちらを先に案内します。
 コメントから得た型は、ほかの型と同じように呼び出し側へ伝わります。
 どのコメントに頼っているかは [`sigfactory assumed`](#sigfactory-assumed---json-path-) が一覧表示します。
 gem では型コメントを読まないので、変換する書き方だけを案内します。
