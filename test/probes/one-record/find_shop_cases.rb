@@ -5,7 +5,7 @@
 # alone, and any other one may go on with the array.
 SHOP = {
   "write" => {
-    "app/models/desk.rb" => <<~RUBY
+    "app/models/desk.rb" => <<~RUBY,
       class Desk
         attr_accessor :loud, :kept
 
@@ -83,6 +83,21 @@ SHOP = {
           found
         end
 
+        # The desk is no controller, so another object may hold it and take the
+        # value away.
+        def after_another(key)
+          found = nil
+          found ||= Customer.find(key) if @loud
+          found.name if @loud
+          found
+        end
+
+        def of_a_written_key(key)
+          found = Customer.find(kept = key)
+          found.name
+          kept
+        end
+
         def in_an_argument(key)
           found = Customer.find(key)
           [found, keep(found.name)].first
@@ -108,7 +123,77 @@ SHOP = {
         def keep(one) = one
       end
     RUBY
-  }
+    "app/models/wiper.rb" => <<~RUBY,
+      class Wiper
+        def wipe(desk) = desk.sure = nil
+      end
+    RUBY
+    "app/controllers/desks_controller.rb" => <<~RUBY,
+      class DesksController < ActionController::Base
+        def show = head(:ok)
+
+        private
+
+        def set = @loud = Customer.first
+
+        def a_find(key)
+          found = Customer.find_by(name: key)
+          found ||= Customer.where(name: "Ada").find(params[:id]) if @loud&.name?
+          if @loud && found
+            found.name = keep(found.name)
+          end
+          found
+        end
+
+        def keep(one) = one
+      end
+    RUBY
+    "app/controllers/lent_controller.rb" => <<~RUBY
+      class LentController < ActionController::Base
+        attr_accessor :sure
+
+        def show = head(:ok)
+
+        private
+
+        def set = @sure = Customer.first
+
+        def by_another(key)
+          found = nil
+          found ||= Customer.find(key) if @sure
+          Wiper.new.wipe(self)
+          found.name if @sure
+          found
+        end
+
+        def by_a_lambda(key)
+          found = nil
+          wipe = -> { @sure = nil }
+          found ||= Customer.find(key) if @sure
+          wipe.call
+          found.name if @sure
+          found
+        end
+
+        def by_a_target(key)
+          found = nil
+          found ||= Customer.find(key) if @sure
+          self.sure, _other = nil, 1
+          found.name if @sure
+          found
+        end
+
+        def by_an_and(key)
+          found = nil
+          found ||= Customer.find(key) if @sure
+          self.sure &&= nil
+          found.name if @sure
+          found
+        end
+      end
+    RUBY
+  },
+  "insert" => [["config/application.rb", "require \"action_mailer/railtie\"", "require \"action_controller/railtie\"\n"]]
 }.freeze
 
 # What a def gives where the key is an array, but where nothing is asked of it
@@ -117,7 +202,7 @@ LIST = "[1]"
 ADA = "Instance[%w[Customer ApplicationRecord ActiveRecord::Base Object]]"
 CASES = [
   ["the def asks the record", nil, ADA, "Desk#asks"],
-  ["the def asks it where a variable was tested before", nil, ADA, "Desk#after_a_test"],
+  ["the def asks it where a variable was tested before", nil, LIST, "Desk#after_a_test"],
   ["the def asks it before it returns", nil, ADA, "Desk#leaves"],
   ["one way does not ask", nil, LIST, "Desk#on_one_way"],
   ["the right part of an and asks", nil, LIST, "Desk#on_the_right"],
@@ -126,6 +211,13 @@ CASES = [
   ["the def rescues", nil, LIST, "Desk#rescued"],
   ["a variable holds it before", nil, LIST, "Desk#held"],
   ["a call on self takes the test away", nil, LIST, "Desk#hushed"],
+  ["an object that is no controller", nil, LIST, "Desk#after_another"],
+  ["the key writes a local", nil, LIST, "Desk#of_a_written_key"],
+  ["a controller asks it where a variable was tested before", nil, ADA, "DesksController#a_find"],
+  ["another object takes the value away", nil, LIST, "LentController#by_another"],
+  ["a kept lambda takes it away", nil, LIST, "LentController#by_a_lambda"],
+  ["a writer among targets takes it away", nil, LIST, "LentController#by_a_target"],
+  ["a writer with an and takes it away", nil, LIST, "LentController#by_an_and"],
   ["an array holds it before the call", nil, ADA, "Desk#in_an_argument"],
   ["a safe call may not run", nil, LIST, "Desk#in_a_safe_call"],
   ["a block may not run", nil, LIST, "Desk#in_a_block"]

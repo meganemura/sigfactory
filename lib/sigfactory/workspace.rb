@@ -5679,7 +5679,7 @@ module Sigfactory
       shapes = call_shapes(texts, facts, every_text, writes)
       requested, request_closed, conversions = request_values(texts, facts, every_text, writes)
       project.conversions(conversions)
-      project.records(one_records(texts, facts, every_text))
+      project.records(one_records(texts, facts, every_text, code))
       replaced = Replaced.writes(code, facts.controllers)
       lets = memoized(texts, facts).map { |path, owner, name, line, refused| [path, owner, name, line, refused || named[[path, line]]] } #: Array[[String, String, String, Integer, String?]]
       # The readers whose value the checker takes to stand (RepeatedReads).
@@ -8513,8 +8513,9 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs every_text: Hash[String, String]
-    #: (Hash[String, String], Facts, Hash[String, String]) -> Set[[String, Array[String], Array[String]]]
-    def one_records(texts, facts, every_text)
+    # @rbs code: Assigned::Code
+    #: (Hash[String, String], Facts, Hash[String, String], Assigned::Code) -> Set[[String, Array[String], Array[String]]]
+    def one_records(texts, facts, every_text, code)
       none = Set.new #: Set[[String, Array[String], Array[String]]]
       answers = facts.array_answers
       return none if answers.nil? || answers.include?("method_missing")
@@ -8532,10 +8533,44 @@ module Sigfactory
       found.select do |model, names, readers|
         plain = model.delete_prefix("::")
         next false unless models.include?(plain) && (model != plain || others.none? { _1.end_with?("::#{plain}") })
-        next false if names.intersect?(answers) || readers.any? { |name| definitions.any? { ClosedWorld.gives?(_1, name) } }
+        next false if names.intersect?(answers) || readers.any? { |name| !(name.include?("@") ? held_still?(name, facts, pages, code) : quiet?(name, facts, definitions)) }
 
         !answered?(pages, facts, "find", [plain], true) && names.none? { answered?(pages, facts, _1, ["Array"], false) }
       end.to_set
+    end
+
+    # Whether a call that a find counts on (OneRecord::Found#readers) runs none
+    # of the app's code: `params`, or a column of a model.
+    # @rbs name: String
+    # @rbs facts: Facts
+    # @rbs definitions: Array[Redefined::Definition]
+    #: (String, Facts, Array[Redefined::Definition]) -> bool
+    def quiet?(name, facts, definitions)
+      return false unless name == "params" || facts.models.any? { |model| model.attributes.any? { _1.name == name.delete_suffix("?") } }
+
+      definitions.none? { ClosedWorld.gives?(_1, name) }
+    end
+
+    # Whether a def of the class keeps its instance variable (`Desk@user`)
+    # while code that is not its own runs, as a callback of a record that a
+    # query loads. Only a controller's is known to: nothing holds one but what
+    # it hands itself to (OutsideWrites). A test's text writes the variables of
+    # the test.
+    # @rbs held: String
+    # @rbs facts: Facts
+    # @rbs pages: Hash[String, String]
+    # @rbs code: Assigned::Code
+    #: (String, Facts, Hash[String, String], Assigned::Code) -> bool
+    def held_still?(held, facts, pages, code)
+      owner, _, name = held.partition("@")
+      controllers = facts.controllers.to_set(&:name)
+      mixers = facts.namespaces.select { |one| [one.includes, one.prepends, one.extends].any? { |names| names.any? { _1.delete_prefix("::") == owner } } }
+      hosts = controllers.include?("::#{owner}") ? ["::#{owner}"] : mixers.map { "::#{_1.name}" }
+      return false if hosts.empty? || hosts.any? { !controllers.include?(_1) } || mixers.any? { |one| one.extends.any? { _1.delete_prefix("::") == owner } }
+
+      others = pages.reject { |path, _| path.start_with?("test/", "spec/") }
+      outside = OutsideWrites.new(code, {}, others, controllers, Set.new)
+      hosts.none? { outside.open?(_1, "@#{name}", any: true) }
     end
 
     # The calls with the type of what they hand on from the parameters of a

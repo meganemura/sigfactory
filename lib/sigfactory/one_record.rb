@@ -26,8 +26,11 @@ module Sigfactory
   # knows Prism and nothing of files, facts, or Steep.
   module OneRecord
     # One such find: the model it starts from, what the def asks the value for
-    # and an array must not answer, the names it calls on self while it counts
-    # on an instance variable, and the place of its parentheses.
+    # and an array must not answer, what must run none of the app's code while
+    # the def counts on an instance variable (`params` on self, and each name it
+    # asks that variable for), with the variable itself after the class of the
+    # def (`Desk@user`), which no code that the find runs may write, and the
+    # place of its parentheses.
     Found = Data.define(
       :model, #: String
       :names, #: Array[String]
@@ -49,9 +52,13 @@ module Sigfactory
     # The calls that hand out the def's locals.
     BINDING = %i[binding eval instance_eval class_eval module_eval local_variable_get].freeze #: Array[Symbol]
 
-    # The calls on self that may stand between a test of an instance variable
-    # and the code that counts on it, where the app has no such method.
-    READERS = %w[params].freeze #: Array[String]
+    # What runs none of the app's code, so an instance variable that was
+    # tested still holds after it. Every other node may run a method, which can
+    # be handed self or hold it, as a block kept in a local does.
+    STILL = [Prism::StatementsNode, Prism::ParenthesesNode, Prism::ArgumentsNode, Prism::ReturnNode, Prism::IfNode, Prism::UnlessNode, Prism::ElseNode, Prism::AndNode, Prism::OrNode,
+             Prism::LocalVariableReadNode, Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::InstanceVariableReadNode,
+             Prism::InstanceVariableWriteNode, Prism::SelfNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::IntegerNode, Prism::SymbolNode, Prism::StringNode, Prism::ArrayNode,
+             Prism::HashNode, Prism::KeywordHashNode, Prism::ConstantReadNode, Prism::ConstantPathNode].freeze #: Array[singleton(Prism::Node)]
 
     # @rbs text: String
     #: (String) -> Array[Found]
@@ -62,10 +69,14 @@ module Sigfactory
       return [] unless result.success?
 
       found = [] #: Array[Found]
-      waiting = [result.value] #: Array[Prism::Node]
-      while (node = waiting.pop)
-        waiting.concat(node.compact_child_nodes)
-        found.concat(in_def(node)) if node.is_a?(Prism::DefNode)
+      waiting = [[result.value, []]] #: Array[[Prism::Node, Array[String]]]
+      while (pair = waiting.pop)
+        node, around = pair
+        found.concat(in_def(node, around.join("::"))) if node.is_a?(Prism::DefNode)
+        around = [*around, node.constant_path.slice] if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+        # The self of a def in a block or a singleton class is not known here.
+        around = [*around, "?"] if node.is_a?(Prism::BlockNode) || node.is_a?(Prism::SingletonClassNode) || node.is_a?(Prism::DefNode)
+        waiting.concat(node.compact_child_nodes.map { [_1, around] })
       end
       found
     end
@@ -91,8 +102,9 @@ module Sigfactory
     def self.unwritten(quote) = quote.include?(".find\"") ? quote.gsub(QUOTED) { ".find(#{Regexp.last_match(1)})" } : quote
 
     # @rbs node: Prism::DefNode
-    #: (Prism::DefNode) -> Array[Found]
-    def self.in_def(node)
+    # @rbs owner: String
+    #: (Prism::DefNode, String) -> Array[Found]
+    def self.in_def(node, owner)
       body = node.body
       return [] unless body.is_a?(Prism::StatementsNode) && node.location.slice.include?(".find(")
 
@@ -101,7 +113,7 @@ module Sigfactory
       return [] if nodes.any? { |each| guarded?(each) }
 
       lines = body.body
-      (1...lines.size).filter_map { |count| read(lines.fetch(count - 1), lines.first(count), lines.drop(count)) }
+      (1...lines.size).filter_map { |count| read(lines.fetch(count - 1), lines.first(count), lines.drop(count), node.receiver ? "?" : owner) }
     end
     private_class_method :in_def
 
@@ -119,8 +131,9 @@ module Sigfactory
     # @rbs line: Prism::Node
     # @rbs before: Array[Prism::Node]
     # @rbs after: Array[Prism::Node]
-    #: (Prism::Node, Array[Prism::Node], Array[Prism::Node]) -> Found?
-    def self.read(line, before, after)
+    # @rbs owner: String
+    #: (Prism::Node, Array[Prism::Node], Array[Prism::Node], String) -> Found?
+    def self.read(line, before, after, owner)
       write, test = line, nil #: [Prism::Node, Prism::Node?]
       if line.is_a?(Prism::IfNode)
         inside = line.statements&.body.to_a
@@ -137,7 +150,7 @@ module Sigfactory
       return if before.any? { way.lent?(_1) } || way.reads?(call) || (test && way.reads?(test))
 
       way.took(test) if test
-      way.pass(call)
+      way.load(call, owner)
       return if way.through(after) == :seen
 
       Found.new(model:, names: way.names.uniq.sort, readers: way.readers.uniq.sort, from:, to:)
@@ -153,12 +166,22 @@ module Sigfactory
       return unless call.name == :find && call.block.nil? && !call.safe_navigation? && key.one? && call.opening == "(" && call.closing == ")"
 
       inside = key.fetch(0)
-      return if inside.is_a?(Prism::SplatNode) || inside.is_a?(Prism::KeywordHashNode) || inside.is_a?(Prism::ForwardingArgumentsNode)
+      return if inside.is_a?(Prism::SplatNode) || inside.is_a?(Prism::KeywordHashNode) || inside.is_a?(Prism::ForwardingArgumentsNode) || writes?(inside)
       return unless call.slice.end_with?(".find(#{inside.slice})") && !inside.slice.match?(/["\\\n]|\#[{@$]/)
 
       root(call.receiver)
     end
     private_class_method :model_of
+
+    # Whether the key writes something, which the string in its place hides.
+    # @rbs key: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.writes?(key)
+      nodes = [key] #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      nodes.any? { _1.class.name.to_s.match?(/Write|Target/) }
+    end
+    private_class_method :writes?
 
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> String?
@@ -229,26 +252,38 @@ module Sigfactory
           took(node.right)
         when Prism::InstanceVariableReadNode then @held << node.name
         when Prism::CallNode
-          pass(node)
           under = node.receiver
-          @held << under.name if node.safe_navigation? && under.is_a?(Prism::InstanceVariableReadNode) && node.arguments.nil? && node.block.nil?
+          return pass(node) unless node.safe_navigation? && under.is_a?(Prism::InstanceVariableReadNode) && node.arguments.nil? && node.block.nil?
+
+          @readers << node.name.to_s
+          @held << under.name
         else pass(node)
         end
       end
 
-      # The node ran, and does not read the local. Code of the app that it
-      # may run on self can write each variable.
+      # The find ran, and the relation it starts from.
+      # @rbs call: Prism::CallNode
+      # @rbs owner: String
+      #: (Prism::CallNode, String) -> void
+      def load(call, owner)
+        links = [call] #: Array[Prism::Node]
+        links.each do |link|
+          next unless link.is_a?(Prism::CallNode)
+
+          link.arguments&.arguments.to_a.each { pass(_1) }
+          links.concat([link.receiver].compact)
+        end
+        # Loading a record runs the app's callbacks and its subscribers.
+        @readers.concat(@held.map { "#{owner}#{_1}" })
+      end
+
+      # The node ran, and does not read the local.
       # @rbs node: Prism::Node
       #: (Prism::Node) -> void
       def pass(node)
         waiting = [node] #: Array[Prism::Node]
         while (one = waiting.pop)
-          case one
-          when Prism::CallNode then ran(one)
-          when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode then @held.clear
-          when Prism::InstanceVariableTargetNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
-            @held.delete(one.name)
-          end
+          went(one)
           waiting.concat(one.compact_child_nodes)
         end
       end
@@ -267,18 +302,32 @@ module Sigfactory
 
       private
 
-      # @rbs call: Prism::CallNode
-      #: (Prism::CallNode) -> void
-      def ran(call)
-        return unless call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode)
+      # What the node itself does to what holds, apart from the nodes in it.
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> void
+      def went(node)
+        case node
+        when Prism::CallNode
+          return if @held.empty?
 
-        name = call.name.to_s
-        READERS.include?(name) && call.arguments.nil? && call.block.nil? ? @readers << name : @held.clear
+          key = node.arguments&.arguments.to_a
+          if params?(node) then @readers << "params"
+          elsif !(node.name == :[] && params?(node.receiver) && node.block.nil? && key.one? && key.fetch(0).is_a?(Prism::SymbolNode)) then @held.clear
+          end
+        when Prism::InstanceVariableWriteNode then @held.delete(node.name)
+        when Prism::AssocNode then @held.clear unless node.key.is_a?(Prism::SymbolNode)
+        else @held.clear unless STILL.include?(node.class)
+        end
       end
+
+      # @rbs node: Prism::Node?
+      #: (Prism::Node?) -> bool
+      def params?(node) = node.is_a?(Prism::CallNode) && node.name == :params && node.receiver.nil? && node.arguments.nil? && node.block.nil?
 
       # @rbs node: Prism::Node
       #: (Prism::Node) -> Symbol
       def use(node)
+        went(node) unless node.is_a?(Prism::CallNode) || node.is_a?(Prism::InstanceVariableWriteNode)
         case node
         when Prism::StatementsNode then through(node.body)
         when Prism::ParenthesesNode, Prism::ElseNode, Prism::ArgumentsNode, Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode, Prism::ImplicitNode,
@@ -395,7 +444,8 @@ module Sigfactory
         end
         return :seen if block.is_a?(Prism::BlockNode) && reads?(block)
 
-        block ? pass(node) : ran(node)
+        pass(block) if block
+        went(node)
         :on
       end
     end

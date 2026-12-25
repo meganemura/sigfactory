@@ -16,8 +16,8 @@ class OneRecordTest < Minitest::Test
   end
 
   def test_the_test_of_the_write_holds_after_it
-    assert_equal [["Story", ["id"], ["params"]]], asked("story ||= Story.find(params[:id]) if @user&.admin?\nif @user && story\n  story.id\nend\nstory")
-    assert_equal [["Story", ["id"], []]], asked("story ||= Story.find(key) if @user && key\nunless !@user\n  story.id\nend\nstory")
+    assert_equal [["Story", ["id"], ["Desk@user", "admin?", "params"]]], asked("story ||= Story.find(params[:id]) if @user&.admin?\nif @user && story\n  story.id\nend\nstory")
+    assert_equal [["Story", ["id"], ["Desk@user"]]], asked("story ||= Story.where(open: true).find(key) if @user && key\nunless !@user\n  story.id\nend\nstory")
   end
 
   def test_a_test_that_may_have_changed_holds_nothing
@@ -30,7 +30,19 @@ class OneRecordTest < Minitest::Test
       "story ||= Story.find(key) if @user.admin?\nstory.id if @user\nstory",
       "story ||= Story.find(key) if @user || key\nstory.id if @user\nstory",
       "story ||= Story.find(key) if @user\n[1].each { hush }\nstory.id if @user\nstory",
-      "story ||= Story.find(key) if @user\nstory.id if @other\nstory"
+      "story ||= Story.find(key) if @user\nstory.id if @other\nstory",
+      "story ||= Story.find(key) if @user\nWiper.new.wipe(self)\nstory.id if @user\nstory",
+      "story ||= Story.find(key) if @user\n@board.clear\nstory.id if @user\nstory",
+      "story ||= Story.find(key) if @user\n\"\#{@board}\"\nstory.id if @user\nstory",
+      "story ||= Story.find(key) if @user\nself.user, key = nil, 1\nstory.id if @user\nstory",
+      "story ||= Story.find(key) if @user\nself.user &&= nil\nstory.id if @user\nstory",
+      "story ||= Story.find(key) if @user\nself[:user] ||= nil\nstory.id if @user\nstory",
+      "wipe = -> { @user = nil }\nstory ||= Story.find(key) if @user\nwipe.call\nstory.id if @user\nstory",
+      "story ||= Story.find(key) if @user\n{ key => 1 }\nstory.id if @user\nstory",
+      "story ||= Story.find(key) if @user\n[*key]\nstory.id if @user\nstory",
+      "story ||= Story.find(key) if @user\ncase key\nwhen 1 then 2\nend\nstory.id if @user\nstory",
+      "story ||= Story.find(params[key.wipe(self)]) if @user\nstory.id if @user\nstory",
+      "story ||= Story.where(id: key.wipe(self)).find(key) if @user\nstory.id if @user\nstory"
     ].each { |body| assert_empty asked(body), body }
   end
 
@@ -84,6 +96,9 @@ class OneRecordTest < Minitest::Test
       "story = Story.find(&key)\nstory.id\nstory",
       "story = Story.find key\nstory.id\nstory",
       "story = Story.find(\"a\#{key}\")\nstory.id\nstory",
+      "story = Story.find(id = key)\nstory.id\nid",
+      "story = Story.find((id, _ = key))\nstory.id\nid",
+      "story = Story.find(key => id)\nstory.id\nstory",
       "story = Story&.find(key)\nstory.id\nstory",
       "@story = Story.find(key)\n@story.id\n@story",
       "story = Story.find(key)"
@@ -102,5 +117,5 @@ class OneRecordTest < Minitest::Test
 
   private
 
-  def asked(body) = Sigfactory::OneRecord.of("def one(key)\n#{body}\nend\n").map(&:asked)
+  def asked(body) = Sigfactory::OneRecord.of("class Desk\ndef one(key)\n#{body}\nend\nend\n").map(&:asked)
 end

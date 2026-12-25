@@ -3163,8 +3163,29 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs every_text: Hash[String, String]
-    # : (Hash[String, String], Facts, Hash[String, String]) -> Set[[String, Array[String], Array[String]]]
-    def one_records: (Hash[String, String], Facts, Hash[String, String]) -> Set[[ String, Array[String], Array[String] ]]
+    # @rbs code: Assigned::Code
+    # : (Hash[String, String], Facts, Hash[String, String], Assigned::Code) -> Set[[String, Array[String], Array[String]]]
+    def one_records: (Hash[String, String], Facts, Hash[String, String], Assigned::Code) -> Set[[ String, Array[String], Array[String] ]]
+
+    # Whether a call that a find counts on (OneRecord::Found#readers) runs none
+    # of the app's code: `params`, or a column of a model.
+    # @rbs name: String
+    # @rbs facts: Facts
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (String, Facts, Array[Redefined::Definition]) -> bool
+    def quiet?: (String, Facts, Array[Redefined::Definition]) -> bool
+
+    # Whether a def of the class keeps its instance variable (`Desk@user`)
+    # while code that is not its own runs, as a callback of a record that a
+    # query loads. Only a controller's is known to: nothing holds one but what
+    # it hands itself to (OutsideWrites). A test's text writes the variables of
+    # the test.
+    # @rbs held: String
+    # @rbs facts: Facts
+    # @rbs pages: Hash[String, String]
+    # @rbs code: Assigned::Code
+    # : (String, Facts, Hash[String, String], Assigned::Code) -> bool
+    def held_still?: (String, Facts, Hash[String, String], Assigned::Code) -> bool
 
     # The calls with the type of what they hand on from the parameters of a
     # request, where the checker read `params` there as Parameters.

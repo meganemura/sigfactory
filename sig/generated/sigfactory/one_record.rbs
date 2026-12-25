@@ -21,8 +21,11 @@ module Sigfactory
   # knows Prism and nothing of files, facts, or Steep.
   module OneRecord
     # One such find: the model it starts from, what the def asks the value for
-    # and an array must not answer, the names it calls on self while it counts
-    # on an instance variable, and the place of its parentheses.
+    # and an array must not answer, what must run none of the app's code while
+    # the def counts on an instance variable (`params` on self, and each name it
+    # asks that variable for), with the variable itself after the class of the
+    # def (`Desk@user`), which no code that the find runs may write, and the
+    # place of its parentheses.
     class Found < Data
       attr_reader model(): String
 
@@ -56,9 +59,10 @@ module Sigfactory
     # The calls that hand out the def's locals.
     BINDING: Array[Symbol]
 
-    # The calls on self that may stand between a test of an instance variable
-    # and the code that counts on it, where the app has no such method.
-    READERS: Array[String]
+    # What runs none of the app's code, so an instance variable that was
+    # tested still holds after it. Every other node may run a method, which can
+    # be handed self or hold it, as a block kept in a local does.
+    STILL: Array[singleton(Prism::Node)]
 
     # @rbs text: String
     # : (String) -> Array[Found]
@@ -76,8 +80,9 @@ module Sigfactory
     def self.unwritten: (String) -> String
 
     # @rbs node: Prism::DefNode
-    # : (Prism::DefNode) -> Array[Found]
-    def self.in_def: (Prism::DefNode) -> Array[Found]
+    # @rbs owner: String
+    # : (Prism::DefNode, String) -> Array[Found]
+    def self.in_def: (Prism::DefNode, String) -> Array[Found]
 
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
@@ -86,14 +91,20 @@ module Sigfactory
     # @rbs line: Prism::Node
     # @rbs before: Array[Prism::Node]
     # @rbs after: Array[Prism::Node]
-    # : (Prism::Node, Array[Prism::Node], Array[Prism::Node]) -> Found?
-    def self.read: (Prism::Node, Array[Prism::Node], Array[Prism::Node]) -> Found?
+    # @rbs owner: String
+    # : (Prism::Node, Array[Prism::Node], Array[Prism::Node], String) -> Found?
+    def self.read: (Prism::Node, Array[Prism::Node], Array[Prism::Node], String) -> Found?
 
     # The model a find starts from, where it has one key in parentheses and
     # stands on the model itself or on a relation of it.
     # @rbs call: Prism::CallNode
     # : (Prism::CallNode) -> String?
     def self.model_of: (Prism::CallNode) -> String?
+
+    # Whether the key writes something, which the string in its place hides.
+    # @rbs key: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.writes?: (Prism::Node) -> bool
 
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> String?
@@ -129,8 +140,13 @@ module Sigfactory
       # : (Prism::Node) -> void
       def took: (Prism::Node) -> void
 
-      # The node ran, and does not read the local. Code of the app that it
-      # may run on self can write each variable.
+      # The find ran, and the relation it starts from.
+      # @rbs call: Prism::CallNode
+      # @rbs owner: String
+      # : (Prism::CallNode, String) -> void
+      def load: (Prism::CallNode, String) -> void
+
+      # The node ran, and does not read the local.
       # @rbs node: Prism::Node
       # : (Prism::Node) -> void
       def pass: (Prism::Node) -> void
@@ -141,9 +157,14 @@ module Sigfactory
 
       private
 
-      # @rbs call: Prism::CallNode
-      # : (Prism::CallNode) -> void
-      def ran: (Prism::CallNode) -> void
+      # What the node itself does to what holds, apart from the nodes in it.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> void
+      def went: (Prism::Node) -> void
+
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> bool
+      def params?: (Prism::Node?) -> bool
 
       # @rbs node: Prism::Node
       # : (Prism::Node) -> Symbol
