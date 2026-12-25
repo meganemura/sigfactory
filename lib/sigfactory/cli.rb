@@ -31,6 +31,7 @@ require_relative "refusals/presented"
 require_relative "refusals/own_readers"
 require_relative "project"
 require_relative "line_advice"
+require_relative "type_comments"
 require_relative "typed_forms"
 require_relative "undefined_claims"
 require_relative "refusals/cleared_columns"
@@ -848,10 +849,15 @@ module Sigfactory
         method = "a method written -> void"
         @out.puts(json ? JSON.generate({ method:, assumed: ControllerReach::PREMISE }) : "#{method}: #{ControllerReach::PREMISE}")
       end
+      comments = (wanted.empty? ? project.checked_files : wanted).grep(/\.rb\z/).to_h { |path| [path, TypeComments.of(text_of(path) || "")] }
+      comments.each do |path, found|
+        found.each { |one| @out.puts(json ? JSON.generate({ path:, line: one.line, type: one.type, assumed: TypeComments::PREMISE }) : "#{path}:#{one.line}: `#{one.type}`: #{TypeComments::PREMISE}") }
+      end
       checked(project, facts, wanted, untyped: false)
       taken = taken_as_saved(project, facts, unsaved, wanted, project.diagnostics(wanted).map(&:first))
       (taken + @left_to_tests).each { @out.puts(json ? JSON.generate(_1.to_h) : "#{_1.path}:#{_1.line}:#{_1.column}: #{_1.message}") }
       @err.puts "#{count(contracts.size, "assumption")} of the types sigfactory ships" unless contracts.empty?
+      @err.puts "#{count(comments.sum { _2.size }, "type")} taken from a comment" unless comments.all? { _2.empty? }
       @err.puts "#{count(taken.size, "read")} taken as #{taken.size == 1 ? "a read" : "reads"} of a saved record"
       @err.puts "#{count(@left_to_tests.size, "call")} that may be on nil left to the tests" unless @left_to_tests.empty?
       0
@@ -2569,6 +2575,8 @@ module Sigfactory
       # A template that no check reads may be the caller.
       forms -= [:uncalled] unless facts.check_templates
       found, rest = TypedForms.findings(untyped_places(decisions, change), texts, change.added, forms:)
+      commented = forms.include?(:commented) ? (texts.keys & project.checked_files).select { TypeComments.of(texts.fetch(_1)).any? } : [] #: Array[String]
+      found += TypedForms.contradicted(project.false_comments(commented), change.added) unless commented.empty?
       found = found.sort_by { [_1.fails ? 0 : 1, _1.path, _1.line] }
       if json
         found.each { @out.puts JSON.generate(_1.to_h) }

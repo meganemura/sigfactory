@@ -104,8 +104,9 @@ module Sigfactory
     # The forms, by the name a finding gives them.
     FORMS: Array[Symbol]
 
-    # The forms whose other form has a type only where the project holds
-    # every caller, which a gem does not.
+    # The forms that are not asked of a gem: the ones whose other form has a
+    # type only where the project holds every caller, and the comments, which
+    # the rounds do not read there (Asserted).
     CALLERS: Array[Symbol]
 
     # The forms that a finding only tells of. To hand on what a caller gave with
@@ -163,6 +164,18 @@ module Sigfactory
     # : (Array[Place], Hash[String, String], Hash[String, Set[Integer]], ?forms: Array[Symbol]) -> [Array[Finding], Array[Place]]
     def self.findings: (Array[Place], Hash[String, String], Hash[String, Set[Integer]], ?forms: Array[Symbol]) -> [ Array[Finding], Array[Place] ]
 
+    # What the checker says of a comment whose type and the value's have
+    # nothing in common.
+    CONTRADICTED: Regexp
+
+    # A finding for each comment of the change that says another class than
+    # the code gives. The checker takes the comment's word, and says so in a
+    # hint that no check prints, so a wrong one would go on into the types.
+    # @rbs refusals: Array[[String, Integer, String]] -- path, line, and message of each such hint
+    # @rbs added: Hash[String, Set[Integer]]
+    # : (Array[[String, Integer, String]], Hash[String, Set[Integer]]) -> Array[Finding]
+    def self.contradicted: (Array[[ String, Integer, String ]], Hash[String, Set[Integer]]) -> Array[Finding]
+
     # A def of a changed file.
     class Def < Data
       attr_reader owner(): String
@@ -199,15 +212,23 @@ module Sigfactory
 
       @added: Set[Integer]
 
+      @commented: Hash[Integer, String]
+
       # @rbs path: String
       # @rbs tree: Prism::Node
       # @rbs added: Set[Integer]
-      # : (String, Prism::Node, Set[Integer]) -> void
-      def initialize: (String, Prism::Node, Set[Integer]) -> void
+      # @rbs commented: Hash[Integer, String]
+      # : (String, Prism::Node, Set[Integer], Hash[Integer, String]) -> void
+      def initialize: (String, Prism::Node, Set[Integer], Hash[Integer, String]) -> void
 
       # @rbs line: Integer
       # : (Integer) -> bool
       def new?: (Integer) -> bool
+
+      # The type that a comment on the line says of its value.
+      # @rbs line: Integer
+      # : (Integer) -> String?
+      def said: (Integer) -> String?
 
       # Every node of a tree, the outer ones first.
       # @rbs tree: Prism::Node
@@ -303,11 +324,27 @@ module Sigfactory
       def blocked?: (Prism::Node, Reading) -> bool
 
       # Data from outside: only the code that reads it knows what it is. The
-      # value is the whole read, as `params[:q]` is of `params`.
+      # value is the whole read, as `params[:q]` is of `params`. A comment
+      # comes first, since it changes nothing of what the code does; a gem's
+      # comments are not read, so there the value is converted.
       # @rbs node: Prism::Node
       # @rbs value: Prism::Node
-      # : (Prism::Node, Prism::Node) -> Match?
-      def outside: (Prism::Node, Prism::Node) -> Match?
+      # @rbs file: Reading
+      # : (Prism::Node, Prism::Node, Reading) -> Match?
+      def outside: (Prism::Node, Prism::Node, Reading) -> Match?
+
+      # Data whose line has a comment. The comment gives the value its type,
+      # so the cause is further on, but where it says `untyped` itself.
+      # @rbs node: Prism::Node
+      # @rbs said: String
+      # @rbs shown: String
+      # : (Prism::Node, String, String) -> Match?
+      def unspoken: (Prism::Node, String, String) -> Match?
+
+      # A name for the local that takes a value: that of the key it is read by.
+      # @rbs value: Prism::Node
+      # : (Prism::Node) -> String
+      def taken: (Prism::Node) -> String
 
       # An option read out of a hash that takes any key.
       # @rbs node: Prism::Node

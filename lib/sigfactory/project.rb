@@ -412,6 +412,7 @@ module Sigfactory
     # file did not parse. Its default severities hide both.
     UNEXPECTED = "Ruby::UnexpectedError" #: String
     NO_METHOD = "Ruby::NoMethod" #: String
+    FALSE_COMMENT = "Ruby::FalseAssertion" #: String
     DEPRECATED_NAME = "RBS::DeprecatedTypeName" #: String
     UNRESOLVED = "Ruby::UnresolvedOverloading" #: String
     SYNTAX = "Ruby::SyntaxError" #: String
@@ -1143,6 +1144,15 @@ module Sigfactory
         end
       end
       in_templates(every ? found : without_procs(found))
+    end
+
+    # The comments in the given Ruby files that say another type of a value
+    # than the code gives: the path, the line, and the checker's words. The
+    # checker says it in a hint, whatever type it then takes.
+    # @rbs paths: Array[String]
+    #: (Array[String]) -> Array[[String, Integer, String]]
+    def false_comments(paths)
+      diagnostics(paths, hints: true).filter_map { |row, _| [row.path, row.line, row.message] if row.id == FALSE_COMMENT }
     end
 
     # Where in the files the checker refused a call only because of the

@@ -427,6 +427,19 @@ module Sigfactory
       in_templates(every ? found : without_procs(found))
     end
 
+    # Project's, asked of a run of its own: scarp leaves its hints out of a
+    # document unless it is told to keep them, and what else reads a document
+    # has never seen one.
+    # @rbs paths: Array[String]
+    #: (Array[String]) -> Array[[String, Integer, String]]
+    def false_comments(paths)
+      args = ["check", "--format=json", "--severity-level=hint"]
+      args << "--validate=skip" if self.class.skipping_supported?
+      document_of(args, checked_inputs.first).fetch("files").select { paths.include?(_1["path"]) }.flat_map do |file|
+        file["diagnostics"].select { _1["code"] == FALSE_COMMENT }.map { [file["path"], _1.dig("start", "line"), _1["message"]] }
+      end
+    end
+
     # The document of the files as they are is kept for the next question.
     # @rbs places: Hash[String, Array[ReaderTests::Place]]
     # @rbs in_place: Hash[String, String]
@@ -1256,7 +1269,22 @@ module Sigfactory
       args << "--with-fixes" if self.class.with_fixes_supported?
       args << "--exact-joins" if @exact_joins && self.class.exact_joins_supported?
       args << "#{UNTYPED_ANSWERS}=#{@untyped_answers.map { |name, type| "#{name}:#{type}" }.join(",")}" if !@untyped_answers.empty? && self.class.untyped_answers_supported?
-      document = Tempfile.create(["sigfactory", ".json"]) do |output|
+      document = document_of(args, changed)
+      @with_results = results
+      @with_signatures = signatures
+      @checked_key = key
+      @files = read = document.fetch("files").to_h { [_1.fetch("path"), _1] } #: Hash[String, Hash[String, untyped]]
+      read.each { |path, file| mark_none_passed(path, file) } if results
+      read
+    end
+
+    # What one run of scarp writes. The Ruby files it is to read other than
+    # they are on disk are in changed (checked_inputs).
+    # @rbs args: Array[String]
+    # @rbs changed: Hash[String, String]
+    #: (Array[String], Hash[String, String]) -> Hash[String, untyped]
+    def document_of(args, changed)
+      Tempfile.create(["sigfactory", ".json"]) do |output|
         output.close
         _, err, status = in_checked_root(changed) { |dir| Open3.capture3(Scarp.command_env, Scarp.executable, *args, "--output=#{output.path}", chdir: dir) }
         unless [0, 1].include?(status.exitstatus)
@@ -1269,12 +1297,6 @@ module Sigfactory
 
         JSON.parse(File.read(output.path, encoding: "UTF-8"))
       end
-      @with_results = results
-      @with_signatures = signatures
-      @checked_key = key
-      @files = read = document.fetch("files").to_h { [_1.fetch("path"), _1] } #: Hash[String, Hash[String, untyped]]
-      read.each { |path, file| mark_none_passed(path, file) } if results
-      read
     end
 
     # What a write of a variable is in the parser's tree.
@@ -1407,6 +1429,30 @@ module Sigfactory
       end
     end
 
+    # The parser's tree with a node around each value that a `#:` comment
+    # says the type of, as Steep makes one. Without it, what is read off the
+    # tree takes the value for the untyped call that it is, while scarp has
+    # the comment's word for it.
+    # @rbs buffer: untyped
+    #: (untyped) -> untyped
+    def asserted(buffer)
+      return Steep::Source.new_parser.parse(buffer) unless buffer.source.include?("#:")
+
+      root, comments = Steep::Source.new_parser.parse_with_comments(buffer)
+      return root unless root
+
+      text = RBS::Buffer.new(name: Pathname(buffer.name), content: buffer.source)
+      said = comments.select(&:inline?).filter_map do |comment| #$ [Integer, untyped]
+        content = comment.text.delete_prefix("#").strip
+        next unless content.start_with?(":")
+
+        from = comment.location.expression.begin_pos + comment.text.index(":")
+        assertion = Steep::AST::Node::TypeAssertion.parse(RBS::Location.new(text, from, from + content.size))
+        [assertion.line, assertion] if assertion
+      end
+      Steep::Source.insert_type_node(root, said.to_h)
+    end
+
     # The parser's tree of a file and each node's parent, read once a check,
     # and again only where the text is another than the last one: most files
     # keep theirs through all the rounds.
@@ -1416,10 +1462,10 @@ module Sigfactory
       @trees[path] ||= begin
         # The calls of scarp's document have the names of the text it read.
         text = @templates[path]&.text || with_picks(own_text(path))
+        text = Asserted.blank(text) if @plain_inference
         read = @parsed[path]
         unless read && read.first == text
-          buffer = ::Parser::Source::Buffer.new(path, 1, source: text)
-          root = Steep::Source.new_parser.parse(buffer)
+          root = asserted(::Parser::Source::Buffer.new(path, 1, source: text))
           parents = root ? parents_of(root) : {} #: Hash[untyped, untyped]
           read = @parsed[path] = [text, [root, parents]]
         end

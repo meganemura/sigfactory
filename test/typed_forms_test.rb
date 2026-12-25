@@ -60,6 +60,12 @@ class TypedFormsTest < Minitest::Test
     outside_expect: ["def number = params.expect(:id)", "def number = String(params.expect(:id))"],
     outside_session: ["def phrase = session[:q]", "def phrase = String(session[:q])"],
     outside_nested: ["def note = params.require(:order).permit(:note)[:note]", "def note = String(params.require(:order).permit(:note)[:note])"],
+    outside_said: ["def phrase = params[:q]", "def phrase\n    q = params[:q] #: String?\n    q&.strip\n  end"],
+    outside_said_kept: ["def keep\n    @phrase = params[:q]\n    nil\n  end\n  def phrase = @phrase", "def keep\n    @phrase = params[:q] #: String?\n    nil\n  end\n  def phrase = @phrase"],
+    outside_said_last: ["def phrase = session[:q]", "def phrase\n    params[:q] #: String\n  end"],
+    outside_said_given: ["def phrase = params.fetch(:q)", "def phrase\n    q = params.fetch(:q) #: String\n    q\n  end"],
+    outside_said_less: ["def note\n    row = JSON.parse(request.raw_post) #: Hash[String, untyped]\n    row[\"size\"]\n  end", "def note\n    row = JSON.parse(request.raw_post) #: { \"name\" => String?, \"size\" => Integer? }\n    row[\"size\"]\n  end"],
+    commented: ["def phrase\n    count = Order.count #: String\n    count\n  end", "def phrase = String(Order.count)"],
     computed: ["def pick(name) = Order.first!.public_send(name)\n  def self.go = new.pick(ENV.fetch(\"A\"))", "def pick(name)\n    order = Order.first!\n    case name\n    when \"note\" then order.note\n    else order.status\n    end\n  end\n  def self.go = new.pick(ENV.fetch(\"A\"))"]
   }.freeze
 
@@ -92,10 +98,15 @@ class TypedFormsTest < Minitest::Test
       assert_equal [0, ""], [status, out], err
       APP.each_key do |form|
         written = Dir[File.join(root, "sig/sigfactory/{#{form},#{form}_controller}.rbs")].map { File.read(_1) }.join
-        results = written.scan(/^  (?:private )?def (?:self\.)?(?:go|limit|call|total_with_postage|lonely|wait|phrase|number|note|pick): \(.*\) \?\{ \(\?\) -> untyped \} -> (.+)$/).flatten
+        results = written.scan(/^  (?:%a\{pure\} )?(?:private )?def (?:self\.)?(?:go|limit|call|total_with_postage|lonely|wait|phrase|number|note|pick): \(.*\) \?\{ \(\?\) -> untyped \} -> (.+)$/).flatten
         refute_empty results, "#{form}: #{written}"
         assert_empty results.grep(/untyped/), written
       end
+
+      # A comment is the author's word, and `assumed` says so of each.
+      _, out, err = Shop.sigfactory(root, "assumed", "--json")
+      said = out.lines.map { JSON.parse(_1) }.select { _1["assumed"] == Sigfactory::TypeComments::PREMISE }
+      assert_equal ["{ \"name\" => String?, \"size\" => Integer? }", "String", "String?"], said.map { _1["type"] }.uniq.sort_by { [_1[0] == "{" ? 0 : 1, _1] }, err
     end
   end
 

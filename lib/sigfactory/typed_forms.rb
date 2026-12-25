@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "trees"
+require_relative "type_comments"
 
 module Sigfactory
   # The places of a change that have no type because of a form of code that
@@ -75,11 +76,12 @@ module Sigfactory
     )
 
     # The forms, by the name a finding gives them.
-    FORMS = %i[outside options spread collected duration computed forwarded shared_name uncalled].freeze #: Array[Symbol]
+    FORMS = %i[outside options spread collected duration computed forwarded shared_name uncalled commented].freeze #: Array[Symbol]
 
-    # The forms whose other form has a type only where the project holds
-    # every caller, which a gem does not.
-    CALLERS = %i[options spread forwarded shared_name uncalled].freeze #: Array[Symbol]
+    # The forms that are not asked of a gem: the ones whose other form has a
+    # type only where the project holds every caller, and the comments, which
+    # the rounds do not read there (Asserted).
+    CALLERS = %i[options spread forwarded shared_name uncalled commented].freeze #: Array[Symbol]
 
     # The forms that a finding only tells of. To hand on what a caller gave with
     # `**` or `...` is good Ruby. A name is the author's to choose,
@@ -133,7 +135,7 @@ module Sigfactory
     # @rbs forms: Array[Symbol]
     #: (Array[Place], Hash[String, String], Hash[String, Set[Integer]], ?forms: Array[Symbol]) -> [Array[Finding], Array[Place]]
     def self.findings(places, texts, added, forms: FORMS)
-      files = texts.map { |path, text| Reading.new(path, Trees.of(text).value, added.fetch(path, Set.new)) }
+      files = texts.map { |path, text| Reading.new(path, Trees.of(text).value, added.fetch(path, Set.new), TypeComments.of(text).to_h { [_1.line, _1.type] }) }
       rest = [] #: Array[Place]
       found = {} #: Hash[[String, Integer, Symbol], [Match, Array[Place]]]
       places.each do |place|
@@ -151,6 +153,26 @@ module Sigfactory
         Finding.new(path:, line:, form:, what: match.what, write: match.write, places: new.map(&:to_s), lost: lost.map(&:to_s), fails: !ADVICE.include?(form))
       end
       [rows.sort_by { [_1.path, _1.line] }, rest]
+    end
+
+    # What the checker says of a comment whose type and the value's have
+    # nothing in common.
+    CONTRADICTED = /inferred type \(`(.+?)`\) and asserted type \(`(.+?)`\)/m #: Regexp
+
+    # A finding for each comment of the change that says another class than
+    # the code gives. The checker takes the comment's word, and says so in a
+    # hint that no check prints, so a wrong one would go on into the types.
+    # @rbs refusals: Array[[String, Integer, String]] -- path, line, and message of each such hint
+    # @rbs added: Hash[String, Set[Integer]]
+    #: (Array[[String, Integer, String]], Hash[String, Set[Integer]]) -> Array[Finding]
+    def self.contradicted(refusals, added)
+      refusals.filter_map do |path, line, message|
+        next unless added.fetch(path, nil)&.include?(line) && (types = CONTRADICTED.match(message))
+
+        given, said = types.captures.map { _1.to_s.gsub(/(?<![\w])::(?=[A-Z])/, "") }
+        Finding.new(path:, line:, form: :commented, what: "the comment says `#{said}`, and the code gives `#{given}`",
+                    write: "drop the comment, or convert the value where another class is meant", places: [], lost: [], fails: true)
+      end
     end
 
     # A def of a changed file.
@@ -175,14 +197,17 @@ module Sigfactory
       attr_reader :nodes #: Array[Prism::Node]
 
       # @rbs @added: Set[Integer]
+      # @rbs @commented: Hash[Integer, String]
 
       # @rbs path: String
       # @rbs tree: Prism::Node
       # @rbs added: Set[Integer]
-      #: (String, Prism::Node, Set[Integer]) -> void
-      def initialize(path, tree, added)
+      # @rbs commented: Hash[Integer, String]
+      #: (String, Prism::Node, Set[Integer], Hash[Integer, String]) -> void
+      def initialize(path, tree, added, commented)
         @path = path
         @added = added
+        @commented = commented
         @defs = []
         @nodes = Reading.below(tree)
         walk(tree, "", false, nil)
@@ -191,6 +216,11 @@ module Sigfactory
       # @rbs line: Integer
       #: (Integer) -> bool
       def new?(line) = @added.include?(line)
+
+      # The type that a comment on the line says of its value.
+      # @rbs line: Integer
+      #: (Integer) -> String?
+      def said(line) = @commented[line]
 
       # Every node of a tree, the outer ones first.
       # @rbs tree: Prism::Node
@@ -341,7 +371,7 @@ module Sigfactory
           Origins.new(around, file.nodes).each(value) do |node|
             next unless file.new?(node.location.start_line)
 
-            found = outside(node, whole(node, file)) unless value.equal?(node) && blocked?(node, file)
+            found = outside(node, whole(node, file), file) unless value.equal?(node) && blocked?(node, file)
             (found || option(node, around) || computed(node))&.then { return kept(file, _1) }
           end
         end
@@ -421,11 +451,14 @@ module Sigfactory
       end
 
       # Data from outside: only the code that reads it knows what it is. The
-      # value is the whole read, as `params[:q]` is of `params`.
+      # value is the whole read, as `params[:q]` is of `params`. A comment
+      # comes first, since it changes nothing of what the code does; a gem's
+      # comments are not read, so there the value is converted.
       # @rbs node: Prism::Node
       # @rbs value: Prism::Node
-      #: (Prism::Node, Prism::Node) -> Match?
-      def outside(node, value)
+      # @rbs file: Reading
+      #: (Prism::Node, Prism::Node, Reading) -> Match?
+      def outside(node, value, file)
         return unless node.is_a?(Prism::CallNode)
 
         receiver = node.receiver
@@ -435,10 +468,42 @@ module Sigfactory
         return if value.is_a?(Prism::CallNode) && (value.name == :permit || (%i[expect require].include?(value.name) && value.arguments&.arguments&.first.is_a?(Prism::KeywordHashNode)))
 
         read = value.is_a?(Prism::CallNode) && !value.equal?(node) && value.slice.size <= 60 && value.location.start_line == value.location.end_line
-        write = if read then "convert it where you read it, to the class you expect: `String(#{shown(value)})`, or `Integer(String(...))` or `Float(String(...))` for a number; `String(nil)` is `\"\"`, so ask `.presence` or `.empty?` where it may be missing"
-                else "convert each value where you read it, to the class you expect, as `String(data[\"name\"])` or `Integer(String(data[\"size\"]))`, and return, keep, and pass on the converted values, not the data; `String(nil)` is `\"\"`, so ask `.presence` or `.empty?` where it may be missing"
+        shown = shown(read ? value : node)
+        comments = @forms.include?(:commented)
+        said = file.said(value.location.end_line) if comments
+        return unspoken(node, said, shown) if said
+
+        empty = "`String(nil)` is `\"\"`, so ask `.presence` or `.empty?` where it may be missing"
+        write = if read
+                  convert = "`String(#{shown})`, or `Integer(String(...))` or `Float(String(...))` for a number; #{empty}"
+                  comments ? "say what it is in a comment where you read it, `#{taken(value)} = #{shown} #: String?`; nothing holds the value to that while the code runs, so where it has to be right, or is a number, convert it: #{convert}" : "convert it where you read it, to the class you expect: #{convert}"
+                else
+                  convert = "`String(data[\"name\"])` or `Integer(String(data[\"size\"]))`, and return, keep, and pass on the converted values, not the data; #{empty}"
+                  comments ? "say what it holds in a comment where you read it, `data = #{shown} #: { \"name\" => String?, \"size\" => Integer? }`; nothing holds the data to that while the code runs, so convert each value that has to be right: #{convert}" : "convert each value where you read it, to the class you expect, as #{convert}"
                 end
-        Match.new(form: :outside, node: node, what: "`#{shown(read ? value : node)}` is data from outside, and no code says what class it has", write: write)
+        Match.new(form: :outside, node: node, what: "`#{shown}` is data from outside, and no code says what class it has", write: write)
+      end
+
+      # Data whose line has a comment. The comment gives the value its type,
+      # so the cause is further on, but where it says `untyped` itself.
+      # @rbs node: Prism::Node
+      # @rbs said: String
+      # @rbs shown: String
+      #: (Prism::Node, String, String) -> Match?
+      def unspoken(node, said, shown)
+        return unless said.match?(/\buntyped\b/)
+
+        Match.new(form: :outside, node: node, what: "the comment on `#{shown}` says `untyped` itself",
+                  write: "name what the code reads from it, with its class, as `#: { \"name\" => String?, \"size\" => Integer? }`")
+      end
+
+      # A name for the local that takes a value: that of the key it is read by.
+      # @rbs value: Prism::Node
+      #: (Prism::Node) -> String
+      def taken(value)
+        key = value.is_a?(Prism::CallNode) ? value.arguments&.arguments&.last : nil
+        name = key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode) ? key.unescaped : ""
+        name.match?(/\A[a-z]\w*\z/) && Trees.parse("#{name} = 1").success? ? name : "value"
       end
 
       # An option read out of a hash that takes any key.

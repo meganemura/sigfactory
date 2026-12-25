@@ -309,6 +309,8 @@ module Sigfactory
 
     NO_METHOD: String
 
+    FALSE_COMMENT: String
+
     DEPRECATED_NAME: String
 
     UNRESOLVED: String
@@ -727,6 +729,13 @@ module Sigfactory
     # @rbs hints: bool
     # : (?Array[String], ?untyped: bool, ?every: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def diagnostics: (?Array[String], ?untyped: bool, ?every: bool, ?hints: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The comments in the given Ruby files that say another type of a value
+    # than the code gives: the path, the line, and the checker's words. The
+    # checker says it in a hint, whatever type it then takes.
+    # @rbs paths: Array[String]
+    # : (Array[String]) -> Array[[String, Integer, String]]
+    def false_comments: (Array[String]) -> Array[[ String, Integer, String ]]
 
     # Where in the files the checker refused a call only because of the
     # overload it took for an untyped argument (OtherOverloads): the line,
