@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "assigned"
+require_relative "doubts/varied_callbacks"
 require_relative "facts"
 require_relative "names/ruby_calls"
 require_relative "trees"
@@ -139,6 +140,7 @@ module Sigfactory
       attr_reader :handled #: Hash[String, Set[String?]] -- the names that a macro of a class body takes to run at a time the callbacks do not say, as `rescue_from Lost, with: :lost` does
       attr_reader :befores #: Set[String] -- the names that a before_action takes
       attr_reader :odd #: String? -- a place that may change how Rails runs an action
+      attr_reader :varied #: Array[VariedCallbacks::Place] -- the places that give a controller other callbacks in another process
 
       # @rbs texts: Hash[String, String]
       # @rbs loaded: ^(String) -> bool -- whether the boot loads the file, as the autoloaders do
@@ -163,6 +165,7 @@ module Sigfactory
           break if @macros.size == size
         end
         trees.each { |path, parsed| visit(parsed.value, path, nil, false, false) }
+        @varied = VariedCallbacks.places(trees.to_h { |path, parsed| [path, parsed.value] }, @macros)
       end
 
       private
@@ -554,6 +557,9 @@ module Sigfactory
       controller = @controllers[owner] or return "the booted app says nothing of the callbacks of #{owner}"
       odd = @texts.odd
       return odd if odd
+
+      varied = @texts.varied.find { runs?(owner, _1.owner) }
+      return "#{varied.path}:#{varied.line} gives a controller other callbacks where another process boots" if varied
 
       rows = @texts.rows.select { runs?(owner, _1.owner) }
       own = rows.find { DISPATCH.include?(_1.name) }

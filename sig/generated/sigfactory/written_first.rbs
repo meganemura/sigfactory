@@ -150,6 +150,8 @@ module Sigfactory
 
       attr_reader odd: String?
 
+      attr_reader varied: Array[VariedCallbacks::Place]
+
       # @rbs texts: Hash[String, String]
       # @rbs loaded: ^(String) -> bool -- whether the boot loads the file, as the autoloaders do
       # : (Hash[String, String], ^(String) -> bool) -> void
