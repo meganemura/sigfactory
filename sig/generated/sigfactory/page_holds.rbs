@@ -51,9 +51,8 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     # @rbs writes: Array[Reassigned::LocalWrite]
     # @rbs lengths: Set[String] -- the readers that may give a Duration (DurationSums.given)
-    # @rbs forwarded: Set[String]? -- those that a method of the app's may hand on (DurationSums.forwarded), nil for any
-    # : (Array[Parameters::Call], Array[Reassigned::LocalWrite], ?Set[String], ?forwarded: Set[String]?) -> Array[Parameters::Call]
-    def calls: (Array[Parameters::Call], Array[Reassigned::LocalWrite], ?Set[String], ?forwarded: Set[String]?) -> Array[Parameters::Call]
+    # : (Array[Parameters::Call], Array[Reassigned::LocalWrite], ?Set[String]) -> Array[Parameters::Call]
+    def calls: (Array[Parameters::Call], Array[Reassigned::LocalWrite], ?Set[String]) -> Array[Parameters::Call]
 
     private
 

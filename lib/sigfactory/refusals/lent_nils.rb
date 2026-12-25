@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 require_relative "../diagnosis"
 require_relative "../results"
 require_relative "../test_helper_self"
@@ -69,7 +70,7 @@ module Sigfactory
     #: (String) -> Hash[[Integer, Integer], Array[String]]
     def self.passed(text)
       found = {} #: Hash[[Integer, Integer], Array[String]]
-      waiting = [Prism.parse(text).value] #: Array[Prism::Node]
+      waiting = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = waiting.shift)
         waiting.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::CallNode)
