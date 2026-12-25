@@ -17,13 +17,24 @@ TRACE = "TracePoint.new(:call) { |t| t.method_id.start_with?(\"take_\") && $stde
 forms, alone = eval(File.read(ARGV.fetch(0))) # rubocop:disable Security/Eval
 asked = ARGV[1]&.split(",")
 work = Queue.new
-shops = (forms.empty? ? [] : [forms]) + alone.map { |word, form| { word => form } }
+shops = forms.each_slice(7).map(&:to_h) + alone.map { |word, form| { word => form } }
 shops = shops.map { |one| one.select { |word, _| asked.nil? || asked.include?(word) } }.reject(&:empty?)
 shops.each { work << _1 }
-work.close
 $stdout.sync = true
 
-Array.new(2) do
+# A form that closes the rule for the whole shop hides the others: then the halves run again.
+left = shops.size
+lock = Mutex.new
+done = lambda do |more|
+  lock.synchronize do
+    more.each { work << _1 }
+    left += more.size - 1
+    work.close if left.zero?
+  end
+end
+done.([]) if shops.empty?
+
+Array.new(3) do
   Thread.new do
     while (shop = work.pop)
       Dir.mktmpdir do |dir|
@@ -48,7 +59,6 @@ Array.new(2) do
           said, = Open3.capture2e("ruby", "-W0", "-I#{CHECKOUT}/lib", "#{CHECKOUT}/exe/sigfactory", "rbs", chdir: dir)
           file = "#{dir}/.sigfactory/results.json"
           rows = File.exist?(file) ? JSON.parse(File.read(file))["parameters"] : []
-          FileUtils.cp(file, "/tmp/last_results.json") if File.exist?(file)
           ran = real.scan(/^REAL take_(\S+) (.*)/).group_by(&:first).transform_values { |all| all.map(&:last).uniq.join(", ") }
           out = ["== #{shop.size > 1 ? "together" : shop.keys.first}#{" NO RESULTS #{said.lines.last(2).join[0, 200]}" if rows.empty?}"]
           words.each do |word|
@@ -58,7 +68,9 @@ Array.new(2) do
             out << "  #{wrong ? "WRONG" : "     "} #{word.ljust(6)} #{(shop[word]&.first || "right").ljust(58)} #{(ran[word] || "not run").ljust(18)} #{type || "untyped (#{row ? row["reason"].to_s[0, 110] : "no row"})"}"
           end
           out << real.lines.grep(/Error|error/).first(3).map { "      #{_1.strip[0, 160]}" }.join("\n") if words.any? { ran[_1].nil? }
-          puts out
+          closed = rows.none? { _1["method"] == "self.take_right" && _1["type"] } && shop.size > 1
+          puts out unless closed
+          done.(closed ? shop.each_slice((shop.size + 1) / 2).map(&:to_h) : [])
         end
       end
     end
