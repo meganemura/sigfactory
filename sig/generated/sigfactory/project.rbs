@@ -284,6 +284,8 @@ module Sigfactory
 
     @view_locals: Hash[String, Array[String]]
 
+    @view_held: Hash[String, Array[String]]
+
     @loaded: bool
 
     @checked: Hash[Pathname, untyped]
@@ -571,10 +573,12 @@ module Sigfactory
     # Names the instance variables that may hold nil in a view, by the view
     # class, which no code writes while a page renders. The templates then
     # read each through a local (Templates.with_locals). Gives whether that
-    # changed what the checker reads.
+    # changed what the checker reads. The notes name, for the path of a
+    # template, the ones that hold a value wherever it renders (Guarded).
     # @rbs names: Hash[String, Array[String]]
-    # : (Hash[String, Array[String]]) -> bool
-    def view_locals: (Hash[String, Array[String]]) -> bool
+    # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
+    # : (Hash[String, Array[String]], ?Hash[String, Hash[Integer, [String, String]]]) -> bool
+    def view_locals: (Hash[String, Array[String]], ?Hash[String, Hash[Integer, [ String, String ]]]) -> bool
 
     # Has the checker read the top level of each Rake file with self as
     # RakeFiles::MAIN, whose signature includes the modules Rake extends

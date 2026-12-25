@@ -104,8 +104,9 @@ module Sigfactory
     # @rbs made: ^(String, Symbol) -> bool -- whether a controller, or a class below it, may get a method of the name in another way than by a def
     # @rbs published: bool -- whether code that the texts do not show calls the public methods
     # @rbs ways_known: (^(String, Symbol, String) -> bool)? -- whether nothing runs a controller's def of the name but what the booted app and the controller's own defs show (WrittenFirst), for a variable; nil where nobody can say
-    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?) -> Array[Note]
-    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false, ways_known: nil)
+    # @rbs pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])? -- the places that render each template of a view that reads a variable (ViewVariables::Decision#pages)
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?) -> Array[Note]
+    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false, ways_known: nil, pages: nil)
       code = Assigned::Code.new(files, replaced:)
       outside = OutsideWrites.new(code, files, others, controllers.to_set(&:name), written, published:) if typing
       kin = KinDefs.new([*files.values, *Assigned.run(others).values]) if typing
@@ -121,7 +122,8 @@ module Sigfactory
       groups = writes.group_by { [_1.owner.to_s, _1.name] }
       blocks = HeldBlocks.new([*files.values, *Assigned.run(others).values])
       after = [*files.values, *others.values].any? { _1.match?(AFTER) }
-      variables.sort.flat_map do |owner, name, type|
+      asked = pages ? Rendered.new(variables, pages) : nil
+      notes = variables.sort.flat_map do |owner, name, type|
         held = held(type)
         next [] unless code.classes.key?(owner)
         # A type needs more than a finding does. An action also runs by an
@@ -135,6 +137,7 @@ module Sigfactory
         ways = family.all? { named.include?(_1) } ? running : unwalked
         ways |= unread(code, kin, owner) if kin
         walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:, ways_known: (ways_known if typing && family.any? { named.include?(_1) }), after:)
+        asked&.ask(name, family) { |page| walk.rendered?(page) }
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
@@ -143,7 +146,58 @@ module Sigfactory
           Note.new(path: found.path, line: place, owner: owner, name: name, type: chosen)
         end
       end
+      notes + (asked&.notes || [])
     end
+
+    # The variables that a template reads and that may hold nil, with what the
+    # walks of the controllers say of each place that renders it. A controller
+    # hands its variables to the view as it renders, so a template reads a
+    # value where each such place is guarded. A note names the template, and
+    # its line only tells the template's variables apart.
+    class Rendered
+      Asked = Data.define(
+        :path, #: String
+        :view, #: String
+        :name, #: String
+        :type, #: String
+        :places #: Array[ViewVariables::Page]
+      )
+
+      # @rbs @asked: Array[Asked]
+      # @rbs @said: Hash[[String, ViewVariables::Page], bool]
+
+      #: (Array[[String, String, String]], ^(String, String) -> Hash[String, Array[ViewVariables::Page]?]) -> void
+      def initialize(variables, pages)
+        @said = {}
+        @asked = variables.sort.flat_map do |view, name, type|
+          # The template tests the value itself, which a false would not pass.
+          next [] unless view.match?(ViewVariables::OWNERS) && !Results.arms(type).intersect?(%w[bool false untyped])
+
+          held = Guarded.held(type) or next []
+          pages.call(view, name).filter_map { |path, places| Asked.new(path:, view:, name:, type: held, places:) if places }
+        end
+      end
+
+      # Asks the walk of a variable about the places in its controllers. Two
+      # classes of one line may each hold a row of the name, and all have to
+      # agree.
+      #: (String, Array[String]) { (ViewVariables::Page) -> bool } -> void
+      def ask(name, family)
+        @asked.select { _1.name == name }.flat_map(&:places).uniq.each do |page|
+          next unless family.include?(page.controller)
+
+          key = [name, page] #: [String, ViewVariables::Page]
+          @said[key] = @said.fetch(key, true) && yield(page)
+        end
+      end
+
+      #: () -> Array[Note]
+      def notes
+        held = @asked.select { |one| one.places.all? { @said.fetch([one.name, _1], false) } }
+        held.each_with_index.map { |one, at| Note.new(path: one.path, line: at + 1, owner: one.view, name: one.name, type: one.type) }
+      end
+    end
+
 
     # What the defs of the class that no walk reads call on self, as those of
     # a class below a constant that holds the class.
@@ -669,6 +723,8 @@ module Sigfactory
       # @rbs @moved: bool
       # @rbs @loose: bool
       # @rbs @outside: OutsideWrites?
+      # @rbs @defs: Array[[String, Symbol, Assigned::Def]]?
+      # @rbs @entries: Hash[[String, Symbol], bool]?
 
       # Whether other code may take the value away between a guard and a read
       # (OutsideWrites), so that whatever may run other code ends a guard.
@@ -707,14 +763,36 @@ module Sigfactory
       # guarded.
       #: () -> Array[Assigned::Def]
       def guarded
-        defs = @code.family(@owner).flat_map { |klass| @code.classes.fetch(klass).defs.map { |name, found| [klass, name, found] } } #: Array[[String, Symbol, Assigned::Def]]
-        entries = settle(defs)
+        entries = entries()
         defs.filter_map do |klass, name, found|
           walk = Path.new(self, klass, @name, found.path, halts: false)
           walk.run(found.node.body, entries.fetch([klass, name]))
           found if walk.needed.positive? && walk.bare.empty?
         end
       end
+
+      # Whether the variable is guarded wherever the action renders the page:
+      # at each call that does, before it and after it, since a block of
+      # `respond_to` runs before the page does, and at the end of the action,
+      # if it gets there with nothing rendered.
+      #: (ViewVariables::Page) -> bool
+      def rendered?(page)
+        start = entries.fetch([page.owner, page.action]) { return false }
+
+        path = Path.new(self, page.owner, @name, page.found.path, halts: false, asked: page.calls.to_set { _1.location.start_offset })
+        path.run(page.found.node.body, start)
+        return false unless page.calls.all? { path.answers[_1.location.start_offset] }
+
+        !page.ends || Path.new(self, page.owner, @name, page.found.path, halts: true).run(page.found.node.body, start) != false
+      end
+
+      # The defs of the class and its subclasses, each with its class and name.
+      #: () -> Array[[String, Symbol, Assigned::Def]]
+      def defs = @defs ||= @code.family(@owner).flat_map { |klass| @code.classes.fetch(klass).defs.map { |name, found| [klass, name, found] } }
+
+      # Whether each def starts guarded.
+      #: () -> Hash[[String, Symbol], bool]
+      def entries = @entries ||= settle(defs)
 
       # The defs of the class and its subclasses that read the variable.
       #: () -> Array[Assigned::Def]
@@ -1137,10 +1215,16 @@ module Sigfactory
       # @rbs @halts: bool
       # @rbs @path: String
       # @rbs @within: Symbol?
+      # @rbs @asked: Set[Integer]
 
-      #: (Walk, String, Symbol, String, halts: bool, ?within: Symbol?) -> void
-      def initialize(walk, klass, name, path, halts:, within: nil)
+      # Whether the variable is guarded at each asked call, by its place.
+      attr_reader :answers #: Hash[Integer, bool]
+
+      #: (Walk, String, Symbol, String, halts: bool, ?within: Symbol?, ?asked: Set[Integer]) -> void
+      def initialize(walk, klass, name, path, halts:, within: nil, asked: Set.new)
         @within = within
+        @asked = asked
+        @answers = {}
         @walk = walk
         @klass = klass
         @path = path
@@ -1282,6 +1366,17 @@ module Sigfactory
 
       #: (Prism::Node?, state) -> state
       def step(node, state)
+        return walked(node, state) unless node.is_a?(Prism::CallNode) && @asked.include?(node.location.start_offset)
+
+        # A call that raises, or ends the action itself, renders nothing after.
+        place = node.location.start_offset
+        after = walked(node, state)
+        @answers[place] = @answers.fetch(place, true) && state == true && after != false
+        after
+      end
+
+      #: (Prism::Node?, state) -> state
+      def walked(node, state)
         return stepped(node, state) unless state != :gone && @walk.open && IMPLICIT.any? { node.is_a?(_1) }
 
         after = stepped(node, node.is_a?(Prism::EmbeddedStatementsNode) && state)
