@@ -23,11 +23,17 @@ module Sigfactory
     DEFINED = Module.instance_method(:method_defined?) #: UnboundMethod
     HIDDEN = Module.instance_method(:private_method_defined?) #: UnboundMethod
     CONSTANTS = Module.instance_method(:constants) #: UnboundMethod
+    HELD = Module.instance_method(:const_defined?) #: UnboundMethod
     CONSTANT = Module.instance_method(:const_get) #: UnboundMethod
     LOCATION = Module.instance_method(:const_source_location) #: UnboundMethod
     CLASS = Kernel.instance_method(:class) #: UnboundMethod
     ITS_OWN = Kernel.instance_method(:singleton_methods) #: UnboundMethod
     AUTOLOAD = Module.instance_method(:autoload?) #: UnboundMethod
+
+    # A call that hides constants, with what it is given up to the end of the
+    # statement, and the names in it.
+    HIDES = /\bprivate_constant\b((?:[^\n]*[,(\[]\s*(?:#[^\n]*)?\n)*[^\n]*)/ #: Regexp
+    NAMED = /\b[[:upper:]]\w*/ #: Regexp
 
     # @rbs path: String
     #: (String) -> void
@@ -55,10 +61,11 @@ module Sigfactory
       later = [] #: Array[String]
       others = [] #: Array[String]
       values = {} #: Hash[String, [String, String, bool]]
+      hidden, beside = hides(texts)
       rows = modules.to_h do |mod|
         itself = SINGLETON.bind_call(mod)
         if NAME.bind_call(mod)
-          mine, other, waiting = held(mod)
+          mine, other, waiting = held(mod, hidden + beside.fetch(NAME.bind_call(mod).to_s.split("::").last.to_s, []))
           constants.concat(mine)
           others.concat(other)
           values.update(values(mod, other))
@@ -88,6 +95,32 @@ module Sigfactory
       folders = Gem.loaded_specs.values.flat_map(&:full_require_paths).select { _1.include?("/gems/") || _1.include?("/extensions/") }
       loaded = $LOADED_FEATURES.map(&:to_s).select { _1.start_with?("/") && !_1.end_with?(".rb") }
       (loaded + folders.uniq.flat_map { Dir.glob("#{_1}/**/*.{so,bundle}") }).uniq.sort
+    end
+
+    # The names that the texts hide with private_constant, which
+    # Module#constants leaves out. Where the text of a call holds more than names, as
+    # `private_constant(*constants)` does, each name of its file may be one, for a
+    # class or a module that the file names: by the last name of that.
+    # @rbs paths: Array[String]
+    #: (Array[String]) -> [Array[String], Hash[String, Array[String]]]
+    def self.hides(paths)
+      names = [] #: Array[String]
+      beside = {} #: Hash[String, Array[String]]
+      paths.each do |path|
+        text = File.binread(path)
+        next unless text.include?("private_constant")
+
+        text = text.force_encoding(Encoding::UTF_8).scrub
+        given = text.scan(HIDES).map { |found| Array(found).join.gsub(/#[^\n]*/, "") }
+        names.concat(given.flat_map { |found| found.scan(NAMED).map(&:to_s) })
+        next if given.all? { |found| found.match?(NAMED) && !found.gsub(NAMED, "").match?(/[\w*]/) }
+
+        every = text.scan(NAMED).map(&:to_s).uniq
+        every.each { |name| (beside[name] ||= []).concat(every) }
+      rescue SystemCallError
+        next
+      end
+      [names.uniq, beside]
     end
 
     # The class of one object that is no module, where it answers a name
@@ -171,10 +204,13 @@ module Sigfactory
     # of that very name, those that hold something else, and those that Ruby
     # loads when a line first names them, since asking for one loads it.
     # @rbs mod: Module
-    #: (Module) -> [Array[String], Array[String], Array[String]]
-    def self.held(mod)
+    # @rbs hidden: Array[String] -- names that it may hold as private
+    #: (Module, Array[String]) -> [Array[String], Array[String], Array[String]]
+    def self.held(mod, hidden)
       prefix = mod.equal?(Object) ? "" : "#{NAME.bind_call(mod)}::"
-      waiting, names = CONSTANTS.bind_call(mod, false).partition { AUTOLOAD.bind_call(mod, _1, false) }
+      every = CONSTANTS.bind_call(mod, false).map(&:to_s)
+      every |= hidden.select { HELD.bind_call(mod, _1, false) }
+      waiting, names = every.partition { AUTOLOAD.bind_call(mod, _1, false) }
       mine, other = names.map { "#{prefix}#{_1}" }.zip(names).partition do |path, name|
         value = CONSTANT.bind_call(mod, name, false)
         Module === value && NAME.bind_call(value) == path

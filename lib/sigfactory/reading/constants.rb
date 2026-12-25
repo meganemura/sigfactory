@@ -77,7 +77,7 @@ module Sigfactory
       private :found
 
       # The plain writes of the name, by the constant's name in full, and
-      # whether the text writes it in another way.
+      # whether the text writes it in another way, as in a string of code.
       # @rbs root: Prism::Node
       # @rbs last: Symbol
       #: (Prism::Node, Symbol) -> [Hash[String, Array[Line]], bool]
@@ -91,7 +91,7 @@ module Sigfactory
             next
           elsif node.is_a?(Prism::ConstantWriteNode) && node.name == last && plain
             (lines[[*nesting.reverse, last].join("::").delete_prefix("::")] ||= []) << Line.new(value: node.value, nesting: nesting)
-          elsif written(node) == last
+          elsif written(node) == last || Sources.word(node)&.match?(/\b#{last}\s*(?:[^\s=\w]{1,2})?=(?![=~>])/)
             elsewhere = true
           end
           node.compact_child_nodes.each { |child| queue << [child, nesting, plain && PLAIN.include?(node.class)] }

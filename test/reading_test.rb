@@ -428,6 +428,22 @@ class ReadingTest < Minitest::Test
     assert_equal %w[NilClass TrueClass], opened(records, "@open = true", above: " < ActiveRecord::Base")
   end
 
+  # Module#constants leaves out what private_constant hides, and Ruby finds it
+  # all the same. A line of code in a string may write the constant again.
+  def test_a_constant_of_a_library_that_is_hidden_or_written_again
+    given = {
+      "ONE = 1\n  class Kid\n    ONE = \"a\"\n    private_constant :ONE\n    def one = ONE\n  end" => ["String"],
+      "ONE = 1\n  class Kid\n    ONE = \"a\"\n    TWO = 2\n    private_constant(\n      # Not for others.\n      :TWO,\n      :ONE\n    )\n    def one = ONE\n  end" => ["String"],
+      "ONE = 1\n  class Kid\n    ONE = \"a\"\n    TWO = 2\n    private_constant(:TWO, *constants(false))\n    def one = ONE\n  end" => ["String"],
+      "class Base\n    ONE = \"a\"\n    private_constant :ONE\n  end\n  class Kid < Base\n    def one = ONE\n  end\nend\nONE = 1\nmodule Shop" => ["String"],
+      "class One\n    def self.tell = 1\n  end\n  class Kid\n    class One\n      def self.tell = \"a\"\n    end\n    private_constant :One\n    def one = One.tell\n  end" => ["String"],
+      "ONE = 1\n  def self.late = eval(\"ONE = 'a'\")\n  class Kid\n    def one = ONE\n  end" => nil,
+      "ONE = 1\n  def self.late = eval(\"p(ONE => 2)\")\n  class Kid\n    def one = ONE\n  end" => ["Integer"]
+    }
+    found = given.to_h { |body, _| [body, opened("module Shop\n  #{body}\nend", "@open = Shop::Kid.new.one")] }
+    assert_equal given, found
+  end
+
   # A signature speaks of the method that it was read from, so it does not
   # stand in for one that another may answer.
   def test_a_signature_of_a_method_that_another_may_answer

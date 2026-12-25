@@ -64,7 +64,7 @@ module Sigfactory
       def found: (String) -> (Unknown | Line)
 
       # The plain writes of the name, by the constant's name in full, and
-      # whether the text writes it in another way.
+      # whether the text writes it in another way, as in a string of code.
       # @rbs root: Prism::Node
       # @rbs last: Symbol
       # : (Prism::Node, Symbol) -> [Hash[String, Array[Line]], bool]
