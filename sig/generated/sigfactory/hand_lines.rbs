@@ -93,7 +93,7 @@ module Sigfactory
 
     # What the checker said, by the class and the name it is of.
     class Seen
-      # Defaults that the text writes out, so the checker knows them.
+      # Values that the text writes out, so the checker knows them.
       PLAIN: Array[Class]
 
       @results: Hash[[ String, String, bool ], Array[Results::Result]]
@@ -102,7 +102,7 @@ module Sigfactory
 
       @calls: Hash[String, Array[Parameters::Call]]
 
-      @gives: Hash[[ String, Integer, String ], String?]
+      @gives: Hash[[ String, Integer, String ], Array[Parameters::Call]]
 
       @text: ^(String) -> String?
 
@@ -132,6 +132,11 @@ module Sigfactory
       # @rbs key: Integer | Symbol
       # : (Results::Result, Integer | Symbol) -> [String, Integer, String]?
       def default: (Results::Result, Integer | Symbol) -> [ String, Integer, String ]?
+
+      # An Array or a Hash is written out only where all it holds is.
+      # @rbs value: Prism::Node
+      # : (Prism::Node) -> bool
+      def written_out?: (Prism::Node) -> bool
 
       # @rbs node: Prism::Node
       # @rbs result: Results::Result

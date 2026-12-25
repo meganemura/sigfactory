@@ -227,6 +227,33 @@ class HandLinesTest < Minitest::Test
     assert_equal ["lib/desk.rb:4:4 Ruby::IncompatibleAssignment"], found.map(&:first)
   end
 
+  # A default counts for the written type only where all of it is known.
+  def test_a_default_that_holds_a_value_with_no_type_is_open
+    ruby = <<~RUBY
+      require "json"
+      class Tray
+        def size = JSON.parse("1")
+      end
+      class Desk
+        def size = 1
+        def listed(sizes = [JSON.parse("1")]) = sizes.sum
+        def keyed(sizes: { a: JSON.parse("1") }) = sizes.size
+        def twice(one = Tray.new.size, two = Desk.new.size) = one + two
+        def known(sizes = [1, 2], by: { a: 1 }) = sizes.sum + by.size
+      end
+    RUBY
+    rbs = <<~RBS
+      class Desk
+        def size: () -> ::Integer
+        def listed: (?::Array[::Integer] sizes) -> untyped
+        def keyed: (?sizes: ::Hash[::Symbol, ::Integer]) -> untyped
+        def twice: (?::Integer one, ?::Integer two) -> untyped
+        def known: (?::Array[::Integer] sizes, ?by: ::Hash[::Symbol, ::Integer]) -> untyped
+      end
+    RBS
+    assert_equal %w[sizes sizes one two], rows("assumed", ruby, rbs).map { _1[2][/for (\w+) of/, 1] }
+  end
+
   # A value with no type may be a nil that nobody sees. It is no finding, and
   # `assumed` says so for the line it stands behind.
   def test_what_nobody_can_say_is_told_apart

@@ -143,13 +143,13 @@ module Sigfactory
 
     # What the checker said, by the class and the name it is of.
     class Seen
-      # Defaults that the text writes out, so the checker knows them.
-      PLAIN = [Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::IntegerNode, Prism::FloatNode, Prism::StringNode, Prism::SymbolNode, Prism::RegularExpressionNode, Prism::ArrayNode, Prism::HashNode, Prism::InterpolatedStringNode, Prism::LambdaNode].freeze #: Array[Class]
+      # Values that the text writes out, so the checker knows them.
+      PLAIN = [Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::IntegerNode, Prism::FloatNode, Prism::StringNode, Prism::SymbolNode, Prism::RegularExpressionNode, Prism::InterpolatedStringNode, Prism::LambdaNode].freeze #: Array[Class]
 
       # @rbs @results: Hash[[String, String, bool], Array[Results::Result]]
       # @rbs @writes: Hash[[String, String, bool], Array[Results::Assignment]]
       # @rbs @calls: Hash[String, Array[Parameters::Call]]
-      # @rbs @gives: Hash[[String, Integer, String], String?]
+      # @rbs @gives: Hash[[String, Integer, String], Array[Parameters::Call]]
       # @rbs @text: ^(String) -> String?
 
       # @rbs results: Array[Results::Result]
@@ -159,7 +159,7 @@ module Sigfactory
       #: (Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) { (String) -> String? } -> void
       def initialize(results, assignments, calls, &text)
         @text = text
-        @gives = calls.to_h { [[_1.path, _1.line, _1.name], _1.gives] }
+        @gives = calls.group_by { [_1.path, _1.line, _1.name] }
         @results = results.group_by { [_1.owner.to_s.delete_prefix("::"), _1.name, _1.singleton] }
         @writes = assignments.group_by { [_1.owner.to_s.delete_prefix("::"), _1.name, _1.singleton] }
         @calls = {}
@@ -193,12 +193,25 @@ module Sigfactory
 
         value = node.value
         line = value.location.start_line
-        return [result.path, line, "written out"] if PLAIN.any? { value.is_a?(_1) }
+        return [result.path, line, "written out"] if written_out?(value)
 
         return if value.is_a?(Prism::ConstantReadNode) || value.is_a?(Prism::ConstantPathNode)
 
-        given = @gives[[result.path, value.message_loc&.start_line || line, value.name.to_s]] if value.is_a?(Prism::CallNode)
-        [result.path, line, given || "untyped"]
+        # A call has no column here, so one of no type speaks for all of its
+        # name on the line.
+        gives = value.is_a?(Prism::CallNode) ? @gives.fetch([result.path, value.message_loc&.start_line || line, value.name.to_s], []).map { _1.gives || "untyped" } : [] #: Array[String]
+        [result.path, line, gives.empty? ? "untyped" : gives.find { _1.match?(/\buntyped\b/) } || gives.fetch(0)]
+      end
+
+      # An Array or a Hash is written out only where all it holds is.
+      # @rbs value: Prism::Node
+      #: (Prism::Node) -> bool
+      def written_out?(value)
+        case value
+        when Prism::ArrayNode then value.elements.all? { written_out?(_1) }
+        when Prism::HashNode then value.elements.all? { _1.is_a?(Prism::AssocNode) && written_out?(_1.key) && written_out?(_1.value) }
+        else PLAIN.any? { value.is_a?(_1) }
+        end
       end
 
       # @rbs node: Prism::Node
