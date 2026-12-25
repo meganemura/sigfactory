@@ -6619,7 +6619,9 @@ module Sigfactory
       types = calls.group_by { [_1.path, _1.line, _1.name] }.transform_values { |rows| rows.map { _1.receiver_type || "untyped" }.uniq } #: Hash[[String, Integer, String], Array[String]]
       reader = void_reader(texts, writer, facts, types)
       related = meeting(writer)
-      dropped = reader.dropped(asked, related).to_set { [_1.owner, _1.name, _1.singleton] } & untyped
+      # A macro of a concern runs on the class itself.
+      called = ->(one, other) { related.call(one, other) || writer.class_answers?(one.to_s.delete_prefix("::"), other.delete_prefix("::")) } #: ^(String?, String) -> bool
+      dropped = reader.dropped(asked, related, called:).to_set { [_1.owner, _1.name, _1.singleton] } & untyped
       decisions.with(methods: decisions.methods.map { |row| dropped.include?([row.owner, row.name, row.singleton]) ? row.with(type: "void", reason: nil) : row })
     end
 

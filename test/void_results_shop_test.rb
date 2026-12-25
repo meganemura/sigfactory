@@ -119,6 +119,16 @@ class VoidResultsShopTest < Minitest::Test
     "app/channels/seal_channel.rb" => "class SealChannel < ActionCable::Channel::Base\n  include Counted\n  def subscribed = Rails.logger.info(\"a\")\nend\n",
     "config/initializers/sealed.rb" => "Rails.application.config.to_prepare { SealChannel.prepend(Sealed) }\n",
     "app/channels/pack_connection.rb" => "class PackConnection < ActionCable::Connection::Base\n  def connect = Rails.logger.info(\"a\")\n  def disconnect = Rails.logger.info(\"b\")\n  def again = disconnect.to_s\nend\n",
+    # What a class runs of a concern's class methods in its body.
+    "app/controllers/concerns/opened.rb" => "module Opened\n  extend ActiveSupport::Concern\nend\n",
+    "app/controllers/concerns/opened/class_methods.rb" => <<~SRC,
+      module Opened::ClassMethods
+        def allow_all(**options) = skip_before_action(:refuse_all, raise: false, **options)
+        def allow_told(**options) = skip_before_action(:refuse_all, raise: false, **options)
+        def allow_none(**options) = skip_before_action(:refuse_all, raise: false, **options)
+      end
+    SRC
+    "app/controllers/doors_controller.rb" => "class DoorsController < ActionController::Base\n  include Opened\n  allow_all only: :show\n  TOLD = allow_told.to_s\n  def show = head(:ok)\nend\n",
     "app/models/crate.rb" => <<~SRC
       class Crate < ApplicationRecord
         self.table_name = "orders"
@@ -139,7 +149,7 @@ class VoidResultsShopTest < Minitest::Test
     SRC
   }.freeze
   VOID = {
-    "crates_controller" => %w[create destroy kept load_crate packed refuse show timed], "barrels_controller" => %w[create destroy note_it refused slow_down stopped], "crate" => %w[right tell], "pallets_controller" => [], "boxes_controller" => [], "keyed" => %w[aside], "parcel_text" => [],
+    "crates_controller" => %w[create destroy kept load_crate packed refuse show timed], "barrels_controller" => %w[create destroy note_it refused slow_down stopped], "crate" => %w[right tell], "opened/class_methods" => %w[allow_all], "pallets_controller" => [], "boxes_controller" => [], "keyed" => %w[aside], "parcel_text" => [],
     "pack_job" => %w[perform], "count_job" => [], "pack_channel" => %w[present shout subscribed],
     "sealed" => %w[subscribed], "counted" => %w[told unsubscribed], "seal_channel" => %w[subscribed], "pack_connection" => %w[connect]
   }.freeze

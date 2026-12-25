@@ -339,11 +339,14 @@ module Sigfactory
 
     # The methods whose value nobody reads: the largest set in which each
     # one is only read by another of the set, since a ring of methods that
-    # give each other's value gives it to nobody.
+    # give each other's value gives it to nobody. called says of the class a
+    # call stands in whether it, or an object of it, answers with the owner's
+    # methods, as a class does with those of a concern's `class_methods`.
     # @rbs asked: Array[Asked]
     # @rbs related: ^(String?, String) -> bool
-    # : (Array[Asked], ^(String?, String) -> bool) -> Array[Asked]
-    def dropped: (Array[Asked], ^(String?, String) -> bool) -> Array[Asked]
+    # @rbs called: ^(String?, String) -> bool
+    # : (Array[Asked], ^(String?, String) -> bool, ?called: ^(String?, String) -> bool) -> Array[Asked]
+    def dropped: (Array[Asked], ^(String?, String) -> bool, ?called: ^(String?, String) -> bool) -> Array[Asked]
 
     # The places that may call a method on a controller, but for Rails' own
     # dispatch, or nil where the texts do not show them all: a controller is
@@ -395,8 +398,9 @@ module Sigfactory
     # gives shows at its calls alone.
     # @rbs method: Asked
     # @rbs related: ^(String?, String) -> bool
-    # : (Asked, ^(String?, String) -> bool) -> bool
-    def candidate?: (Asked, ^(String?, String) -> bool) -> bool
+    # @rbs called: ^(String?, String) -> bool
+    # : (Asked, ^(String?, String) -> bool, ^(String?, String) -> bool) -> bool
+    def candidate?: (Asked, ^(String?, String) -> bool, ^(String?, String) -> bool) -> bool
 
     # Whether a body that is no def takes the name, as the block of
     # `define_singleton_method(:present)`, in a text where a super may read
