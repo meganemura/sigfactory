@@ -1,0 +1,2 @@
+- A method that a library adds to a class of Ruby's own, such as Active Support's `String#first`, has the type that its body gives, where no signature and no contract types it.
+- A type read from the body of a method that a class below the receiver has, such as `ActiveSupport::SafeBuffer#[]` for a `String`, takes an object of that class as self, so its own methods and `super` are found.

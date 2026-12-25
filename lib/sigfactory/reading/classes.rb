@@ -92,6 +92,12 @@ module Sigfactory
       #: (String) -> bool
       def class?(name) = @rows[name]&.kind == :class
 
+      # Whether the name stands for one object that answers otherwise than its
+      # class does.
+      # @rbs name: String
+      #: (String) -> bool
+      def single?(name) = @rows[name]&.kind == :single
+
       # @rbs name: String
       # @rbs itself: bool
       #: (String, bool) -> Array[String]

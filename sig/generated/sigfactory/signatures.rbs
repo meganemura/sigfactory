@@ -165,6 +165,12 @@ module Sigfactory
     # ancestor of Object.
     OBJECT_ANCESTORS: Array[String]
 
+    # The class that a library gives a method of every number, and the ones
+    # of the numbers that an app writes out.
+    NUMERIC: String
+
+    NUMBERS: Array[String]
+
     # The method_missing that answers any name that no class of the object has.
     ANSWERS_ANY: Array[String]
 
@@ -1843,10 +1849,19 @@ module Sigfactory
       def block_type: (String, Facts::Method) -> String?
 
       # The public methods of the libraries that the texts name and that no
-      # signature and no contract types.
+      # signature and no contract types: those of the classes that sigfactory
+      # writes a skeleton for, and those that a library adds to a class that a
+      # signature declares, as Active Support does to String.
       # @rbs words: Set[String]
       # : (Set[String]) -> Array[[String, Facts::Method]]
       def untyped_of_libraries: (Set[String]) -> Array[[ String, Facts::Method ]]
+
+      # The classes of numbers whose objects answer the method with the one that
+      # a library adds to Numeric: `self * KILOBYTE` gives an Integer on an
+      # Integer, and no one type on every number.
+      # @rbs method: Facts::Method
+      # : (Facts::Method) -> Array[String]
+      def numbers: (Facts::Method) -> Array[String]
 
       # The result type the checker's answers give the method of the class
       # or module named, or nil where it stays untyped.
@@ -3607,6 +3622,24 @@ module Sigfactory
       # @rbs answers: bool
       # : (Facts::Patch, answers: bool) -> Array[String]
       def library_methods: (Facts::Patch, answers: bool) -> Array[String]
+
+      # The methods of Numeric whose body gives a type on the class of numbers.
+      # @rbs patch: Facts::Patch
+      # : (Facts::Patch) -> Array[String]
+      def number_methods: (Facts::Patch) -> Array[String]
+
+      # Whether a signature declares the method where Ruby would find it from
+      # the class.
+      # @rbs patch: Facts::Patch
+      # @rbs method: Facts::Method
+      # : (Facts::Patch, Facts::Method) -> bool
+      def declared_above?: (Facts::Patch, Facts::Method) -> bool
+
+      # Whether library_methods writes the method with no type of a contract.
+      # @rbs patch: Facts::Patch
+      # @rbs method: Facts::Method
+      # : (Facts::Patch, Facts::Method) -> bool
+      def added_untyped?: (Facts::Patch, Facts::Method) -> bool
 
       # Each class of a library that the checked code calls a method of which
       # no signature declares, with that method, untyped, as the booted app
