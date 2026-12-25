@@ -1,0 +1,1 @@
+- A method that uses the value of `person&.name && 1` stays untyped, where its type left out the nil of a nil receiver. So does one that reads `name` after `if (name = person&.name)` where the condition is false, and one that uses the value of `(a && (b || c)) || d`. A condition that only decides which way the code goes keeps its types.

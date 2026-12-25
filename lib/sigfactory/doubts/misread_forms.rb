@@ -79,11 +79,17 @@ module Sigfactory
     #: (String) { (Prism::Node) -> String? } -> NextValues::Found
     def self.found(text, &reason)
       result = Trees.of(text)
-      return NextValues::NONE unless result.success?
+      result.success? ? gather(result.value, &reason) : NextValues::NONE
+    end
 
+    # The same for a tree.
+    # @rbs root: Prism::Node
+    # @rbs &reason: (Prism::Node) -> String?
+    #: (Prism::Node) { (Prism::Node) -> String? } -> NextValues::Found
+    def self.gather(root, &reason)
       defs = {} #: Hash[Integer, String]
       lines = Set.new #: Set[Integer]
-      queue = [[result.value, result.value]] #: Array[[Prism::Node, Prism::Node]]
+      queue = [[root, root]] #: Array[[Prism::Node, Prism::Node]]
       while (pair = queue.shift)
         node, scope = pair
         node.compact_child_nodes.each { |child| queue << [child, NextValues::SCOPES.any? { child.is_a?(_1) } ? child : scope] }

@@ -20,4 +20,14 @@ CASES = [
   ["NC12 the only side that runs", one.("nil || (Src.word(b) || 1)"), "Q.new.got(nil)", "Q#got"],
   ["NC13 not of it", one.("Src.yes?([]) && !(Src.word(b) || 1)"), "Q.new.got(nil)", "Q#got"],
   ["NC14 a begin around it", one.("Src.word(a) || begin; Src.word(b) && 1; end"), "Q.new.got(nil, 1)", "Q#got"],
+  ["NC15 three deep", one.("(Src.word(1) && (Src.word(b) || 1)) || :k"), "Q.new.got(nil, 1)", "Q#got"],
+  ["NC16 three deep, no parentheses", one.("Src.word(1) && (Src.word(b) || 1) || :k"), "Q.new.got(nil, 1)", "Q#got"],
+  ["NC17 three deep on the right", one.("Src.word(a) || (Src.word(1) && (Src.word(b) || 1))"), "Q.new.got(nil, 1)", "Q#got"],
+  ["NC18 three deep with a local between", one.("(v = (Src.word(1) && (Src.word(b) || 1))) || :k"), "Q.new.got(nil, 1)", "Q#got"],
+  ["NC19 three deep with a write inside", one.("(Src.word(1) && (v = (Src.word(b) || 1))) || :k"), "Q.new.got(nil, 1)", "Q#got"],
+  ["NC20 three deep that only decides", one.("(Src.word(a) && (Src.word(b) || 1)) || nil ? 1 : :k"), "Q.new.got(nil, 1)", "Q#got"],
+  ["NC21 three deep, a begin", one.("(Src.word(1) && begin; Src.word(b) || 1; end) || :k"), "Q.new.got(nil, 1)", "Q#got"],
+  ["NC22 three deep, a not", one.("(Src.word(1) && !(Src.word(b) || 1)) || :k"), "Q.new.got(nil, 1)", "Q#got"],
+  ["NC23 three deep, a ternary", one.("(Src.word(1) && ([1].first ? Src.word(b) || 1 : 2)) || :k"), "Q.new.got(nil, 1)", "Q#got"],
+  ["NC24 two of two", one.("(Src.word(1) && Src.word(b)) || (Src.word(b) && 1)"), "Q.new.got(nil, 1)", "Q#got"]
 ].freeze
