@@ -40,7 +40,8 @@ module Sigfactory
     # The calls that only ask about the class they are given.
     ASKS: Array[Symbol]
 
-    # The names that change the folders in which a controller finds a page.
+    # The names that change the folders in which a controller finds a page, or
+    # what a render is given once it is called.
     FOLDERS: Regexp
 
     # A render, with what it stands on.
