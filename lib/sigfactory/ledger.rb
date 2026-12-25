@@ -89,7 +89,9 @@ module Sigfactory
     def self.rows(decisions:, results:, calls:, assignments:, texts:, readers: {}, delegations: [], aliases: {}, asked: [], hypotheses: {})
       defs = texts.flat_map { |path, text| defs_of(path, text) }
       by_path = defs.group_by(&:path)
-      calls_in = calls.group_by { |call| innermost(by_path.fetch(call.path, []), call.line) }
+      # A call outside every def goes by its file, which no other file's calls share.
+      calls_in = calls.group_by { |call| innermost(by_path.fetch(call.path, []), call.line) || call.path }
+      held = results.group_by { [_1.path, _1.line] }
 
       methods = decisions.methods.to_h { [method_id(_1.owner, _1.name, _1.singleton), _1] }
       variables = decisions.variables.to_h { ["v:#{_1.owner}@#{_1.name.delete_prefix("@")}", _1] }
@@ -114,14 +116,16 @@ module Sigfactory
             end
           end
         end
-        definition&.reads&.each do |name|
+        reads = definition.reads if definition.is_a?(Def)
+        reads&.each do |name|
           ids = variable_names.fetch(name, [])
           mine = ids.select { _1.start_with?("v:#{owner}@") }
           (mine.empty? ? ids : mine).each { found << _1 }
         end
-        parameters.each_key { found << _1 if _1.start_with?("p:#{owner}##{method}(") } if method
+        # A parameter's row spells a method of the class itself with self in front.
+        parameters.each_key { found << _1 if _1.start_with?("p:#{owner}##{method}(", "p:#{owner}#self.#{method}(") } if method
         [found, taken] #: [Set[String], Set[String]]
-      end #: ^(Def?, String?, String?) -> [Set[String], Set[String]]
+      end #: ^(Def | String, String?, String?) -> [Set[String], Set[String]]
 
       assumed = Hash.new { |hash, key| hash[key] = Set.new } #: Hash[String, Set[String]]
       reading = Hash.new { |hash, key| hash[key] = Set.new } #: Hash[String, Set[String]]
@@ -131,7 +135,7 @@ module Sigfactory
         id = method_id(row.owner.to_s, row.name, row.singleton)
         next unless methods.key?(id)
 
-        definition = by_path.fetch(row.path, []).find { _1.first == row.line }
+        definition = by_path.fetch(row.path, []).find { _1.first == row.line } || row.path
         found, taken = read.call(definition, row.owner.to_s, row.name)
         reading[id].merge(found)
         assumed[id].merge(taken)
@@ -165,7 +169,7 @@ module Sigfactory
         id = "v:#{write.owner}@#{write.name.delete_prefix("@")}"
         next unless variables.key?(id)
 
-        definition = innermost(by_path.fetch(write.path, []), write.line)
+        definition = innermost(by_path.fetch(write.path, []), write.line) || write.path
         found, taken = read.call(definition, write.owner.to_s, write.within)
         reading[id].merge(found)
         assumed[id].merge(taken)
@@ -180,10 +184,14 @@ module Sigfactory
         calls.each do |call|
           next unless call.reached.intersect?(names)
 
-          definition = innermost(by_path.fetch(call.path, []), call.line)
-          found, taken = read.call(definition, nil, nil)
-          reading[id].merge(found)
-          assumed[id].merge(taken)
+          definition = innermost(by_path.fetch(call.path, []), call.line) || call.path
+          # What the caller passes may be what it was passed itself.
+          around = held.fetch([call.path, definition.is_a?(Def) ? definition.first : 0], [])
+          (around.empty? ? [[nil, nil]] : around.map { [_1.owner.to_s, _1.name] }).each do |owner, method|
+            found, taken = read.call(definition, owner, method)
+            reading[id].merge(found)
+            assumed[id].merge(taken)
+          end
           traced << id
         end
       end

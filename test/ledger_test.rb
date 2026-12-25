@@ -21,9 +21,9 @@ class LedgerTest < Minitest::Test
     end
   RUBY
 
-  def project(root, ledger:)
+  def project(root, ledger:, source: SOURCE)
     Probe.write(root, "box.gemspec", 'Gem::Specification.new { |s| s.name = "box" }')
-    Probe.write(root, "lib/box.rb", SOURCE)
+    Probe.write(root, "lib/box.rb", source)
     status, _, err = Shop.sigfactory(root, "init")
     assert_equal 0, status, err
     File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
@@ -60,6 +60,27 @@ class LedgerTest < Minitest::Test
       rows.each_value { |row| row.fetch("deps").split(",").each { assert_operator rows.fetch(_1).fetch("layer").to_i, :<, row.fetch("layer").to_i } }
       # raw loses its type first, and wrap reads it.
       assert_equal "m:::Box#raw\t1", File.readlines(File.join(root, ".sigfactory/ledger_roots.tsv"), chomp: true)[1].split("\t").first(2).join("\t")
+    end
+  end
+
+  # A parameter reads the parameters of the method that passes it on,
+  # or a withdrawal would leave a type standing.
+  def test_a_parameter_reads_the_parameters_it_is_passed_from
+    Dir.mktmpdir do |root|
+      project(root, ledger: true, source: <<~RUBY)
+        class Box
+          def total = add(2)
+
+          private
+
+          def add(n) = plus(n)
+          def plus(m) = m + 1
+        end
+        Box.new.total
+      RUBY
+      rows = rows(root)
+      # The methods call each other's rows in a ring, so one group holds them.
+      assert_equal rows.fetch("p:::Box#add(n)").fetch("deps"), rows.fetch("p:::Box#plus(m)").fetch("deps")
     end
   end
 
