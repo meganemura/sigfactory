@@ -1,1 +1,2 @@
 - Account for writes through a second name for a module and through classes and mixins supplied by `const_missing`.
+- With types from bodies, a method that a module with no name gives a class, as `singleton_class.include(Module.new { def size = ... })` does, counts as another body of the class's method. Before, a call of the inherited method could keep a type that the new body does not give.
