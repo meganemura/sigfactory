@@ -605,8 +605,11 @@ class ContractTypesTest < Minitest::Test
       ::ActiveSupport::EnvironmentInquirer#test?
       ::ActiveSupport::JSON.encode
       ::ActiveSupport::MessageVerifier#generate
+      ::ActiveSupport::TimeWithZone#+
       ::ActiveSupport::TimeWithZone#-
+      ::ActiveSupport::TimeWithZone#advance
       ::ActiveSupport::TimeWithZone#after?
+      ::ActiveSupport::TimeWithZone#ago
       ::ActiveSupport::TimeWithZone#before?
       ::ActiveSupport::TimeWithZone#between?
       ::ActiveSupport::TimeWithZone#change
@@ -614,6 +617,7 @@ class ContractTypesTest < Minitest::Test
       ::ActiveSupport::TimeWithZone#future?
       ::ActiveSupport::TimeWithZone#hour
       ::ActiveSupport::TimeWithZone#httpdate
+      ::ActiveSupport::TimeWithZone#in
       ::ActiveSupport::TimeWithZone#iso8601
       ::ActiveSupport::TimeWithZone#mday
       ::ActiveSupport::TimeWithZone#min
@@ -627,6 +631,7 @@ class ContractTypesTest < Minitest::Test
       ::ActiveSupport::TimeWithZone#rfc3339
       ::ActiveSupport::TimeWithZone#rfc822
       ::ActiveSupport::TimeWithZone#sec
+      ::ActiveSupport::TimeWithZone#since
       ::ActiveSupport::TimeWithZone#strftime
       ::ActiveSupport::TimeWithZone#to_date
       ::ActiveSupport::TimeWithZone#to_f
@@ -644,9 +649,64 @@ class ContractTypesTest < Minitest::Test
       ::ActiveSupport::TimeWithZone#year
       ::ActiveSupport::TimeWithZone#yesterday?
       ::ActiveSupport::TimeZone#at
+      ::ActiveSupport::TimeZone#local
       ::ActiveSupport::TimeZone#now
+      ::ActiveSupport::TimeZone#today
+      ::ActiveSupport::TimeZone#tomorrow
+      ::ActiveSupport::TimeZone#yesterday
       ::Array#compact_blank
       ::Array#to_sentence
+      ::Date#all_day
+      ::Date#all_month
+      ::Date#all_quarter
+      ::Date#all_week
+      ::Date#all_year
+      ::Date#at_beginning_of_month
+      ::Date#at_beginning_of_quarter
+      ::Date#at_beginning_of_week
+      ::Date#at_beginning_of_year
+      ::Date#at_end_of_month
+      ::Date#at_end_of_quarter
+      ::Date#at_end_of_week
+      ::Date#at_end_of_year
+      ::Date#beginning_of_month
+      ::Date#beginning_of_quarter
+      ::Date#beginning_of_week
+      ::Date#beginning_of_year
+      ::Date#days_ago
+      ::Date#days_since
+      ::Date#end_of_month
+      ::Date#end_of_quarter
+      ::Date#end_of_week
+      ::Date#end_of_year
+      ::Date#last_month
+      ::Date#last_quarter
+      ::Date#last_week
+      ::Date#last_year
+      ::Date#monday
+      ::Date#months_ago
+      ::Date#months_since
+      ::Date#next_occurring
+      ::Date#next_quarter
+      ::Date#next_week
+      ::Date#on_weekday?
+      ::Date#on_weekend?
+      ::Date#prev_occurring
+      ::Date#prev_quarter
+      ::Date#prev_week
+      ::Date#quarter
+      ::Date#sunday
+      ::Date#tomorrow
+      ::Date#weeks_ago
+      ::Date#weeks_since
+      ::Date#years_ago
+      ::Date#years_since
+      ::Date#yesterday
+      ::Date.current
+      ::Date.tomorrow
+      ::Date.yesterday
+      ::DateAndTime::Zones#in_time_zone
+      ::DateTime.current
       ::Hash#compact_blank
       ::Integer#month
       ::Integer#months
@@ -683,6 +743,85 @@ class ContractTypesTest < Minitest::Test
       ::String#squish
       ::String#truncate
       ::String#underscore
+      ::Time#advance
+      ::Time#ago
+      ::Time#all_day
+      ::Time#all_month
+      ::Time#all_quarter
+      ::Time#all_week
+      ::Time#all_year
+      ::Time#at_beginning_of_day
+      ::Time#at_beginning_of_hour
+      ::Time#at_beginning_of_minute
+      ::Time#at_beginning_of_month
+      ::Time#at_beginning_of_quarter
+      ::Time#at_beginning_of_week
+      ::Time#at_beginning_of_year
+      ::Time#at_end_of_day
+      ::Time#at_end_of_hour
+      ::Time#at_end_of_minute
+      ::Time#at_end_of_month
+      ::Time#at_end_of_quarter
+      ::Time#at_end_of_week
+      ::Time#at_end_of_year
+      ::Time#at_midday
+      ::Time#at_middle_of_day
+      ::Time#at_midnight
+      ::Time#at_noon
+      ::Time#beginning_of_day
+      ::Time#beginning_of_hour
+      ::Time#beginning_of_minute
+      ::Time#beginning_of_month
+      ::Time#beginning_of_quarter
+      ::Time#beginning_of_week
+      ::Time#beginning_of_year
+      ::Time#change
+      ::Time#days_ago
+      ::Time#days_since
+      ::Time#end_of_day
+      ::Time#end_of_hour
+      ::Time#end_of_minute
+      ::Time#end_of_month
+      ::Time#end_of_quarter
+      ::Time#end_of_week
+      ::Time#end_of_year
+      ::Time#in
+      ::Time#last_month
+      ::Time#last_quarter
+      ::Time#last_week
+      ::Time#last_year
+      ::Time#midday
+      ::Time#middle_of_day
+      ::Time#midnight
+      ::Time#monday
+      ::Time#months_ago
+      ::Time#months_since
+      ::Time#next_day
+      ::Time#next_month
+      ::Time#next_occurring
+      ::Time#next_quarter
+      ::Time#next_week
+      ::Time#next_year
+      ::Time#noon
+      ::Time#on_weekday?
+      ::Time#on_weekend?
+      ::Time#prev_day
+      ::Time#prev_month
+      ::Time#prev_occurring
+      ::Time#prev_quarter
+      ::Time#prev_week
+      ::Time#prev_year
+      ::Time#quarter
+      ::Time#seconds_since_midnight
+      ::Time#seconds_until_end_of_day
+      ::Time#since
+      ::Time#sunday
+      ::Time#tomorrow
+      ::Time#weeks_ago
+      ::Time#weeks_since
+      ::Time#years_ago
+      ::Time#years_since
+      ::Time#yesterday
       ::Time.current
       ::Time.zone
       ::Time.zone_default
