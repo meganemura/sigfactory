@@ -24,6 +24,8 @@ module Sigfactory
   #   parameter beside keywords, and the checkers do.
   # - `pairs.map(&->(pair) { pair })`. A lambda takes the Array as it is, and
   #   Steep spreads it.
+  # - `pairs.map { |(key)| key }`. Ruby gives the first element of the Array,
+  #   and the checkers the Array, as for `|key|`.
   # - `Hash[pairs]`. The checkers take the overload for a list of keys and
   #   values, which makes the Array both a key and a value. `Hash` may stand
   #   in a local or have a subclass, so the checker's calls say which calls
@@ -32,7 +34,7 @@ module Sigfactory
   #   right, nil too, and the checkers say the Array they made of it.
   module MisreadForms
     # A text that may hold one.
-    MAY = /\|[^|]*[=:*][^|]*\||&[\s(]*(?:->|(?:Kernel\.)?lambda\b)/ #: Regexp
+    MAY = /\|[^|]*[=:*][^|]*\||\|\s*\([^|,]*\)|&[\s(]*(?:->|(?:Kernel\.)?lambda\b)/ #: Regexp
 
     # A text that may hold a multiple assignment.
     TAKES_APART = /[,*)][^=\n]*=(?![=~>])/ #: Regexp
@@ -101,16 +103,26 @@ module Sigfactory
       block = call.block
       case block
       when Prism::BlockNode
-        return if call.is_a?(Prism::CallNode) && STRICT.include?(call.name)
-
         list = listed(block.parameters) or return
         count = [list.requireds, list.optionals, list.posts].sum(&:size) + (list.rest ? 1 : 0)
+        return "it holds a block that takes the first of one value" if count == 1 && first_alone?(list.requireds.first)
+        return if call.is_a?(Prism::CallNode) && STRICT.include?(call.name)
+
         return "it holds a block with a default beside another parameter" if list.optionals.any? && count > 1
 
         "it holds a block with one parameter beside keywords" if count == 1 && list.rest.nil? && (list.keywords.any? || list.keyword_rest)
       when Prism::BlockArgumentNode
         "it passes a lambda as a block" if takes_values?(block.expression)
       end
+    end
+
+    # Whether a parameter is a name alone in parentheses, `(key)`.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.first_alone?(node)
+      return false unless node.is_a?(Prism::MultiTargetNode) && node.rights.empty? && !node.rest.is_a?(Prism::SplatNode)
+
+      node.lefts.one?
     end
 
     # The places of the multiple assignments whose value something may take,
@@ -167,6 +179,6 @@ module Sigfactory
     #: (Prism::Node?) -> Prism::ParametersNode?
     def self.listed(node) = node.is_a?(Prism::BlockParametersNode) ? node.parameters : nil
 
-    private_class_method :misread, :taken, :one_value?, :takes_values?, :listed
+    private_class_method :misread, :first_alone?, :taken, :one_value?, :takes_values?, :listed
   end
 end

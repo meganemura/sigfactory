@@ -8,6 +8,18 @@ class CollectionFlowTest < Minitest::Test
     ["::Integer", "[]", "::Array[untyped]", "::Hash[untyped, untyped]", "::Order::Relation[::Order]", "singleton(::Box)", "::Range[::Integer]"].each { refute_match Sigfactory::CollectionFlow::COLLECTION, _1 }
   end
 
+  def test_each_target_of_a_multiple_assignment_with_its_element
+    pairs = lambda do |text|
+      node = Prism.parse(text).value.statements.body.first
+      Sigfactory::CollectionFlow.written_targets(node).to_h { |target, value| [target.name, value&.slice] }
+    end
+    assert_equal({ "@a": "[1]", b: "2" }, pairs.("@a, b = [1], 2"))
+    assert_equal({ a: "1", "@b": "[2]", c: "3" }, pairs.("a, (@b, c) = 1, [[2], 3]"))
+    assert_equal({ a: "1", b: "x", "@c": nil }, pairs.("a, (b, @c) = 1, [x]"))
+    ["@a, b = pair", "@a, b = *pair", "@a, b = 1, *pair", "@a, *b = 1, 2", "*@a, b = 1, 2"].each { assert_equal({ "@a": nil, b: nil }, pairs.(_1), _1) }
+    assert_equal({ a: "1" }, pairs.("a, self.b, c[0], $d = 1, 2, 3, 4"))
+  end
+
   # A class below an Array gives its elements a type that its name does not
   # say. One that stands beside a collection in a union is not shown to be.
   def test_a_class_is_a_collection_where_a_call_on_it_alone_reaches_one
@@ -671,7 +683,7 @@ end
     end
   end
 
-  # A block parameter that takes the changed list apart holds the whole def,
+  # A block parameter that holds the changed list holds the whole def,
   # but a new literal says nothing of that list.
   def test_a_new_literal_keeps_its_type_in_a_def_that_is_held
     Dir.mktmpdir do |root|
@@ -687,7 +699,7 @@ end
             @given = Hash.new([1])
             kept = [1]
             kept << nil
-            [kept].each { |(k)| @last = k }
+            [kept].each { |k| @last = k }
           end
         end
       APP

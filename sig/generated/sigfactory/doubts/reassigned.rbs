@@ -428,6 +428,12 @@ module Sigfactory
     # : (Prism::Node, Array[Frame], bool, Locals, Array[Integer]) -> void
     def self.walk: (Prism::Node, Array[Frame], bool, Locals, Array[Integer]) -> void
 
+    # The lines where the checker reports a type of what the node carries on.
+    # A multiple assignment carries its value to a line of each target.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Integer]
+    def self.carried: (Prism::Node) -> Array[Integer]
+
     # The frame that holds a local of that depth, or nil where it lies
     # outside what the walk began with.
     # @rbs frames: Array[Frame]

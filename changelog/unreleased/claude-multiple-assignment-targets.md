@@ -1,0 +1,1 @@
+- An instance variable that a multiple assignment writes, as `@items, @count = [], 0` does, no longer keeps a type that another method makes wrong. A block's parameter that stands alone in parentheses, `|(key)|`, is read as Ruby reads it: what it gives stays `untyped`, where it had the type of the whole Array.
