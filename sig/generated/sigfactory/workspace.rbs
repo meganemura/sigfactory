@@ -61,6 +61,8 @@ module Sigfactory
     # stand on, and the signatures are written by its answers.
     attr_reader contracts: Array[Contracts::Contract]
 
+    @program: Reading::Program?
+
     @unheld: String?
 
     @written_out: Hash[String, String]
@@ -193,6 +195,11 @@ module Sigfactory
     # @rbs brief: bool
     # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String], ?brief: bool) -> Facts
     def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[ String, String ]], ?rake: bool, ?requires: Array[String], ?brief: bool) -> Facts
+
+    # Where the booted app's answers lie that a type is read by from the
+    # bodies it runs (Reading).
+    # : () -> String
+    def lookup: () -> String
 
     # Whether Ruby takes the file as its own: a first line that starts another
     # program, as `#!/bin/sh`, makes it look for a later line that names ruby.
@@ -2564,6 +2571,67 @@ module Sigfactory
     # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
     def with_lost_keys: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
 
+    # What the rounds say of a variable that only a value with no type keeps
+    # untyped.
+    WRITTEN_UNTYPED: Regexp
+
+    # The decisions with each of the types in place of none. What the rounds
+    # type themselves keeps their type, and a row that takes one keeps the
+    # rounds' reason beside it, which says that they gave none.
+    # @rbs decisions: Results::Decisions
+    # @rbs types: Array[NewLines::Written]
+    # : (Results::Decisions, Array[NewLines::Written]) -> Results::Decisions
+    def self.bodied: (Results::Decisions, Array[NewLines::Written]) -> Results::Decisions
+
+    # The decisions without those types, which a rule after the rounds may
+    # have made narrower and then keeps.
+    # @rbs decisions: Results::Decisions
+    # @rbs types: Array[NewLines::Written]
+    # : (Results::Decisions, Array[NewLines::Written]) -> Results::Decisions
+    def self.unbodied: (Results::Decisions, Array[NewLines::Written]) -> Results::Decisions
+
+    # The type read from the bodies that the booted app runs (Reading) for
+    # each method and variable that nothing but a value with no type keeps
+    # untyped. What another rule holds back stays back, and the reading takes
+    # no value from there either.
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs texts: Hash[String, String]
+    # @rbs apart: Hash[String, String] -- the app's other code
+    # @rbs writer: Signatures::Writer
+    # @rbs project: Project | ScarpProject
+    # @rbs facts: Facts
+    # @rbs late: Reading::Late
+    # : (Results::Decisions, Array[Results::Method], Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late) -> Array[NewLines::Written]
+    def read_from_bodies: (Results::Decisions, Array[Results::Method], Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late) -> Array[NewLines::Written]
+
+    # The type that its own body gives each method of a library that the texts
+    # name and that nothing else types, whatever a call passes. It is read
+    # with no type of the rounds and from no text of the app, so it stands on
+    # neither, and the rounds start from it.
+    # @rbs texts: Hash[String, String]
+    # @rbs apart: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs project: Project | ScarpProject
+    # @rbs facts: Facts
+    # @rbs late: Reading::Late
+    # : (Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late) -> Array[Results::Decision]
+    def library_types: (Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late) -> Array[Results::Decision]
+
+    # The reader of the bodies with the signatures of the decisions, nil
+    # where the booted app gave no answers to read them by.
+    # @rbs decisions: Results::Decisions
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs project: Project | ScarpProject
+    # @rbs facts: Facts
+    # @rbs held: Set[[String, bool, Symbol]]
+    # @rbs kept: Set[[String, Symbol]]
+    # @rbs late: Reading::Late
+    # @rbs libraries: bool -- whether it leaves the app's own bodies unread
+    # : (Results::Decisions, Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Set[[String, bool, Symbol]], Set[[String, Symbol]], Reading::Late, ?libraries: bool) -> Reading::Reader?
+    def bodies_reader: (Results::Decisions, Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Set[[ String, bool, Symbol ]], Set[[ String, Symbol ]], Reading::Late, ?libraries: bool) -> Reading::Reader?
+
     # The decisions with those of the narrower types that bring no new line of
     # a check (NewLines): the block gives what a check says, hints included,
     # with the signatures of the decisions.
@@ -2571,8 +2639,24 @@ module Sigfactory
     # @rbs left: Array[NewLines::Written]
     # @rbs scopes: Hash[String, Array[NewLines::Scope]]
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
-    # : (Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
-    def without_new_lines: (Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    # @rbs libraries: bool -- whether left holds the types of the libraries too
+    # : (Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]], ?libraries: bool) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def without_new_lines: (Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]], ?libraries: bool) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
+    # The decisions without the types that the rounds gave only since they had
+    # those of the bodies, where one brings a new line of a check. Such a line
+    # is outside the def that a body's type was held to: a parameter takes
+    # what a call passes, and the check then reads the method with it, though
+    # the type that the call passed was withdrawn. What a rule gave after the
+    # rounds, as void, follows from no body and stays.
+    # @rbs decisions: Results::Decisions
+    # @rbs before: Results::Decisions -- as the rounds first settled, with none of those types
+    # @rbs ruled: Results::Decisions -- as they settled at last, before any other rule
+    # @rbs bodied: Array[NewLines::Written]
+    # @rbs scopes: Hash[String, Array[NewLines::Scope]]
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    # : (Results::Decisions, Results::Decisions, Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def without_followers: (Results::Decisions, Results::Decisions, Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
 
     # The classes that a missing method's exception is one of.
     MISSING: Array[String]

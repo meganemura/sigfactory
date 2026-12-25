@@ -15,7 +15,7 @@ module Sigfactory
   # on one, so what it does to a caller stays in the def that calls.
   # It knows Prism and nothing of Steep or files.
   module NewLines
-    # A method, the narrower type for it, and the values that a line about
+    # A method, or a variable by its name with the `@`, the narrower type for it, and the values that a line about
     # that type may name.
     Written = Data.define(
       :owner, #: String
@@ -26,7 +26,7 @@ module Sigfactory
     )
 
     # A def, or the code around the defs of a text: the lines it spans, the
-    # names it calls or writes as a symbol, as `method(:same)` does, with
+    # names it calls, its instance variables, and what it writes as a symbol, as `method(:same)` does, with
     # those of each line, its own name (nil around the defs), and whether it holds a `for` or an `ensure`, which
     # writes a local again with no word from the checker.
     Scope = Data.define(
@@ -61,6 +61,7 @@ module Sigfactory
           queue.concat(node.compact_child_nodes)
           case node
           when Prism::CallNode then (at[(node.message_loc || node.location).start_line] ||= Set.new) << node.name.to_s
+          when Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode then (at[node.location.start_line] ||= Set.new) << (_ = node).name.to_s
           when Prism::SymbolNode then (at[node.location.start_line] ||= Set.new) << node.unescaped
           end
           silent ||= node.is_a?(Prism::ForNode) || node.is_a?(Prism::EnsureNode)

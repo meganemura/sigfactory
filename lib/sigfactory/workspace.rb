@@ -53,6 +53,7 @@ require_relative "page_holds"
 require_relative "plain_shadows"
 require_relative "query_names"
 require_relative "raises"
+require_relative "reading"
 require_relative "doubts/element_choices"
 require_relative "doubts/shared_collections"
 require_relative "signed_lists"
@@ -201,6 +202,7 @@ module Sigfactory
     # stand on, and the signatures are written by its answers.
     attr_reader :contracts #: Array[Contracts::Contract]
 
+    # @rbs @program: Reading::Program?
     # @rbs @unheld: String?
     # @rbs @written_out: Hash[String, String]
     # @rbs @closed_world: bool
@@ -415,6 +417,8 @@ module Sigfactory
         expanded = Contracts.expanded(@contracts)
         closed = @closed_world && !brief
         sent = brief ? [] : sent_by_parameter #: Array[String]
+        # What an earlier boot answered says nothing of this one.
+        FileUtils.rm_f(lookup)
         File.write(request, JSON.generate({ brief: brief, answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             named_classes: Contracts.named_classes(@contracts),
@@ -424,6 +428,7 @@ module Sigfactory
                                             requires: requires, library_calls: sent, library_runs: (taking(checked).map { |each| [each.name, each.parameters.map { [_1.kind, _1.name] }] } if closed), outside: sent.empty? && !closed ? sent : outside_requires,
                                             rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake),
                                             library_files: (LibraryFiles.among(checked) if declared),
+                                            lookup: (lookup unless brief),
                                             core_places: { asked: LibraryPlaces::ASKED, methods: LibraryPlaces::METHODS } }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, "-r", BOOT, rails, "runner", RUNNER, scratch, request, chdir: @root) }
@@ -465,6 +470,11 @@ module Sigfactory
         FileUtils.rm_f([scratch, request])
       end
     end
+
+    # Where the booted app's answers lie that a type is read by from the
+    # bodies it runs (Reading).
+    #: () -> String
+    def lookup = File.join(@root, Reading::LOOKUP)
 
     # Whether Ruby takes the file as its own: a first line that starts another
     # program, as `#!/bin/sh`, makes it look for a later line that names ruby.
@@ -823,7 +833,7 @@ module Sigfactory
       uncalled = current && (unworded || !(sent - current.library_calls.keys).empty? || (!sent.empty? && !(outside_requires - current.inputs.files.keys).empty?))
       # And of each file a library runs, which object it runs on.
       unrun = libraries && LibraryFiles.among(checked) != (current&.library_files&.files || []).map(&:path)
-      return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires, brief: brief && current.nil?) if current.nil? || unbrought || uncalled || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || unrun || current.core_places&.asked != LibraryPlaces::ASKED || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
+      return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires, brief: brief && current.nil?) if current.nil? || unbrought || uncalled || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || unrun || (libraries && current.infer_types && !File.file?(lookup)) || current.core_places&.asked != LibraryPlaces::ASKED || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
 
       inputs = current.inputs.reread(@root)
       changes = inputs.changes_since(current.inputs)
@@ -5257,6 +5267,21 @@ module Sigfactory
       stored_calls = listed.empty? && keyed.empty? ? Set.new : texts.each_value.reduce(Set.new) { |names, text| names | TupleEnds.stored(text) } #: Set[String]
       asked = Set.new #: Set[[String, String, bool]]
       last = ROUNDS
+      # What the bodies that the booted app runs give (Reading), the rounds'
+      # own answers without it, and whether it may still be asked.
+      @program = nil
+      bodied = [] #: Array[NewLines::Written]
+      unbodied = nil #: Results::Decisions?
+      asking = !check.nil? && !plain?
+      if asking
+        mixed_in = ClosedWorld.mixins_later(every_text, ran: ran(facts), held: booted_names(facts), boot: ClosedWorld.boot(every_text, hooks(facts), Redefined.definitions(every_text)))
+        mixed_in = OtherBodies.carried(every_text, mixed_in) if mixed_in
+        helpers = facts.namespaces.map(&:name).select { writer.viewed?(_1) }.to_set { _1.delete_prefix("::") } unless kept_views
+        extending = ClosedWorld.extending(every_text)
+        extending = OtherBodies.carried(every_text, extending.compact.map { [nil, _1] }).map(&:last) | extending.reject { _1 }
+        ahead_later = Reading::Late.new(late.reject { at_boot.(_1) }, mixins: mixed_in, joined: ClosedWorld.joined(every_text), extending:, helpers:)
+        decisions = decisions.with(library: library_types(texts, apart, writer, project, facts, ahead_later))
+      end
       # The parameters that take no value of a request, since the body hands it
       # to a call that the checker then refuses.
       refused_values = Set.new #: Set[[String, String, String]]
@@ -5316,7 +5341,7 @@ module Sigfactory
         # checker does not follow, and no result may stand on that: in the
         # rounds a column that can be nil can be nil at each read.
         project.widened_at(Widened.beside(widened.lines, local_notes.notes))
-        project.reread_signatures(write_wanted(read.call(rounds.zero? ? reading.files : reading.files_for(decisions, hypotheses: @hypotheses))))
+        project.reread_signatures(write_wanted(read.call(rounds.zero? && decisions.library.empty? ? reading.files : reading.files_for(decisions, hypotheses: @hypotheses))))
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits, replaced: displaced) : project.results(typed)
         results = with_known_keys(project, results, sure) unless sure.empty?
@@ -5573,7 +5598,8 @@ module Sigfactory
                       (performed ? performed.decide(reached + paged, names + page_names, unread_words.merge(unchecked), unchecked, literals) : []),
           interfaces: [],
           blocks: decisions.blocks,
-          answers: []
+          answers: [],
+          library: decisions.library
         )
         found = found.with(methods: found.methods.map { |row| (takes = row.singleton ? nil : handing[[row.owner, row.name]]) ? row.with(takes:) : row },
                            parameters: found.parameters.reject { handing.key?([_1.owner, _1.method]) } + delegate_rests(delegations, handing, undelegated, writer))
@@ -5592,6 +5618,7 @@ module Sigfactory
           end)
         end
         found = Workspace.answering_views(found, asked_of_views)
+        found = Workspace.bodied(found, bodied) unless bodied.empty?
         named_same = raising_next == raising
         raising = raising_next
         if named_same && had_notes == local_notes.notes && Results.settled?(decisions, found) && !again
@@ -5634,6 +5661,22 @@ module Sigfactory
             decisions = decisions.with(blocks: handed_now)
             next
           end
+          # A body may read what no signature types, and what it gives may
+          # type a call that the rounds then follow. It stands on their
+          # types and they on it, so it is read again until it gives the
+          # same.
+          if ahead_later
+            unbodied ||= decisions
+            stripped = Workspace.unbodied(decisions, bodied)
+            read_now = read_from_bodies(stripped, methods, texts, apart, writer, project, facts, ahead_later)
+            if read_now.to_set != bodied.to_set
+              bodied = read_now
+              last = rounds + ROUNDS
+              earlier = nil
+              decisions = Workspace.bodied(stripped, bodied)
+              next
+            end
+          end
           decisions = decisions.with(variables: Results.explain_concerns(decisions.variables, assignments, concerns))
           if ENV["SIGFACTORY_CORE_IVAR"] == "1"
             decisions = decisions.with(
@@ -5669,6 +5712,15 @@ module Sigfactory
           # What the blocks are handed did not settle, so nothing stands on it.
           decisions = unhanded
           yielded = {}
+          earlier = nil
+          last = rounds + ROUNDS
+          next
+        end
+        if ends && !bodied.empty?
+          # Nor does anything stand on bodies whose types did not settle.
+          decisions = unbodied || decisions
+          bodied = []
+          asking = false
           earlier = nil
           last = rounds + ROUNDS
           next
@@ -5734,6 +5786,9 @@ module Sigfactory
           [check.call(tried, false), check.call(tried, true)]
         end)
       end
+      # What the bodies give comes back below, where none of these rules gives
+      # a type: a value that no call reads is void, whatever its body gives.
+      decisions = Workspace.unbodied(decisions, bodied)
       ruled = decisions
       decisions = with_void(decisions, methods, opened, called, texts, writer, facts, declared) unless plain?
       decisions = with_literals(decisions, methods, opened, texts, &hinted) if check && ENV["SIGFACTORY_LITERAL_RESULTS"] == "1"
@@ -5745,6 +5800,15 @@ module Sigfactory
           calls_by_own_names(project.calls(typed))
         end #: ^(Results::Decisions) -> Array[Parameters::Call]
         decisions = with_answers(decisions, methods, opened, called, texts, apart, writer, declaring, again, &hinted)
+      end
+      if asking || !decisions.library.empty?
+        pages = facts.templates.to_h { [_1.path, _1.code.to_s] }
+        read_now = decisions.library.map { NewLines::Written.new(owner: _1.owner, name: _1.name, singleton: _1.singleton, type: _1.type.to_s, values: []) }
+        still_open = decisions.methods.reject(&:type).to_set { [_1.owner, _1.name, _1.singleton] } | decisions.variables.reject(&:type).to_set { [_1.owner, _1.name, false] } #: Set[[String, String, bool]]
+        read_now += bodied.select { still_open.include?([_1.owner, _1.name, _1.singleton]) }
+        around = pages.merge(texts).transform_values { NewLines.scopes(_1) }
+        decisions = without_new_lines(decisions, read_now, around, libraries: true, &hinted)
+        decisions = without_followers(decisions, unbodied, ruled, bodied, around, &hinted) if unbodied && !bodied.empty?
       end
       decisions = with_lost_keys(decisions, methods, opened, texts, &hinted) if check
       decisions = with_blocks(decisions, ruled, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, yielding_texts, &hinted) if check
@@ -6745,6 +6809,146 @@ module Sigfactory
       without_new_lines(decisions, left, texts.transform_values { NewLines.scopes(_1) }, &check)
     end
 
+    # What the rounds say of a variable that only a value with no type keeps
+    # untyped.
+    WRITTEN_UNTYPED = /\Athe value written at \S+ is untyped/ #: Regexp
+
+    # The decisions with each of the types in place of none. What the rounds
+    # type themselves keeps their type, and a row that takes one keeps the
+    # rounds' reason beside it, which says that they gave none.
+    # @rbs decisions: Results::Decisions
+    # @rbs types: Array[NewLines::Written]
+    #: (Results::Decisions, Array[NewLines::Written]) -> Results::Decisions
+    def self.bodied(decisions, types)
+      by_place = types.to_h { [[_1.owner, _1.name, _1.singleton], _1.type] }
+      decisions.with(
+        methods: decisions.methods.map { |row| row.type.nil? && (type = by_place[[row.owner, row.name, row.singleton]]) ? row.with(type: type) : row },
+        variables: decisions.variables.map { |row| row.type.nil? && (type = by_place[[row.owner, row.name, false]]) ? row.with(type: type) : row }
+      )
+    end
+
+    # The decisions without those types, which a rule after the rounds may
+    # have made narrower and then keeps.
+    # @rbs decisions: Results::Decisions
+    # @rbs types: Array[NewLines::Written]
+    #: (Results::Decisions, Array[NewLines::Written]) -> Results::Decisions
+    def self.unbodied(decisions, types)
+      by_place = types.to_h { [[_1.owner, _1.name, _1.singleton], _1.type] }
+      decisions.with(
+        methods: decisions.methods.map { |row| row.reason && row.type && row.type == by_place[[row.owner, row.name, row.singleton]] ? row.with(type: nil) : row },
+        variables: decisions.variables.map { |row| row.reason && row.type && row.type == by_place[[row.owner, row.name, false]] ? row.with(type: nil) : row }
+      )
+    end
+
+    # The type read from the bodies that the booted app runs (Reading) for
+    # each method and variable that nothing but a value with no type keeps
+    # untyped. What another rule holds back stays back, and the reading takes
+    # no value from there either.
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs texts: Hash[String, String]
+    # @rbs apart: Hash[String, String] -- the app's other code
+    # @rbs writer: Signatures::Writer
+    # @rbs project: Project | ScarpProject
+    # @rbs facts: Facts
+    # @rbs late: Reading::Late
+    #: (Results::Decisions, Array[Results::Method], Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late) -> Array[NewLines::Written]
+    def read_from_bodies(decisions, methods, texts, apart, writer, project, facts, late)
+      waiting = ->(reason) { reason.to_s.match?(EXITS_UNTYPED) || reason.to_s.match?(VALUES_UNREAD) } #: ^(String?) -> bool
+      # The rounds know more forms of a method that another may answer.
+      held = decisions.methods.reject { _1.type || (waiting.(_1.reason) && !_1.reason.to_s.include?(ReplacedCalls::IN_PLACE)) }.to_set { [_1.owner.delete_prefix("::"), _1.singleton, _1.name.to_sym] } #: Set[[String, bool, Symbol]]
+      kept = decisions.variables.reject { _1.type || _1.reason.to_s.match?(WRITTEN_UNTYPED) }.to_set { [_1.owner.delete_prefix("::"), _1.name.to_sym] } #: Set[[String, Symbol]]
+      reader = bodies_reader(decisions, texts.merge(apart), writer, project, facts, held, kept, late) or return []
+
+      alone = methods.select { _1.family.empty? && _1.library.nil? && _1.replaced.nil? && _1.taken.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
+      scopes = facts.templates.to_h { [_1.path, _1.code.to_s] }.merge(texts).transform_values { NewLines.scopes(_1) }
+      silent = scopes.values.flatten.select(&:silent).reduce(Set.new) { |all, scope| all | scope.names } #: Set[String]
+      left = [] #: Array[NewLines::Written]
+      read = lambda do |owner, name, singleton, value|
+        type = reader.signed.written(value) unless value.is_a?(Reading::Unknown)
+        left << NewLines::Written.new(owner: owner, name: name, singleton: singleton, type: type, values: []) if type
+      end #: ^(String, String, bool, Reading::Unknown | Set[Reading::Atom]) -> void
+      # A body may call many others, one in the other.
+      Thread.new do
+        Thread.current.report_on_exception = false
+        decisions.methods.each do |row|
+          plain = row.owner.delete_prefix("::")
+          next if row.type || held.include?([plain, row.singleton, row.name.to_sym]) || silent.include?(row.name)
+          next if !alone.include?([row.owner, row.name, row.singleton]) || writer.library_above?(plain, row.singleton, row.name)
+
+          read.(row.owner, row.name, row.singleton, reader.result(plain, row.singleton, row.name.to_sym))
+        end
+        decisions.variables.each do |row|
+          plain = row.owner.delete_prefix("::")
+          next if row.type || plain.empty? || kept.include?([plain, row.name.to_sym]) || silent.include?(row.name)
+
+          read.(row.owner, row.name, false, reader.variable(plain, row.name.to_sym))
+        end
+      end.join
+      left
+    end
+
+    # The type that its own body gives each method of a library that the texts
+    # name and that nothing else types, whatever a call passes. It is read
+    # with no type of the rounds and from no text of the app, so it stands on
+    # neither, and the rounds start from it.
+    # @rbs texts: Hash[String, String]
+    # @rbs apart: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs project: Project | ScarpProject
+    # @rbs facts: Facts
+    # @rbs late: Reading::Late
+    #: (Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late) -> Array[Results::Decision]
+    def library_types(texts, apart, writer, project, facts, late)
+      reader = bodies_reader(Results::NONE, texts.merge(apart), writer, project, facts, Set.new, Set.new, late, libraries: true) or return []
+      words = [*texts.values, *facts.templates.map { _1.code.to_s }].reduce(Set.new) { |all, text| all.merge(text.gsub(/\w+[?!]?/)) } #: Set[String]
+      found = [] #: Array[Results::Decision]
+      Thread.new do
+        Thread.current.report_on_exception = false
+        writer.untyped_of_libraries(words).each do |owner, method|
+          value = reader.result(owner, method.singleton, method.name.to_sym)
+          type = reader.signed.written(value) unless value.is_a?(Reading::Unknown)
+          found << Results::Decision.new(owner: "::#{owner}", name: method.name, singleton: method.singleton, type: type, reason: nil, pure: false, steady: false, takes: nil) if type
+        end
+      end.join
+      found
+    end
+
+    # The reader of the bodies with the signatures of the decisions, nil
+    # where the booted app gave no answers to read them by.
+    # @rbs decisions: Results::Decisions
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs project: Project | ScarpProject
+    # @rbs facts: Facts
+    # @rbs held: Set[[String, bool, Symbol]]
+    # @rbs kept: Set[[String, Symbol]]
+    # @rbs late: Reading::Late
+    # @rbs libraries: bool -- whether it leaves the app's own bodies unread
+    #: (Results::Decisions, Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Set[[String, bool, Symbol]], Set[[String, Symbol]], Reading::Late, ?libraries: bool) -> Reading::Reader?
+    def bodies_reader(decisions, texts, writer, project, facts, held, kept, late, libraries: false)
+      return nil if texts.empty?
+
+      write_wanted(writer.files_for(decisions, hypotheses: @hypotheses))
+      signatures = File.join(@root, "sig")
+      loader = project.libraries(texts.keys.first.to_s).first or return nil
+      loader.add(path: Pathname(signatures))
+      env = RBS::Environment.from_loader(loader).resolve_type_names
+      root = File.realpath(@root)
+      own = texts.keys.select { File.file?(File.join(root, _1)) }.map { File.join(root, _1) }
+      program = @program || Reading.open(File.join(@root, Reading::LOOKUP), own: own, pages: facts.templates.map { _1.code.to_s })
+      return nil if program.nil?
+
+      @program = program
+      reader = nil #: Reading::Reader?
+      reader = program.reader(env, signatures: signatures, held: held, held_variables: kept) do |entry, on|
+        classes = reader&.classes
+        next :late if classes.nil? || late.answers?(entry, on, classes)
+
+        :signed if libraries && entry.place.is_a?(Array) && (own.include?(entry.place[0]) || entry.place[0].start_with?("#{root}/"))
+      end
+    end
+
     # The decisions with those of the narrower types that bring no new line of
     # a check (NewLines): the block gives what a check says, hints included,
     # with the signatures of the decisions.
@@ -6752,18 +6956,22 @@ module Sigfactory
     # @rbs left: Array[NewLines::Written]
     # @rbs scopes: Hash[String, Array[NewLines::Scope]]
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
-    #: (Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
-    def without_new_lines(decisions, left, scopes, &check)
+    # @rbs libraries: bool -- whether left holds the types of the libraries too
+    #: (Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]], ?libraries: bool) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def without_new_lines(decisions, left, scopes, libraries: false, &check)
       return decisions if left.empty?
 
       place = ->(line) { [line.path, line.line, line.column, line.id] } #: ^(Diagnostic) -> [String, Integer, Integer, String]
-      known = check.call(decisions).to_set(&place)
+      known = check.call(libraries ? decisions.with(library: []) : decisions).to_set(&place)
       until left.empty?
         types = left.to_h { [[_1.owner, _1.name, _1.singleton], _1.type] }
+        variables = left.select { _1.name.start_with?("@") }.to_h { [[_1.owner, _1.name], _1.type] }
         tried = decisions.with(methods: decisions.methods.map do |row|
           type = types.fetch([row.owner, row.name, row.singleton], nil)
           type ? row.with(type: type, reason: nil) : row
         end)
+        tried = tried.with(library: tried.library.select { |row| types.key?([row.owner, row.name, row.singleton]) }) if libraries
+        tried = tried.with(variables: tried.variables.map { |row| variables.key?([row.owner, row.name]) ? row.with(type: variables.fetch([row.owner, row.name]), reason: nil) : row }) unless variables.empty?
         more = check.call(tried).reject { NewLines::UNREACHED.include?(_1.id) || known.include?(place.call(_1)) }
         return tried if more.empty?
 
@@ -6772,7 +6980,60 @@ module Sigfactory
           NewLines.blamed(line.message, line.line, scope, left)
         end
       end
-      decisions
+      libraries ? decisions.with(library: []) : decisions
+    end
+
+    # The decisions without the types that the rounds gave only since they had
+    # those of the bodies, where one brings a new line of a check. Such a line
+    # is outside the def that a body's type was held to: a parameter takes
+    # what a call passes, and the check then reads the method with it, though
+    # the type that the call passed was withdrawn. What a rule gave after the
+    # rounds, as void, follows from no body and stays.
+    # @rbs decisions: Results::Decisions
+    # @rbs before: Results::Decisions -- as the rounds first settled, with none of those types
+    # @rbs ruled: Results::Decisions -- as they settled at last, before any other rule
+    # @rbs bodied: Array[NewLines::Written]
+    # @rbs scopes: Hash[String, Array[NewLines::Scope]]
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    #: (Results::Decisions, Results::Decisions, Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def without_followers(decisions, before, ruled, bodied, scopes, &check)
+      read = bodied.to_set { [_1.owner, _1.name, _1.singleton] }
+      methods = before.methods.reject(&:type).to_h { [[_1.owner, _1.name, _1.singleton], _1] }
+      variables = before.variables.reject(&:type).to_h { [[_1.owner, _1.name], _1] }
+      parameters = before.parameters.reject(&:type).to_h { [[_1.owner, _1.method, _1.parameter], _1] }
+      left = ruled.methods.select { _1.type && methods.key?([_1.owner, _1.name, _1.singleton]) && !read.include?([_1.owner, _1.name, _1.singleton]) }.map { [_1.owner, _1.name, _1.singleton] } +
+        ruled.variables.select { _1.type && variables.key?([_1.owner, _1.name]) && !read.include?([_1.owner, _1.name, false]) }.map { [_1.owner, _1.name] } +
+        ruled.parameters.select { _1.type && parameters.key?([_1.owner, _1.method, _1.parameter]) }.map { [_1.owner, _1.method, _1.parameter] } #: Array[Array[String | bool]]
+      return decisions if left.empty?
+
+      # The three kinds of place never have the same name in full.
+      with = lambda do |kept|
+        gone = left.to_set - kept
+        decisions.with(
+          methods: decisions.methods.map { |row| gone.include?(place = [row.owner, row.name, row.singleton]) ? methods.fetch(place) : row },
+          variables: decisions.variables.map { |row| gone.include?(place = [row.owner, row.name]) ? variables.fetch(place) : row },
+          parameters: decisions.parameters.map { |row| gone.include?(place = [row.owner, row.method, row.parameter]) ? parameters.fetch(place) : row }
+        )
+      end #: ^(Array[Array[String | bool]]) -> Results::Decisions
+      place = ->(line) { [line.path, line.line, line.column, line.id] } #: ^(Diagnostic) -> [String, Integer, Integer, String]
+      # The step before ended with these decisions, so their lines are kept
+      # still: they are asked for ahead of the ones that are not.
+      lines = check.call(decisions)
+      known = check.call(with.call([])).to_set(&place)
+      kept = left
+      until kept.empty?
+        tried = with.call(kept)
+        more = (tried == decisions ? lines : check.call(tried)).reject { NewLines::UNREACHED.include?(_1.id) || known.include?(place.call(_1)) }
+        return tried if more.empty?
+
+        gone = more.flat_map do |line|
+          scope = scopes.fetch(line.path, []).select { _1.lines.cover?(line.line) }.min_by { _1.lines.size }
+          here = kept.select { |one| scope && (scope.name == one[1].to_s.delete_prefix("self.") || scope.names.include?(one[1].to_s)) }
+          here.empty? ? kept : here
+        end
+        kept -= gone
+      end
+      with.call([])
     end
 
     # The classes that a missing method's exception is one of.
@@ -7398,7 +7659,8 @@ module Sigfactory
                                    body: _1.fetch("body"), given: _1.fetch("given").map { |each| Interfaces::Given.new(flag: each.fetch("flag"), truth: each.fetch("truth"), omitted: each.fetch("omitted"), asks: each.fetch("asks"), passes: each.fetch("passes")) }, block: _1.fetch("block"), kept: _1["kept"] == true, path: _1.fetch("path"), line: _1.fetch("line"), reason: _1["reason"])
         end,
         blocks: found.fetch("blocks", []).map { Results::Block.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), types: _1.fetch("types")) },
-        answers: found.fetch("answers", []).map { ArgumentAnswers::Row.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), parameter: _1.fetch("parameter"), chain: _1.fetch("chain")) }
+        answers: found.fetch("answers", []).map { ArgumentAnswers::Row.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), parameter: _1.fetch("parameter"), chain: _1.fetch("chain")) },
+        library: found.fetch("library", []).map { Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1.fetch("type"), reason: nil, pure: false, steady: false, takes: nil) }
       )
     rescue JSON::ParserError, KeyError, NoMethodError, TypeError
       nil
@@ -7793,6 +8055,7 @@ module Sigfactory
                   parameters: parameters, hypotheses: @hypotheses } #: Hash[Symbol, untyped]
       written[:blocks] = decisions.blocks.map(&:to_h) unless decisions.blocks.empty?
       written[:answers] = decisions.answers.map(&:to_h) unless decisions.answers.empty?
+      written[:library] = decisions.library.map { _1.to_h.slice(:owner, :name, :singleton, :type) } unless decisions.library.empty?
       written[:interfaces] = decisions.interfaces.map { |each| (each.kept ? each.to_h : each.to_h.except(:kept)).merge(given: each.given.map(&:to_h), **(Interfaces.any?(each) ? { any: true } : {}), **takes.call(each)) } unless decisions.interfaces.empty?
       text = JSON.pretty_generate(written)
       File.write(path, "#{text}\n")
@@ -7838,7 +8101,8 @@ module Sigfactory
         parameters: after.parameters.map { taken.include?(_1) ? _1 : _1.with(type: nil, reason: reason) },
         interfaces: [],
         blocks: [],
-        answers: []
+        answers: [],
+        library: before.library
       )
     end
 

@@ -159,6 +159,18 @@ module Sigfactory
       names.any? { (mixed.nil? || mixed.include?(_1)) && !placed.include?(_1) }
     end
 
+    # Each mixin with the modules that its module holds, which come along:
+    # nil in place of a module stands for any.
+    # @rbs texts: Hash[String, String]
+    # @rbs mixins: Array[[String?, String]]
+    #: (Hash[String, String], Array[[String?, String]]) -> Array[[String?, String?]]
+    def self.carried(texts, mixins)
+      return [] if mixins.empty?
+
+      trees = texts.transform_values { Trees.of(_1).value }
+      mixins.flat_map { |host, name| (held(trees, Set[name]) || [nil]).map { [host, _1] } }.uniq #: Array[[String?, String?]]
+    end
+
     # The modules mixed in late with those that they hold, nil for any: a
     # module takes the ones of its own along.
     # @rbs trees: Hash[String, Prism::Node]
