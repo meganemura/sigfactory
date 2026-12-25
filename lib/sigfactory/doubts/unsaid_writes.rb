@@ -36,12 +36,15 @@ module Sigfactory
     # @rbs unread: Array[String]
     #: (Array[Results::Assignment], Array[String]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
     def sets(assignments, unread)
-      said = assignments.to_set { [_1.path, _1.line, _1.name] }
+      # Two writes on one line, one of them unsaid, look alike but for their
+      # number.
+      said = assignments.map { [_1.path, _1.line, _1.name] }.tally
       names = {} #: Hash[String, String]
       own = {} #: Hash[[String, String?], String]
       @writes.except(*unread).each do |path, rows|
+        written = rows.map { |line, name,| [path, line, name] }.tally
         rows.each do |line, name, owner|
-          next if said.include?([path, line, name])
+          next if said.fetch([path, line, name], 0) >= written.fetch([path, line, name])
 
           owner ? own[[owner, name]] ||= "#{path}:#{line}" : names[name] ||= "#{path}:#{line}"
         end

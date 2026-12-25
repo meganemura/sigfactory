@@ -496,6 +496,13 @@ class RedefinedTest < Minitest::Test
     assert_includes places(added).keys, [PATH, 2]
   end
 
+  # A tracer runs between two lines and may write the local there.
+  def test_a_literal_local_beside_a_tracer
+    held = "class Box\n  def x = 1\n  def named\n    a = 1\n    @tracer.enable\n    a.define_method(:x) { 2 }\n  end\nend\n"
+    assert_empty places(held)
+    ["TracePoint.new(:line) { |at| at.binding.local_variable_set(:a, Box) }\n", "set_trace_func(HOOK)\n", "Thread.current.add_trace_func(HOOK)\n"].each { |tracer| refute_empty places(held + tracer), tracer }
+  end
+
   # A local that only ever holds a literal holds no module.
   def test_a_definer_on_a_literal_local_defines_nothing
     held = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n    a.attr_reader(:x)\n    a = \"t\"\n    a.public_send(name, \"s\")\n  end\nend\n"

@@ -25,17 +25,24 @@ module Sigfactory
   #   are such.
   # - `c = (a, b = value)`. The value of the assignment is what stands on its
   #   right, nil too, and the checkers say the Array they made of it.
+  # - `order&.note ||= (kept = 1)`. The checkers read nothing of the value
+  #   there, so a write of a local in it is one that they do not know.
   # - `@a, @b = value`. Ruby takes an object with no `to_ary` whole, as a
   #   Hash or a Range, and the checkers call `to_a` on it.
   module MisreadForms
     # A text that may hold one.
     MAY: Regexp
 
+    # A text that may write an attribute by a safe call and an operator.
+    SAFE_WRITE: Regexp
+
     # A text that may hold a multiple assignment.
     TAKES_APART: Regexp
 
     # The calls of Ruby's own that take no value from their block.
     DROPS: Array[Symbol]
+
+    LOCAL_WRITES: Array[singleton(Prism::Node)]
 
     # The calls whose block Ruby reads as it reads a def or a lambda: it
     # spreads no Array.
@@ -84,6 +91,11 @@ module Sigfactory
     # @rbs &reason: (Prism::Node) -> String?
     # : (Prism::Node) { (Prism::Node) -> String? } -> NextValues::Found
     def self.gather: (Prism::Node) { (Prism::Node) -> String? } -> NextValues::Found
+
+    # The write of a local in the value that an operator writes by a safe call.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.unread_write: (Prism::Node) -> String?
 
     # What a call holds of the forms, for the reason.
     # @rbs call: Prism::Node

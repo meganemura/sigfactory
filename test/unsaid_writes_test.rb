@@ -39,6 +39,13 @@ class UnsaidWritesTest < Minitest::Test
     assert_equal [{ "@c" => "a.rb:8" }, nil, { ["::Shelf", "@b"] => "a.rb:6", ["::Shelf::Row", "@h"] => "a.rb:13" }], writes.sets(said, [])
   end
 
+  def test_a_row_says_one_write_of_its_line
+    text = "class Shelf\n  def fill = (@a = 1; case 1; in Integer then @a = 's'; end)\nend\n"
+    writes = Sigfactory::UnsaidWrites.new({ "a.rb" => text })
+    assert_equal({ ["::Shelf", "@a"] => "a.rb:2" }, writes.sets([assignment(2, "@a")], []).last)
+    assert_empty writes.sets([assignment(2, "@a"), assignment(2, "@a")], []).last
+  end
+
   def test_says_nothing_of_a_file_the_checker_did_not_answer_for
     assert_equal [{}, nil, {}], Sigfactory::UnsaidWrites.new({ "a.rb" => TEXT }).sets([], ["a.rb"])
   end

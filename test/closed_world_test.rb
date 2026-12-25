@@ -220,6 +220,10 @@ end
       assert_equal [[nil, 1]], Sigfactory::Outline.variable_sets(source), call
     end
     assert_empty Sigfactory::Outline.variable_sets("def go(...) = public_send(:size, ...)")
+    # A method object of a macro makes a writer of a name it is given later.
+    assert_equal [[nil, 1]], Sigfactory::Outline.variable_sets("Box.method(:attr_writer).call(:limit)")
+    assert_equal [[nil, 1]], Sigfactory::Outline.variable_sets("[:limit].each(&Box.method(:class_attribute))")
+    assert_empty Sigfactory::Outline.variable_sets("[:limit].each(&Box.method(:attr_reader))")
     assert_equal [["@x", 1]], Sigfactory::Outline.variable_sets("def go(...) = send(:instance_variable_set, :@x, ...)")
   end
 
@@ -295,11 +299,11 @@ end
       Sigfactory::ClosedWorld.mixins_later(texts, ran: Set.new, held: Set["Low"], boot: Sigfactory::ClosedWorld.boot(texts, {}, []))&.uniq
     end
     configure = ->(body) { "RSpec.configure do |config|\n  #{body}\nend\n" }
-    ["config.include Shop::Loud", "config.include Loud, type: :request", "config.prepend(Loud)", "config.include(Loud); config.fail_fast = true"].each do |body|
+    ["config.include Shop::Loud", "config.include Loud, type: :request", "config.prepend(Loud)", "config.include(Loud); config.fail_fast = true", "%i[request system].each { |type| config.include Loud, type: type }", "config.include Loud if ENV[\"CI\"]", "config.before { config.include Loud }"].each do |body|
       assert_equal [[groups, "Loud"]], given.(configure.(body)), body
     end
     assert_equal [[groups, "Loud"]], given.("::RSpec.configure { |c| c.include Loud }\n")
-    ["Low.include Loud; config.include Loud", "config = Low; config.include Loud", "list.each { |config| config.include Loud }", "config.include Loud if (config = Low)", "other.include Loud", "config.extend Loud, :js"].each do |body|
+    ["Low.include Loud; config.include Loud", "config = Low; config.include Loud", "list.each { |config| config.include Loud }", "config.include Loud if (config = Low)", "other.include Loud", "config.extend Loud, :js", "[Low].each { |config| config.include Loud }", "list.each { |one| one.include Loud }"].each do |body|
       refute_equal [[groups, "Loud"]], given.(configure.(body)), body
     end
     ["Shop.configure { |config| config.include Loud }\n", "module Shop\n  RSpec.configure { |config| config.include Loud }\nend\n", "RSpec.configure { |list, config| config.include Loud }\n",

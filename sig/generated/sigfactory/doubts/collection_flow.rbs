@@ -46,9 +46,15 @@ module Sigfactory
     # self, to be called later or with a body the text does not show.
     REFLECTS: Array[Symbol]
 
+    # The calls that read or write a variable of self by its name.
+    BY_NAME: Array[Symbol]
+
     # The calls that read or write the locals of the frame they run in,
     # through a binding or a string.
     FRAMES: Array[Symbol]
+
+    # The calls that run a text.
+    TEXT_RUNS: Array[Symbol]
 
     # The methods of Array and Hash, and of every object, that can give
     # back their receiver itself, as `to_h` on a Hash or `itself` does,
@@ -408,10 +414,18 @@ module Sigfactory
     # object's own methods' text, as `instance_variable_get(:@x)`, with
     # ANY_VARIABLE for a name the text does not give. Code outside the
     # texts reading a variable by reflection is outside what sigfactory
-    # sees, as a write by reflection there is.
+    # sees, as a write by reflection there is. A text that is run, as
+    # `instance_eval("@x")`, reads the variables it spells.
     # @rbs texts: Array[String]
     # : (Array[String]) -> Set[String]
     def self.reflected: (Array[String]) -> Set[String]
+
+    # The variables that the text a call runs may read. A class_eval mostly
+    # defines methods, and one that only fills in their names reads the
+    # variables it spells.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Set[String]
+    def self.spelled_in: (Prism::CallNode) -> Set[String]
 
     # exposed holds, by owner, the instance variables an attribute reader
     # hands out or the texts read by reflection (ANY_OWNER for every
@@ -718,14 +732,28 @@ module Sigfactory
     # : (Prism::Node) -> bool
     def scalars?: (Prism::Node) -> bool
 
-    # The name whose collection a value may be, or hold, as a method hands
+    # The names whose collection a value may be, or hold, as a method hands
     # it out: the variable itself, a call on it that can give back its
     # receiver, or an element of one not known to hold only scalars.
     # @rbs method: Symbol
     # @rbs node: Prism::Node?
     # @rbs flat: Set[String]
-    # : (Symbol, Prism::Node?, Set[String]) -> String?
-    def handed: (Symbol, Prism::Node?, Set[String]) -> String?
+    # : (Symbol, Prism::Node?, Set[String]) -> Array[String]
+    def handed: (Symbol, Prism::Node?, Set[String]) -> Array[String]
+
+    # What a def may give back: what its body ends with, and what each
+    # `return` gives.
+    # @rbs fn: Prism::DefNode
+    # @rbs nodes: Array[Prism::Node]
+    # : (Prism::DefNode, Array[Prism::Node]) -> Array[Prism::Node]
+    def given_out: (Prism::DefNode, Array[Prism::Node]) -> Array[Prism::Node]
+
+    # The parts that a value may be: the last statement of a body, each
+    # branch of a condition, both sides of an `||`, what a rescue gives in
+    # place of the body, and what a `break` leaves a loop with.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def self.ends: (Prism::Node?) -> Array[Prism::Node]
 
     # Whether a send may store in its receiver. The checker looks at nothing
     # a send passes on, and the class of the receiver may be a library's,

@@ -40,9 +40,9 @@ module Sigfactory
     # The writes that leave some values of the local where they are.
     KEEPS = { Prism::LocalVariableOrWriteNode => :truthy, Prism::LocalVariableAndWriteNode => :falsy }.freeze #: Hash[singleton(Prism::Node), Symbol]
 
-    # The types that hold no other value.
-    SINGLE = /\A(?:nil|bool|true|false|::(?:String|Symbol|Integer|Float|Rational|Complex|BigDecimal|Regexp|Date|Time|DateTime|
-              ActiveSupport::(?:TimeWithZone|Duration|SafeBuffer)))\z/x #: Regexp
+    # The types that say nothing of what the value holds: one of Ruby's plain
+    # values, or an object by its class alone, as a record is.
+    SINGLE = /\A(?:nil|bool|true|false|::[A-Z]\w*(?:::[A-Z]\w*)*)\z/ #: Regexp
 
     # The nodes that may run a part of what they hold, and the ones by which
     # that part may not come to its end.
@@ -357,7 +357,10 @@ module Sigfactory
         tested = tested(body)
         unfollowed.each do |local|
           around = Set.new #: Set[Integer]
-          locals.reads.fetch(local).each { around.merge(_1) }
+          # The checker carries the type through a copy too, as `y = x` or
+          # `[x].each { |y| ... }`.
+          names = copied(body, [local.name])
+          locals.reads.each { |read, each| each.each { around.merge(_1) } if read == local || (read.name != local.name && names.include?(read.name)) }
           lines.merge(around)
           checks << check(node, local.name, locals.writes.fetch(local), around, tested, given: locals.parameters.include?(local), outrun: locals.outrun?(local), short: !locals.past?(local))
         end
@@ -444,20 +447,37 @@ end
         queue.concat(node.compact_child_nodes)
         case node
         when Prism::LocalVariableWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
-          name = node.name
-          value = node.value
+          names_in = [node.name] #: Array[Symbol]
+          values = [node.value] #: Array[Prism::Node?]
+        when Prism::MultiWriteNode, Prism::MatchRequiredNode, Prism::MatchPredicateNode
+          names_in = targets(node)
+          values = [node.value]
+        when Prism::CaseMatchNode
+          names_in = node.conditions.flat_map { targets(_1.pattern) }
+          values = [node.predicate]
+        when Prism::ForNode
+          names_in = targets(node.index)
+          values = [node.collection]
+        when Prism::CallNode, Prism::SuperNode
+          block = node.block
+          next unless block.is_a?(Prism::BlockNode)
+
+          names_in = given_to(block)
+          values = [node.is_a?(Prism::CallNode) ? node.receiver : nil, node.arguments]
         else next
         end
+        next if names_in.empty?
 
         read = Set.new #: Set[Symbol]
-        inner = [value] #: Array[Prism::Node]
+        inner = values.compact #: Array[Prism::Node]
         while (child = inner.pop)
           next if SCOPES.any? { child.is_a?(_1) }
 
           read << child.name if child.is_a?(Prism::LocalVariableReadNode)
+          read << :it if child.is_a?(Prism::ItLocalVariableReadNode)
           inner.concat(child.compact_child_nodes)
         end
-        writes << [name, read]
+        names_in.each { writes << [_1, read] }
       end
       found = names.to_set
       size = -1
@@ -466,6 +486,31 @@ end
         writes.each { |name, read| found << name if read.intersect?(found) }
       end
       found.to_a
+    end
+
+    # The locals that a node writes as targets.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Symbol]
+    def self.targets(node)
+      nodes = [node] #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      nodes.filter_map { _1.name if _1.is_a?(Prism::LocalVariableTargetNode) }
+    end
+
+    # The names that a block has for what the call hands it.
+    # @rbs block: Prism::BlockNode
+    #: (Prism::BlockNode) -> Array[Symbol]
+    def self.given_to(block)
+      parameters = block.parameters
+      case parameters
+      when Prism::ItParametersNode then [:it]
+      when Prism::NumberedParametersNode then (1..parameters.maximum).map { :"_#{_1}" }
+      when Prism::BlockParametersNode
+        locals = Locals.new
+        locals.take(parameters, 0)
+        locals.parameters.map(&:name)
+      else []
+      end
     end
 
     # The local named of the def, with its first write where the shape lets
@@ -577,9 +622,9 @@ end
       end
     end
 
-    # Whether each value of the type is one of Ruby's plain ones. A list that a
-    # `||=` gives a local may be changed later, and the guards of changed lists
-    # read the plain writes of a local alone, so its type is not kept.
+    # Whether the type says nothing of what its values hold. A list that a `||=`
+    # gives a local may be changed later, and the guards of changed lists read
+    # the plain writes of a local alone, so its type is not kept.
     # @rbs type: String
     #: (String) -> bool
     def self.single?(type) = members(type).all? { _1.match?(SINGLE) }
@@ -743,6 +788,8 @@ end
           inner = frames.fetch(-node.depth).last if node.depth.positive?
           locals.captured[local] = [inner, locals.captured.fetch(local, inner)].min if inner
         end
+      elsif node.is_a?(Prism::ItLocalVariableReadNode)
+        locals.reads[Local.new(name: :it, frame: frames.fetch(-1).id)] << around
       elsif WRITES.any? { node.is_a?(_1) }
         write = node #: Prism::LocalVariableWriteNode
         if (frame = holder(frames, write.depth))

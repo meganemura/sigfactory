@@ -108,6 +108,67 @@ class RouteParametersTest < Minitest::Test
     end
   end
 
+  # A concern's method that only callbacks run asks the routes of their
+  # actions alone. One that a page or another method names may run for any.
+  def test_a_concern_s_callback_reads_what_the_routes_of_its_actions_give
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
+      config = File.join(dir, "config/application.rb")
+      File.write(config, File.read(config).sub('require "rails"', "require \"rails\"\nrequire \"action_controller/railtie\""))
+      FileUtils.mkdir_p(File.join(dir, "app/controllers/concerns"))
+      File.write(File.join(dir, "config/routes.rb"), "Rails.application.routes.draw do\n  resources :stamps, only: %i[index show update]\n  resources :labels, only: %i[index show]\nend\n")
+      { "stamp" => "", "label" => "    set_label\n" }.each do |name, more|
+        File.write(File.join(dir, "app/controllers/concerns/#{name}_scoped.rb"), <<~APP)
+          module #{name.capitalize}Scoped
+            extend ActiveSupport::Concern
+
+            included do
+              before_action :set_#{name}, only: %i[show update]
+            end
+
+            private
+
+            def set_#{name}
+              @code = params[:id]
+            end
+          end
+        APP
+        File.write(File.join(dir, "app/controllers/#{name}s_controller.rb"), <<~APP)
+          class #{name.capitalize}sController < ActionController::Base
+            include #{name.capitalize}Scoped
+
+            def index
+          #{more}    head(:ok)
+            end
+
+            def show = head(:ok)
+            def update = head(:ok)
+          end
+        APP
+      end
+      status, out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, out + err
+      assert_match(/@code: ::String$/, File.read(File.join(dir, "sig/sigfactory/stamp_scoped.rbs")))
+      refute_match(/@code: ::String/, File.read(File.join(dir, "sig/sigfactory/label_scoped.rbs")))
+    end
+  end
+
+  def test_the_methods_that_nothing_but_a_callback_runs
+    found = ->(*texts) { Sigfactory::RouteReach.by_callback(["set_leaf"], ["module M\n  included { before_action :set_leaf, only: :show }\n  def set_leaf = 1\nend", *texts]) }
+    ["", "class A\n  skip_before_action :set_leaf, :other\nend", "x = :reset_leaf", "<%= leaf %>"].each { assert_equal ["set_leaf"], found.(_1), _1 }
+    ["def go = set_leaf", "class A\n  def set_leaf = super\nend", "send(:set_leaf)", "helper_method :set_leaf", "before_action :load, if: :set_leaf", "# set_leaf", "<%= controller.set_leaf %>",
+     "Other.before_action :set_leaf", "before_action \"set_leaf\"", "before_action [:set_leaf]"].each { assert_empty found.(_1), _1 }
+    # The booted app runs in one environment, so its list of actions says what
+    # another runs only where the text writes the list out with no condition.
+    ["class A\n  before_action :set_leaf, only: %i[show edit], if: :ready\nend", "class A\n  append_before_action :set_leaf, except: \"new\"\nend", "class A\n  before_action(-> { go }, only: LIST)\nend"].each do
+      assert_equal ["set_leaf"], found.(_1), _1
+    end
+    ["class A\n  before_action :set_leaf, only: (Rails.env.development? ? :show : :new)\nend", "class A\n  before_action :set_leaf, only: SHOWN\nend", "class A\n  before_action :set_leaf unless Rails.env.development?\nend",
+     "class A\n  before_action :set_leaf, **options\nend", "class A\n  unless Rails.env.test?\n    before_action :set_leaf, only: :new\n  end\nend", "class A\n  with_options(only: :new) { before_action :set_leaf }\nend",
+     "class A\n  before_action :\"set_\#{name}\"\nend", "class A\n  names.each { before_action _1 }\nend", "class A\n  send(:before_action, name)\nend", "class A\n  set_callback :process_action, :before, name\nend"].each { assert_empty found.(_1), _1 }
+  end
+
   # A write of the key on the way, here an Integer in a filter, keeps every
   # read of it as Parameters#[] gives it.
   def test_a_controller_that_writes_the_key_keeps_it_untyped

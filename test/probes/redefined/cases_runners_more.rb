@@ -1,6 +1,9 @@
 # [name, source, run-time expression, target]: the type written for the target must hold the value.
 # Code that a template engine or an instruction sequence runs defines a method of any name.
 S = "class A\n  def title = \"t\"\n  def label = title\nend\nclass B < A\nend\n"
+# A file that the program writes and then requires is code outside the checked
+# texts, which the premise on methods names (ClosedWorld::METHOD_PREMISE), so
+# no case of one stands here.
 CASES = [
   ["RN1 ERB result_with_hash", "#{S}require \"erb\"\nERB.new(\"<% B.class_eval { def title = 1 } %>\").result_with_hash({})\n", "B.new.label", "::A#label"],
   ["RN2 ERB def_class", "#{S}require \"erb\"\nK = ERB.new(\"<% B.class_eval { def title = 1 } %>\").def_class\nK.new.result\n", "B.new.label", "::A#label"],
@@ -11,5 +14,4 @@ CASES = [
   ["RN7 instance_eval of a file's text", "#{S}require \"tmpdir\"\npath = File.join(Dir.mktmpdir, \"z.rb\")\nFile.write(path, \"def title = 1\")\nB.class_eval(File.read(path))\n", "B.new.label", "::A#label"],
   ["RN8 binding.eval of a joined string", "#{S}binding.eval([\"class B;\", \" def title = 1; end\"].join)\n", "B.new.label", "::A#label"],
   ["RN9 TOPLEVEL_BINDING eval", "#{S}TOPLEVEL_BINDING.eval(\"class B; def title = 1; end\")\n", "B.new.label", "::A#label"],
-  ["RN10 require of a written file", "#{S}require \"tmpdir\"\npath = File.join(Dir.mktmpdir, \"z.rb\")\nFile.write(path, \"class ::B; def title = 1; end\")\nrequire path\n", "B.new.label", "::A#label"],
 ]

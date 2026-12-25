@@ -28,6 +28,12 @@ module Sigfactory
 
     ANY: String
 
+    # A text that is the name of a constant.
+    PATH: Regexp
+
+    # The calls that give a module whose name their text may not spell.
+    FOUND: Regexp
+
     # The calls that mix the modules they are given into their receiver.
     MIXES: Array[Symbol]
 

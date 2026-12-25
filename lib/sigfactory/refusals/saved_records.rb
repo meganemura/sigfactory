@@ -50,6 +50,17 @@ module Sigfactory
     # The calls that may run any method of self.
     SENDS = %i[send __send__ public_send instance_eval instance_exec instance_variable_set method].freeze #: Array[Symbol]
 
+    # The calls of a record that write a column by a name, besides its writers.
+    NAMED_WRITES = %i[write_attribute _write_attribute assign_attributes _assign_attributes].freeze #: Array[Symbol]
+
+    # The macros that make a writer of an instance variable.
+    WRITERS = %i[attr_writer attr_accessor].freeze #: Array[Symbol]
+
+    # `self.order, other = ...`, `self.order ||= ...` and the like, each a call
+    # of the writer.
+    CALLED_WRITES = [Prism::CallTargetNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode].freeze #: Array[singleton(Prism::Node)]
+    INDEX_WRITES = [Prism::IndexTargetNode, Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode].freeze #: Array[singleton(Prism::Node)]
+
     # What stands for a name that the text does not give, and for a method
     # whose name it does not.
     UNSAID = :"" #: Symbol
@@ -165,9 +176,11 @@ module Sigfactory
             first, second = node.arguments&.arguments
             method = named(first, NAMELESS) if %i[define_method define_singleton_method].include?(node.name)
             found[named(first)] << named(second) if node.name == :alias_method
+            node.arguments&.arguments&.each { |given| found[:"#{named(given)}="] << :"@#{named(given)}" } if WRITERS.include?(node.name)
             found[method] << node.name << (SENDS.include?(node.name) ? named(first) : node.name) if method
           else
             found[method] << (_ = node).name if method && WRITES.include?(node.class)
+            found[method] << writer(node) if method && CALLED_WRITES.include?(node.class)
           end
           node.compact_child_nodes.each { waiting << [_1, method] }
         end
@@ -195,10 +208,30 @@ module Sigfactory
       case node
       when Prism::SuperNode, Prism::ForwardingSuperNode, Prism::YieldNode then true
       when Prism::CallNode then SENDS.include?(node.name) || methods.include?(node.name)
-      else false
+      else CALLED_WRITES.include?(node.class) && methods.include?(writer(node))
       end
     end
     private_class_method :rewrites?
+
+    # The writer that one of CALLED_WRITES calls.
+    # @rbs node: untyped
+    #: (untyped) -> Symbol
+    def self.writer(node) = node.is_a?(Prism::CallTargetNode) ? node.name : node.write_name
+    private_class_method :writer
+
+    # Whether a node writes a column of the variable's record, which may leave
+    # it nil: `order.note = nil`, `order[:note] = nil`, `order.attributes = row`.
+    # @rbs node: untyped
+    # @rbs name: Symbol
+    #: (untyped, Symbol) -> bool
+    def self.writes_column?(node, name)
+      called = node.is_a?(Prism::CallNode) && (node.attribute_write? || NAMED_WRITES.include?(node.name))
+      return false unless called || CALLED_WRITES.include?(node.class) || INDEX_WRITES.include?(node.class)
+
+      on = node.receiver
+      (on.is_a?(Prism::LocalVariableReadNode) || on.is_a?(Prism::InstanceVariableReadNode)) && on.name == name
+    end
+    private_class_method :writes_column?
 
     # Whether a text may end a save without an error and without a row.
     # @rbs text: String
@@ -260,6 +293,7 @@ module Sigfactory
         return [] if methods && rewrites?(node, methods)
 
         return [] if WRITES.include?(node.class) && (_ = node).name == name
+        return [] if writes_column?(node, name)
 
         case node
         when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then found << FilteredLists.over(node.location, local(name)) if node.name == name
