@@ -28,5 +28,10 @@ CASES = [
   ["CE a method that a block gives", "#{BOX}  def go\n    list = [rows].first\n    list << \"x\"\n    rows.each { |one| return one }\n    count\n  end\nend\n", "Box.new.tap { |box| box.rows.replace([\"y\"]) }.go", "::Box", "go"],
   ["CE a local a block writes", "#{BOX}  def go\n    list = [rows].first\n    list << \"x\"\n    found = 1\n    rows.each { |one| found = one }\n    found\n  end\nend\n", "Box.new.go", "::Box", "go"],
   ["CE a break with an element", "#{BOX}  def go\n    list = [rows].first\n    list << \"x\"\n    rows.each { |one| break one if one.is_a?(String) }.size\n  end\nend\n", "Box.new.go", "::Box", "go"],
-  ["CE a parameter's own list", "#{BOX}  def self.go = new.send(:add, [1])\n\n  private\n\n  def add(list)\n    list << \"x\"\n    copy = list.itself\n    copy.last\n  end\nend\n", "Box.go", "::Box", "add"]
+  ["CE a parameter's own list", "#{BOX}  def self.go = new.send(:add, [1])\n\n  private\n\n  def add(list)\n    list << \"x\"\n    copy = list.itself\n    copy.last\n  end\nend\n", "Box.go", "::Box", "add"],
+  ["CE right, a local written twice", "#{BOX}  def go\n    rows << \"x\"\n    one = rows.empty? ? 1 : nil\n    one ||= label if rows.first\n    one\n  end\nend\n", "Box.new.go", "::Box", "go"],
+  ["CE a local written twice, once with an element", "#{BOX}  def go\n    list = [rows].first\n    list[0] = 1.5\n    one = label\n    one = rows.last if rows.any?\n    one\n  end\nend\n", "Box.new.go", "::Box", "go"],
+  ["CE a local a rescue writes", "#{BOX}  def go\n    list = [rows].first\n    list << \"x\"\n    one = 1\n    begin\n      raise rows.last\n    rescue => one\n    end\n    one\n  end\nend\n", "Box.new.go", "::Box", "go"],
+  ["CE a local a pattern writes", "#{BOX}  def go\n    list = [rows].first\n    list << \"x\"\n    one = label\n    one = 2 if rows.empty?\n    rows => [*, one]\n    one\n  end\nend\n", "Box.new.tap { |box| box.rows.replace([:a]) }.go", "::Box", "go"],
+  ["CE a local written from another", "#{BOX}  def go\n    list = [rows].first\n    list[0] = 1.5\n    two = rows.last\n    one = label\n    one = two if two\n    one\n  end\nend\n", "Box.new.go", "::Box", "go"]
 ].freeze

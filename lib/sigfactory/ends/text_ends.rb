@@ -187,11 +187,18 @@ module Sigfactory
         plain, again = writes.partition { !_1.is_a?(Prism::LocalVariableOperatorWriteNode) }
         types = plain.flat_map { of(_1.value) }.uniq
         @asked.delete(name)
+        return [nil] unless agree?(types)
+        return types if again.empty?
         return [nil] unless types.size == 1
 
         kept = again.all? { KEPT.fetch(types.first.to_s, []).include?(_1.binary_operator) && !@defined.include?(_1.binary_operator) }
         kept ? types : [nil]
       end
+
+      # Whether what the writes of a local gave says what it holds. Nothing
+      # here says which write came last, so they must all give one type.
+      #: (Array[String?]) -> bool
+      def agree?(types) = types.size == 1
 
       # Whether anything but a write with a value of its own binds the name:
       # a parameter, one of a block's, a multiple write, a pattern, a rescue.

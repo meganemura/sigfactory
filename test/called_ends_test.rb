@@ -63,6 +63,18 @@ class CalledEndsTest < Minitest::Test
     assert stands?("batch.wipe(*all)", "::Integer", rows: [WIPE])
   end
 
+  def test_a_local_holds_what_any_of_its_writes_gave
+    owner = ["owner", "::Batch", "::Batch#owner", "(::Batch | nil)"]
+    name = ["name", "::Batch", "::Batch#name", "::String"]
+    kept = "one = batch.owner; one ||= batch.name if batch; one"
+    assert stands?(kept, "::Batch | ::String | nil", rows: [owner, name])
+    refute stands?(kept, "::Batch | nil", rows: [owner, name]), "the checker left a write out"
+    refute stands?(kept, "::Batch | ::String | nil", rows: [owner]), "one write is not known"
+    refute stands?("one = batch.owner; one, two = batch.rows; one", "::Batch | nil", rows: [owner, ROWS])
+    refute stands?("one = batch.name; one += batch.owner; one", "::Batch | ::String | nil", rows: [owner, name])
+    refute stands?("if batch; one = batch.name; end; one", "::String", rows: [name])
+  end
+
   # The class of the list is declared, and what it holds is not known.
   # A mailer's action gives one value of two classes.
   def test_a_value_of_two_classes_stands
