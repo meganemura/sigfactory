@@ -6,6 +6,7 @@ require "set"
 require_relative "../loaders"
 require_relative "../trees"
 require_relative "classes"
+require_relative "compiled"
 require_relative "sources"
 require_relative "values"
 
@@ -16,6 +17,7 @@ module Sigfactory
     # that a text computes counts for every variable of the class it stands
     # in. One that it computes on an object no text shows is taken for
     # granted not to land on the app's (docs/open-questions/reading-bodies.md).
+    # Compiled says which ones the compiled files of the libraries may write.
     class Writes
       # A write in a def or around one.
       # `on` is the class or module whose object is written on, in angle
@@ -56,6 +58,7 @@ module Sigfactory
       CODE = /@[a-z_]\w*\s*[^\w\s]*=/i #: Regexp
 
       # @rbs @classes: Classes
+      # @rbs @compiled: Compiled
       # @rbs @sources: Sources
       # @rbs @paths: Array[String]
       # @rbs @own: Set[String]
@@ -82,6 +85,7 @@ module Sigfactory
       def initialize(classes, sources, paths:, own:, pages: [], withdrawn: Set.new)
         @withdrawn = withdrawn
         @classes = classes
+        @compiled = Compiled.new(classes)
         @sources = sources
         @paths = paths
         @own = own
@@ -121,12 +125,20 @@ module Sigfactory
         @own.any? { text(_1).match?(word) } || @pages.any? { _1.match?(word) }
       end
 
-      # Whether the texts build an object of the class with no initialize.
+      # Whether a compiled file may write the variable on an object with
+      # these ancestors, which no text shows.
+      # @rbs name: Symbol
+      # @rbs line: Set[String]
+      #: (Symbol, Set[String]) -> bool
+      def compiled?(name, line) = @compiled.writes?(name, line)
+
+      # Whether a text or a compiled file may build an object of the class
+      # with no initialize.
       # @rbs name: String
       #: (String) -> bool
       def allocated?(name)
         found = (@allocated ||= allocated)
-        @anything_allocated || found.intersect?(@classes.ancestors(name, false)) || found.intersect?(@classes.ancestors(name, true))
+        @anything_allocated || found.intersect?(@classes.ancestors(name, false)) || found.intersect?(@classes.ancestors(name, true)) || @compiled.builds?(name)
       end
 
       # Whether a text of the app lets a loader build objects from data, with

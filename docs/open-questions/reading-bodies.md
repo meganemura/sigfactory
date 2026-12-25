@@ -16,6 +16,11 @@ These changes no text shows, and the reading takes for granted that none of them
 - A module that a script includes at its top, and that the booted application does not hold, gives the classes no method of their own from its `included` hook.
 - A `method_missing` runs the block of a call that is named like one of Ruby's iterators on another object than the caller's self.
 
+A library in C or Rust writes variables that no Ruby text shows, and it may build an object without `initialize`.
+Its compiled file holds the names of the variables and the classes as strings, so no premise is needed for them (`lib/sigfactory/reading/compiled.rb`).
+A file that makes such a name counts for every variable of its gem's classes.
+A compiled file that writes on an object of a class that it does not name, and that its gem does not define, is not seen.
+
 ## Where each could fail
 
 The places in the texts that a booted application has loaded, its gems and Ruby's library, on 2026-12-25, with what a look at each found.

@@ -52,6 +52,11 @@ module Sigfactory
     # : () -> Array[String]
     def self.texts: () -> Array[String]
 
+    # The compiled files that the process has loaded and those its gems hold,
+    # since a line may load one later.
+    # : () -> Array[String]
+    def self.compiled: () -> Array[String]
+
     # The class of one object that is no module, where it answers a name
     # otherwise than its class does: with a method of its own or a module it
     # was extended with. Its row says which class that is.
