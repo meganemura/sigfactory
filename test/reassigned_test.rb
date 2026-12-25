@@ -111,6 +111,22 @@ class ReassignedTest < Minitest::Test
     ["x = nil\nbegin\nx = 1\nrescue\nend\nx", "x = 's'\nx = nil\nbegin\nx = 1\nrescue\nx = 2\nend", "x = 's'\nx = 1\nbad rescue x"].each { assert_empty defs("def get\n#{_1}\nend"), _1 }
   end
 
+  # After `x = one`, the checkers read `x ||= two` as `x = two`.
+  def test_a_write_that_may_keep_the_value_before_it_counts
+    ["x = one\nx ||= 's'\nx", "x = one\nx &&= 's'\nx", "x = 1 if on\nx ||= 's'\nx"].each { assert_equal [1], defs("def get\n#{_1}\nend"), _1 }
+    assert_equal [1], defs("def get(x)\nx ||= 's'\nend")
+    ["x ||= 's'\nx", "x = 1\nx += 2\nx"].each { assert_empty defs("def get\n#{_1}\nend"), _1 }
+
+    write = ->(line, type) { [[line, 0], Sigfactory::Reassigned::LocalWrite.new(path: "a.rb", line:, column: 0, name: "x", type:)] }
+    stands = ->(operator, first, last) { Sigfactory::Reassigned.followed(Sigfactory::Reassigned.scan("def get\nx = one\nx #{operator} two\nx\nend").checks, [write.(2, first), write.(3, last)].to_h, Set.new).any? }
+    assert stands.("||=", "(::String | nil)", "::String")
+    refute stands.("||=", "(::Integer | nil)", "::String")
+    refute stands.("||=", "bool", "::String")
+    assert stands.("&&=", "::Integer", "::String")
+    refute stands.("&&=", "(::Integer | nil)", "::String")
+    refute stands.("||=", "untyped", "::String")
+  end
+
   # The checkers leave a branch that does not come to its end out of what the
   # local holds in the rescue.
   def test_a_write_in_a_branch_that_may_not_end_counts_before_a_rescue
