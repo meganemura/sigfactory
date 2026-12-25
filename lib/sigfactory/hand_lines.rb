@@ -1,9 +1,11 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "prism"
 require "rbs"
 require_relative "parameters"
 require_relative "results"
+require_relative "trees"
 
 module Sigfactory
   # What the code shows for each type that a person or an agent wrote under
@@ -21,8 +23,12 @@ module Sigfactory
   # speaks for it. A call that the checker refuses is one it did not follow. The signature of a library's method, whose def is not in the
   # checked files, is left out, since its code is not here to ask.
   #
-  # It is pure: the texts of the signature files and what the checker said of
-  # the code in. It knows RBS and nothing of Steep, Rails, or files.
+  # The checker has to say it with exact joins (Project#exact_joins): without
+  # them `parsed || rows` has the type of parsed alone where rows has none.
+  #
+  # It is pure: the texts of the signature files and of the code and what the
+  # checker said of the code in. It knows Prism, RBS, and nothing of Steep,
+  # Rails, or files.
   module HandLines
     # One written type with what the code shows of it. number is the place of a
     # positional parameter, open holds `path:line` of each value with no type.
@@ -54,9 +60,10 @@ module Sigfactory
     # @rbs results: Array[Results::Result]
     # @rbs assignments: Array[Results::Assignment]
     # @rbs calls: Array[Parameters::Call]
-    #: (Hash[String, String], Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) -> Array[Line]
-    def self.of(signatures, results, assignments, calls)
-      seen = Seen.new(results, assignments, calls)
+    # @rbs &text: (String) -> String?
+    #: (Hash[String, String], Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) { (String) -> String? } -> Array[Line]
+    def self.of(signatures, results, assignments, calls, &text)
+      seen = Seen.new(results, assignments, calls, &text)
       signatures.flat_map do |path, text|
         _, _, decls = RBS::Parser.parse_signature(RBS::Buffer.new(name: Pathname(path), content: text))
         decls.flat_map { members(_1, "", path, seen) }.compact
@@ -108,10 +115,12 @@ module Sigfactory
       # Nothing reads what initialize gives, and void says that nothing may.
       found = name == "initialize" || function.return_type.to_s == "void" ? [] : [line(function.return_type, "the result of #{whose}", path, ends)] #: Array[Line?]
       (function.required_positionals + function.optional_positionals).each_with_index do |param, number|
-        found << line(param.type, "#{param.name || "parameter #{number + 1}"} of #{whose}", path, seen.passed(owner, name, singleton) { _1.arguments[number]&.last })
+        default = (number < function.required_positionals.size ? [] : results.filter_map { seen.default(_1, number) }) #: Array[[String, Integer, String]]
+        found << line(param.type, "#{param.name || "parameter #{number + 1}"} of #{whose}", path, default + seen.passed(owner, name, singleton) { _1.arguments[number]&.last })
       end
       function.required_keywords.merge(function.optional_keywords).each do |keyword, param|
-        found << line(param.type, "#{keyword} of #{whose}", path, seen.passed(owner, name, singleton) { _1.keywords[keyword.to_s] })
+        default = (function.optional_keywords.key?(keyword) ? results.filter_map { seen.default(_1, keyword) } : []) #: Array[[String, Integer, String]]
+        found << line(param.type, "#{keyword} of #{whose}", path, default + seen.passed(owner, name, singleton) { _1.keywords[keyword.to_s] })
       end
       found
     end
@@ -134,15 +143,23 @@ module Sigfactory
 
     # What the checker said, by the class and the name it is of.
     class Seen
+      # Defaults that the text writes out, so the checker knows them.
+      PLAIN = [Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::IntegerNode, Prism::FloatNode, Prism::StringNode, Prism::SymbolNode, Prism::RegularExpressionNode, Prism::ArrayNode, Prism::HashNode, Prism::InterpolatedStringNode, Prism::LambdaNode].freeze #: Array[Class]
+
       # @rbs @results: Hash[[String, String, bool], Array[Results::Result]]
       # @rbs @writes: Hash[[String, String, bool], Array[Results::Assignment]]
       # @rbs @calls: Hash[String, Array[Parameters::Call]]
+      # @rbs @gives: Hash[[String, Integer, String], String?]
+      # @rbs @text: ^(String) -> String?
 
       # @rbs results: Array[Results::Result]
       # @rbs assignments: Array[Results::Assignment]
       # @rbs calls: Array[Parameters::Call]
-      #: (Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) -> void
-      def initialize(results, assignments, calls)
+      # @rbs &text: (String) -> String?
+      #: (Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) { (String) -> String? } -> void
+      def initialize(results, assignments, calls, &text)
+        @text = text
+        @gives = calls.to_h { [[_1.path, _1.line, _1.name], _1.gives] }
         @results = results.group_by { [_1.owner.to_s.delete_prefix("::"), _1.name, _1.singleton] }
         @writes = assignments.group_by { [_1.owner.to_s.delete_prefix("::"), _1.name, _1.singleton] }
         @calls = {}
@@ -160,6 +177,39 @@ module Sigfactory
       # @rbs singleton: bool
       #: (String, String, bool) -> Array[[String, Integer, String]]
       def written(owner, name, singleton) = @writes.fetch([owner, name, singleton], []).map { [_1.path, _1.line, _1.type] }
+
+      # The value that a def gives a parameter which a call leaves out. Only
+      # one that is written out or a call says anything here: a constant, which
+      # the checker may or may not know, is neither for the type nor against.
+      # @rbs result: Results::Result
+      # @rbs key: Integer | Symbol
+      #: (Results::Result, Integer | Symbol) -> [String, Integer, String]?
+      def default(result, key)
+        parameters = def_at(Trees.parse(@text.call(result.path) || "").value, result)&.parameters or return
+        node = if key.is_a?(Integer) then parameters.optionals[key - parameters.requireds.size] if key >= parameters.requireds.size
+               else parameters.keywords.find { _1.respond_to?(:name) && _1.name == key }
+               end
+        return unless node.is_a?(Prism::OptionalParameterNode) || node.is_a?(Prism::OptionalKeywordParameterNode)
+
+        value = node.value
+        line = value.location.start_line
+        return [result.path, line, "written out"] if PLAIN.any? { value.is_a?(_1) }
+
+        return if value.is_a?(Prism::ConstantReadNode) || value.is_a?(Prism::ConstantPathNode)
+
+        given = @gives[[result.path, value.message_loc&.start_line || line, value.name.to_s]] if value.is_a?(Prism::CallNode)
+        [result.path, line, given || "untyped"]
+      end
+
+      # @rbs node: Prism::Node
+      # @rbs result: Results::Result
+      #: (Prism::Node, Results::Result) -> Prism::DefNode?
+      def def_at(node, result)
+        return node if node.is_a?(Prism::DefNode) && node.location.start_line == result.line && node.name.to_s == result.name
+
+        node.compact_child_nodes.each { |child| found = def_at(child, result) and return found }
+        nil
+      end
 
       # What each call passes for one parameter. A call that leaves it out
       # says nothing of its type.

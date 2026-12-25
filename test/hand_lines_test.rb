@@ -20,11 +20,11 @@ class HandLinesTest < Minitest::Test
 
   # The rows of a command over an invented gem, each as its place and what it
   # says. Both checkers have to give the same.
-  def rows(command, ruby, rbs, checkers: %w[scarp steep])
+  def rows(command, ruby, rbs, checkers: %w[scarp steep], diagnostics: "")
     found = checkers.map do |checker|
       Dir.mktmpdir do |dir|
         { "desk.gemspec" => GEMSPEC, "lib/desk.rb" => ruby, "sig/hand/desk.rbs" => rbs,
-          "Steepfile" => "target :lib do\n  check \"lib\"\n  signature \"sig\"\nend\n" }.each do |path, text|
+          "Steepfile" => "target :lib do\n  check \"lib\"\n  signature \"sig\"\n#{diagnostics}end\n" }.each do |path, text|
           FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
           File.write(File.join(dir, path), text)
         end
@@ -47,7 +47,7 @@ class HandLinesTest < Minitest::Test
     ENV["SIGFACTORY_CHECKER"] = before
   end
 
-  def nils(ruby, rbs) = rows("check", ruby, rbs).map { |place, id, message| ["#{place} #{id.delete_prefix("Sigfactory::")}", message] }
+  def nils(ruby, rbs, **) = rows("check", ruby, rbs, **).map { |place, id, message| ["#{place} #{id.delete_prefix("Sigfactory::")}", message] }
 
   def test_a_variable_that_the_code_gives_a_nil
     found = nils(<<~RUBY, <<~RBS)
@@ -141,6 +141,92 @@ class HandLinesTest < Minitest::Test
     RBS
   end
 
+  # The finding names the line of the place that takes the nil, and no line
+  # of another parameter, or of another class with the same names.
+  def test_which_line_is_named
+    found = nils(<<~RUBY, <<~RBS)
+      class Desk
+        def show(a = nil, b = 1) = "\#{a} \#{b}"
+        def page(page: nil) = page.to_s
+      end
+      class Tray
+        def page(page: 1) = page.to_s
+      end
+      class Wide < Tray
+        def pick(rows) = @first = rows.find { _1 > 0 }
+      end
+      module Shop
+        class ::Desk
+          def pick(rows) = @size = rows.find { _1 > 0 }
+        end
+        class Desk
+          def initialize = @size = 1
+        end
+      end
+    RUBY
+      class Desk
+        @size: ::Integer
+        def show: (::Integer a, ?::Integer b) -> ::String
+        def page: (page: ::Integer) -> ::String
+        def pick: (::Array[::Integer] rows) -> void
+      end
+      class Tray
+        @first: ::Integer
+        def page: (?page: ::Integer) -> ::String
+      end
+      class Wide < Tray
+        def pick: (::Array[::Integer] rows) -> void
+      end
+      module Shop
+        class Desk
+          @size: ::Integer
+        end
+      end
+    RBS
+    assert_equal ["sig/hand/desk.rbs:2:9 MissedNil", "sig/hand/desk.rbs:8:10 MissedNil"], found.map(&:first)
+  end
+
+  # A raise or another value right behind the write leaves no nil in the
+  # variable. A return leaves it there.
+  def test_a_nil_that_does_not_stay
+    ruby = <<~RUBY
+      class Desk
+        def initialize(rows)
+          @one = rows.find { _1 > 0 } or raise "none"
+          @two = rows.find { _1 > 0 }
+          raise "none" unless @two
+          @three = rows.find { _1 > 0 }
+          @three ||= 1
+          @four = rows.find { _1 > 0 }
+          return unless @four
+          @five = rows.find { _1 > 0 } or return
+        end
+      end
+    RUBY
+    rbs = "class Desk\n#{%w[one two three four five].map { "  @#{_1}: ::Integer\n" }.join}  def initialize: (::Array[::Integer] rows) -> void\nend\n"
+    assert_equal ["sig/hand/desk.rbs:5:9 MissedNil", "sig/hand/desk.rbs:6:9 MissedNil"], nils(ruby, rbs).map(&:first)
+  end
+
+  # A project may ask for the checker's own word on such a write. That one is
+  # no hint, and stays.
+  def test_the_severity_that_a_project_sets
+    found = nils(<<~RUBY, <<~RBS, diagnostics: "  configure_code_diagnostics { |hash| hash[Steep::Diagnostic::Ruby::IncompatibleAssignment] = :error }\n")
+      class Desk
+        def pick(rows)
+          # @type var limit: ::Integer
+          limit = rows.find { _1 > 0 }
+          limit.succ
+        end
+      end
+    RUBY
+      class Desk
+        @first: ::Integer
+        def pick: (::Array[::Integer] rows) -> ::Integer
+      end
+    RBS
+    assert_equal ["lib/desk.rb:4:4 Ruby::IncompatibleAssignment"], found.map(&:first)
+  end
+
   # A value with no type may be a nil that nobody sees. It is no finding, and
   # `assumed` says so for the line it stands behind.
   def test_what_nobody_can_say_is_told_apart
@@ -153,6 +239,8 @@ class HandLinesTest < Minitest::Test
         def label(name) = name.to_s
         def both = label("a") + label(sha.to_s) + label(JSON.parse("1"))
         def unused(name) = name.to_s
+        def rows(list) = first(list || JSON.parse("1"))
+        def first(list, at = JSON.parse("0"), by: 1) = list[at + by].to_s
       end
     RUBY
     rbs = <<~RBS
@@ -163,6 +251,8 @@ class HandLinesTest < Minitest::Test
         def size: () -> ::Integer
         def label: (::String name) -> ::String
         def unused: (untyped name) -> ::String
+        def rows: (::Array[::Integer]? list) -> ::String
+        def first: (::Array[::Integer] list, ?::Integer at, ?by: ::Integer) -> ::String
       end
     RBS
     assert_empty nils(ruby, rbs)
@@ -171,7 +261,10 @@ class HandLinesTest < Minitest::Test
       ["sig/hand/desk.rbs:3:19", nil, "`::String` for text of Desk#initialize: the checker followed no value to it"],
       ["sig/hand/desk.rbs:4:17", nil, "`::String` for the result of Desk#sha: the value has no type at lib/desk.rb:4, and no other place speaks for the type"],
       ["sig/hand/desk.rbs:6:14", nil, "`::String` for name of Desk#label: the value has no type at lib/desk.rb:7, 2 other places agree"],
-      ["sig/hand/desk.rbs:7:32", nil, "`::String` for the result of Desk#unused: the value has no type at lib/desk.rb:8, and no other place speaks for the type"]
+      ["sig/hand/desk.rbs:7:32", nil, "`::String` for the result of Desk#unused: the value has no type at lib/desk.rb:8, and no other place speaks for the type"],
+      ["sig/hand/desk.rbs:8:13", nil, "`::Array[::Integer]?` for list of Desk#rows: the checker followed no value to it"],
+      ["sig/hand/desk.rbs:9:14", nil, "`::Array[::Integer]` for list of Desk#first: the value has no type at lib/desk.rb:9, and no other place speaks for the type"],
+      ["sig/hand/desk.rbs:9:40", nil, "`::Integer` for at of Desk#first: the value has no type at lib/desk.rb:10, and no other place speaks for the type"]
     ], rows("assumed", ruby, rbs)
   end
 
@@ -206,18 +299,34 @@ class HandLinesTest < Minitest::Test
             @customer = order.customer
             @coupon = order.coupon
           end
+
+          def read(order)
+            customer = order.customer
+            @customer = customer
+            @customer, @size = order.customer, 1
+            @customer = order.id ? (order.reload_customer) : Customer.new
+            @customer = order.customer.tap { _1 }
+          end
         end
       RUBY
       File.write(File.join(dir, "sig/receipt.rbs"), <<~RBS)
         class Receipt
           @customer: ::Customer
           @coupon: ::Coupon
+          @size: ::Integer
           def initialize: (::Order order) -> void
+          def read: (::Order order) -> void
         end
       RBS
       _, out, = Shop.sigfactory(dir, "check", "--json")
       found = out.lines.map { JSON.parse(_1) }.select { _1["path"] == "sig/receipt.rbs" }
       assert_equal ["The signature says `::Coupon` for @coupon of Receipt, but it can be nil: `order.coupon` gives `(Coupon | nil)` at app/services/receipt.rb:4. Write `::Coupon?`, or keep the nil out there"], found.map { _1["message"] }
+
+      # The shelf holds it by the line of the signature, also where the run
+      # reads one file of the code alone.
+      assert_equal 0, Shop.sigfactory(dir, "baseline").first
+      status, out, = Shop.sigfactory(dir, "check", "--json", "--frozen", "app/services/receipt.rb")
+      assert_equal [0, ""], [status, out]
     end
   end
 end

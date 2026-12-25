@@ -126,19 +126,21 @@ module Sigfactory
     # them more often below what was there than above it. paths names the
     # files the run checked, or nil for all of them; an entry of a file the
     # run did not check is neither hidden nor stale, because the run cannot
-    # know whether it still occurs.
+    # know whether it still occurs. A finding may stand in such a file all the
+    # same, as one on a signature that a checked file contradicts: its entry
+    # hides it, and says nothing of what else the shelf holds there.
     # @rbs diagnostics: Array[Diagnostic]
     # @rbs paths: Array[String]?
     #: (Array[Diagnostic], ?paths: Array[String]?) -> Result
     def apply(diagnostics, paths: nil)
-      shelf = entries.select { paths.nil? || paths.include?(_1.path) }.to_h { [[_1.path, _1.id, _1.message], _1.count] }
+      shelf = entries.to_h { [[_1.path, _1.id, _1.message], _1.count] }
       found = diagnostics.select { Baseline.holds?(_1) }.group_by { Baseline.key(_1) }
       hidden = {} #: Hash[Diagnostic, true]
       hidden.compare_by_identity
       found.each do |key, occurrences|
         occurrences.sort_by { [_1.line, _1.column] }.first(shelf.fetch(key, 0)).each { hidden[_1] = true }
       end
-      stale = shelf.sum { |key, count| [count - found.fetch(key, []).size, 0].max }
+      stale = shelf.sum { |key, count| paths.nil? || paths.include?(key.first) ? [count - found.fetch(key, []).size, 0].max : 0 }
       Result.new(printed: diagnostics.reject { hidden.key?(_1) }, hidden: hidden.size, stale: stale)
     end
   end

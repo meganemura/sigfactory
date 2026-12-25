@@ -16,8 +16,12 @@ module Sigfactory
   # speaks for it. A call that the checker refuses is one it did not follow. The signature of a library's method, whose def is not in the
   # checked files, is left out, since its code is not here to ask.
   #
-  # It is pure: the texts of the signature files and what the checker said of
-  # the code in. It knows RBS and nothing of Steep, Rails, or files.
+  # The checker has to say it with exact joins (Project#exact_joins): without
+  # them `parsed || rows` has the type of parsed alone where rows has none.
+  #
+  # It is pure: the texts of the signature files and of the code and what the
+  # checker said of the code in. It knows Prism, RBS, and nothing of Steep,
+  # Rails, or files.
   module HandLines
     # One written type with what the code shows of it. number is the place of a
     # positional parameter, open holds `path:line` of each value with no type.
@@ -57,8 +61,9 @@ module Sigfactory
     # @rbs results: Array[Results::Result]
     # @rbs assignments: Array[Results::Assignment]
     # @rbs calls: Array[Parameters::Call]
-    # : (Hash[String, String], Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) -> Array[Line]
-    def self.of: (Hash[String, String], Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) -> Array[Line]
+    # @rbs &text: (String) -> String?
+    # : (Hash[String, String], Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) { (String) -> String? } -> Array[Line]
+    def self.of: (Hash[String, String], Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) { (String) -> String? } -> Array[Line]
 
     # @rbs decl: untyped
     # @rbs around: String
@@ -88,17 +93,25 @@ module Sigfactory
 
     # What the checker said, by the class and the name it is of.
     class Seen
+      # Defaults that the text writes out, so the checker knows them.
+      PLAIN: Array[Class]
+
       @results: Hash[[ String, String, bool ], Array[Results::Result]]
 
       @writes: Hash[[ String, String, bool ], Array[Results::Assignment]]
 
       @calls: Hash[String, Array[Parameters::Call]]
 
+      @gives: Hash[[ String, Integer, String ], String?]
+
+      @text: ^(String) -> String?
+
       # @rbs results: Array[Results::Result]
       # @rbs assignments: Array[Results::Assignment]
       # @rbs calls: Array[Parameters::Call]
-      # : (Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) -> void
-      def initialize: (Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) -> void
+      # @rbs &text: (String) -> String?
+      # : (Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) { (String) -> String? } -> void
+      def initialize: (Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) { (String) -> String? } -> void
 
       # @rbs owner: String
       # @rbs name: String
@@ -111,6 +124,19 @@ module Sigfactory
       # @rbs singleton: bool
       # : (String, String, bool) -> Array[[String, Integer, String]]
       def written: (String, String, bool) -> Array[[ String, Integer, String ]]
+
+      # The value that a def gives a parameter which a call leaves out. Only
+      # one that is written out or a call says anything here: a constant, which
+      # the checker may or may not know, is neither for the type nor against.
+      # @rbs result: Results::Result
+      # @rbs key: Integer | Symbol
+      # : (Results::Result, Integer | Symbol) -> [String, Integer, String]?
+      def default: (Results::Result, Integer | Symbol) -> [ String, Integer, String ]?
+
+      # @rbs node: Prism::Node
+      # @rbs result: Results::Result
+      # : (Prism::Node, Results::Result) -> Prism::DefNode?
+      def def_at: (Prism::Node, Results::Result) -> Prism::DefNode?
 
       # What each call passes for one parameter. A call that leaves it out
       # says nothing of its type.

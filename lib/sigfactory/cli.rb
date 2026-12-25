@@ -881,7 +881,10 @@ module Sigfactory
       return [] if texts.empty? || !wanted.empty?
 
       files = project.checked_files.select { Project.ruby?(_1) }
-      HandLines.of(texts, project.results(files), project.assignments(files), project.calls(files))
+      project.exact_joins(true)
+      HandLines.of(texts, project.results(files), project.assignments(files), project.calls(files)) { text_of(_1) }
+    ensure
+      project.exact_joins(false)
     end
 
     # What the types read from the bodies of methods take for granted
@@ -2532,7 +2535,8 @@ module Sigfactory
       blocks = TestBlocks.new { text_of(_1) }
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
       wide = WideArguments.new(facts) { text_of(_1) }
-      hints, checked = checked.partition { |diagnostic,| MissedNils.hint?(diagnostic.id, diagnostic.message) }
+      # A Steepfile may ask for the checker's own word on these: that one stays.
+      hints, checked = checked.partition { |diagnostic,| diagnostic.severity == "hint" && MissedNils.hint?(diagnostic.id, diagnostic.message) }
       kept = presented(checked, facts)
              .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || structs.answered?(diagnostic) || given.given?(diagnostic) || cleared.cleared?(diagnostic) || answering.answers?(diagnostic) || loaded.brought?(diagnostic) || factories.answered?(diagnostic) || blocks.answered?(diagnostic) || (!TestNils.nil?(diagnostic) && (settled.settled?(diagnostic) || gaps.known?(diagnostic))) || own_mixin?(diagnostic, facts) }
              .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
@@ -2560,8 +2564,12 @@ module Sigfactory
         # A record that a query gives has an interface of the model.
         project.calls(hints.map(&:path).uniq).each { |call| (reached[[call.path, call.line, call.name]] ||= []).concat(call.reached.map { _1.sub(/::_\w+(?=#)/, "") }) }
       end
-      asked = ->(path, line, name) { (found = reached.fetch([path, line, name], [])).any? && found.all? { required.include?(_1) } } #: ^(String, Integer, String) -> bool
-      MissedNils.new(signature_texts, asked) { text_of(_1) }.findings(hints)
+      asked = ->(path, line, name) { (found = reached.fetch([path, line, name], [])).any? && found.all? { required.include?(_1.sub("#reload_", "#")) } } #: ^(String, Integer, String) -> bool
+      writer = nil #: Signatures::Writer?
+      above = lambda do |owner|
+        (writer ||= Signatures::Writer.new(facts, declarations(project), outlines(project, facts), @workspace.contracts)).above(owner)
+      end #: ^(String) -> Array[String]
+      MissedNils.new(signature_texts, asked, above) { text_of(_1) }.findings(hints)
     end
 
     # Whether the app may define a method of a name, on an object of the
