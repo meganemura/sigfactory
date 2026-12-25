@@ -247,6 +247,22 @@ class Oracle
   type "rails", /\AActiveModel/, "has_json", "nil"
   type "rails", /\AGlobalID/, "find", "::ActiveRecord::Base?"
 
+  type "rails", /::ApplicationObject|\ARails::Application\z|\A\w+::Application\z/, "credentials", "::ActiveSupport::EncryptedConfiguration"
+  type "rails", /::ApplicationObject/, "name domain root_url shortname", "::String"
+  type "rails", /::ApplicationObject/, "open_signups? read_only? allow_invitation_requests? allow_new_users_to_invite?", "bool"
+  type "rails", /\AActiveRecord::Core/, "arel_table", "::Arel::Table"
+  type "rails", /\AActiveRecord::/, "arel", "::Arel::SelectManager"
+  type "rails", /\AActiveRecord::(?:SpawnMethods|QueryMethods)/, "merge! joins! order! where! offset! limit! select! from from!", "self"
+  type "rails", /\AActiveRecord::Querying/, "from", "::ActiveRecord::Relation"
+  type "rails", /\AActiveRecord::/, "record_timestamps=", "bool"
+  type "rails", /\AActiveRecord::/, "primary_key=", "::String"
+  type "rails", /\AArel::Table/, "[]", "::Arel::Attributes::Attribute"
+  type "rails", /\AArel\z/, "star", "::Arel::Nodes::SqlLiteral"
+  type "rails", /\AActionDispatch::Integration::Session/, "response", "::ActionDispatch::Response"
+  type "rails", /\ARails::Application::Configuration/, "action_mailer", "::ActiveSupport::OrderedOptions"
+  type "rails", /\ARails::Application::Configuration/, "session_options", "::Hash[::Symbol, untyped]"
+  type "rails", /\ATime\z/, "days_in_month", "::Integer"
+
   # --- Other gems
   type "all", /\ATurbo::/, "turbo_stream_action_tag turbo_frame_tag turbo_stream_from turbo_include_tags", "::ActiveSupport::SafeBuffer"
   type "all", /\ATurbo::/, "broadcast_render_later_to broadcast_prepend_to broadcast_remove_to broadcast_append_to broadcast_replace_to broadcast_update_to broadcast_action_to broadcast_refresh_to", "nil"
@@ -306,6 +322,14 @@ class Oracle
   type "all", /\AZip::Entry/, "get_input_stream", "::Zip::InputStream"
   type "all", /\ATurbo::Broadcastable/, "broadcast_refresh broadcasts_refreshes broadcast_refresh_later", "nil"
   type "all", /\AConcurrent::Synchronization::SafeInitialization/, "new", "instance"
+
+  type "all", /\AMail::Message/, "content_type", "::String?"
+  type "all", /\AMail::Message/, "to", "::Array[::String]?"
+  type "all", /\AMail::Message/, "parts", "::Mail::PartsList"
+  type "all", /\ACommonmarker/, "new parse", "::Commonmarker::Node"
+  type "all", /\AROTP::TOTP/, "interval", "::Integer"
+  type "all", /\ASQLite3::Database/, "execute", "::Array[untyped]"
+  type "all", /\ASVG::Graph/, "burn_svg_only", "::String"
 
   # --- Values from outside, each as the union of what it can be
   GIVEN = "(::String | ::Array[untyped] | ::ActionController::Parameters | ::ActionDispatch::Http::UploadedFile | nil)"
