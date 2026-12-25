@@ -899,7 +899,8 @@ module Sigfactory
       def self.own?: (untyped, String) -> bool
 
       # The classes and modules of the app among a dispatched class's
-      # ancestors, and the key params wrapping writes for it.
+      # ancestors, the key params wrapping writes for it, and the methods that
+      # its callbacks run by name, each with its actions.
       # @rbs name: String
       # @rbs root: String
       # : (String, String) -> Hash[String, untyped]

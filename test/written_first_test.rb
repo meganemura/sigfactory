@@ -163,6 +163,48 @@ class WrittenFirstTest < Minitest::Test
     refute_nil asked.(hosts.(alone), callbacks: [["set_order", ["show"], [], false]]), "an action with no callback"
   end
 
+  # A computed name counts on what may be a controller alone.
+  def test_the_place_of_a_computed_call_that_may_reach_a_controller
+    place = lambda do |text, body = "head(:ok)"|
+      texts = { "app/controllers/parcels_controller.rb" => "class ParcelsController < ActionController::Base\n  def show\n    #{body}\n  end\nend\n", "app/models/loader.rb" => "class Loader\n  #{text}\nend\n" }
+      reader = Sigfactory::VoidResults.new(texts, {}, [], ->(owner, above) { owner.end_with?("Controller") && above == Sigfactory::VoidResults::ACTION })
+      reader.computed_call("::ParcelsController", Set["set_good"], ->(one, other) { one.nil? || one == other }) { |_, _, name| [name.slice] if name.slice.start_with?("SET") }&.then { File.basename(_1) }
+    end
+    assert_equal "loader.rb:2", place.("def load(page, name) = page.send(\"set_\#{name}\")", "Loader.new.load(self, \"good\")")
+    assert_equal "loader.rb:2", place.("def load(controller, name) = controller.method(name).call")
+    assert_equal "loader.rb:2", place.("def load(page, code) = page.instance_eval(code)", "Loader.new.load(self)")
+    assert_equal "parcels_controller.rb:3", place.("", "tap { |page| page.send(%w[set good].join(\"_\")) }")
+    assert_nil place.("def load(name) = send(name)")
+    assert_nil place.("def load(name) = Loader.new.send(name)")
+    assert_nil place.("def load(page) = page.send(:set_good)", "Loader.new.load(self)")
+    # No method that reads the params has such a name, or a public one alone runs.
+    assert_nil place.("def load(page, name) = page.send(\"get_\#{name}\")", "Loader.new.load(self, 1)")
+    assert_nil place.("def load(page) = page.send(SETTER)", "Loader.new.load(self)")
+    assert_nil place.("def load(page, name) = page.public_send(name)", "Loader.new.load(self, 1)")
+  end
+
+  # Rails asks `action_name` which callbacks to run, so code that writes it
+  # leaves none that runs for some actions alone.
+  def test_code_that_names_the_action_itself_leaves_no_filter
+    callback = ->(only, except, conditional) { Sigfactory::Facts::ActionCallback.new(method: "set_order", only:, except:, conditional:) }
+    controller = Sigfactory::Facts::Controller.new(name: "::ParcelsController", actions: %w[show], defined: {}, callbacks: [callback.(%w[show], [], false), callback.(nil, [], false)], arounds: [callback.(nil, %w[show], false)])
+    facts = Shop.facts.with(controllers: [controller])
+    read = lambda do |text, path = "app/controllers/parcels_controller.rb"|
+      Dir.mktmpdir do |dir|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), "class Parcels\n  #{text}\nend\n")
+        Sigfactory::Workspace.new(dir).with_checked(facts, [path], Shop.declarations).controllers
+      end
+    end
+    ["def show = self.action_name = \"new\"", "def action_name = \"new\"", "attr_accessor :action_name", "def show = page.send(:action_name=, 1)", "def show = @_action_name = \"new\"", "def show = send(\"action_name=\", 1)"].each do |text|
+      one = read.(text).first
+      assert_equal [callback.(nil, [], true), callback.(nil, [], false)], one.callbacks, text
+      assert_equal [callback.(nil, [], false)], one.arounds, text
+    end
+    ["def show = action_name == \"new\"", "def show = render(action_name:)", "def show = action_name", "ACTIONS = { action_name: 1 }", "def show = action_name =~ /new/"].each { assert_equal [controller], read.(_1), _1 }
+    assert_equal [controller], read.("def show = @controller.action_name = \"new\"", "test/parcels_test.rb")
+  end
+
   private
 
   def reason(**given) = rules(**given).reason("::ParcelsController", "@order")

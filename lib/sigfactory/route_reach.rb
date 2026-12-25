@@ -745,7 +745,9 @@ module Sigfactory
     # The reads in the modules that controllers include, as `held` gives
     # those of the classes. Any action of a controller that includes the
     # module may run its methods, so a read holds only where every route of
-    # every such controller gives the key. `observed` names the modules that
+    # every such controller gives the key. A method that nothing but callbacks
+    # runs (`observed["by_callback"]`) asks only the routes of the actions
+    # that they run for. `observed` names the modules that
     # nothing but controllers holds ("shared"), with the methods that a
     # library may call by name; a read in any other module is left out.
     #: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], String?) -> Hash[String, Array[Hash[String, untyped]]]
@@ -757,14 +759,16 @@ module Sigfactory
       viewed = viewed_in_modules(summary, observed, views)
       modules.select { |name, entry| shared.key?(name) && entry.fetch("reads").any? }.to_h do |name, entry|
         holders = dispatched.keys.select { dispatched.fetch(_1).fetch("modules").include?(name) }
-        routes = observed.fetch("routes").select { holders.include?(_1.fetch("class")) }
+        every = observed.fetch("routes").select { holders.include?(_1.fetch("class")) }
         rows = entry.fetch("reads").map do |read|
           key, method = read.values_at("key", "method")
+          routes = every #: Array[Hash[String, untyped]]
+          routes = every.select { ran?(dispatched.fetch(_1.fetch("class")), method, _1.fetch("action")) } if (observed["by_callback"] || []).include?(method)
           missing = routes.find { !_1.fetch("required").include?(key) }
           reason = everywhere ||
             if key.nil? then "the key is no literal"
             elsif method.nil? then "it stands in no method of #{name}"
-            elsif routes.empty? then "no route reaches #{name}"
+            elsif routes.empty? then every.empty? ? "no route reaches #{name}" : "no route reaches #{method}"
             elsif (block = blocked(holders.map { [_1, method] }, key, dispatched, classes, modules)) then block
             elsif missing then "#{missing.fetch('class')}##{missing.fetch('action')} has a route with no :#{key} segment"
             elsif viewed.include?([name, method]) then "a view may run #{method}, and a view can be rendered with no request"
@@ -773,6 +777,120 @@ module Sigfactory
           read.merge("reason" => reason, "cleared" => false, "routes" => routes.map { _1.fetch("required") }.uniq.sort)
         end
         [name, rows]
+      end
+    end
+
+    # Whether a callback of the dispatched class runs the method for the action.
+    #: (Hash[String, untyped], String, String) -> bool
+    def self.ran?(facts, method, action)
+      facts.fetch("callbacks").any? { |name, only, except| name == method && (only.nil? || only.include?(action)) && !except.include?(action) }
+    end
+
+    # The macros that give a callback the name of the method it runs.
+    CALLBACKS = %i[before_action prepend_before_action append_before_action after_action prepend_after_action append_after_action
+                   around_action prepend_around_action append_around_action skip_before_action skip_after_action skip_around_action].freeze #: Array[Symbol]
+
+    # The macros above and the two of Active Support that they stand on.
+    MACROS = [*CALLBACKS, :set_callback, :skip_callback].freeze #: Array[Symbol]
+
+    # Which of the names nothing but a callback runs: over all the texts, the
+    # word stands in the one def of the name and as a symbol straight among
+    # the arguments of a macro of callbacks, and nowhere else, a comment or a
+    # page included. The actions come from the booted app, which runs in one
+    # environment, so each of those calls stands straight in the body of a
+    # class or a module, or in an `included` block, and writes its actions
+    # out: no condition around it and no name in it says another thing in
+    # production. A macro of the app that takes a computed name may name any
+    # method. `others` are the texts of libraries and views, where the word is
+    # asked for alone.
+    #: (Array[String], Array[String], ?Array[String]) -> Array[String]
+    def self.by_callback(names, own, others = [])
+      return [] if names.none?
+
+      macros = /\b(?:#{MACROS.join("|")})\b/
+      given = own.grep(macros).map { Trees.parse(_1) }
+      return [] if given.any? { |result| !result.success? || computed_macro?(result.value) }
+
+      names.select do |name|
+        word = /(?<!\w)#{Regexp.escape(name)}(?!\w)/
+        defs = 0
+        [*own, *others].all? do |text|
+          count = text.scan(word).size
+          next true if count.zero?
+
+          result = Trees.parse(text)
+          next false unless result.success?
+
+          nodes = [[result.value, true]] #: Array[[Prism::Node, bool]]
+          nodes.each do |node, plain|
+            inner = plain && bare_body?(node)
+            nodes.concat(node.compact_child_nodes.map { [_1, inner] })
+            case node
+            when Prism::DefNode
+              next unless node.name.to_s == name
+
+              defs += 1
+              count -= 1
+            when Prism::CallNode
+              next unless plain && node.receiver.nil? && CALLBACKS.include?(node.name) && written_out?(node)
+
+              count -= (node.arguments&.arguments || []).count { _1.is_a?(Prism::SymbolNode) && _1.unescaped == name }
+            end
+          end
+          count.zero? && defs < 2
+        end
+      end
+    end
+
+    # Whether what stands straight in the node runs once wherever the file is
+    # loaded: the body of a class or a module, or an `included` block.
+    #: (Prism::Node) -> bool
+    def self.bare_body?(node)
+      case node
+      when Prism::ProgramNode, Prism::StatementsNode, Prism::ClassNode, Prism::ModuleNode, Prism::BlockNode then true
+      when Prism::CallNode then node.receiver.nil? && node.name == :included && node.arguments.nil? && node.block.is_a?(Prism::BlockNode)
+      else false
+      end
+    end
+
+    # Whether the call of a macro writes its actions out. `if:` and `unless:`
+    # only take runs away, so their values may be any.
+    #: (Prism::CallNode) -> bool
+    def self.written_out?(call)
+      options = call.arguments&.arguments&.last
+      return true unless options.is_a?(Prism::KeywordHashNode)
+
+      options.elements.all? do |pair|
+        next false unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode)
+        next true if %w[if unless].include?(key.unescaped)
+        next false unless %w[only except raise].include?(key.unescaped)
+
+        value = pair.value
+        (value.is_a?(Prism::ArrayNode) ? value.elements : [value]).all? do |each|
+          each.is_a?(Prism::SymbolNode) || each.is_a?(Prism::StringNode) || each.is_a?(Prism::TrueNode) || each.is_a?(Prism::FalseNode)
+        end
+      end
+    end
+
+    # Whether a macro of callbacks takes a value whose name the text does not
+    # show, or its own name is handed on, as `send(:before_action, name)` does.
+    #: (Prism::Node) -> bool
+    def self.computed_macro?(root)
+      nodes = [root] #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::SymbolNode, Prism::StringNode then MACROS.include?(node.unescaped.to_sym)
+        when Prism::CallNode
+          MACROS.include?(node.name) && (node.arguments&.arguments || []).any? do |given|
+            case given
+            when Prism::SymbolNode, Prism::StringNode, Prism::LambdaNode, Prism::KeywordHashNode, Prism::ConstantReadNode, Prism::ConstantPathNode then false
+            when Prism::CallNode then !(given.receiver.nil? && %i[proc lambda].include?(given.name))
+            else true
+            end
+          end
+        else false
+        end
       end
     end
 
