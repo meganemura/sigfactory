@@ -4106,6 +4106,9 @@ module Sigfactory
       end
     end
 
+    # The label of a send of a name that the text does not give.
+    SENDS_ANY = /\A\w+ of a computed name\z/ #: Regexp
+
     # The attribute writers that no outline shows, as variable_sets gives the
     # writes by a name: `attr_accessor(*FIELDS)` may make a writer of any
     # variable of its class, and `Order.attr_writer :note` stands outside the
@@ -4123,7 +4126,11 @@ module Sigfactory
       own = {} #: Hash[[String, String?], String]
       shown = attributes.to_set
       Redefined.definitions(texts).each do |definition|
-        next if definition.singleton || !%w[attr_writer attr_accessor].include?(definition.label)
+        # `Order.send(made, :note)` may be `Order.attr_writer(:note)`. With
+        # neither a class nor a name in the text it is most often a call of a
+        # record's own method, and it holds the methods already.
+        sent = definition.label.match?(SENDS_ANY) && (definition.names || definition.owners)
+        next if definition.singleton || !(sent || %w[attr_writer attr_accessor].include?(definition.label))
 
         place = "#{definition.path}:#{definition.line}"
         variables = definition.names&.filter_map { |name| name.is_a?(Regexp) ? nil : (name.end_with?("=") ? "@#{name.delete_suffix("=")}" : next) } || [nil] #: Array[String?]

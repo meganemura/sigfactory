@@ -1831,6 +1831,9 @@ module Sigfactory
     # : (Array[Results::Variable], [Hash[String, String], String?, Hash[[String, String?], String]], ?Hash[String, Array[String]], ?by: String, ?hierarchy: Receivers::Hierarchy?, ?unread: Set[[String, String]]) -> Array[Results::Variable]
     def self.set_writes: (Array[Results::Variable], [ Hash[String, String], String?, Hash[[ String, String? ], String] ], ?Hash[String, Array[String]], ?by: String, ?hierarchy: Receivers::Hierarchy?, ?unread: Set[[ String, String ]]) -> Array[Results::Variable]
 
+    # The label of a send of a name that the text does not give.
+    SENDS_ANY: Regexp
+
     # The attribute writers that no outline shows, as variable_sets gives the
     # writes by a name: `attr_accessor(*FIELDS)` may make a writer of any
     # variable of its class, and `Order.attr_writer :note` stands outside the
