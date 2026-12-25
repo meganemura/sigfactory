@@ -60,7 +60,7 @@ one = "  def perform(u) = one(u)\n"
   loose = definitions.select { |d| d.owners.nil? || d.owners.intersect?(%w[NilClass Object Kernel BasicObject Every]) }.flat_map { _1.names || [] }.map(&:to_s)
   raises = ->(n) { !ON_NIL.include?(n) && !loose.include?(n) }
   related = { "::Job" => name.include?("a module below") ? ["::Mix"] : [], "::Mix" => [], "::Up" => ["::Job"] }
-  stops = Sigfactory::NilStops.new(read, definitions, related, above: ->(_) { false }, hides: raises, &raises).stops?("::Job", "perform", "u")
+  stops = Sigfactory::NilStops.new(read, definitions, related, above: ->(_) { false }, hides: raises, **(Sigfactory::NilStops.instance_method(:initialize).parameters.include?([:keyreq, :from]) ? { from: Set.new } : {}), &raises).stops?("::Job", "perform", "u")
   pid = fork do
     eval(text, TOPLEVEL_BINDING) # rubocop:disable Security/Eval
     begin
