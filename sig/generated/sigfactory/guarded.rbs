@@ -559,6 +559,10 @@ module Sigfactory
       # : (String, Symbol) -> bool?
       def callback?: (String, Symbol) -> bool?
 
+      # The same of the chains alone, nil when none runs the def.
+      # : (String, Symbol) -> bool?
+      def chained?: (String, Symbol) -> bool?
+
       # Whether the before_actions that run for the action leave the
       # variable guarded: one without a condition ends guarded, whatever ran
       # before it did, and each one after it that can write the variable

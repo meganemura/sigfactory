@@ -18,6 +18,7 @@ ROWS = {
   "blocked" => [made.("blocked", "rescue_from(ArgumentError) { act_NAME }\ndef fails = raise(ArgumentError)\n", calls: ":set_NAME, :require_NAME, only: :act_NAME"), ask.("blocked", action: "fails"), "nil"],
   "after" => [made.("after", "after_action :act_NAME, only: :plain_one\ndef plain_one = head(:ok)\n", calls: ":set_NAME, :require_NAME, only: :act_NAME"), ask.("after", action: "plain_one"), "nil"],
   "before" => [made.("before", "before_action :act_NAME, only: :plain_two\ndef plain_two = head(:ok)\n", calls: ":set_NAME, :require_NAME, only: :act_NAME"), ask.("before", action: "plain_two"), "nil"],
+  "chained" => [made.("chained", calls: ":act_NAME, :set_NAME, :require_NAME"), ask.("chained"), "nil"],
   "copied" => [made.("copied", calls: ":set_NAME, :require_NAME, only: :act_NAME").transform_values { _1.sub("\n  private\n", "  define_method(:other_copied, instance_method(:act_copied))\n\n  private\n") }, ask.("copied", action: "other_copied"), "nil"],
   "called" => [made.("called", "def other_NAME = act_NAME\n", calls: ":set_NAME, :require_NAME, only: :act_NAME"), ask.("called", action: "other_called"), "nil"],
   "processed" => [made.("processed", "def process_action(*) = (act_NAME; super)\n"), ask.("processed"), "nil"],
