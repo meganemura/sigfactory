@@ -33,6 +33,12 @@ timed() {
   "${@:3}" > "$out/$2" 2> "$out/$2.err" || code=$?
   echo "$1 $code $((SECONDS - start))s" >> "$out/status.txt"
 }
+# What `check` prints on a side, and every call as its checker typed it: the
+# places outside the patch that a changed signature reaches.
+look() {
+  timed "check $1" "$1.check.json" bundle exec sigfactory check --json --no-baseline
+  PLACES_CALLS="$out/$1/calls.json" timed "calls $1" "$1.stats.json" bundle exec ruby "$root/verification/research/patch_signatures/cli.rb" stats --frozen --json app lib
+}
 keep() {
   mkdir -p "$out/$1"
   cp -r app lib config sig "$out/$1/"
@@ -41,6 +47,7 @@ keep() {
 git apply -R "${without[@]}" "$out/commit.patch"
 timed "rbs before" before.log bundle exec sigfactory rbs
 keep before
+look before
 git add -A -f sig/sigfactory
 git add -A
 git commit -qm before
@@ -51,11 +58,12 @@ else
   timed "rbs after" after.log bundle exec sigfactory rbs
 fi
 keep after
+look after
 git diff -- sig/sigfactory > "$out/sig.diff"
 if [[ -n ${SINCE:-} ]]; then
   timed "rbs --since HEAD again" again.txt bundle exec sigfactory rbs --since HEAD
 else
   timed "rbs again" again.log bundle exec sigfactory rbs
 fi
-tar czf "$out/kept.tgz" -C "$out" before after commit.patch sig.diff status.txt $(cd "$out" && ls ./*.log ./*.txt ./*.err)
+tar czf "$out/kept.tgz" -C "$out" before after commit.patch sig.diff status.txt $(cd "$out" && ls ./*.log ./*.json ./*.txt ./*.err)
 cat "$out/status.txt"
