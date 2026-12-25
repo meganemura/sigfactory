@@ -42,6 +42,23 @@ module Sigfactory
       found
     end
 
+    # Whether a class of the tree may stand above or below one of the names,
+    # Rails' own above it aside.
+    #: (Prism::Node, Set[String]) -> bool
+    def self.related?(tree, names)
+      Trees.nodes(tree).any? do |node|
+        case node
+        when Prism::ClassNode
+          above = node.superclass
+          next false if above.nil? || above.slice.match?(/\A(?:::)?Rails::(?:Engine|Railtie|Application)\z/)
+
+          names.include?(node.constant_path.slice.split("::").last.to_s) || !above.is_a?(Prism::ConstantReadNode) && !above.is_a?(Prism::ConstantPathNode) || names.include?(above.slice.split("::").last.to_s)
+        when Prism::CallNode
+          node.name == :new && %w[Class ::Class].include?(node.receiver&.slice) && !(node.arguments&.arguments || []).all? { _1.is_a?(Prism::ConstantReadNode) || _1.is_a?(Prism::ConstantPathNode) and !names.include?(_1.slice.split("::").last.to_s) }
+        else false
+        end
+      end
+    end
     # @rbs path: String
     # @rbs tree: Prism::Node
     # @rbs own: ^(String) -> bool

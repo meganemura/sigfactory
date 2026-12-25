@@ -26,10 +26,17 @@ class ListedLoadsTest < Minitest::Test
      'Dir[Rails.root.join("lib/*.rake")].each(given) { |file| load file }', 'Shelf::Dir[Rails.root.join("lib/*.rake")].each { |file| load file }'].each { |line| assert_empty of(line), line }
   end
 
+  def test_a_class_beside_the_one_of_the_load
+    related = ->(text) { Sigfactory::ListedLoads.related?(Sigfactory::Trees.of(text).value, Set["Engine"]) }
+    ["class Low < Engine\nend\n", "class Low < Tally::Engine\nend\n", "class Engine < Base\nend\n", "class Low < build(1)\nend\n", "Low = Class.new(Tally::Engine)\n", "Low = Class.new(base)\n"].each { assert related.(_1), _1 }
+    ["class Engine < ::Rails::Engine\nend\n", "class Engine < Rails::Engine\nend\n", "class Engine\nend\n", "class Low < Base\nend\n", "Low = Class.new(Base) { 1 }\n", "Low = Class.new\n"].each { refute related.(_1), _1 }
+  end
+
   def test_what_a_text_may_change
     line = 'Dir[Rails.root.join("lib/tasks/*.rake")].each { |file| load file }'
     ["def Dir.[](*) = given\n", "Shelf = Dir\n", "allow(Dir).to receive(:[])\n", "Object.const_get(\"Dir\")\n", "class Array\n  def each = yield(given)\nend\n", "Array.prepend(Late)\n", "Array.class_eval { def each = yield(given) }\n",
-     "module Tally\n  class Dir\n  end\nend\n", "module Late\n  refine(Array) { def each = yield(given) }\nend\n"].each { |text| assert_empty of(line, "lib/late.rb" => text), text }
+     "module Tally\n  class Dir\n  end\nend\n", "module Late\n  refine(Array) { def each = yield(given) }\nend\n",
+     "class Object::Dir\n  def self.[](*) = given\nend\n", "class ::Object::Array\n  def each = yield(given)\nend\n", "Top = Object\nclass Top::Dir\n  def self.[](*) = given\nend\n"].each { |text| assert_empty of(line, "lib/late.rb" => text), text }
     ["Dir.mkdir(\"x\") unless Dir.exist?(\"x\")\n", "list.is_a?(Array) && Array.new(2)\n", "Array.include(Late)\n"].each { |text| assert_equal ["lib/tasks/*.rake"], of(line, "lib/late.rb" => text), text }
   end
 

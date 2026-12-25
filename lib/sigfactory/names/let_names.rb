@@ -3,6 +3,10 @@
 
 require "prism"
 require_relative "../closed_world"
+require_relative "../redefined"
+require_relative "app_paths"
+require_relative "elsewhere"
+require_relative "given_names"
 require_relative "../trees"
 
 module Sigfactory
@@ -48,6 +52,7 @@ module Sigfactory
         [path, kept.to_h { |read, _| [read.location.start_offset, values.fetch(read.name)] }] unless kept.empty?
       end.to_h
       return none if sent.empty? || texts.each_value.any? { |text| lets_otherwise?(text) }
+      return none if stubbed?(texts, values.keys, sends)
 
       around = sends.values.flatten(1).select { |read, _| values.key?(read.name) }.flat_map(&:last)
       Found.new(sent:, asked: (values.keys + LETS + around).map(&:to_s).uniq)
@@ -150,6 +155,107 @@ module Sigfactory
       end
     end
     private_class_method :spells?
+
+    # Whether a text may stub one of the names on an example under a name that
+    # it does not spell there: `allow(self).to receive(name)`. One on a
+    # constant's class changes the objects of that class alone, and an
+    # example's has no name. Where a def is handed the name, its callers say it.
+    # @rbs texts: Hash[String, String]
+    # @rbs names: Array[Symbol]
+    # @rbs sends: Hash[String, Array[[Prism::CallNode, Array[Symbol]]]]
+    #: (Hash[String, String], Array[Symbol], Hash[String, Array[[Prism::CallNode, Array[Symbol]]]]) -> bool
+    def self.stubbed?(texts, names, sends)
+      texts.each_value.any? do |text|
+        next false unless text.match?(STUBBED)
+
+        root = Trees.of(text).value
+        unsaid(root).any? do |given|
+          said = given.is_a?(Prism::LocalVariableReadNode) ? handed(root, given, texts, sends.transform_values { |list| list.map(&:first).select { names.include?(_1.name) } }) : nil
+          said.nil? || said.intersect?(names)
+        end
+      end
+    end
+    private_class_method :stubbed?
+
+    # What the stubs of a tree take for a name and do not spell.
+    #: (Prism::Node) -> Array[Prism::Node]
+    def self.unsaid(root)
+      elsewhere = Set.new #: Set[Integer]
+      nodes = Trees.nodes(root)
+      nodes.each do |node|
+        next unless node.is_a?(Prism::CallNode) && AppPaths::SAYS.include?(node.name) && (on = node.receiver).is_a?(Prism::CallNode) && on.receiver.nil? && AppPaths::FOR.include?(on.name)
+
+        target = on.arguments&.arguments || []
+        next unless target.size == 1 && (target.fetch(0).is_a?(Prism::ConstantReadNode) || target.fetch(0).is_a?(Prism::ConstantPathNode))
+
+        stub = node.arguments&.arguments&.first
+        stub = stub.receiver while stub.is_a?(Prism::CallNode) && stub.receiver
+        elsewhere << stub.location.start_offset if stub
+      end
+      nodes.flat_map do |node|
+        next [] unless node.is_a?(Prism::CallNode) && AppPaths::STUBS.include?(node.name) && !elsewhere.include?(node.location.start_offset)
+
+        (node.arguments&.arguments || []).reject { spelled?(_1) }
+      end
+    end
+    private_class_method :unsaid
+
+    # The names that the callers of the def around a read write for it, each as
+    # a symbol in its place; nil where one writes something else, or where a
+    # text may call the def by its name.
+    # settled holds the names that the sends take.
+    #: (Prism::Node, Prism::LocalVariableReadNode, Hash[String, String], Hash[String, Array[Prism::CallNode]]) -> Array[Symbol]?
+    def self.handed(root, read, texts, settled)
+      at = read.location.start_offset
+      method = Trees.nodes(root).filter_map { _1 if _1.is_a?(Prism::DefNode) && _1.location.start_offset < at && at < _1.location.end_offset }.max_by { _1.location.start_offset } or return
+      place = method.parameters&.requireds&.index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == read.name }
+      return if place.nil? || GivenNames.bindings(method, read.name) != 1 || GivenNames.rebinds?(method, blocks: true)
+      # A block has a Binding, which could write the local before the read.
+      return if Trees.nodes(method).any? { |node| AGAIN.any? { node.is_a?(_1) } || ((node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)) && node.location.start_offset < at) }
+
+      least, = Redefined.arity(method)
+      word = method.name.to_s
+      found = [] #: Array[Symbol]
+      texts.each do |path, text|
+        known = settled.fetch(path, []).map { _1.location.start_offset }
+        Trees.nodes(Trees.of(text).value).each do |node|
+          case node
+          when Prism::SymbolNode, Prism::StringNode, Prism::XStringNode then return if node.unescaped.b.include?(word)
+          when Prism::CallNode
+            given = node.arguments&.arguments || []
+            if node.name == method.name
+              name = given[place]
+              return unless name.is_a?(Prism::SymbolNode) && given.take(place).none? { _1.is_a?(Prism::SplatNode) }
+
+              found << name.unescaped.to_sym
+            elsif ClosedWorld::SENDS.include?(node.name) && given.any? && !spelled?(given.fetch(0)) && !known.include?(given.fetch(0).location.start_offset)
+              passed = Elsewhere.passes(node)
+              return if passed.nil? || passed >= least
+            end
+          end
+        end
+      end
+      found
+    end
+    private_class_method :handed
+
+    # What may run an earlier line of a def once more.
+    AGAIN = [Prism::WhileNode, Prism::UntilNode, Prism::ForNode, Prism::RetryNode, Prism::RedoNode].freeze #: Array[Class]
+
+    STUBBED = /\b(?:#{AppPaths::STUBS.map(&:to_s).join("|")})\b/ #: Regexp
+
+    # Whether the text spells each name that a stub takes: its first argument,
+    # or the keys of a hash. What a stub says of it, as `with(row)` does, is
+    # no argument of its own.
+    #: (Prism::Node) -> bool
+    def self.spelled?(given)
+      case given
+      when Prism::SymbolNode, Prism::StringNode then true
+      when Prism::KeywordHashNode, Prism::HashNode then given.elements.all? { _1.is_a?(Prism::AssocNode) && spelled?(_1.key) }
+      else false
+      end
+    end
+    private_class_method :spelled?
 
     # Whether the text names a method with a `let` whose name it computes, runs
     # `let` by its name, or answers any name on an object that no class

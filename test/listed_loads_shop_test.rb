@@ -40,6 +40,13 @@ class ListedLoadsShopTest < Minitest::Test
       { "app/models/greets.rb" => "class Greets\n  def greeting = \"Dear\"\n  def number = 7\nend\n", TASK => "task(:count) { puts 1 }\n",
         ENGINE => engine('Dir[File.join(__dir__, "tasks/", "**/*.rake")]') }.each { |path, text| Probe.write(dir, path, text) }
       assert_equal %w[::String ::Integer], types(dir)
+      # A `load` that a module holds itself is another method. One of the
+      # engine's own takes the call.
+      Probe.write(dir, "app/models/shelf.rb", "module Shelf\n  class << self\n    def load = 1\n  end\nend\n")
+      assert_equal %w[::String ::Integer], types(dir)
+      Probe.write(dir, "app/models/shelf.rb", "module Tally\n  class Engine\n    def load(_file) = super(ENV[\"LATE\"])\n  end\nend\n")
+      assert_equal [nil, nil], types(dir)
+      File.delete(File.join(dir, "app/models/shelf.rb"))
       # A file of the list is read as any other text.
       Probe.write(dir, "lib/tally/tasks/late.rake", "class Greets\n  def greeting = 7\nend\n")
       assert_equal [nil, "::Integer"], types(dir)
