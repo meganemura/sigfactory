@@ -28,6 +28,15 @@ class ReassignedTest < Minitest::Test
     assert_empty defs("def pack(x:, y: x.to_s) = x")
   end
 
+  # A target on a line of its own holds the value as a plain write does.
+  def test_a_multiple_assignment_carries_a_local_to_the_line_of_each_target
+    text = "def get(list)\n  y = nil\n  list.each { |i| y = i }\n  @a,\n    @b = y, 1\n  @c = 1\nend\n"
+    lines = Sigfactory::Reassigned.scan(text).lines
+    assert_includes lines, 4
+    assert_includes lines, 5
+    refute_includes lines, 6
+  end
+
   def test_a_parameter_was_written_before_the_def_ran
     assert_equal [1], defs("def add(price, items) = (items.each { price = _1 }; price)")
     assert_equal [1], defs("def add(price: 1) = (begin; ring; rescue => price; end; price)")

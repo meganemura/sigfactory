@@ -31,7 +31,7 @@ module Sigfactory
 
     # The nodes that carry a value on to a call's argument, a block, or an instance
     # variable: what the checker reports a type for at the node's first line.
-    CARRIERS = [Prism::CallNode, Prism::YieldNode, Prism::SuperNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOperatorWriteNode,
+    CARRIERS = [Prism::CallNode, Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOperatorWriteNode,
                 Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode].freeze #: Array[singleton(Prism::Node)]
 
     # The writes that also read the local.
@@ -664,7 +664,7 @@ end
 
       end
 
-      around = [*around, node.location.start_line] if CARRIERS.any? { node.is_a?(_1) }
+      around = [*around, *carried(node)]
       # A splat in `when` is a form the type checkers do not read, so the
       # writes are matched with `any?` as the carriers are.
       if node.is_a?(Prism::LocalVariableReadNode)
@@ -719,6 +719,18 @@ end
         within = FOLLOWED.any? { node.is_a?(_1) } ? frames : later(frames)
         node.compact_child_nodes.each { inside.(_1, within) }
       end
+    end
+
+    # The lines where the checker reports a type of what the node carries on.
+    # A multiple assignment carries its value to a line of each target.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Integer]
+    def self.carried(node)
+      return CARRIERS.any? { node.is_a?(_1) } ? [node.location.start_line] : [] unless node.is_a?(Prism::MultiWriteNode)
+
+      targets = [*node.lefts, node.rest, *node.rights].compact #: Array[Prism::Node]
+      targets.each { |target| targets.concat(target.compact_child_nodes) }
+      targets.map { _1.location.start_line }.uniq
     end
 
     # The frame that holds a local of that depth, or nil where it lies

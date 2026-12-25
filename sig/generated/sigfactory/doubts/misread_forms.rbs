@@ -17,6 +17,8 @@ module Sigfactory
   #   parameter beside keywords, and the checkers do.
   # - `pairs.map(&->(pair) { pair })`. A lambda takes the Array as it is, and
   #   Steep spreads it.
+  # - `pairs.map { |(key)| key }`. Ruby gives the first element of the Array,
+  #   and the checkers the Array, as for `|key|`.
   # - `Hash[pairs]`. The checkers take the overload for a list of keys and
   #   values, which makes the Array both a key and a value. `Hash` may stand
   #   in a local or have a subclass, so the checker's calls say which calls
@@ -57,6 +59,11 @@ module Sigfactory
     # @rbs call: Prism::Node
     # : (Prism::Node) -> String?
     def self.misread: (Prism::Node) -> String?
+
+    # Whether a parameter is a name alone in parentheses, `(key)`.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.first_alone?: (Prism::Node?) -> bool
 
     # The places of the multiple assignments whose value something may take,
     # but those of an Array written there, which is that value. Each with
