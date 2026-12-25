@@ -1119,31 +1119,6 @@ module Sigfactory
       # : (String, ?but: Array[String], ?values: bool, ?texts: Regexp?) -> bool
       def self.none?: (String, ?but: Array[String], ?values: bool, ?texts: Regexp?) -> bool
 
-      # What a move of a Time or a Date by the calendar runs on it, beside
-      # the methods of DateAndTime::Calculations.
-      MOVES: Array[String]
-
-      # Whether each class below Time and Date moves as the library's own
-      # does: none in the booted app answers a move itself, as Zip::DOSTime
-      # does not, and no text of the app makes another class, which may be
-      # loaded after the boot. A text that gives one of these classes another
-      # name counts as one that makes it.
-      # : () -> bool
-      def self.plain_moves?: () -> bool
-
-      # The names of the classes and of each one below them, or nil where one
-      # below them answers one of the methods itself.
-      # @rbs bases: Array[untyped]
-      # @rbs methods: Array[Symbol]
-      # : (Array[untyped], Array[Symbol]) -> Array[String]?
-      def self.below: (Array[untyped], Array[Symbol]) -> Array[String]?
-
-      # The class or module that answers the name on an object of the class.
-      # @rbs klass: untyped
-      # @rbs name: Symbol
-      # : (untyped, Symbol) -> untyped
-      def self.answered_by: (untyped, Symbol) -> untyped
-
       # Whether no text of the app holds what the pattern matches.
       # With comments false, a comment may hold it.
       # @rbs pattern: Regexp

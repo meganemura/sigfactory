@@ -3291,15 +3291,6 @@ module Sigfactory
       # : () -> String
       def present_member: () -> String
 
-      # Whether what a class method of the class below gives is what the type
-      # of the one above says too, as `DateTime.current` gives a DateTime,
-      # which is a Date: the same parameters, and that class itself.
-      # @rbs below: String
-      # @rbs type: String?
-      # @rbs above: String
-      # : (String, String?, String) -> bool
-      def narrower?: (String, String?, String) -> bool
-
       # The singleton class of Rails.application, for an object with
       # methods of its own: a subclass of the object's class in RBS alone,
       # with each method of its own untyped, which replaces the class's
