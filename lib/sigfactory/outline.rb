@@ -214,7 +214,7 @@ module Sigfactory
           names = none
         when Prism::ConstantWriteNode
           value = node.value
-          block = value.block if value.is_a?(Prism::CallNode) && record_maker(value)
+          block = (value.block if value.is_a?(Prism::CallNode) && record_maker(value))
           if block.is_a?(Prism::BlockNode) && !in_block && block.body
             queue << [block.body, true, nesting, names_of(node.name.to_s, nesting)]
             next
