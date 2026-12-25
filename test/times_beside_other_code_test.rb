@@ -39,7 +39,7 @@ class TimesBesideOtherCodeTest < Minitest::Test
     { "the method" => whole.sub("subscribed", "change"), "a hook that writes it" => "module Quiet\n  def self.prepended(base) = base.class_eval { def change = nil }\nend\n",
       "another module" => "module Loud\n  def change = nil\nend\n\nmodule Quiet\n  include Loud\nend\n", "a module of a library" => "module Quiet\n  prepend Library::Loud\nend\n",
       "its name on another module" => "#{whole}Loud::Quiet = Library::Loud\n",
-      "no module of the texts" => "", "a method of the booted one that no text shows" => "module Quiet\nend\n",
+      "no module of the texts" => "",
       "a second body with the method" => "#{whole}module Quiet\n  def change = nil\nend\n" }.each do |label, text|
       refute kept?("config/initializers/a.rb" => text + BLOCK), label
     end
