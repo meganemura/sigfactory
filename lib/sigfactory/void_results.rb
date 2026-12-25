@@ -520,7 +520,7 @@ module Sigfactory
         on = place.on
         method.through == RUNS_ACTION && !on.nil? && (@made ||= MadeObjects.new(@texts.merge(@pages))).made?(place.path, on)
       end #: ^(Place) -> bool
-      found.select { |place| (place.owner != UNKNOWN || job || made.call(place)) && !(apart && place.apart) && at_home?(place) && (place.owner != LOOSE || method.through != RUNS_MIGRATION) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
+      found.select { |place| (made.call(place) || ((place.owner != UNKNOWN || job) && !(apart && place.apart))) && at_home?(place) && (place.owner != LOOSE || method.through != RUNS_MIGRATION) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
     end
 
     # Whether self may be a controller at the place: outside every class and
@@ -858,12 +858,13 @@ module Sigfactory
       last = given.last
       keys = last.is_a?(Prism::KeywordHashNode) && last.elements.any? { _1.is_a?(Prism::AssocNode) }
       receiver = node.receiver
-      apart = !receiver.nil? && !@types.key?([@path, node.location.start_line, name]) && @reach.apart?(@path, receiver)
+      untyped = !@types.key?([@path, node.location.start_line, name])
+      apart = !receiver.nil? && untyped && @reach.apart?(@path, receiver)
       # `shop.name = value` gives the value on its right wherever it stands,
       # to Ruby and to the checker, and never what `name=` returns.
       fate = node.attribute_write? ? "dropped" : how
       on.each do |place|
-        note(name, fate, frame.line, place, counts: counts, keys: keys, open: !node.receiver.nil? && !node.receiver.is_a?(Prism::SelfNode), apart: apart, on: (receiver if place.owner == UNKNOWN))
+        note(name, fate, frame.line, place, counts: counts, keys: keys, open: !node.receiver.nil? && !node.receiver.is_a?(Prism::SelfNode), apart: apart, on: (receiver if untyped || place.owner == UNKNOWN))
       end
       hands_on(node, name, given, how, on, frame)
       walk(node.receiver, "read", frame)
