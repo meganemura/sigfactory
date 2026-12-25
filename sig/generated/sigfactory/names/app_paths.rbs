@@ -46,18 +46,31 @@ module Sigfactory
     # the writers they call. `Rails`, `File`, and `Pathname` are among them
     # too where a text may give one of them other methods without opening
     # it: a def on it, a stub, `class << Rails`, or `allow(Rails)`. So is
-    # `Rails` where a text may move the root of its configuration.
+    # `Rails` where a text may move the root of its configuration. A class
+    # that `class Shelf::File` opens is found by `File` alone only in the body
+    # of Shelf or where Shelf is mixed in, so the name counts only where a
+    # text does more with Shelf than name what is in it or call it.
     # : (Array[Prism::Node]) -> Set[String]
     def self.defined: (Array[Prism::Node]) -> Set[String]
+
+    # The names of the constants that a text may open, mix in, or hand on, and
+    # those that a symbol or a string may name.
+    # : (Prism::Node) -> Set[String]
+    def self.spaces: (Prism::Node) -> Set[String]
 
     # @rbs tree: Prism::Node
     # : (Prism::Node) -> Set[String]
     def self.defined_in: (Prism::Node) -> Set[String]
 
     # The calls that stub a method of the constant that the text names there:
-    # `allow(StoryImage).to receive(:new).with(one)`, `Mailer.stubs(:new)`.
+    # `allow(StoryImage).to receive(:new).with(one)`, `Mailer.stubs(:new)`,
+    # and a stub that only runs the method as it was, on any constant.
     # : (Prism::CallNode) -> Array[Prism::Node]
     def self.stubs_of_another: (Prism::CallNode) -> Array[Prism::Node]
+
+    # Whether a stub is `receive(:join).and_call_original` and no more.
+    # : (Prism::Node?) -> bool
+    def self.as_it_was?: (Prism::Node?) -> bool
 
     # Whether the node is a constant by another name than `Rails` and MAKERS.
     # : (Prism::Node?) -> bool

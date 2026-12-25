@@ -19,6 +19,9 @@ module Sigfactory
     # The calls that give the same files in another order.
     SAME: Array[Symbol]
 
+    # What a test may say of a stub that then answers for its own method alone.
+    TOLD: Array[Symbol]
+
     # What a text may call on Dir with no change to it.
     READS: Array[Symbol]
 
@@ -29,16 +32,26 @@ module Sigfactory
     # @rbs path: String
     # @rbs tree: Prism::Node
     # @rbs own: ^(String) -> bool
-    # : (String, Prism::Node, ^(String) -> bool) -> Hash[Integer, String]
-    def self.loads: (String, Prism::Node, ^(String) -> bool) -> Hash[Integer, String]
+    # @rbs stubbed: Set[Symbol]
+    # : (String, Prism::Node, ^(String) -> bool, Set[Symbol]) -> Hash[Integer, String]
+    def self.loads: (String, Prism::Node, ^(String) -> bool, Set[Symbol]) -> Hash[Integer, String]
 
-    # What the list is made from: `Dir[pattern]` or `Dir.glob(pattern)`.
-    # : (Prism::Node?) -> Prism::Node?
-    def self.listed: (Prism::Node?) -> Prism::Node?
+    # What the list is made from: `Dir[pattern]` or `Dir.glob(pattern)`, where
+    # no test stubs that one of the two.
+    # : (Prism::Node?, Set[Symbol]) -> Prism::Node?
+    def self.listed: (Prism::Node?, Set[Symbol]) -> Prism::Node?
 
     # The load of Ruby's own that is all that the block does with its one value.
     # : (Prism::Node?) -> Prism::CallNode?
     def self.only_load: (Prism::Node?) -> Prism::CallNode?
+
+    # The `Dir` of a call such as `allow(Dir).to receive(:exist?).with(path)`
+    # and the method that it stubs, which no other method of Dir runs.
+    # : (Prism::Node) -> [Prism::Node, Symbol]?
+    def self.stub_of_dir: (Prism::Node) -> [ Prism::Node, Symbol ]?
+
+    # : (Prism::Node, Prism::CallNode) -> [Prism::Node, Symbol]?
+    def self.stub_name: (Prism::Node, Prism::CallNode) -> [ Prism::Node, Symbol ]?
 
     # Whether the text does anything with Dir but what is known to leave it as
     # it is (a stub, a name of its own), or gives Array, whose `each` runs the

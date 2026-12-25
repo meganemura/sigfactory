@@ -22,6 +22,8 @@ module Sigfactory
     BEHIND = %i[include extend].freeze #: Array[Symbol]
     # The calls that give the same files in another order.
     SAME = %i[sort to_a].freeze #: Array[Symbol]
+    # What a test may say of a stub that then answers for its own method alone.
+    TOLD = %i[receive with and_return and_call_original and_raise and_yield once twice exactly at_least at_most times ordered].freeze #: Array[Symbol]
     # What a text may call on Dir with no change to it.
     READS = %i[[] glob exist? empty? pwd getwd chdir mktmpdir tmpdir entries children each_child foreach home mkdir rmdir delete unlink open].freeze #: Array[Symbol]
 
@@ -33,7 +35,8 @@ module Sigfactory
 
       own = nil #: Set[String]?
       defined = ->(name) { (own ||= AppPaths.defined(texts.values.map { Trees.of(_1).value })).include?(name) } #: ^(String) -> bool
-      found = wanted.to_h { |path, text| [path, loads(path, Trees.of(text).value, defined)] }.reject { _2.empty? }
+      stubbed = texts.each_value.flat_map { |text| text.match?(/\bDir\b/) ? Trees.nodes(Trees.of(text).value).filter_map { stub_of_dir(_1)&.last } : [] }.to_set
+      found = wanted.to_h { |path, text| [path, loads(path, Trees.of(text).value, defined, stubbed)] }.reject { _2.empty? }
       return {} if found.empty? || %w[Dir Array].any? { defined.(_1) } || texts.each_value.any? { |text| changes?(text) }
 
       found
@@ -42,10 +45,11 @@ module Sigfactory
     # @rbs path: String
     # @rbs tree: Prism::Node
     # @rbs own: ^(String) -> bool
-    #: (String, Prism::Node, ^(String) -> bool) -> Hash[Integer, String]
-    def self.loads(path, tree, own)
+    # @rbs stubbed: Set[Symbol]
+    #: (String, Prism::Node, ^(String) -> bool, Set[Symbol]) -> Hash[Integer, String]
+    def self.loads(path, tree, own, stubbed)
       Trees.nodes(tree).each_with_object({}) do |node, found| #$ Hash[Integer, String]
-        next unless node.is_a?(Prism::CallNode) && node.name == :each && node.arguments.nil? && (load = only_load(node.block)) && (given = listed(node.receiver))
+        next unless node.is_a?(Prism::CallNode) && node.name == :each && node.arguments.nil? && (load = only_load(node.block)) && (given = listed(node.receiver, stubbed))
 
         pattern = AppPaths.new(path, tree, own:, linked: true).placed(given)
         found[load.location.start_offset] = pattern if pattern && !pattern.start_with?("..") && !pattern.match?(/\.\.|\A[^\/]*[*?\[{\\]/)
@@ -53,15 +57,16 @@ module Sigfactory
     end
     private_class_method :loads
 
-    # What the list is made from: `Dir[pattern]` or `Dir.glob(pattern)`.
-    #: (Prism::Node?) -> Prism::Node?
-    def self.listed(list)
+    # What the list is made from: `Dir[pattern]` or `Dir.glob(pattern)`, where
+    # no test stubs that one of the two.
+    #: (Prism::Node?, Set[Symbol]) -> Prism::Node?
+    def self.listed(list, stubbed)
       return unless list.is_a?(Prism::CallNode) && list.block.nil? && !list.safe_navigation?
 
       given = list.arguments&.arguments || []
-      return given.empty? ? listed(list.receiver) : nil if SAME.include?(list.name)
+      return given.empty? ? listed(list.receiver, stubbed) : nil if SAME.include?(list.name)
 
-      given.first if given.size == 1 && %i[[] glob].include?(list.name) && %w[Dir ::Dir].include?(list.receiver&.slice)
+      given.first if given.size == 1 && (%i[[] glob] - stubbed.to_a).include?(list.name) && %w[Dir ::Dir].include?(list.receiver&.slice)
     end
     private_class_method :listed
 
@@ -89,6 +94,34 @@ module Sigfactory
     end
     private_class_method :only_load
 
+    # The `Dir` of a call such as `allow(Dir).to receive(:exist?).with(path)`
+    # and the method that it stubs, which no other method of Dir runs.
+    #: (Prism::Node) -> [Prism::Node, Symbol]?
+    def self.stub_of_dir(node)
+      return unless node.is_a?(Prism::CallNode) && AppPaths::SAYS.include?(node.name) && node.block.nil? && (on = node.receiver).is_a?(Prism::CallNode) && %i[allow expect].include?(on.name) && on.receiver.nil?
+
+      dir, *more = on.arguments&.arguments || []
+      stub, *others = node.arguments&.arguments || []
+      return unless dir && more.empty? && others.empty? && %w[Dir ::Dir].include?(dir.slice)
+
+      chain = [stub] #: Array[Prism::Node?]
+      chain.each do |each|
+        return unless each.is_a?(Prism::CallNode) && TOLD.include?(each.name) && each.block.nil?
+        return stub_name(dir, each) if each.name == :receive
+
+        chain << each.receiver
+      end
+      nil
+    end
+    private_class_method :stub_of_dir
+
+    #: (Prism::Node, Prism::CallNode) -> [Prism::Node, Symbol]?
+    def self.stub_name(dir, stub)
+      name, *more = stub.arguments&.arguments || []
+      [dir, name.unescaped.to_sym] if stub.receiver.nil? && more.empty? && name.is_a?(Prism::SymbolNode) && !AppPaths::OPENERS.include?(name.unescaped.to_sym)
+    end
+    private_class_method :stub_name
+
     # Whether the text does anything with Dir but what is known to leave it as
     # it is (a stub, a name of its own), or gives Array, whose `each` runs the
     # block, other methods.
@@ -100,6 +133,7 @@ module Sigfactory
       Trees.nodes(Trees.of(text).value).any? do |node|
         case node
         when Prism::CallNode
+          quiet << stub_of_dir(node)&.first
           on = node.receiver&.slice.to_s.delete_prefix("::")
           quiet << node.receiver if on == "Dir" && READS.include?(node.name)
           (on == "Array" && (AppPaths::OPENERS + AppPaths::STUBS - BEHIND).include?(node.name)) ||

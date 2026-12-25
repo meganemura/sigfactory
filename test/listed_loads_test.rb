@@ -32,4 +32,26 @@ class ListedLoadsTest < Minitest::Test
      "module Tally\n  class Dir\n  end\nend\n", "module Late\n  refine(Array) { def each = yield(given) }\nend\n"].each { |text| assert_empty of(line, "lib/late.rb" => text), text }
     ["Dir.mkdir(\"x\") unless Dir.exist?(\"x\")\n", "list.is_a?(Array) && Array.new(2)\n", "Array.include(Late)\n"].each { |text| assert_equal ["lib/tasks/*.rake"], of(line, "lib/late.rb" => text), text }
   end
+
+  # A stub answers for its own method alone, and one that calls the original
+  # changes nothing.
+  def test_a_stub_in_a_test
+    line = 'Dir[File.join(__dir__, "tasks/*.rake")].each { |file| load file }'
+    ["allow(Dir).to receive(:exist?).with(path).and_return(false)\n", "expect(::Dir).not_to receive(:mkdir)\n", "allow(Dir).to receive(:glob).with(File.join(path, \"*\")).and_return([])\n", "allow(File).to receive(:join).and_call_original\n",
+     "allow(File).to receive(:directory?)\n"].each { |text| assert_equal ["lib/tally/tasks/*.rake"], of(line, "spec/a_spec.rb" => text), text }
+    ["allow(Dir).to receive(:[]).with(path).and_return([])\n", "allow(Dir).to receive(name)\n", "allow(Dir).to receive(:exist?) { Dir.extend(Late) }\n", "allow(Dir).to receive(:exist?).and_wrap_original { |exist| exist.receiver.extend(Late) }\n", "allow(Dir).to receive(:send)\n",
+     "allow(Dir).to receive(:mkdir).and_return(Dir)\n", "allow(Dir).to receive_messages(mkdir: 1, \"[]\": [])\n", "allow(Dir, Late).to receive(:mkdir)\n", "allow(File).to receive(:join).and_return(path)\n", "allow(File).to receive(:join).with(1).and_call_original.and_return(path)\n",
+     "allow(File).to receive(:join) { path }.and_call_original\n"].each { |text| assert_empty of(line, "spec/a_spec.rb" => text), text }
+    assert_empty of(line.sub("Dir[", "Dir.glob(").sub("]", ")"), "spec/a_spec.rb" => "allow(Dir).to receive(:glob).and_return([])\n")
+  end
+
+  # `class Shelf::File` gives another class to code in Shelf alone.
+  def test_a_class_of_the_same_name_in_another
+    line = 'Dir[File.join(__dir__, "tasks/*.rake")].each { |file| load file }'
+    file = "class Shelf::File\n  def flock(_mode) = 42\nend\n"
+    ["", "Shelf.open\n", "include Shelf::Helpers\n"].each { |more| assert_equal ["lib/tally/tasks/*.rake"], of(line, "spec/file.rb" => file, "spec/a_spec.rb" => more), more }
+    ["module Shelf\nend\n", "module Tally\n  include Shelf\nend\n", "class Tray < Shelf\nend\n", "extend Object.const_get(\"Shelf\")\n", "Shelf.instance_eval { hand(self) }\n", "Other = Late::Shelf\n"].each { |more| assert_empty of(line, "spec/file.rb" => file, "spec/a_spec.rb" => more), more }
+    assert_empty of(line, "spec/file.rb" => "class Tally::File\nend\n")
+    assert_empty of(line, "spec/file.rb" => "class Tally::Dir\nend\n")
+  end
 end
