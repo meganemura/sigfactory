@@ -10,6 +10,8 @@ require "tmpdir"
 require "json"
 require "open3"
 CHECKOUT = ARGV.fetch(0)
+# BODIES=exits.rb asks the bodies of that file in place of the questions.
+BODIES = (eval(File.read(File.join(__dir__, ENV["BODIES"]))) if ENV["BODIES"])
 # What Active Support gives an object. The project does not hold these, as an app does not.
 class Object
   def blank? = respond_to?(:empty?) ? !!empty? : !self
@@ -25,8 +27,9 @@ TURNS = ["%s", "!%s", "!(%s)", "!!(%s)", "not(%s)", "(%s) || false", "(%s) && tr
 WAYS = ["return 0 if %s", "return 0 unless %s", "if %s\n0\nelse\nreturn @top\nend\n@other = 1\nreturn 0", "(%s) or return 0", "(%s) and return 0", "return 0 while %s", "return 0 until %s", "case\nwhen %s then return 0\nend", "x = 1 if %s\nreturn 0 unless x", "return 0 if (x = %s)", "return(%s ? @top : 0)"].freeze
 rows = []
 SHIFT = ENV.fetch("SHIFT", "0").to_i
-TESTS.product(TURNS).each_with_index do |(test, turn), at|
-  way = WAYS[(at / TURNS.size + at + SHIFT) % WAYS.size]
+(BODIES || TESTS.product(TURNS)).each_with_index do |(test, turn), at|
+  way = BODIES ? test : WAYS[(at / TURNS.size + at + SHIFT) % WAYS.size]
+  turn = "" if BODIES
   asked = turn.gsub("%s") { test }
   name = "Ask#{at}"
   text = "class #{name}\n  def initialize = @top = nil\n  def fill = @top = \"a\"\n  def go\n    #{way.gsub("%s") { asked }.gsub("\n", "\n    ")}\n    @top\n  end\nend\n".gsub(/@top\b/, "@top_#{at}")
@@ -40,7 +43,7 @@ TESTS.product(TURNS).each_with_index do |(test, turn), at|
     one = Object.const_get(name).new
     one.fill if full
     one.go
-  rescue StandardError
+  rescue StandardError, SystemExit, UncaughtThrowError
     :raised
   end
   rows << [name, text, gave]

@@ -13,3 +13,5 @@ A variable with an attribute writer has no type at all, so the methods here clea
 At e71564fcb `return 0 if @top&.!` lost the nil in 7 of them. At 36311234a none does but `(@top&.to_s) and return 0`, which main has too: the checker takes the rest for the case where the method gave nil.
 
 `copied.rb` is for `check`: the tested variable is copied into a second one (`@low = @top`, `@low = [@top].first`, a lambda that copies later), with random code before and after, and the last line calls `succ` on the copy. Where Ruby met nil there, the check must report the line. It asks the notes that stand on other notes.
+
+`BODIES=exits.rb questions.rb CHECKOUT` asks bodies that leave where a safe call gives a value (`@top&.to_s and return 0`) and then read `@top`. At bc607cc79, a third of them (428) asked, 14 are wrong: a second `and` between (`@top&.size and @one = 1 and return 0`), an exit one step further in (`and (false or return 0)`, `and (true and return 0)`, `and begin return 0 end`), a write of a second value (`(@top&.size and x = 1) and ...`), and parentheses around the variable (`(@top)&.to_s`). The rest was not asked.
