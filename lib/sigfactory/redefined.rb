@@ -2896,6 +2896,7 @@ end
       # @rbs @scopes: Integer
       # @rbs @body: bool
       # @rbs @class_blocks: Hash[Prism::Node, bool]
+      # @rbs @new_scopes: Hash[Prism::Node?, Scope]
       # @rbs @runs_on_class: bool
       # @rbs @keys: Set[Integer]
       # The tree of the walk, and the lists its splats hand on (attribute_lists).
@@ -2939,6 +2940,8 @@ end
         @body = false
         blocks = {} #: Hash[Prism::Node, bool]
         @class_blocks = blocks.compare_by_identity
+        scopes = {} #: Hash[Prism::Node?, Scope]
+        @new_scopes = scopes.compare_by_identity
         @runs_on_class = false
         @keys = Set.new
         @aliases = aliases
@@ -3111,6 +3114,7 @@ end
           end
           # `send(:class_eval, ...)` runs as `class_eval(...)` does.
           called, given = sent(node)
+          given.each { |each| @new_scopes[each.block] = mixed_scope(called, receiver, scope) if each.is_a?(Prism::CallNode) && new_module?(each) } if Outline::MIXERS.include?(called)
           prepend(node, scope, receiver, given) if called == :prepend
           features(node, scope, receiver, given) if called == :prepend_features
           if Redefined::EVALS.include?(called) && (text = given.first)
@@ -3163,6 +3167,12 @@ end
             visit(arguments, scope) if arguments
             owners, side = body_owners(:class_eval, refined.first, scope)
             visit(block, scope.with(nesting: nesting + [entry(owners)], singleton: side, settled: false, instance: false, own: nil, space: "module"))
+            return
+          end
+          # A new module that no mixer is given here may be mixed into any
+          # class later, by a name or by what the code around it gives.
+          if new_module?(node) && block
+            visit(block, @new_scopes.fetch(block) { scope.with(nesting: nesting + [Redefined::ANY], singleton: false, settled: false, instance: false, own: nil, space: "module") })
             return
           end
           # `Class.new(Box, &body)` gives a class below Box any method.
@@ -3986,6 +3996,35 @@ end
           end
         end
         bound
+      end
+
+      # Whether a node makes a module with a block: `Module.new { ... }`.
+      # @rbs node: Prism::CallNode
+      #: (Prism::CallNode) -> bool
+      def new_module?(node)
+        node.name == :new && node.block.is_a?(Prism::BlockNode) && node.receiver&.slice&.delete_prefix("::") == "Module"
+      end
+
+      # The scope of the block of a new module that a mixer is given: its
+      # defs count as the ones of what it is mixed into. `extend` puts them in
+      # the singleton class of its receiver.
+      # @rbs name: Symbol
+      # @rbs receiver: Prism::Node?
+      # @rbs scope: Scope
+      #: (Symbol, Prism::Node?, Scope) -> Scope
+      def mixed_scope(name, receiver, scope)
+        nesting = scope.nesting
+        extended = name == :extend
+        if receiver.is_a?(Prism::CallNode) && receiver.name == :singleton_class && !receiver.arguments
+          receiver = receiver.receiver
+          # The singleton class of a singleton class is no owner here.
+          extended = extended ? nil : true
+        end
+        on_self = receiver.nil? || receiver.is_a?(Prism::SelfNode)
+        return scope if on_self && extended == false && !scope.instance
+
+        owners = extended.nil? || (on_self && (scope.instance || scope.singleton != false || !@body)) ? nil : owners_of(receiver, scope)
+        scope.with(nesting: nesting + [entry(owners)], singleton: Redefined.side(owners, extended), settled: false, instance: false, own: nil, space: "module")
       end
 
       # The nesting entry of the class that a call makes with a block, or nil
