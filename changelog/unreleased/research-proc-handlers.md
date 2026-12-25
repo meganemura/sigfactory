@@ -1,0 +1,1 @@
+- `accepts_nested_attributes_for :tracks, reject_if: proc { |row| ... }` no longer leaves the parameters of the app's methods untyped. A value under that key may be the name of a method, and `proc { }` or `lambda { }` in the body of a class is none. Where a text may give a class a `proc` of its own, as `scope :proc` does, the line still counts.

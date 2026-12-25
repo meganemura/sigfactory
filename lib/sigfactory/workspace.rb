@@ -2644,10 +2644,11 @@ module Sigfactory
       opened = trees.flatten.flat_map { Redefined.modules_in(_1).first.to_a }
       libraries |= opened.select { declared.library?("::#{_1}") } if declared
       every = others.merge(texts)
-      known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") }, plain: plain_names(facts), mailed: {}, loads: listed_loads(every))
+      known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") }, plain: plain_names(facts), mailed: {}, loads: listed_loads(every), procs: false)
       lets = @library_names ? let_names(every, unread, known) : {} #: Hash[String, [String, Hash[Integer, Array[String]]]]
       known = known.with(sent: joined(known.sent, lets))
       known = known.with(mailed: record_mails(every, unread, facts, known))
+      known = known.with(procs: procs_of_ruby?(every, unread, known))
       certain = joined(names.sent(every, blocks: false), lets)
       return known if known.sent == certain
 
@@ -2655,6 +2656,30 @@ module Sigfactory
       # The first such write goes through a call these names do not cover.
       codes = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
       GivenNames.knowing(known) { binding_writer(codes.merge(every), unread, facts) } ? known.with(sent: certain) : known
+    end
+
+    # Whether no text may give a class or a module a `proc` or a `lambda` of
+    # its own. A definition for the objects of a class that is no module, as
+    # the booted app shows it, does not. Nor does a prepend of a module by its
+    # name, since what a text defines in that module counts by itself. A macro
+    # makes a method by the name it is given, as `scope :proc, -> { ... }` does,
+    # so a text that spells one of the names anywhere says no.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # @rbs known: GivenNames::Known
+    #: (Hash[String, String], Array[String], GivenNames::Known) -> bool
+    def procs_of_ruby?(texts, unread, known)
+      names = Elsewhere::PROCS.map(&:to_s)
+      return false if unread.any? { _1.scrub.match?(/\b(?:def|define_method|alias\w*)\b[^\n]*\b(?:proc|lambda)\b/) }
+
+      return false if texts.each_value.any? { |text| text.match?(/\b(?:proc|lambda)\b/) && Trees.nodes(Trees.of(text).value).any? { (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && names.include?(_1.unescaped.delete_prefix(":")) } }
+
+      objects = known.plain - Redefined::Hierarchy::OBJECTS
+      GivenNames.knowing(known) do
+        Redefined.definitions(texts).none? do |each|
+          each.label != Redefined::COMPUTED_LOAD && !each.label.match?(/\Aprepend of (?:::)?[A-Z][\w:]*\z/) && may_give?(each, names) && !(each.singleton == false && each.owners&.all? { objects.include?(_1.delete_prefix("::")) })
+        end
+      end
     end
 
     # The sends of the specs by a name that `let` writes (LetNames). A

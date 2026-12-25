@@ -1091,6 +1091,15 @@ module Sigfactory
     # : (Array[String], Facts, Declarations?) -> GivenNames::Known
     def known_names: (Array[String], Facts, Declarations?) -> GivenNames::Known
 
+    # Whether no text may give a class or a module a `proc` or a `lambda` of
+    # its own. A definition for the objects of a class that is no module, as
+    # the booted app shows it, does not.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # @rbs known: GivenNames::Known
+    # : (Hash[String, String], Array[String], GivenNames::Known) -> bool
+    def procs_of_ruby?: (Hash[String, String], Array[String], GivenNames::Known) -> bool
+
     # The sends of the specs by a name that `let` writes (LetNames). A
     # definition that may put another method of one of the names on an example
     # leaves them all: one on a class whose objects are no examples, as the

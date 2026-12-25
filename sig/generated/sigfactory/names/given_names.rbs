@@ -244,7 +244,8 @@ module Sigfactory
     # as the booted app holds them. mailed holds the calls by which a record of
     # Devise sends its mails, each with the classes that one may define a
     # method on (RecordMails), and loads the ones that run files of the app
-    # that are all among the texts (ListedLoads).
+    # that are all among the texts (ListedLoads). procs says that in the body
+    # of a class or a module `proc { }` is Ruby's own, as `lambda { }` is.
     class Known < Data
       attr_reader sent(): Hash[String, [ String, Hash[Integer, Array[String]] ]]
 
@@ -256,12 +257,14 @@ module Sigfactory
 
       attr_reader loads(): Hash[String, [ String, Hash[Integer, Array[String]] ]]
 
-      def self.new: (Hash[String, [ String, Hash[Integer, Array[String]] ]] sent, Set[String] libraries, Set[String] plain, Hash[String, [ String, Hash[Integer, Array[String]] ]] mailed, Hash[String, [ String, Hash[Integer, Array[String]] ]] loads) -> instance
-                  | (sent: Hash[String, [ String, Hash[Integer, Array[String]] ]], libraries: Set[String], plain: Set[String], mailed: Hash[String, [ String, Hash[Integer, Array[String]] ]], loads: Hash[String, [ String, Hash[Integer, Array[String]] ]]) -> instance
+      attr_reader procs(): bool
 
-      def self.members: () -> [ :sent, :libraries, :plain, :mailed, :loads ]
+      def self.new: (Hash[String, [ String, Hash[Integer, Array[String]] ]] sent, Set[String] libraries, Set[String] plain, Hash[String, [ String, Hash[Integer, Array[String]] ]] mailed, Hash[String, [ String, Hash[Integer, Array[String]] ]] loads, bool procs) -> instance
+                  | (sent: Hash[String, [ String, Hash[Integer, Array[String]] ]], libraries: Set[String], plain: Set[String], mailed: Hash[String, [ String, Hash[Integer, Array[String]] ]], loads: Hash[String, [ String, Hash[Integer, Array[String]] ]], procs: bool) -> instance
 
-      def members: () -> [ :sent, :libraries, :plain, :mailed, :loads ]
+      def self.members: () -> [ :sent, :libraries, :plain, :mailed, :loads, :procs ]
+
+      def members: () -> [ :sent, :libraries, :plain, :mailed, :loads, :procs ]
     end
 
     class Known
@@ -270,8 +273,9 @@ module Sigfactory
       # @rbs plain: Set[String]
       # @rbs mailed: Hash[String, [String, Hash[Integer, Array[String]]]]
       # @rbs loads: Hash[String, [String, Hash[Integer, Array[String]]]]
-      # : (sent: Hash[String, [String, Hash[Integer, Array[String]]]], libraries: Set[String], ?plain: Set[String], ?mailed: Hash[String, [String, Hash[Integer, Array[String]]]], ?loads: Hash[String, [String, Hash[Integer, Array[String]]]]) -> void
-      def initialize: (sent: Hash[String, [ String, Hash[Integer, Array[String]] ]], libraries: Set[String], ?plain: Set[String], ?mailed: Hash[String, [ String, Hash[Integer, Array[String]] ]], ?loads: Hash[String, [ String, Hash[Integer, Array[String]] ]]) -> void
+      # @rbs procs: bool
+      # : (sent: Hash[String, [String, Hash[Integer, Array[String]]]], libraries: Set[String], ?plain: Set[String], ?mailed: Hash[String, [String, Hash[Integer, Array[String]]]], ?loads: Hash[String, [String, Hash[Integer, Array[String]]]], ?procs: bool) -> void
+      def initialize: (sent: Hash[String, [ String, Hash[Integer, Array[String]] ]], libraries: Set[String], ?plain: Set[String], ?mailed: Hash[String, [ String, Hash[Integer, Array[String]] ]], ?loads: Hash[String, [ String, Hash[Integer, Array[String]] ]], ?procs: bool) -> void
     end
 
     NONE: Known

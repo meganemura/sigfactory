@@ -186,11 +186,13 @@ module Sigfactory
 
     # The places where a text puts a value that it computes under one of these
     # keys. Any hash counts, since it may be a macro's options later, and so
-    # does any call, since it may hand them on.
+    # does any call, since it may hand them on. `proc { }` straight in the body
+    # of a class is no name where no text gives a class another `proc`.
     # @rbs tree: Prism::Node
     #: (Prism::Node) -> Array[Prism::Node]
     def self.handlers(tree)
       found = [] #: Array[Prism::Node]
+      procs = GivenNames.known.procs ? Elsewhere.procs(tree) : [] #: Array[Prism::Node]
       nodes = [[tree, false]] #: Array[[Prism::Node, bool]]
       nodes.each do |node, text|
         inside = case node
@@ -199,7 +201,7 @@ module Sigfactory
                    found << node if %i[[]= store].include?(node.name) && node.arguments&.arguments&.then { |given| given.size == 2 && handler?(given.fetch(0)) && names?(given.fetch(1)) }
                    FIELDS.include?(node.name)
                  when Prism::AssocNode
-                   found << node if !text && handler?(node.key) && names?(node.value)
+                   found << node if !text && handler?(node.key) && names?(node.value) && procs.none? { _1.equal?(node.value) }
                    # `format: { with: PATTERN }` holds a pattern.
                    node.key.is_a?(Prism::SymbolNode) && (_ = node.key).unescaped == "format"
                  else false
@@ -208,6 +210,29 @@ module Sigfactory
       end
       found
     end
+
+    # Each `proc { }` and `lambda { }` that the body of a class or a module
+    # runs itself, so on the class. In a def or a block self may be any object,
+    # whose class may have a method of the name.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def self.procs(tree)
+      found = [] #: Array[Prism::Node]
+      nodes = [[tree, false]] #: Array[[Prism::Node, bool]]
+      nodes.each do |node, body|
+        found << node if body && node.is_a?(Prism::CallNode) && PROCS.include?(node.name) && node.receiver.nil? && node.arguments.nil? && node.block.is_a?(Prism::BlockNode)
+        inside = case node
+                 when Prism::ClassNode, Prism::ModuleNode then true
+                 when Prism::DefNode, Prism::BlockNode, Prism::LambdaNode, Prism::SingletonClassNode then false
+                 else body
+                 end #: bool
+        node.compact_child_nodes.each { nodes << [_1, inside] }
+      end
+      found
+    end
+
+    # The calls that make a callable of their block.
+    PROCS = %i[proc lambda].freeze #: Array[Symbol]
 
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool

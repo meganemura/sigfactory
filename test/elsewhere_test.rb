@@ -12,6 +12,18 @@ class ElsewhereTest < Minitest::Test
   # The initialize of a class that the text does not spell.
   def building(text, path = "a.rb") = Sigfactory::Elsewhere.new({ path => text }).reason("initialize", ["::Shop"], built: true)
 
+  # `proc { }` is no name where a class runs it, and may be one where self may
+  # be an object with a method of the name.
+  def test_a_proc_under_a_key_that_takes_a_name
+    known = Sigfactory::GivenNames::NONE.with(procs: true)
+    held = ->(text, by = known) { Sigfactory::GivenNames.knowing(by) { Sigfactory::Elsewhere.handlers(Sigfactory::Trees.of(text).value).size } }
+    ["class A\n  rows :b, reject_if: proc { |row| row }\nend\n", "module A\n  OPTIONS = { with: lambda { 1 } }.freeze\nend\n", "class A\n  if late\n    rows :b, reject_if: proc { 1 }\n  end\nend\n"].each do |text|
+      assert_equal [0, 1], [held.(text), held.(text, Sigfactory::GivenNames::NONE)], text
+    end
+    ["rows :b, reject_if: proc { 1 }\n", "class A\n  def b = { with: proc { 1 } }\nend\n", "class A\n  late { rows reject_if: proc { 1 } }\nend\n", "class A\n  class << self\n    rows reject_if: proc { 1 }\n  end\nend\n",
+     "class A\n  rows reject_if: proc(&late)\nend\n", "class A\n  rows reject_if: late.proc { 1 }\nend\n", "class A\n  rows reject_if: proc(1) { 1 }\nend\n", "class A\n  rows reject_if: proc { 1 }.call\nend\n", "class A\n  rows reject_if: (late || proc { 1 })\nend\n"].each { assert_equal 1, held.(_1), _1 }
+  end
+
   def test_a_name_the_text_spells_opens_the_method
     texts = { "config/a.rb" => "Shop::Badge.new(1).send(:scaled, 1)\n", "app/views/_b.html.erb" => "<%= shown(count) %>" }
     found = Sigfactory::Elsewhere.new(texts)
