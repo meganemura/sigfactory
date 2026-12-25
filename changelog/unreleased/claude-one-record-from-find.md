@@ -1,0 +1,1 @@
+- With types from bodies, `story = Story.find(params[:id])` is one record where the method then asks it for something that no array answers, such as `story.id`. An array raises there, so a run that goes on holds a record. This holds for a local variable in a method without a `rescue`.

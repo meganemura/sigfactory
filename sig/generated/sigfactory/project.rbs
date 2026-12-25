@@ -206,6 +206,8 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
+    @scripts: bool
+
     @beside: Set[String]
 
     @known: ^(String) -> bool
@@ -238,8 +240,6 @@ module Sigfactory
 
     @mixed_at: Hash[String, Hash[Integer, String]]
 
-    @modules_at: Hash[String, Hash[Integer, String]]
-
     @overloads: DeclaredOverloads?
 
     @library_texts: [ untyped, Hash[String, String] ]?
@@ -251,6 +251,8 @@ module Sigfactory
     @picks: Array[Symbol]
 
     @conversions: Set[[ Symbol, String ]]
+
+    @records: Set[[ String, Array[String], Array[String] ]]
 
     @raise_ends: Set[[ String, Integer, Integer ]]
 
@@ -272,7 +274,7 @@ module Sigfactory
 
     @db: bool
 
-    @scripts: bool
+    @modules_at: Hash[String, Hash[Integer, String]]
 
     @raking: bool
 
@@ -607,7 +609,7 @@ module Sigfactory
 
     # The text with an element in place of each pick from a list written out,
     # and, in the rounds, a method with a type in place of each conversion of
-    # a request's value.
+    # a request's value, and a string for the key of a find of one record.
     # @rbs text: String
     # : (String) -> String
     def with_picks: (String) -> String
@@ -965,6 +967,15 @@ module Sigfactory
     # @rbs holds: Set[[Symbol, String]]
     # : (Set[[Symbol, String]]) -> void
     def conversions: (Set[[ Symbol, String ]]) -> void
+
+    # The finds that the rounds read as ones of one record.
+    # : () -> Set[[String, Array[String], Array[String]]]
+    def single: () -> Set[[ String, Array[String], Array[String] ]]
+
+    # Has the checker read these finds so in the rounds (OneRecord).
+    # @rbs holds: Set[[String, Array[String], Array[String]]]
+    # : (Set[[String, Array[String], Array[String]]]) -> void
+    def records: (Set[[ String, Array[String], Array[String] ]]) -> void
 
     # Body inference reads the last statement of a listed def as a write to
     # a local (GenericTails), so a generic call there is solved from its

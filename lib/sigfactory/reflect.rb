@@ -385,7 +385,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 143,
+        sigfactory: 144,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -486,7 +486,7 @@ def self.check_scripts = @check_scripts
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       # In a brief read sigfactory asks again, with what this one says declared.
       if asked["brief"]
-        facts.merge!(stand_ins: [], other_holders: [], odd_defaults: nil, library_writes: nil, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: [])
+        facts.merge!(stand_ins: [], other_holders: [], odd_defaults: nil, library_writes: nil, core_places: nil, nil_answers: nil, class_answers: nil, array_answers: nil, every_answers: nil, name_definers: [])
       else
         facts_of_every_class(facts, asked, root, models, cache)
       end
@@ -511,6 +511,7 @@ def self.check_scripts = @check_scripts
       # After all of the library code: a part of it may add a method to nil.
       facts[:nil_answers] = nil_answers
       facts[:class_answers] = class_answers
+      facts[:array_answers] = array_answers
       facts[:every_answers] = answers = (_ = every_answers(root, models, cache)) #: Hash[String, Hash[Symbol, untyped]]
       facts[:name_definers] = name_definers(root, answers.keys | answers.each_value.flat_map { _1.fetch(:leans) }, cache)
     end
@@ -4068,6 +4069,16 @@ def self.check_scripts = @check_scripts
     def self.class_answers
       names = ask(Class, :public_instance_methods) #: Array[Symbol]
       missing = ask(Class, :instance_method, :method_missing) #: untyped
+      names |= [:method_missing] unless missing.owner.equal?(BasicObject) && missing.source_location.nil?
+      names.map(&:to_s).sort
+    end
+
+    # The name of every public method that an array answers, and
+    # method_missing where a library gives arrays one. Any other name raises.
+    #: () -> Array[String]
+    def self.array_answers
+      names = ask(Array, :public_instance_methods) #: Array[Symbol]
+      missing = ask(Array, :instance_method, :method_missing) #: untyped
       names |= [:method_missing] unless missing.owner.equal?(BasicObject) && missing.source_location.nil?
       names.map(&:to_s).sort
     end

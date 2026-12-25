@@ -1670,6 +1670,11 @@ module Sigfactory
     # : () -> Array[String]
     def self.class_answers: () -> Array[String]
 
+    # The name of every public method that an array answers, and
+    # method_missing where a library gives arrays one. Any other name raises.
+    # : () -> Array[String]
+    def self.array_answers: () -> Array[String]
+
     # Which classes of the app give their objects another raise or fail than
     # Kernel's, as `Shop::Job#raise`, and which classes and modules answer
     # another one themselves, as `Shop::Job.raise`. Each is written with

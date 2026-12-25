@@ -77,6 +77,7 @@ require_relative "literal_constants"
 require_relative "literal_arguments"
 require_relative "picked_values"
 require_relative "request_conversions"
+require_relative "one_record"
 require_relative "placed_arguments"
 require_relative "trees"
 require_relative "unshared_objects"
@@ -784,7 +785,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, named_route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty, required: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, stand_ins: empty, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
+        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, stand_ins: empty, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, array_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
         untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
       )
@@ -5678,6 +5679,7 @@ module Sigfactory
       shapes = call_shapes(texts, facts, every_text, writes)
       requested, request_closed, conversions = request_values(texts, facts, every_text, writes)
       project.conversions(conversions)
+      project.records(one_records(texts, facts, every_text))
       replaced = Replaced.writes(code, facts.controllers)
       lets = memoized(texts, facts).map { |path, owner, name, line, refused| [path, owner, name, line, refused || named[[path, line]]] } #: Array[[String, String, String, Integer, String?]]
       # The readers whose value the checker takes to stand (RepeatedReads).
@@ -8504,6 +8506,38 @@ module Sigfactory
 
     # The calls with the type of what they hand on from the parameters of a
     # request, where the checker read `params` there as Parameters.
+    # The finds of the checked files that give one record wherever the def
+    # goes on (OneRecord): the model is one of the app's, whose `find` no text
+    # gives a body, and no array of the booted app or of the texts answers
+    # what the def asks the value for.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs every_text: Hash[String, String]
+    #: (Hash[String, String], Facts, Hash[String, String]) -> Set[[String, Array[String], Array[String]]]
+    def one_records(texts, facts, every_text)
+      none = Set.new #: Set[[String, Array[String], Array[String]]]
+      answers = facts.array_answers
+      return none if answers.nil? || answers.include?("method_missing")
+
+      found = texts.flat_map { |path, text| Project.ruby?(path) ? OneRecord.of(text).map(&:asked) : [] }.to_set
+      return none if found.empty?
+
+      pages = every_text.merge(page_code(texts.keys, facts))
+      return none if answered?(pages, facts, "method_missing", ["Array"], false)
+
+      definitions = Redefined.definitions(pages)
+      models = facts.models.map(&:name)
+      # A constant is read by its nesting, so no other may end with the name.
+      others = models + facts.namespaces.map(&:name)
+      found.select do |model, names, readers|
+        plain = model.delete_prefix("::")
+        next false unless models.include?(plain) && (model != plain || others.none? { _1.end_with?("::#{plain}") })
+        next false if names.intersect?(answers) || readers.any? { |name| definitions.any? { ClosedWorld.gives?(_1, name) } }
+
+        !answered?(pages, facts, "find", [plain], true) && names.none? { answered?(pages, facts, _1, ["Array"], false) }
+      end.to_set
+    end
+
     # @rbs reached: Array[Parameters::Call]
     # @rbs found: Array[Parameters::Call]
     # @rbs requested: Hash[String, Hash[[Integer, String], RequestValues::Handed]]

@@ -9,6 +9,7 @@ require_relative "checker/self_notes"
 require_relative "checker/generic_tails"
 require_relative "picked_values"
 require_relative "request_conversions"
+require_relative "one_record"
 require_relative "checker/implements"
 require_relative "interfaces"
 require_relative "parameters"
@@ -350,6 +351,7 @@ module Sigfactory
     # @rbs @generic_tails: bool
     # @rbs @picks: Array[Symbol]
     # @rbs @conversions: Set[[Symbol, String]]
+    # @rbs @records: Set[[String, Array[String], Array[String]]]
     # @rbs @raise_ends: Set[[String, Integer, Integer]]
     # @rbs @exact_joins: bool
     # @rbs @untyped_answers: Hash[String, String]
@@ -476,6 +478,7 @@ module Sigfactory
       @generic_tails = false
       @picks = []
       @conversions = Set.new
+      @records = Set.new
       @raise_ends = Set.new
       @exact_joins = false
       @untyped_answers = {}
@@ -924,12 +927,12 @@ module Sigfactory
 
     # The text with an element in place of each pick from a list written out,
     # and, in the rounds, a method with a type in place of each conversion of
-    # a request's value.
+    # a request's value, and a string for the key of a find of one record.
     # @rbs text: String
     #: (String) -> String
     def with_picks(text)
       picked = PickedValues.written(text, @picks, rounds: !@unmarked.nil?)
-      @unmarked ? RequestConversions.written(picked, @conversions) : picked
+      @unmarked ? OneRecord.written(RequestConversions.written(picked, @conversions), @records) : picked
     end
 
     # The text with sigfactory's own notes. The notes about unsaved records
@@ -1567,6 +1570,7 @@ module Sigfactory
       @written_out = other.texts_written_out
       @picks = other.picked
       @conversions = other.converted
+      @records = other.single
       @service = held
       reread
       self
@@ -1630,6 +1634,21 @@ module Sigfactory
       return if @conversions == holds
 
       @conversions = holds
+      @service = nil
+      reread
+    end
+
+    # The finds that the rounds read as ones of one record.
+    #: () -> Set[[String, Array[String], Array[String]]]
+    def single = @records
+
+    # Has the checker read these finds so in the rounds (OneRecord).
+    # @rbs holds: Set[[String, Array[String], Array[String]]]
+    #: (Set[[String, Array[String], Array[String]]]) -> void
+    def records(holds)
+      return if @records == holds
+
+      @records = holds
       @service = nil
       reread
     end
@@ -2418,7 +2437,7 @@ module Sigfactory
     # again at its dots.
     # @rbs node: untyped
     #: (untyped) -> String
-    def one_line(node) = RequestConversions.unwritten(PickedValues.unwritten(node.location.expression.source)).gsub(/\s*\n\s*(?=[.&])/, "").gsub(/\s*\n\s*/, " ")
+    def one_line(node) = OneRecord.unwritten(RequestConversions.unwritten(PickedValues.unwritten(node.location.expression.source))).gsub(/\s*\n\s*(?=[.&])/, "").gsub(/\s*\n\s*/, " ")
 
     #: () -> Hash[Pathname, Array[untyped]]
     def load

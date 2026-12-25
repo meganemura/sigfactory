@@ -1,0 +1,186 @@
+# Generated from lib/sigfactory/one_record.rb with RBS::Inline
+
+module Sigfactory
+  # `story = Story.find(params[:id])` gives one record, or an array of them
+  # where the parameter is an array. The signature of find says both, so a key
+  # that no one can type leaves the local untyped. But where the def then asks
+  # the value for something that no array answers (`story.id`), a run with an
+  # array raises there, and one that goes on holds a record.
+  #
+  # The rounds of body inference read such a call with a string in place of its
+  # key, `Story.find"params[:id]"`, as long as what it stands for, and take the
+  # overload that gives one record. A check reads the text as it is.
+  #
+  # The rule is an allowlist, on a local alone: code after a raise can read an
+  # instance variable. The write stands among the def's own statements, and
+  # from there on each way through the def either raises so, or returns, or
+  # never reads the local. A def with a rescue, an ensure, or a binding has
+  # none. The caller says which names an array answers.
+  #
+  # Pure: a text in, the finds in it, or the text with each stand-in, out. It
+  # knows Prism and nothing of files, facts, or Steep.
+  module OneRecord
+    # One such find: the model it starts from, what the def asks the value for
+    # and an array must not answer, the names it calls on self while it counts
+    # on an instance variable, and the place of its parentheses.
+    class Found < Data
+      attr_reader model(): String
+
+      attr_reader names(): Array[String]
+
+      attr_reader readers(): Array[String]
+
+      attr_reader from(): Integer
+
+      attr_reader to(): Integer
+
+      def self.new: (String model, Array[String] names, Array[String] readers, Integer from, Integer to) -> instance
+                  | (model: String, names: Array[String], readers: Array[String], from: Integer, to: Integer) -> instance
+
+      def self.members: () -> [ :model, :names, :readers, :from, :to ]
+
+      def members: () -> [ :model, :names, :readers, :from, :to ]
+    end
+
+    class Found
+      # What the caller answers, whichever place of the text it stands at.
+      # : () -> [String, Array[String], Array[String]]
+      def asked: () -> [ String, Array[String], Array[String] ]
+    end
+
+    # What a text holds that has one, for a look that parses nothing.
+    LIKELY: Regexp
+
+    QUOTED: Regexp
+
+    # The calls that hand out the def's locals.
+    BINDING: Array[Symbol]
+
+    # The calls on self that may stand between a test of an instance variable
+    # and the code that counts on it, where the app has no such method.
+    READERS: Array[String]
+
+    # @rbs text: String
+    # : (String) -> Array[Found]
+    def self.of: (String) -> Array[Found]
+
+    # The text of the rounds.
+    # @rbs text: String
+    # @rbs holds: Set[[String, Array[String], Array[String]]]
+    # : (String, Set[[String, Array[String], Array[String]]]) -> String
+    def self.written: (String, Set[[ String, Array[String], Array[String] ]]) -> String
+
+    # A quote from the text of the rounds, as the app wrote it.
+    # @rbs quote: String
+    # : (String) -> String
+    def self.unwritten: (String) -> String
+
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Array[Found]
+    def self.in_def: (Prism::DefNode) -> Array[Found]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.guarded?: (Prism::Node) -> bool
+
+    # @rbs line: Prism::Node
+    # @rbs before: Array[Prism::Node]
+    # @rbs after: Array[Prism::Node]
+    # : (Prism::Node, Array[Prism::Node], Array[Prism::Node]) -> Found?
+    def self.read: (Prism::Node, Array[Prism::Node], Array[Prism::Node]) -> Found?
+
+    # The model a find starts from, where it has one key in parentheses and
+    # stands on the model itself or on a relation of it.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> String?
+    def self.model_of: (Prism::CallNode) -> String?
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.root: (Prism::Node?) -> String?
+
+    # The ways through the statements after the write, taken with an array in
+    # the local. Each node says what comes of it: the def ends there (:left),
+    # the local gets out or its use is not known (:seen), or neither (:on).
+    class Way
+      @held: Set[Symbol]
+
+      @local: Symbol
+
+      attr_reader names: Array[String]
+
+      attr_reader readers: Array[String]
+
+      # @rbs local: Symbol
+      # : (Symbol) -> void
+      def initialize: (Symbol) -> void
+
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> bool
+      def reads?: (Prism::Node?) -> bool
+
+      # Whether a block or a lambda of the node holds the local.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def lent?: (Prism::Node) -> bool
+
+      # The test was true.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> void
+      def took: (Prism::Node) -> void
+
+      # The node ran, and does not read the local. Code of the app that it
+      # may run on self can write each variable.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> void
+      def pass: (Prism::Node) -> void
+
+      # @rbs nodes: Array[Prism::Node?]
+      # : (Array[Prism::Node?]) -> Symbol
+      def through: (Array[Prism::Node?]) -> Symbol
+
+      private
+
+      # @rbs call: Prism::CallNode
+      # : (Prism::CallNode) -> void
+      def ran: (Prism::CallNode) -> void
+
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Symbol
+      def use: (Prism::Node) -> Symbol
+
+      # What a part comes to that runs only under a condition.
+      # @rbs to: Symbol
+      # @rbs sure: bool
+      # : (Symbol, bool) -> Symbol
+      def maybe: (Symbol, bool) -> Symbol
+
+      # @rbs node: Prism::Node
+      # @rbs runs: bool
+      # : (Prism::Node, bool) -> Symbol
+      def use_if: (Prism::Node, bool) -> Symbol
+
+      # @rbs predicate: Prism::Node
+      # @rbs yes: Prism::Node?
+      # @rbs otherwise: Prism::Node?
+      # : (Prism::Node, Prism::Node?, Prism::Node?) -> Symbol
+      def fork: (Prism::Node, Prism::Node?, Prism::Node?) -> Symbol
+
+      # What comes of a node that is only tested, and whether it holds, nil
+      # where that is not known. An array holds.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> [Symbol, bool?]
+      def test: (Prism::Node) -> [ Symbol, bool? ]
+
+      # @rbs left: Prism::Node
+      # @rbs right: Prism::Node
+      # @rbs all: bool
+      # : (Prism::Node, Prism::Node, bool) -> [Symbol, bool?]
+      def both: (Prism::Node, Prism::Node, bool) -> [ Symbol, bool? ]
+
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> Symbol
+      def call: (Prism::CallNode) -> Symbol
+    end
+  end
+end

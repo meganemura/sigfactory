@@ -3158,6 +3158,16 @@ module Sigfactory
 
     # The calls with the type of what they hand on from the parameters of a
     # request, where the checker read `params` there as Parameters.
+    # The finds of the checked files that give one record wherever the def
+    # goes on (OneRecord): the model is one of the app's, whose `find` no text
+    # gives a body, and no array of the booted app or of the texts answers
+    # what the def asks the value for.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs every_text: Hash[String, String]
+    # : (Hash[String, String], Facts, Hash[String, String]) -> Set[[String, Array[String], Array[String]]]
+    def one_records: (Hash[String, String], Facts, Hash[String, String]) -> Set[[ String, Array[String], Array[String] ]]
+
     # @rbs reached: Array[Parameters::Call]
     # @rbs found: Array[Parameters::Call]
     # @rbs requested: Hash[String, Hash[[Integer, String], RequestValues::Handed]]
