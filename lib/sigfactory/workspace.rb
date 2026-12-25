@@ -5643,7 +5643,7 @@ module Sigfactory
             next
           end
           # So does a local whose note came before what it reads had a type.
-          if local_notes.free(hidden)
+          if [local_notes.free(hidden), widened.free(collections.doubtful)].any?
             project.locals_at(local_notes.notes)
             decisions = found
             earlier = nil
