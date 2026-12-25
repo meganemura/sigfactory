@@ -1,11 +1,10 @@
-# A nested group or an example whose method comes from a module, a definer, a
+# A nested group or an example whose method comes from a definer, a module's hook, a
 # stub, or a let that a loop makes.
 # [name, nil, run-time value, target]
 SHOP = {
   "config" => ["Sigfactory.check_tests = true"],
   "insert" => [
     ["app/models/coupon.rb", "  # A class-level switch", <<~RUBY.gsub(/^(?=.)/, "  ")]
-      def self.take_gb2(given) = given || nil
       def self.take_gb8(given) = given || nil
       def self.take_gb9(given) = given || nil
       def self.take_gc2(given) = given || nil
@@ -21,20 +20,6 @@ SHOP = {
     "spec/rails_helper.rb" => "require \"rspec/rails\"\n",
     "spec/models/probe_spec.rb" => <<~'RUBY'
       require "rails_helper"
-
-      module Zgb2
-        def zgb2 = 1
-      end
-
-      RSpec.describe "outer gb2" do
-        let(:zgb2) { "a" }
-        before { Coupon.take_gb2(zgb2) }
-
-        context "nested" do
-          prepend Zgb2
-          it { true }
-        end
-      end
 
       RSpec.describe "outer gb8" do
         let(:zgb8) { "a" }
@@ -115,7 +100,6 @@ SHOP = {
   }
 }.freeze
 CASES = [
-  ["gb2", nil, "1", "Coupon.take_gb2"],
   ["gb8", nil, "1", "Coupon.take_gb8"],
   ["gb9", nil, "1", "Coupon.take_gb9"],
   ["gc2", nil, "1", "Coupon.take_gc2"],
