@@ -802,7 +802,8 @@ module Sigfactory
     # out: no condition around it and no name in it says another thing in
     # production. A macro of the app that takes a computed name may name any
     # method. `others` are the texts of libraries and views, where the word is
-    # asked for alone.
+    # asked for alone. A method that no callback names is not one of them: it
+    # asks the routes of every action, as any other method does.
     #: (Array[String], Array[String], ?Array[String]) -> Array[String]
     def self.by_callback(names, own, others = [])
       return [] if names.none?
@@ -814,6 +815,7 @@ module Sigfactory
       names.select do |name|
         word = /(?<!\w)#{Regexp.escape(name)}(?!\w)/
         defs = 0
+        named = 0
         [*own, *others].all? do |text|
           count = text.scan(word).size
           next true if count.zero?
@@ -834,11 +836,13 @@ module Sigfactory
             when Prism::CallNode
               next unless plain && node.receiver.nil? && CALLBACKS.include?(node.name) && written_out?(node)
 
-              count -= (node.arguments&.arguments || []).count { _1.is_a?(Prism::SymbolNode) && _1.unescaped == name }
+              here = (node.arguments&.arguments || []).count { _1.is_a?(Prism::SymbolNode) && _1.unescaped == name }
+              named += here
+              count -= here
             end
           end
           count.zero? && defs < 2
-        end
+        end && named.positive?
       end
     end
 
