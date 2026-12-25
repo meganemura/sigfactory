@@ -102,8 +102,9 @@ module Sigfactory
     # @rbs ways_known: (^(String, Symbol, String) -> bool)? -- whether nothing runs a controller's def of the name but what the booted app and the controller's own defs show (WrittenFirst), for a variable; nil where nobody can say
     # @rbs pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])? -- the places that render each template of a view that reads a variable (ViewVariables::Decision#pages)
     # @rbs above: ^(String, String) -> bool -- whether a library answers the method on the controller, under the def of the app; true for each where nobody can say
-    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool) -> Array[Note]
-    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[ String, String ]], ?typing: bool, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool) -> Array[Note]
+    # @rbs raising: ^(String) -> bool -- whether a call of the name on nil raises, whatever runs
+    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool) -> Array[Note]
+    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[ String, String ]], ?typing: bool, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool) -> Array[Note]
 
     # The variables that a template reads and that may hold nil, with what the
     # walks of the controllers say of each place that renders it. A controller
@@ -468,8 +469,13 @@ module Sigfactory
       # at each call that does, before it and after it, since a block of
       # `respond_to` runs before the page does, and at the end of the action,
       # if it gets there with nothing rendered.
-      # : (ViewVariables::Page) -> bool
-      def rendered?: (ViewVariables::Page) -> bool
+      # A call that nil does not answer raises there, so what comes after it has
+      # a value; what renders a page after the error is no action, and
+      # ViewVariables names such a page to nobody.
+      # @rbs page: ViewVariables::Page
+      # @rbs raising: ^(String) -> bool -- whether a call of the name on nil raises
+      # : (ViewVariables::Page, ^(String) -> bool) -> bool
+      def rendered?: (ViewVariables::Page, ^(String) -> bool) -> bool
 
       # Whether a def of the app that can write the variable stands in place
       # of a method that a library answers on the controller, such as
@@ -694,6 +700,8 @@ module Sigfactory
       # How many reads need a value.
       attr_reader needed: Integer
 
+      @raising: ^(String) -> bool
+
       @asked: Set[Integer]
 
       @within: Symbol?
@@ -713,8 +721,8 @@ module Sigfactory
       # Whether the variable is guarded at each asked call, by its place.
       attr_reader answers: Hash[Integer, bool]
 
-      # : (Walk, String, Symbol, String, halts: bool, ?within: Symbol?, ?asked: Set[Integer]) -> void
-      def initialize: (Walk, String, Symbol, String, halts: bool, ?within: Symbol?, ?asked: Set[Integer]) -> void
+      # : (Walk, String, Symbol, String, halts: bool, ?within: Symbol?, ?asked: Set[Integer], ?raising: ^(String) -> bool) -> void
+      def initialize: (Walk, String, Symbol, String, halts: bool, ?within: Symbol?, ?asked: Set[Integer], ?raising: ^(String) -> bool) -> void
 
       # : (Prism::Node?, bool) -> state
       def run: (Prism::Node?, bool) -> state

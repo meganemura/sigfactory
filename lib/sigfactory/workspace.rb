@@ -221,6 +221,7 @@ module Sigfactory
     # @rbs @written_first: WrittenFirst? -- what the last rounds read of the controllers
     # @rbs @program: Reading::Program?
     # @rbs @unheld: String?
+    # @rbs @raising_calls: [Hash[String, String], Hash[String, String], NilCalls?]?
     # @rbs @written_out: Hash[String, String]
     # @rbs @closed_world: bool
     # @rbs @library_names: bool
@@ -4058,6 +4059,30 @@ module Sigfactory
         blocks: decisions.blocks.reject { |block| block.types.any? { held.call(_1) } },
         interfaces: decisions.interfaces.map { |row| row.with(passes: row.passes.map { current_plain(_1) }) }
       )
+    end
+
+    # Whether a call of a name on nil raises whatever runs, as the checked
+    # texts and the others leave it (NilCalls): never where no boot says what
+    # nil has. It asks no list of the modules that code mixes in later, so a
+    # name that any module defines counts as one that nil may answer.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs texts: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs project: Project | ScarpProject
+    #: (Facts, Declarations, Hash[String, String], Hash[String, String], Project | ScarpProject) -> ^(String) -> bool
+    def raising(facts, declared, texts, others, project)
+      calls = nil #: NilCalls?
+      asked = false
+      lambda do |name|
+        unless asked
+          held = @raising_calls
+          held = @raising_calls = [texts, others, nil_calls(facts, declared, texts, others, nil, project)] unless held && held[0] == texts && held[1] == others
+          calls = held.last
+          asked = true
+        end
+        calls ? calls.raises?(name) : false
+      end
     end
 
     # What says which calls raise on nil, nil where nothing does: only the

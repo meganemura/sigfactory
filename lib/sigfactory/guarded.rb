@@ -107,8 +107,9 @@ module Sigfactory
     # @rbs ways_known: (^(String, Symbol, String) -> bool)? -- whether nothing runs a controller's def of the name but what the booted app and the controller's own defs show (WrittenFirst), for a variable; nil where nobody can say
     # @rbs pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])? -- the places that render each template of a view that reads a variable (ViewVariables::Decision#pages)
     # @rbs above: ^(String, String) -> bool -- whether a library answers the method on the controller, under the def of the app; true for each where nobody can say
-    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool) -> Array[Note]
-    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false, ways_known: nil, pages: nil, above: ->(_, _) { true })
+    # @rbs raising: ^(String) -> bool -- whether a call of the name on nil raises, whatever runs
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool) -> Array[Note]
+    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false, ways_known: nil, pages: nil, above: ->(_, _) { true }, raising: ->(_) { false })
       code = Assigned::Code.new(files, replaced:)
       outside = OutsideWrites.new(code, files, others, controllers.to_set(&:name), written, published:) if typing
       kin = KinDefs.new([*files.values, *Assigned.run(others).values]) if typing
@@ -140,7 +141,7 @@ module Sigfactory
         ways = family.all? { named.include?(_1) } ? running : unwalked
         ways |= unread(code, kin, owner) if kin
         walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:, ways_known: (ways_known if typing && family.any? { named.include?(_1) }), after:, strays:)
-        asked&.ask(name, family) { |page| walk.rendered?(page) && !walk.cleared?(page.controller, strays, above) }
+        asked&.ask(name, family) { |page| walk.rendered?(page, raising) && !walk.cleared?(page.controller, strays, above) }
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
@@ -862,15 +863,20 @@ module Sigfactory
       # at each call that does, before it and after it, since a block of
       # `respond_to` runs before the page does, and at the end of the action,
       # if it gets there with nothing rendered.
-      #: (ViewVariables::Page) -> bool
-      def rendered?(page)
+      # A call that nil does not answer raises there, so what comes after it has
+      # a value; what renders a page after the error is no action, and
+      # ViewVariables names such a page to nobody.
+      # @rbs page: ViewVariables::Page
+      # @rbs raising: ^(String) -> bool -- whether a call of the name on nil raises
+      #: (ViewVariables::Page, ^(String) -> bool) -> bool
+      def rendered?(page, raising)
         start = entries.fetch([page.owner, page.action]) { return false }
 
-        path = Path.new(self, page.owner, @name, page.found.path, halts: false, asked: page.calls.to_set { _1.location.start_offset })
+        path = Path.new(self, page.owner, @name, page.found.path, halts: false, asked: page.calls.to_set { _1.location.start_offset }, raising:)
         path.run(page.found.node.body, start)
         return false unless page.calls.all? { path.answers[_1.location.start_offset] }
 
-        !page.ends || Path.new(self, page.owner, @name, page.found.path, halts: true).run(page.found.node.body, start) != false
+        !page.ends || Path.new(self, page.owner, @name, page.found.path, halts: true, raising:).run(page.found.node.body, start) != false
       end
 
       # Whether a def of the app that can write the variable stands in place
@@ -1370,12 +1376,14 @@ module Sigfactory
       # @rbs @path: String
       # @rbs @within: Symbol?
       # @rbs @asked: Set[Integer]
+      # @rbs @raising: ^(String) -> bool
 
       # Whether the variable is guarded at each asked call, by its place.
       attr_reader :answers #: Hash[Integer, bool]
 
-      #: (Walk, String, Symbol, String, halts: bool, ?within: Symbol?, ?asked: Set[Integer]) -> void
-      def initialize(walk, klass, name, path, halts:, within: nil, asked: Set.new)
+      #: (Walk, String, Symbol, String, halts: bool, ?within: Symbol?, ?asked: Set[Integer], ?raising: ^(String) -> bool) -> void
+      def initialize(walk, klass, name, path, halts:, within: nil, asked: Set.new, raising: ->(_) { false })
+        @raising = raising
         @within = within
         @asked = asked
         @answers = {}
@@ -1709,7 +1717,10 @@ module Sigfactory
         # one lets it.
         return true if @halts && on_self && !node.safe_navigation? && @walk.ends_guarded?(@klass, node.name)
 
-        @walk.clearing?(@klass, node) ? false : at
+        return false if @walk.clearing?(@klass, node)
+        return at if at == true || !ours?(receiver) || node.safe_navigation? || writes?(node)
+
+        @raising.call(node.name.to_s)
       end
     end
   end
