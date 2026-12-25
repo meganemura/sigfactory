@@ -30,16 +30,35 @@ module Sigfactory
     # @rbs models: Set[String] -- with their leading colons
     # @rbs texts: Hash[String, String] -- the checked files
     # @rbs given: ^(String) -> bool -- whether an object of the app may answer the name
-    # : (Array[Parameters::Call], Set[String], Hash[String, String], given: ^(String) -> bool) -> Array[[String, Integer, String]]
-    def self.wrong: (Array[Parameters::Call], Set[String], Hash[String, String], given: ^(String) -> bool) -> Array[[ String, Integer, String ]]
+    # @rbs listed: ^(String) -> bool -- whether an Array may answer the name
+    # : (Array[Parameters::Call], Set[String], Hash[String, String], given: ^(String) -> bool, listed: ^(String) -> bool) -> Array[[String, Integer, String]]
+    def self.wrong: (Array[Parameters::Call], Set[String], Hash[String, String], given: ^(String) -> bool, listed: ^(String) -> bool) -> Array[[ String, Integer, String ]]
 
-    # The lines where each call of a name takes one value, which merges a
-    # hash written out into another. Two calls of one name on a line are told
-    # apart by nothing, so both have to.
+    # The lines where each call of a name makes one record by its text: it
+    # takes one value, which merges a hash written out into another, or the
+    # record is asked for what no Array answers before anything else sees it.
+    # Two calls of one name on a line are told apart by nothing, so both have
+    # to.
     # @rbs text: String?
     # @rbs given: ^(String) -> bool
-    # : (String?, ^(String) -> bool) -> Set[[Integer, String]]
-    def self.merged_in: (String?, ^(String) -> bool) -> Set[[ Integer, String ]]
+    # @rbs listed: ^(String) -> bool
+    # : (String?, ^(String) -> bool, ^(String) -> bool) -> Set[[Integer, String]]
+    def self.single_in: (String?, ^(String) -> bool, ^(String) -> bool) -> Set[[ Integer, String ]]
+
+    # The first name that a call asks its receiver for, but for a `tap`, which
+    # only hands it to the block: `made.tap(&:note)` and `made.tap { |each|
+    # each.note.strip }` ask for `note`. An Array that has no such method
+    # raises there, and nothing gets the Array.
+    # @rbs node: Prism::CallNode
+    # @rbs given: ^(String) -> bool
+    # : (Prism::CallNode, ^(String) -> bool) -> String?
+    def self.asks: (Prism::CallNode, ^(String) -> bool) -> String?
+
+    # What the first call of a block asks of its one parameter. The receiver
+    # of a call runs before its arguments. `|made, |` takes the first of a list.
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> String?
+    def self.first_asked: (Prism::BlockNode) -> String?
 
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> Array[[Integer, String]]
