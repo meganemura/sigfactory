@@ -57,12 +57,13 @@ class RecordMailsShopTest < Minitest::Test
     "Late" => ["config/initializers/late.rb", "ActiveSupport.on_load(:action_mailer) { extend Late }\n"],
     "Elsewhere" => ["config/initializers/elsewhere.rb", "Rails.application.config.to_prepare { Devise::Mailer.extend(Elsewhere) }\n"]
   }.freeze
-  def results(more)
+  def results(more, roles: nil)
     Dir.mktmpdir do |top|
       dir = File.join(top, "shop")
       FileUtils.mkdir_p(dir)
       Shop.copy(dir, database: true)
       DeviseStandIn.lay(dir)
+      File.write(File.join(top, "devise/lib/roles.rb"), roles) if roles
       File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\n", mode: "a")
       Probe.write(dir, "config/initializers/devise.rb", "Devise.setup do |config|\n  config.mailer = \"LetterMailer\"\nend\n")
       { "app/mailers/root_mailer.rb" => MAILERS, "app/mailers/letter_mailer.rb" => WRITTEN, "app/models/reads_mailers.rb" => READER }.each { |path, text| Probe.write(dir, path, text) }
@@ -71,7 +72,7 @@ class RecordMailsShopTest < Minitest::Test
         File.write(File.join(dir, path), line, mode: "a")
       end
       model = File.join(dir, "app/models/customer.rb")
-      File.write(model, File.read(model).sub(/^end\s*\z/) { "\n#{SENDS}#{more}end\n" })
+      File.write(model, "#{"require \"roles\"\n" if roles}#{File.read(model).sub(/^end\s*\z/) { "\n#{SENDS}#{more}end\n" }}")
       status, _out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err
       JSON.parse(File.read(File.join(dir, ".sigfactory/results.json")))
@@ -97,5 +98,54 @@ class RecordMailsShopTest < Minitest::Test
     Shop.require!(self)
     rows = results("private def to_str = \"greeting\"\n")
     assert_equal({ "greeting" => nil, "number" => nil }, types(rows, ["::Customer", "greeting"], ["::ReadsMailers", "number"]))
+  end
+
+  # A gem that answers `is_admin?` in method_missing, and one that answers any
+  # name with a word that `to_str` has too.
+  ROLES = <<~RUBY
+    module Roles
+      def self.shortcuts = true
+
+      def method_missing(method, *args, &block)
+        if method.to_s.match(/^is_(\\w+)[?]$/)
+          return $1 == "admin"
+        end if Roles.shortcuts
+        super
+      end
+    end
+  RUBY
+
+  def test_a_method_missing_that_hands_the_name_on_takes_no_type
+    Shop.require!(self)
+    asked = [["::Customer", "greeting"], ["::ReadsMailers", "number"], ["::ReadsMailers", "told"]]
+    assert_equal({ "greeting" => "::String", "number" => "::Integer", "told" => nil }, types(results("include Roles\n", roles: ROLES), *asked))
+    wide = ROLES.sub("/^is_(\\w+)[?]$/", "/_(\\w+)$/").sub("$1 == \"admin\"", "\"greeting\"")
+    assert_equal({ "greeting" => nil, "number" => nil, "told" => nil }, types(results("include Roles\n", roles: wide), *asked))
+  end
+
+  # The booted record has no such method, and a method of the app gives it one.
+  def test_a_module_of_a_gem_that_is_mixed_in_later_takes_every_type
+    Shop.require!(self)
+    wide = "module Wide\n  def to_str = \"greeting\"\nend\n"
+    rows = results("include Roles\ndef self.widen = include(Wide)\n", roles: ROLES + wide)
+    assert_equal({ "greeting" => nil, "number" => nil }, types(rows, ["::Customer", "greeting"], ["::ReadsMailers", "number"]))
+  end
+
+  # A module with no name in a class that is no record, and one of a gem that
+  # only adds a method, leave the types, until a text gives that one a name.
+  def test_a_module_that_changes_no_record_leaves_the_types
+    Shop.require!(self)
+    calm = "module Wide\n  def breadth = 1\nend\n"
+    kept = "include Roles\ndef self.widen = include(Wide)\nclass Limit\n  include Module.new { def limit = 6 }\nend\n"
+    assert_equal({ "greeting" => "::String" }, types(results(kept, roles: ROLES + calm), ["::Customer", "greeting"]))
+    opened = kept.sub("widen = include(Wide)", "widen = Wide.define_method(:to_str) { name }.then { include(Wide) }")
+    assert_equal({ "greeting" => nil }, types(results(opened, roles: ROLES + calm), ["::Customer", "greeting"]))
+  end
+
+  # Rails' own method_missing hands what it does not know to the one behind it.
+  def test_a_method_missing_on_every_object_takes_every_type
+    Shop.require!(self)
+    behind = "module Wide\n  def method_missing(method, ...) = method == :to_str && Customer === self ? \"greeting\" : super\nend\nObject.include(Wide)\n"
+    assert_equal({ "greeting" => nil }, types(results("include Roles\n", roles: ROLES + behind), ["::Customer", "greeting"]))
   end
 end

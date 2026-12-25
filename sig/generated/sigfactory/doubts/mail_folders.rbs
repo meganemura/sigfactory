@@ -1,0 +1,37 @@
+# Generated from lib/sigfactory/doubts/mail_folders.rb with RBS::Inline
+
+module Sigfactory
+  # Where a mailer looks for the page of a mail, when the call of `mail` does
+  # not say it. The folder is the mailer's own path, unless a text moves it for
+  # every mail: `default template_path: "notices"`, or a `mailer_name` of the
+  # app's. It is pure: a text in, whether it may do so out. It knows Prism and
+  # nothing of files or the booted app.
+  module MailFolders
+    OPTION: String
+
+    # A name that the app gives a mailer, and the methods with which a mailer
+    # looks for a page.
+    NAMED: Regexp
+
+    # Whether the text moves the pages of a mailer for mails that name no
+    # folder. A folder that stands in a call of `mail` is that mail's alone.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.moved?: (String) -> bool
+
+    # Whether a text that sends mail writes into a hash by a key that it
+    # computes: that key may be the folder's. `headers["X-#{name}"] = value`
+    # names a header of the mail and nothing else.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.computed?: (String) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.headers?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.spelled?: (Prism::Node?) -> bool
+  end
+end

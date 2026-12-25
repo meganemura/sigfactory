@@ -118,7 +118,7 @@ module Sigfactory
     # : (Prism::Node, Guard) -> bool
     def self.unless_holds?: (Prism::Node, Guard) -> bool
 
-    # `if <reader>.nil?`.
+    # `if <reader>.nil?`. With `&.` it is nil for nil, and stops nothing.
     # : (Prism::Node, Guard) -> bool
     def self.if_empty?: (Prism::Node, Guard) -> bool
 
@@ -151,14 +151,18 @@ module Sigfactory
 
       attr_reader sites: Hash[[ String, Symbol ], Array[bool]]
 
-      # : (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Guard) -> void
-      def initialize: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Guard) -> void
+      # : (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Guard) -> void
+      def initialize: (Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Guard) -> void
 
       # : (String, Symbol) -> bool
       def writes?: (String, Symbol) -> bool
 
       # : ([String, Symbol], bool) -> void
       def called: ([ String, Symbol ], bool) -> void
+
+      # What a callback leaves in the variable says nothing of the reader.
+      # : (String, Symbol) -> bool
+      def ends_guarded?: (String, Symbol) -> bool
     end
 
     # Reuse the branch joins, exits and call order of the variable walk.
@@ -188,7 +192,7 @@ module Sigfactory
     class Walk
       @loose_calls: Hash[String, Set[Symbol]]
 
-      @modules: Hash[Symbol, Array[Prism::DefNode]]
+      @modules: Hash[Symbol, Array[[ String, Prism::DefNode ]]]
 
       @unwalked: Set[Symbol?]
 

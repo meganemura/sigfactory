@@ -1,0 +1,2 @@
+- A test of an instance variable that Ruby may leave out, as on the right of `one ||= value` or in what a safe call is given, no longer says that the variable holds a value after it, and neither does one before a write in an `ensure` or by `self.name &&= value`.
+- A view that `helpers.render` runs from a controller counts as a render before the action has ended.

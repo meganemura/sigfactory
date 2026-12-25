@@ -36,8 +36,54 @@ class ::Date
   def self.beginning_of_week=: (untyped week_start) ?{ (untyped) -> untyped } -> untyped
   def self.beginning_of_week_default: () ?{ (untyped) -> untyped } -> untyped
   def self.beginning_of_week_default=: (untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.current: () ?{ (untyped) -> untyped } -> untyped
+  def self.current: () -> ::Date
   def self.find_beginning_of_week!: (untyped week_start) ?{ (untyped) -> untyped } -> untyped
-  def self.tomorrow: () ?{ (untyped) -> untyped } -> untyped
-  def self.yesterday: () ?{ (untyped) -> untyped } -> untyped
+  def self.tomorrow: () -> ::Date
+  def self.yesterday: () -> ::Date
+  def all_day: () -> ::Range[untyped]
+  def all_month: () -> ::Range[::Date]
+  def all_quarter: () -> ::Range[::Date]
+  def all_week: (?untyped) -> ::Range[::Date]
+  def all_year: () -> ::Range[::Date]
+  def at_beginning_of_month: () -> ::Date
+  def at_beginning_of_quarter: () -> ::Date
+  def at_beginning_of_week: (?untyped) -> ::Date
+  def at_beginning_of_year: () -> ::Date
+  def at_end_of_month: () -> ::Date
+  def at_end_of_quarter: () -> ::Date
+  def at_end_of_week: (?untyped) -> ::Date
+  def at_end_of_year: () -> ::Date
+  def beginning_of_month: () -> ::Date
+  def beginning_of_quarter: () -> ::Date
+  def beginning_of_week: (?untyped) -> ::Date
+  def beginning_of_year: () -> ::Date
+  def days_ago: (bot) -> untyped | (::Integer) -> ::Date | (untyped) -> untyped
+  def days_since: (bot) -> untyped | (::Integer) -> ::Date | (untyped) -> untyped
+  def end_of_month: () -> ::Date
+  def end_of_quarter: () -> ::Date
+  def end_of_week: (?untyped) -> ::Date
+  def end_of_year: () -> ::Date
+  def last_month: () -> ::Date
+  def last_quarter: () -> ::Date
+  def last_week: (?untyped, ?same_time: untyped) -> ::Date
+  def last_year: () -> ::Date
+  def monday: () -> ::Date
+  def months_ago: (bot) -> untyped | (::Integer) -> ::Date | (untyped) -> untyped
+  def months_since: (bot) -> untyped | (::Integer) -> ::Date | (untyped) -> untyped
+  def next_occurring: (untyped) -> ::Date
+  def next_quarter: () -> ::Date
+  def next_week: (?untyped, ?same_time: untyped) -> ::Date
+  def on_weekday?: () -> bool
+  def on_weekend?: () -> bool
+  def prev_occurring: (untyped) -> ::Date
+  def prev_quarter: () -> ::Date
+  def prev_week: (?untyped, ?same_time: untyped) -> ::Date
+  def quarter: () -> ::Integer
+  def sunday: () -> ::Date
+  def tomorrow: () -> ::Date
+  def weeks_ago: (bot) -> untyped | (::Integer) -> ::Date | (untyped) -> untyped
+  def weeks_since: (bot) -> untyped | (::Integer) -> ::Date | (untyped) -> untyped
+  def years_ago: (bot) -> untyped | (::Integer) -> ::Date | (untyped) -> untyped
+  def years_since: (bot) -> untyped | (::Integer) -> ::Date | (untyped) -> untyped
+  def yesterday: () -> ::Date
 end

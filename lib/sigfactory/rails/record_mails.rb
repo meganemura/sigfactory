@@ -211,7 +211,69 @@ module Sigfactory
     #: (String, plain: bool) -> Array[String]
     def self.owners(mailer, plain:) = plain ? [mailer] : [mailer, "#{mailer}::HelperMethods"]
 
-    # The offsets of the calls in this text at the path, each with the
+    # What gives a local another value, or its name to another one.
+    SETS = [Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode,
+            Prism::LocalVariableTargetNode, Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RestParameterNode, Prism::BlockLocalVariableNode].freeze #: Array[singleton(Prism::Node)]
+
+    # The text with nothing in place of what it hands to RSpec's settings, as
+    # `RSpec.configure { |config| config.include Warden::Test::Helpers }` does:
+    # that goes into groups of examples, and into no record.
+    #: (String) -> String
+    def self.unconfigured(text)
+      return text unless text.include?("RSpec")
+
+      kept = text.b
+      Trees.nodes(Trees.of(text).value).each do |node|
+        next unless node.is_a?(Prism::CallNode) && node.name == :configure && node.receiver&.slice&.delete_prefix("::") == "RSpec"
+
+        block = node.block
+        given = block.parameters.parameters&.requireds&.first if block.is_a?(Prism::BlockNode) && block.parameters.is_a?(Prism::BlockParametersNode)
+        next unless given.is_a?(Prism::RequiredParameterNode) && block.is_a?(Prism::BlockNode) && (body = block.body)
+
+        inside = Trees.nodes(body)
+        next if inside.any? { |each| SETS.any? { each.is_a?(_1) } && each.location.slice.match?(/\b#{given.name}\b/) }
+
+        inside.each do |each|
+          next unless each.is_a?(Prism::CallNode) && %i[include extend prepend].include?(each.name) && each.block.nil?
+          next unless (on = each.receiver).is_a?(Prism::LocalVariableReadNode) && on.name == given.name
+
+          from = each.location.start_offset
+          till = each.location.end_offset
+          kept[from...till] = kept.byteslice(from...till).to_s.gsub(/[^\n]/n, " ").sub(/\A {3}/, "nil")
+        end
+      end
+      kept.force_encoding(text.encoding)
+    end
+
+    # Whether each `Concern` of the text is Active Support's, which modules are
+    # extended with: it gives an object that it is mixed into nothing.
+    #: (String) -> bool
+    def self.plain_concern?(text)
+      return true unless text.include?("Concern")
+
+      Trees.nodes(Trees.of(text).value).none? do |node|
+        node.is_a?(Prism::ConstantReadNode) && node.name == :Concern ||
+          node.is_a?(Prism::ConstantPathNode) && node.name == :Concern && node.slice.delete_prefix("::") != "ActiveSupport::Concern"
+      end
+    end
+
+    # The modules that code may mix into a record after the boot, by their last
+    # names, from what mixes in where (ClosedWorld.mixins_later): what goes into
+    # a class or module above the records, into what no text names, and into one
+    # of these modules itself.
+    # @rbs mixed: Array[[String?, String]]
+    # @rbs above: Set[String]
+    #: (Array[[String?, String]], Set[String]) -> Set[String]
+    def self.joining(mixed, above)
+      found = Set.new #: Set[String]
+      loop do
+        more = mixed.filter_map { |host, name| name if host.nil? || above.include?(host) || found.include?(host) }.to_set - found
+        return found if more.empty?
+
+        found.merge(more)
+      end
+    end
+
     # classes it may define a method on, as the caller found them (known).
     #: (Hash[String, [String, Hash[Integer, Array[String]]]], String, String, Prism::Node) -> Hash[Prism::Node, Array[String]]
     def self.calls(known, path, text, tree)

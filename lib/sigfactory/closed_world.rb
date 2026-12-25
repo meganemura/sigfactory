@@ -152,6 +152,9 @@ module Sigfactory
     # The labels of the definitions that hand on a module or a block.
     UNSEEN_BODY = /\A(?:prepend|extend)|of a block it is passed\z/ #: Regexp
 
+    # The label of a definition that prepends a module of this name.
+    PREPENDED = /\Aprepend of ([A-Z:][\w:]*)\z/ #: Regexp
+
     # The calls of a class body that make a method private: calls of the
     # class like any other, which a method of the app may answer in place of
     # Ruby's own and leave the method public.
@@ -279,11 +282,14 @@ module Sigfactory
     # makes, which reaches a class only by a mixin of its own. in_sight
     # asks for a library's type, which takes it for granted that no code
     # hides what it replaces: a computed name is a mixer's only where its
-    # text spells one.
+    # text spells one. A caller that reads what a module holds elsewhere
+    # says so in the block, of its name as written, the text's path, and the
+    # place, and such a mixin is left out.
     # @rbs texts: Hash[String, String]
     # @rbs in_sight: bool
-    #: (Hash[String, String], ?in_sight: bool) -> Array[String]
-    def self.late_mixins(texts, in_sight: false)
+    # @rbs &shown: ? (String, String, Integer) -> bool
+    #: (Hash[String, String], ?in_sight: bool) ?{ (String, String, Integer) -> bool } -> Array[String]
+    def self.late_mixins(texts, in_sight: false, &shown)
       texts.sort.flat_map do |path, text|
         given = GivenNames.names_in(path, text)
         mails = GivenNames.mails_in(path, text)
@@ -291,8 +297,32 @@ module Sigfactory
         # A name that every caller writes is no hidden one.
         hidden = found.select { computed_name?(_1) && !given.key?(_1.arguments&.arguments&.first&.location&.start_offset || -1) }
         hidden.clear unless hidden.empty? || (in_sight && Outline.spelled_names(Trees.of(text).value, MIXERS.map(&:to_s)).empty?)
+        if shown
+          found = found.reject do |node|
+            modules = handed_modules(node) || [] #: Array[Prism::Node?]
+            modules.any? && modules.all? { |each| (each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode)) && shown.call(each.slice, path, each.location.start_offset) }
+          end
+        end
         (found - hidden).map { "#{path}:#{_1.location.start_line}" }
       end
+    end
+
+    # Whether a place of the text is in no class or module body: a constant
+    # written there is Object's own, where one in a body may be one of that
+    # body's, or of what it inherits from, which the text need not show.
+    # @rbs text: String
+    # @rbs offset: Integer
+    #: (String, Integer) -> bool
+    def self.outside_bodies?(text, offset)
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
+      until nodes.empty?
+        node = nodes.pop || break
+        next unless node.location.start_offset <= offset && offset < node.location.end_offset
+        return false if [Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode].any? { node.is_a?(_1) }
+
+        nodes.concat(node.compact_child_nodes)
+      end
+      true
     end
 
     # Whether the call takes the name of the method it runs, and no literal
@@ -331,12 +361,16 @@ module Sigfactory
     # The same with what each module goes into, by its last name too: the
     # class or module whose body mixes it in, or the constant that the mixer
     # is called on, and nil where the text does not show which one it is.
+    # With unnamed, a module that the text does not name (`include
+    # Retry.new(limit: 6)`) is UNNAMED beside what it goes into, for a caller
+    # who asks about some classes alone, and the answer is not nil for it.
     # @rbs texts: Hash[String, String]
     # @rbs ran: Set[String]
     # @rbs held: Set[String]
     # @rbs boot: Boot
-    #: (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot) -> Array[[String?, String]]?
-    def self.mixins_later(texts, ran:, held:, boot:)
+    # @rbs unnamed: bool
+    #: (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot, ?unnamed: bool) -> Array[[String?, String]]?
+    def self.mixins_later(texts, ran:, held:, boot:, unnamed: false)
       found = Set.new #: Set[String]
       into = Set.new #: Set[[String?, String]]
       once = Set.new #: Set[String]
@@ -349,7 +383,12 @@ module Sigfactory
 
           (handed_modules(node) || []).each do |each|
             constant = each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode)
-            return nil unless constant || (!later && one_module?(each, boot, each.is_a?(Prism::LocalVariableReadNode) ? locals(text) : {}))
+            unless constant || (!later && one_module?(each, boot, each.is_a?(Prism::LocalVariableReadNode) ? locals(text) : {}))
+              return nil unless unnamed
+
+              into << [(hosts ||= hosts(text))[[node.location.start_offset, node.location.end_offset]], UNNAMED]
+              next
+            end
 
             next unless constant && each
 
@@ -369,6 +408,9 @@ module Sigfactory
       renamed << GROUPS if renamed.include?("RSpec") || texts.each_value.any? { _1.match?(/\b(?:module|class)\s+(?:::)?RSpec\b(?!::)/) }
       into.map { |host, name| [(host unless renamed.include?(host.to_s)), name] }
     end
+
+    # Stands for a module that a text mixes in without its name.
+    UNNAMED = "*" #: String
 
     # What stands for RSpec's example groups in the place of a last name. No
     # constant has it.
@@ -457,13 +499,26 @@ module Sigfactory
           # A module that Object is extended with stands on every class. At
           # the top of a text it goes on the main object alone.
           host = nil if host == "Object" && (single || node.name != :include) && !(own && top)
-          found[[node.location.start_offset, node.location.end_offset]] = host if host && !%i[append_features prepend_features extend_object].include?(node.name)
+          found[[node.location.start_offset, node.location.end_offset]] = host if host && !turned?(node)
         end
         node.compact_child_nodes.each { pending << [_1, around, top] }
       end
       found.merge(groups)
     end
     private_class_method :hosts
+
+    # Whether the call mixes into something else than its receiver, itself or
+    # by a send: `Loud.append_features(Low)` goes into Low, and so may a
+    # method object, which `bind` gives another receiver.
+    #: (Prism::CallNode) -> bool
+    def self.turned?(node)
+      return true if METHOD_OBJECTS.include?(node.name)
+
+      first = node.arguments&.arguments&.first if SENDS.include?(node.name)
+      name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped.to_sym : node.name
+      MIXES_INTO.include?(name)
+    end
+    private_class_method :turned?
 
     # The last names of the classes that a text puts below another, and of
     # the ones that it mixes a module into.
@@ -771,7 +826,7 @@ module Sigfactory
         fresh &&= node.expression.is_a?(Prism::SelfNode) if node.is_a?(Prism::SingletonClassNode)
         block = (node.block if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode))
         if block && node.is_a?(Prism::CallNode)
-          maker = node.receiver&.slice&.delete_prefix("::") if node.name == :new
+          maker = (node.receiver&.slice&.delete_prefix("::") if node.name == :new)
           # A class made from another shares its objects' calls.
           made = maker == "Module" || (maker == "Class" && node.arguments.nil?)
           made ||= spec && spec_self?(node)
@@ -1000,6 +1055,21 @@ module Sigfactory
         end
       end
       nil
+    end
+
+    # Each class that a text puts below another, by its last name, with that
+    # one as the text writes it. A class whose name a text takes for two may
+    # have two parents, which an outline of the text keeps as one.
+    # @rbs text: String
+    #: (String) -> Array[[String, String]]
+    def self.class_lines(text)
+      found = [] #: Array[[String, String]]
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
+      nodes.each do |node|
+        found << [node.name.to_s, node.superclass&.slice.to_s.delete_prefix("::")] if node.is_a?(Prism::ClassNode) && node.superclass
+        nodes.concat(node.compact_child_nodes)
+      end
+      found
     end
 
     # Which of the constants, each by its last name, a text may give a value

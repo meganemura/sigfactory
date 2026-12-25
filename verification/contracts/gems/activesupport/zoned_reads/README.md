@@ -20,7 +20,7 @@ Before this contract, every method of it but `blank?`, `present?`, and what Comp
 | `before?`, `after?` | `(untyped other) -> bool` |
 | `between?` | `(untyped min, untyped max) -> bool` |
 | `change` | `(untyped options) -> ::ActiveSupport::TimeWithZone` |
-| `-` | `(::Time \| ::ActiveSupport::TimeWithZone other) -> (::Float \| ::Rational)`, and `untyped` for any other argument |
+| `-` | `(::Time \| ::ActiveSupport::TimeWithZone other) -> (::Float \| ::Rational)`, `::ActiveSupport::TimeWithZone` for a Duration, an Integer, a Float, or a Rational, and `untyped` for any other argument |
 
 The parameters keep the shape of the skeleton, so no call that runs is refused.
 
@@ -33,7 +33,7 @@ Every method reads `utc` or `time`, and both are a `Time`:
 - `utc` and `time` add an offset to the other one, which gives a Time again.
 
 `change` ends in `self.class.new`, so it gives a zoned time whatever the options are.
-`-` asks both times for their Time in UTC and subtracts them with Ruby's own `Time#-`, behind two bodies of Active Support that are read here.
+`-` asks both times for their Time in UTC and subtracts them with Ruby's own `Time#-`, behind two bodies of Active Support that are read here. A length or a number gives an earlier Time, which the last line puts in the zone again.
 `before?` and `after?` are aliases of Comparable's `<` and `>`, which give true or false or raise.
 `to_fs` ends in `to_s` of what a formatter gives, in `strftime`, or in `to_s`.
 

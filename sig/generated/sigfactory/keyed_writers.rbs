@@ -94,6 +94,16 @@ module Sigfactory
     # adds no key that its own arguments do not spell.
     KEEPS: Array[Symbol]
 
+    # What leaves some pairs of a hash out by a block, and changes no key.
+    SIFTS: Array[Symbol]
+
+    # Those of KEEPS that take no other hash in.
+    LESSENS: Array[Symbol]
+
+    # What the parameters of a request and the hashes made of them are, by the
+    # last names of their classes and of all that stands above them.
+    CARRIERS: Array[String]
+
     # Libraries that write to an object of any class by the names a text spells.
     BUILDERS: Regexp
 
@@ -153,6 +163,9 @@ module Sigfactory
     # Text that lets a request choose the keys.
     PERMITS_ANY: Regexp
 
+    # Text that gives a controller other parameters than the request's.
+    GIVES_PARAMS: Regexp
+
     # What a library class above brings that writes no attribute from a hash.
     # Ruby, Active Support, pp, json, and debug mix the ones of the second
     # and third line into every object.
@@ -176,9 +189,6 @@ module Sigfactory
     ELSEWHERE: Array[Symbol]
 
     type place = [ String, Integer, String ]
-
-    # a place that hands on the name of a call of FILLS
-    @handed: String?
 
     # what the keys that a call joins from parts look like, where it has no other unspelled key
     @shaped: Hash[place, Array[Regexp]]
@@ -206,6 +216,19 @@ module Sigfactory
     @defined: Set[String]
 
     @builds: bool
+
+    @answers: Hash[String, Set[String]]
+
+    # how often the texts define each name
+    @defines: Hash[String, Integer]
+
+    # the calls in those
+    @loose_requests: Set[place]
+
+    # the defs in a block, which may stand in a class that a call makes
+    @adrift: Set[Prism::Node]
+
+    @given_params: String?
 
     @permits: String?
 
@@ -260,6 +283,14 @@ module Sigfactory
     # what the texts give each key and each factory's block of the name
     @pairs: Hash[String, Array[Prism::Node]]
 
+    # the defs that another method may replace while the app runs
+    @fleeting: Hash[Prism::Node, bool]
+
+    # the file whose defs are read
+    @reading: String
+
+    @lasts: ^(String, Integer) -> bool
+
     @defs: Hash[String, Array[Prism::DefNode]]
 
     # the block of the last iterator, which runs on the self around it
@@ -291,12 +322,20 @@ module Sigfactory
     # a call of Object#with whose keys no text spells
     @swaps: String?
 
+    # a place that hands on the name of a call of FILLS
+    @handed: String?
+
     # mixed names each module that the booted app mixes into something. A
-    # module that is not one of them may still be put into any class.
+    # module that is not one of them may still be put into any class. answers
+    # gives, for a controller of the booted app, the methods that a def of the
+    # app answers there. lasting says of a def, by its path and line, that
+    # nothing puts another method in its place while the app runs.
     # @rbs texts: Hash[String, String]
     # @rbs mixed: Set[String]
-    # : (Hash[String, String], ?mixed: Set[String]) -> void
-    def initialize: (Hash[String, String], ?mixed: Set[String]) -> void
+    # @rbs answers: Hash[String, Set[String]]
+    # @rbs lasting: ^(String, Integer) -> bool
+    # : (Hash[String, String], ?mixed: Set[String], ?answers: Hash[String, Set[String]], ?lasting: ^(String, Integer) -> bool) -> void
+    def initialize: (Hash[String, String], ?mixed: Set[String], ?answers: Hash[String, Set[String]], ?lasting: ^(String, Integer) -> bool) -> void
 
     # The methods with a reason where one is a writer that a call the checker
     # does not show may run. around gives, for each writer, what
@@ -637,8 +676,9 @@ module Sigfactory
     # where nothing but class and module statements are around it.
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]?
-    # : (Prism::Node, Array[String]?) -> void
-    def defs: (Prism::Node, Array[String]?) -> void
+    # @rbs block: bool
+    # : (Prism::Node, Array[String]?, ?bool) -> void
+    def defs: (Prism::Node, Array[String]?, ?bool) -> void
 
     # Whether the call takes text and values, and no hash that names attributes:
     # `where("score > ?", low)`. Object#with takes keywords alone.
@@ -748,6 +788,29 @@ module Sigfactory
     # : (Prism::CallNode, Array[String]) -> bool
     def answered?: (Prism::CallNode, Array[String]) -> bool
 
+    # Whether the call hands such a hash to a method of the app's own that only
+    # leaves pairs of it out, as `files_only(permitted, :cover)` may. The booted
+    # app says that a def of the app answers the name in each controller that
+    # has the method around the call, every def of the name is read, and
+    # nothing may put another method in the place of one.
+    # @rbs node: Prism::CallNode
+    # @rbs seen: Array[String]
+    # : (Prism::CallNode, Array[String]) -> bool
+    def lessened?: (Prism::CallNode, Array[String]) -> bool
+
+    # Whether all that the method does is to give its first parameter back with
+    # some of its pairs left out.
+    # @rbs method: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def lessens?: (Prism::DefNode) -> bool
+
+    # Whether the block may leave its method with another value, or reach what
+    # the name holds.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def leaves?: (Prism::Node, Symbol) -> bool
+
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def returns?: (Prism::Node) -> bool
@@ -768,16 +831,35 @@ module Sigfactory
     # : (Prism::CallNode, Array[String]) -> bool
     def permitted?: (Prism::CallNode, Array[String]) -> bool
 
-    # `params`, or `params.require(:name)`.
+    # Whether a method of the app's own may answer the name on the parameters of
+    # a request or a hash. A def in the body of another class does not, as the
+    # `fetch` of a class that reads a document.
+    # @rbs name: String
+    # : (String) -> bool
+    def carried?: (String) -> bool
+
+    # `params`, or `params.require(:name)`. Another object may stand under the
+    # name in a class that is no controller, as a member of a Struct does.
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
     def request?: (Prism::Node?) -> bool
 
+    # Whether the def around is one of a controller of the booted app that has
+    # no `params` of the app's own.
+    # : () -> bool
+    def controller?: () -> bool
+
     # Whether what `permit` takes is written out. An empty hash permits any key
-    # under its own, and the attributes of a nested record are keys too.
+    # under its own, and the attributes of a nested record are keys too. A
+    # condition may choose between names, and nil permits nothing.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def listed?: (Prism::Node) -> bool
+
+    # The values that a condition may give, an absent branch left out.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def chosen: (Prism::Node) -> Array[Prism::Node]
 
     # Whether what the hash holds for nested records shows each of their keys.
     # A hash may be one record, or hold records under keys that say nothing, as

@@ -176,22 +176,28 @@ end
 def self.check_scripts = @check_scripts
 
   module Reflect
+    # What a date column's cast asks for its day.
+    DAY = "::Date | ::Time | ::ActiveSupport::TimeWithZone" #: String
+
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
     # looked up through its parent: an app's subclass can cast to anything.
+    # An assignment accepts each class that the cast turns into what a read
+    # gives and that code writes on purpose. A Float for an Integer column
+    # loses its fraction, and a text may name no date, so neither is here.
     BUILT_IN = {
       "ActiveModel::Type::BigInteger" => ["::Integer", "::Integer"],
       "ActiveModel::Type::Binary" => ["::String", "::String"],
       "ActiveModel::Type::Boolean" => ["bool", "bool"],
-      "ActiveModel::Type::Date" => ["::Date", "::Date"],
+      "ActiveModel::Type::Date" => ["::Date", DAY],
       "ActiveModel::Type::DateTime" => ["::Time", "::Time | ::ActiveSupport::TimeWithZone"],
-      "ActiveModel::Type::Decimal" => ["::BigDecimal", "::BigDecimal | ::Integer"],
-      "ActiveModel::Type::Float" => ["::Float", "::Float | ::Integer"],
+      "ActiveModel::Type::Decimal" => ["::BigDecimal", "::BigDecimal | ::Integer | ::Float"],
+      "ActiveModel::Type::Float" => ["::Float", "::Float | ::Integer | ::BigDecimal"],
       "ActiveModel::Type::ImmutableString" => ["::String", "::String"],
       "ActiveModel::Type::Integer" => ["::Integer", "::Integer"],
       "ActiveModel::Type::String" => ["::String", "::String"],
       "ActiveModel::Type::Time" => ["::Time", "::Time | ::ActiveSupport::TimeWithZone"],
-      "ActiveRecord::Type::Date" => ["::Date", "::Date"],
+      "ActiveRecord::Type::Date" => ["::Date", DAY],
       "ActiveRecord::Type::DateTime" => ["::Time", "::Time | ::ActiveSupport::TimeWithZone"],
       "ActiveRecord::Type::DecimalWithoutScale" => ["::Integer", "::Integer"],
       "ActiveRecord::Type::Text" => ["::String", "::String"],
@@ -208,6 +214,9 @@ def self.check_scripts = @check_scripts
     TIME_ZONE_CONVERTER = "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter" #: String
     ZONED = ["ActiveModel::Type::DateTime", "ActiveRecord::Type::DateTime", "ActiveModel::Type::Time", "ActiveRecord::Type::Time"].freeze #: Array[String]
     IN_ZONE = ["::ActiveSupport::TimeWithZone", "::ActiveSupport::TimeWithZone | ::Time"].freeze #: [String, String]
+    # The converter puts a Date, and so a DateTime, at that day's or its own
+    # time in the app's zone. For a time of day a Date says nothing.
+    DATED = ["ActiveModel::Type::DateTime", "ActiveRecord::Type::DateTime"].freeze #: Array[String]
 
     # Built-in types whose values have no shape sigfactory can name.
     SHAPELESS = {
@@ -376,7 +385,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 142,
+        sigfactory: 143,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -1236,14 +1245,15 @@ def self.check_scripts = @check_scripts
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "statement" => %r{\A(?:[a-z_]\w*[?!]?|\*\*|[<>]=?|<<|>>|\[\]|[&|^~+\-*/%])\z}, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "connection" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
-      "routes" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "above" => /\A[A-Z]\w*(?:::[A-Z]\w*)*(?: [A-Z]\w*(?:::[A-Z]\w*)*)*\z/, "told" => /\A(?:plain|own)\z/
+      "routes" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "above" => /\A[A-Z]\w*(?:::[A-Z]\w*)*(?: [A-Z]\w*(?:::[A-Z]\w*)*)*\z/, "told" => /\A(?:plain|own)\z/,
+      "apart" => /\A(?:[A-Z]\w*(?: [A-Z]\w*)*)?\z/, "hooked" => /\A(?:[A-Z]\w*(?: [A-Z]\w*)*)?\z/
     }.freeze #: Hash[String, Regexp]
 
     # The keys each value of an expansion fills, which a template of it
     # may name.
     EXPANSION_FILLS = {
       "devise_mappings" => %w[model scope],
-      "devise_mailers" => %w[above listed model told],
+      "devise_mailers" => %w[above apart hooked listed model told],
       "delegated_types" => %w[listed model singular],
       "rich_texts" => %w[model reader text],
       "models" => %w[model],
@@ -1370,11 +1380,12 @@ def self.check_scripts = @check_scripts
       # object that has Devise's `devise_mailer` is a record that no method of
       # Ruby takes for a text, a name, or a path (RecordMails): it answers
       # none of the methods Ruby asks for that, by an attribute neither, and
-      # no method_missing but Rails' own could. One class that is not so
+      # each method_missing in front of Rails' own hands the name on. One class that is not so
       # settles nothing for any: a call names no class. The values name what
       # stands above the mailer, the mailer as `listed`, a class the app lists
       # in its settings, and whether the records have the text that Ruby gives
-      # an object (RecordMails.owners).
+      # an object (RecordMails.owners). `apart` and `hooked` are the modules that code may
+      # mix into a record later with no change to that (harmless).
       "devise_mailers" => lambda do
         next [] unless Object.const_defined?(:Devise) && defined?(ActiveRecord::Base) && defined?(ActionMailer::Base)
 
@@ -1390,7 +1401,7 @@ def self.check_scripts = @check_scripts
           each < ActiveRecord::Base && Reflect.ask(each, :name) &&
             Reflect.ask(each, :instance_method, :devise_mailer).owner.equal?(module_of) &&
             texts.none? { |text| Reflect.ask(each, :method_defined?, text) || Reflect.ask(each, :private_method_defined?, text) } &&
-            [ActiveRecord::AttributeMethods, ActiveModel::AttributeMethods].include?(Reflect.ask(each, :instance_method, :method_missing).owner) &&
+            missing_to_rails?(each) &&
             Reflect.ask(each, :instance_method, :attribute_missing).owner == ActiveModel::AttributeMethods &&
             (each.attribute_names + each.attribute_aliases.keys).none? { texts.include?(_1.to_sym) }
         end
@@ -1400,7 +1411,8 @@ def self.check_scripts = @check_scripts
           Reflect.ask(each, :instance_method, :to_s).owner.equal?(Kernel) && Reflect.ask(each, :instance_method, :to_ary).owner == ActiveRecord::Core &&
             !(each.attribute_names + each.attribute_aliases.keys).intersect?(%w[to_s to_ary])
         end
-        sure ? records.map { { "above" => above, "listed" => name, "model" => Reflect.ask(_1, :name), "told" => plain ? "plain" : "own" } } : []
+        apart, hooked = sure ? harmless(records, RECORD_ASKED) : ["", ""]
+        sure ? records.map { { "above" => above, "apart" => apart, "hooked" => hooked, "listed" => name, "model" => Reflect.ask(_1, :name), "told" => plain ? "plain" : "own" } } : []
       rescue NameError, ActiveRecord::ConnectionNotEstablished, ActiveRecord::StatementInvalid
         [] #: Array[Hash[String, String]]
       end,
@@ -1677,7 +1689,7 @@ def self.check_scripts = @check_scripts
       # A class below TimeWithZone may make its objects hold another value
       # than a Time. The value is a gate.
       "zoned_times" => lambda do
-        Subclasses.none?("ActiveSupport::TimeWithZone") ? [{}] : [] #: Array[Hash[String, String]]
+        Subclasses.none?("ActiveSupport::TimeWithZone") && Subclasses.plain_moves? ? [{}] : [] #: Array[Hash[String, String]]
       end,
       # What the bodies of Active Support's and Action Text's own methods
       # read at run time (LibraryTexts). Each value is a gate.
@@ -1804,7 +1816,82 @@ def self.check_scripts = @check_scripts
       def self.own_names(mod) = mod.instance_methods(false) + mod.private_instance_methods(false)
     end
 
-    # Whether a class method of the mailer that a library other than Rails
+    # The names of the methods by which Ruby asks an object for another form
+    # of it, where it takes a text, a name, a path, a list, or a number.
+    CONVERSIONS = %w[to_str to_sym to_path to_open to_io to_ary to_a to_hash to_h to_proc to_int to_i to_f to_r to_c to_regexp to_s coerce].freeze #: Array[String]
+
+    # Whether a record's method_missing gives Rails' own each name that Ruby
+    # asks for, and what Rails' own hands them to does not answer: each other
+    # one, in front of it or behind it on Object, hands them on (PassesOn), as
+    # that of a gem which answers `is_admin?` does.
+    # @rbs klass: untyped
+    #: (untyped) -> bool
+    def self.missing_to_rails?(klass)
+      require_relative "booted/passes_on"
+      method = Reflect.ask(klass, :instance_method, :method_missing) #: untyped
+      rails = false
+      until method.owner == BasicObject
+        if [ActiveRecord::AttributeMethods, ActiveModel::AttributeMethods].include?(method.owner)
+          rails = true
+          method = method.super_method or return false
+          next
+        end
+        file, line = method.source_location
+        path = file && real(file)
+        # Under another first name the def's text is another method's.
+        return false unless path && method.original_name == :method_missing && PassesOn.all?(Inputs.text(path), line, CONVERSIONS)
+
+        method = method.super_method or return false
+      end
+      rails
+    end
+
+    # The methods that decide what a record of Devise stands for
+    # (RecordMails::OF_THE_RECORD and OF_ITS_TEXT).
+    RECORD_ASKED = %i[devise_mailer method_missing attribute_missing to_str to_sym to_path to_s to_ary].freeze #: Array[Symbol]
+
+    # The last names of the modules that change none of the asked methods on a
+    # record that code mixes them into, among the names that a text of the app
+    # spells: first those that only add their methods, then those that also
+    # run code of their own then (`included do`), which the caller reads where
+    # the app wrote it. A name that another module has too counts for neither.
+    # @rbs records: Array[untyped]
+    # @rbs asked: Array[Symbol]
+    #: (Array[untyped], Array[Symbol]) -> [String, String]
+    def self.harmless(records, asked)
+      # What the app carries under vendor/ and loads by itself mixes modules in too.
+      carried = Dir.glob("vendor/*/**/*.rb", base: Rails.root.to_s).reject { _1.start_with?("vendor/bundle/", "vendor/cache/") }.map { Inputs.text(File.join(Rails.root.to_s, _1)) }
+      spelled = (Subclasses.texts + carried).each_with_object(Set.new) { |text, found| found.merge(text.scan(/\b[A-Z]\w*/).filter_map { _1 if _1.is_a?(String) }) } #: Set[String]
+      held = records.map(&:ancestors).inject(:&) || []
+      kinds = {} #: Hash[String, Symbol]
+      ObjectSpace.each_object(Module) do |each|
+        next if Class === each || Reflect.ask(each, :singleton_class?)
+
+        name = Module.instance_method(:name).bind_call(each)&.split("::")&.last
+        next unless name && spelled.include?(name)
+
+        kind =
+          if held.any? { _1.equal?(each) } then :apart
+          elsif asked.any? { |one| Reflect.ask(each, :method_defined?, one) || Reflect.ask(each, :private_method_defined?, one) } then :answers
+          else hooked?(each) ? :hooked : :apart
+          end
+        kinds[name] = [kinds[name], kind].compact.max_by { %i[apart hooked answers].index(_1) || 0 } || kind
+      end
+      [kinds.select { _2 == :apart }.keys.sort.join(" "), kinds.select { _2 == :hooked }.keys.sort.join(" ")]
+    end
+
+    # Whether the module runs code of its own when it is mixed in.
+    # @rbs mod: untyped
+    #: (untyped) -> bool
+    def self.hooked?(mod)
+      concern = defined?(ActiveSupport::Concern) ? ActiveSupport::Concern : nil
+      written = %i[included extended prepended append_features prepend_features extend_object].any? do |name|
+        ![Module, concern].include?(mod.singleton_class.instance_method(name).owner)
+      end
+      written || %i[@_included_block @_prepended_block].any? { mod.instance_variable_defined?(_1) } ||
+        mod.instance_variable_defined?(:@_dependencies) && mod.instance_variable_get(:@_dependencies).any?
+    end
+
     # writes names what makes a helper method of a mailer.
     # @rbs mailer: untyped
     #: (untyped) -> bool
@@ -3049,6 +3136,53 @@ def self.check_scripts = @check_scripts
       rescue StandardError, ScriptError
         false
       end
+
+      # What a move of a Time or a Date by the calendar runs on it, beside
+      # the methods of DateAndTime::Calculations.
+      MOVES = %w[+ - acts_like? advance ago change since in to_date day month year wday beginning_of_day middle_of_day end_of_day beginning_of_hour end_of_hour
+                 beginning_of_minute end_of_minute midnight at_midnight at_beginning_of_day midday noon at_midday at_noon at_middle_of_day at_end_of_day at_beginning_of_hour
+                 at_end_of_hour at_beginning_of_minute at_end_of_minute prev_day next_day prev_month next_month prev_year next_year
+                 seconds_since_midnight seconds_until_end_of_day].freeze #: Array[String]
+
+      # Whether each class below Time and Date moves as the library's own
+      # does: none in the booted app answers a move itself, as Zip::DOSTime
+      # does not, and no text of the app makes another class, which may be
+      # loaded after the boot. A text that gives one of these classes another
+      # name counts as one that makes it.
+      #: () -> bool
+      def self.plain_moves?
+        return false unless defined?(Rails.root)
+
+        names = below(%w[Time Date DateTime].map { Object.const_get(_1) }, MOVES.map(&:to_sym) | Object.const_get("DateAndTime::Calculations").instance_methods(false)) or return false
+        lasts = names.map { Regexp.escape(_1.split("::").last.to_s) }.join("|")
+        texts.none? { |text| text.b.match?(/[A-Z]\w*\s*=\s*(?:\w*::)*(?:#{lasts})\b(?!\s*[.:(])/n) || makes?(text, names) }
+      rescue StandardError, ScriptError
+        false
+      end
+
+      # The names of the classes and of each one below them, or nil where one
+      # below them answers one of the methods itself.
+      # @rbs bases: Array[untyped]
+      # @rbs methods: Array[Symbol]
+      #: (Array[untyped], Array[Symbol]) -> Array[String]?
+      def self.below(bases, methods)
+        names = [] #: Array[String]
+        left = bases.dup #: Array[untyped]
+        while (klass = left.shift)
+          left.concat(klass.subclasses - bases)
+          base = klass.ancestors.find { bases.include?(_1) } #: untyped
+          return unless methods.all? { answered_by(klass, _1) == answered_by(base, _1) }
+
+          names << Module.instance_method(:name).bind_call(klass).to_s
+        end
+        names - [""]
+      end
+
+      # The class or module that answers the name on an object of the class.
+      # @rbs klass: untyped
+      # @rbs name: Symbol
+      #: (untyped, Symbol) -> untyped
+      def self.answered_by(klass, name) = (Module.instance_method(:instance_method).bind_call(klass, name).owner if klass.method_defined?(name) || klass.private_method_defined?(name))
 
       # Whether no text of the app holds what the pattern matches.
       # With comments false, a comment may hold it.
@@ -5364,7 +5498,8 @@ def self.check_scripts = @check_scripts
     # runs many of the relation's methods, private ones too, and a replaced
     # `find_with_ids` changes what `find` gives. A method of the class is
     # named with `self.` in front. The app's own class methods are left out,
-    # since the model's namespace has them.
+    # since the model's namespace has them, but for the ones that make the
+    # records of every query. What a query is read from is named with its class.
     # @rbs klass: untyped
     #: (untyped) -> Hash[String, String]
     def self.replaced_queries(klass)
@@ -5377,10 +5512,37 @@ def self.check_scripts = @check_scripts
           next if records_own?(method) || method.source_location.nil?
 
           key = base == ActiveRecord::Base ? "self.#{name}" : name.to_s
-          found[key] ||= definer(method.owner) unless key.start_with?("self.") && method.owner.equal?(relation)
+          found[key] ||= definer(method.owner) unless key.start_with?("self.") && method.owner.equal?(relation) && !RECORD_MAKERS.include?(name)
         end
       end
-      found.sort.to_h
+      made = Reflect.ask(klass, :method, :allocate)
+      found["self.allocate"] = definer(made.owner) if made.source_location
+      found.merge(replaced_rows).sort.to_h
+    end
+
+    # The class methods of a model that make each record of a query.
+    RECORD_MAKERS = %i[find_by_sql _query_by_sql _load_from_sql instantiate instantiate_instance_of discriminate_class_for_record].freeze #: Array[Symbol]
+    # What holds the rows that a query reads its records and values from.
+    ROWS = %w[ActiveRecord::Result ActiveRecord::Result::IndexedRow ActiveModel::AttributeSet ActiveModel::AttributeSet::Builder ActiveModel::LazyAttributeSet].freeze #: Array[String]
+
+    # @rbs self.@replaced_rows: Hash[String, String]?
+
+    # The methods of those classes that something else answers.
+    #: () -> Hash[String, String]
+    def self.replaced_rows
+      none = {} #: Hash[String, String]
+      @replaced_rows ||= ROWS.each_with_object(none) do |path, found|
+        base = Object.const_defined?(path) ? Object.const_get(path) : next #: untyped
+        names = Module.instance_method(:instance_methods).bind_call(base) + Module.instance_method(:private_instance_methods).bind_call(base)
+        names.each do |name|
+          method = Module.instance_method(:instance_method).bind_call(base, name) #: untyped
+          next if method.source_location.nil? || records_own?(method)
+
+          below = method.super_method #: untyped
+          below = below.super_method until below.nil? || records_own?(below)
+          found["#{path}##{name}"] = definer(method.owner) if below
+        end
+      end
     end
 
     # @rbs self.@query_names: Hash[untyped, Array[Symbol]]?
@@ -6926,6 +7088,7 @@ def self.check_scripts = @check_scripts
         row[:writes] = spell(spelled.fetch(:writes))
       elsif type_name == TIME_ZONE_CONVERTER && ZONED.include?(type.__getobj__.class.name)
         row[:reads], row[:writes] = IN_ZONE
+        row[:writes] += " | ::Date" if DATED.include?(type.__getobj__.class.name)
       elsif type_name == DECIMAL && type.scale && !type.scale.is_a?(Integer)
         row[:untyped] = "its scale is #{type.scale.inspect}, and only an Integer says what its cast gives"
         untyped << { subject: "attribute #{name}", reason: row[:untyped], fix: "give attribute :#{name} an Integer as its scale" }

@@ -118,8 +118,9 @@ module Sigfactory
     # @rbs tree: Prism::Node
     # @rbs numbers: bool
     # @rbs known: Hash[Integer, Array[String]]
-    # : (Prism::Node, bool, ?Hash[Integer, Array[String]]) -> [Integer?, Integer?, Integer?]
-    def self.reach: (Prism::Node, bool, ?Hash[Integer, Array[String]]) -> [ Integer?, Integer?, Integer? ]
+    # @rbs mails: Set[Integer] -- the calls that GivenNames.mails_in gives: such a call hands the record on, which Kernel#binding takes none of and a write by name takes for no name
+    # : (Prism::Node, bool, ?Hash[Integer, Array[String]], ?Set[Integer]) -> [Integer?, Integer?, Integer?]
+    def self.reach: (Prism::Node, bool, ?Hash[Integer, Array[String]], ?Set[Integer]) -> [ Integer?, Integer?, Integer? ]
 
     # Whether one of Active Support's assertions gets a string that may write
     # a local.

@@ -28,6 +28,8 @@ module Sigfactory
 
     @mixed: Array[Redefined::Definition]
 
+    @computed: Array[Redefined::Definition]
+
     @definitions: Array[Redefined::Definition]
 
     @places: Hash[[ Symbol, String ], Array[Redefined::Definition]]
@@ -132,6 +134,23 @@ module Sigfactory
     # @rbs names: Array[String]
     # : (Array[String]) -> bool
     def gives?: (Array[String]) -> bool
+
+    # Whether an object of the app may answer the name: a text may give it
+    # one, by a name it computes too, or has a method_missing. One that
+    # delegate_missing_to makes hands the name to an object that needs one of
+    # these to answer it.
+    # @rbs name: String
+    # : (String) -> bool
+    def answers?: (String) -> bool
+
+    # Whether a definition of the texts may give the name, or a method_missing,
+    # to an object of a library's class that was just made, as the Array that a
+    # call gives is. A method of one object's own (`room.define_singleton_method
+    # (:note)`) is on another object. What the boot mixed into the class, the
+    # facts say, so a module counts here where code that runs later hands it out.
+    # @rbs name: String
+    # : (String) -> bool
+    def on_library?: (String) -> bool
 
     # The defs that hold such a call, each with the reason, and the lines
     # whose values stand on one. A def is held whole, since the value of the
@@ -317,6 +336,22 @@ module Sigfactory
     # @rbs reached: Array[String]
     # : (String, Array[String]) -> String?
     def place: (String, Array[String]) -> String?
+
+    # Whether the definition is on one object alone.
+    # @rbs definition: Redefined::Definition
+    # : (Redefined::Definition) -> bool
+    def own?: (Redefined::Definition) -> bool
+
+    # Whether the definition gives a name that the text computes to an object
+    # of the class it names, or of one that the text does not say
+    # (`kind.define_method(name)`). A module that a prepend names answers with
+    # its own defs, a send by a computed name on a value is read as the call it
+    # mostly is, and a class_eval with no receiver runs on a class that holds
+    # the module it stands in, which no value of Ruby's own is of.
+    # @rbs definition: Redefined::Definition
+    # @rbs texts: Hash[String, String]
+    # : (Redefined::Definition, Hash[String, String]) -> bool
+    def computed?: (Redefined::Definition, Hash[String, String]) -> bool
 
     # Whether what a `*` in a list stands before is a list by its own text.
     # @rbs node: Prism::Node?

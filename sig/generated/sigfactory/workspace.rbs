@@ -67,6 +67,11 @@ module Sigfactory
     # stand on, and the signatures are written by its answers.
     attr_reader contracts: Array[Contracts::Contract]
 
+    # The defs that other code may put another in the place of, by path and
+    # line, as the rounds found them. The guards read them, since what the
+    # def halts says nothing of the one that takes its place.
+    attr_reader replaceable: Set[[ String, Integer ]]
+
     @program: Reading::Program?
 
     @unheld: String?
@@ -112,6 +117,8 @@ module Sigfactory
     @all_definitions: [ Hash[String, String], Array[Redefined::Definition] ]?
 
     @replaced_halts: [ Facts, Hash[String, String], Set[Symbol] ]?
+
+    @made: Array[Redefined::Definition]
 
     @written_variables: [ Facts, Hash[String, String], Hash[String, String] ]?
 
@@ -1295,6 +1302,31 @@ module Sigfactory
     # : (Facts::Namespace, String, Hash[String, Facts::Namespace]) -> bool
     def answers_itself?: (Facts::Namespace, String, Hash[String, Facts::Namespace]) -> bool
 
+    # Whether the texts show all that a module gives a class that takes it,
+    # by its name as a text writes it at a place: the name is written outside
+    # every class and module, or from the root, since a body may hold another
+    # module of it; every text that opens the module makes it one; it mixes in
+    # and extends nothing, as a hook of what it extends may mix in more; the
+    # booted app holds it with no other method; and no text gives the name to
+    # another one, or a name that it does not spell. A module that goes into it
+    # later is asked for by itself.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> ^(String, String, Integer) -> bool
+    def modules_shown: (Hash[String, String], Facts) -> ^(String, String, Integer) -> bool
+
+    # Whether a definition in a file that the check leaves out, such as a test
+    # or a Rake task, is on classes that have nothing to do with the owners of
+    # a member's methods: the booted app gives every ancestor of each class of
+    # that last name, none of them an owner, no owner stands on such a class,
+    # and no text gives its name to another one, or puts it below another parent
+    # than the booted app does. A module that a text opens may go into any
+    # class later, so only what is on its own object is elsewhere.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> ^(Redefined::Definition, Array[String]) -> bool
+    def defined_elsewhere: (Hash[String, String], Facts) -> ^(Redefined::Definition, Array[String]) -> bool
+
     # The methods whose type rests on the premise of a library's values, and
     # the makers of what such types alone make. A method that a type off the
     # premise needs too is not among them.
@@ -1410,6 +1442,14 @@ module Sigfactory
     # : (Hash[String, String], Facts) -> Set[Symbol]
     def replaced_halts: (Hash[String, String], Facts) -> Set[Symbol]
 
+    # Whether something other than a def in a class or a module, such as a
+    # define_method, may give a method of the name to a class or to one
+    # below it. One on a class beside it does not.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> ^(String, Symbol) -> bool
+    def made_elsewhere: (Hash[String, String], Facts) -> ^(String, Symbol) -> bool
+
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # : (Hash[String, String], Facts) -> Set[Symbol]
@@ -1438,12 +1478,25 @@ module Sigfactory
     # The ancestors of each class that may be aside from a closed member
     # (aside), read once for all of the members: they differ only in the
     # modules they hold. Empty where a checked file mixes one of those in.
-    # plain holds more of them (plain_classes).
+    # plain holds more of them (plain_classes), and derived the ones that the
+    # texts put below another, each with that one (derived_classes).
     # @rbs facts: Facts
     # @rbs texts: Hash[String, String]
     # @rbs plain: Array[String]
-    # : (Facts, Hash[String, String], ?Array[String]) -> Hash[String, Set[String]]
-    def ancestries: (Facts, Hash[String, String], ?Array[String]) -> Hash[String, Set[String]]
+    # @rbs derived: Hash[String, String]
+    # : (Facts, Hash[String, String], ?Array[String], ?Hash[String, String]) -> Hash[String, Set[String]]
+    def ancestries: (Facts, Hash[String, String], ?Array[String], ?Hash[String, String]) -> Hash[String, Set[String]]
+
+    # The classes that the texts show whole and the booted app does not
+    # hold, each with its superclass where the booted app or another text
+    # knows that one: a migration, whose `def change` no value but a
+    # migration answers. As for a plain class, no text mixes a module into
+    # one or may give its name to another class.
+    # @rbs shown: Receivers::Hierarchy
+    # @rbs facts: Facts
+    # @rbs texts: Array[String]
+    # : (Receivers::Hierarchy, Facts, Array[String]) -> Hash[String, String]
+    def derived_classes: (Receivers::Hierarchy, Facts, Array[String]) -> Hash[String, String]
 
     # The classes with nothing between them and Object that the texts show
     # whole and the booted app does not name with its line, as one that a
@@ -1829,6 +1882,9 @@ module Sigfactory
     # where there were none counts for nothing here: the end of a long chain
     # of calls is one round away for each of its links (Results.grew?).
     ROUNDS: Integer
+
+    # How often the rounds ask which reads a guard keeps from a nil.
+    GUARD_ASKS: Integer
 
     # The most rounds that run while each only adds classes to the types
     # there are (Results.grown?).
@@ -2222,8 +2278,8 @@ module Sigfactory
     # @rbs settled: Array[[String, String]]
     # @rbs quick: KeptRounds::State? -- where to go on from, for a run that leaves out what comes after the rounds and writes nothing
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain), with its hints too (hints)
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]], ?quick: KeptRounds::State?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
-    def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]], ?quick: KeptRounds::State?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]], ?quick: KeptRounds::State?, ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]], ?quick: KeptRounds::State?, ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [ String, String ]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
 
     # The writes with each one in a block that Rails runs on the test told as
     # that of an instance method (BlockSelf.test_writes), where the checker
@@ -2275,8 +2331,8 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic]
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]], ?quick: KeptRounds::State?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
-    def rounds: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[ String, String ]], ?quick: KeptRounds::State?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]], ?quick: KeptRounds::State?, ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    def rounds: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[ String, String ]], ?quick: KeptRounds::State?, ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [ String, String ]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
 
     # The decisions with a mark on each result that can be nil and gives the
     # same value twice (SteadyResults).

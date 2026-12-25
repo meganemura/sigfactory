@@ -3308,6 +3308,15 @@ module Sigfactory
       # : () -> String
       def present_member: () -> String
 
+      # Whether what a class method of the class below gives is what the type
+      # of the one above says too, as `DateTime.current` gives a DateTime,
+      # which is a Date: the same parameters, and that class itself.
+      # @rbs below: String
+      # @rbs type: String?
+      # @rbs above: String
+      # : (String, String?, String) -> bool
+      def narrower?: (String, String?, String) -> bool
+
       # The singleton class of Rails.application, for an object with
       # methods of its own: a subclass of the object's class in RBS alone,
       # with each method of its own untyped, which replaces the class's
@@ -4293,6 +4302,8 @@ module Sigfactory
 
     # Each keyword a write of columns past the writers takes. The touch
     # option accepts flags, timestamp names and options, like increment!.
+    # Such a write leaves a Date in a column of times as it is, and the reader
+    # gives it back, where every other write makes a time of it.
     # : (Facts::Model model, Facts facts) -> Hash[String, String]
     def self.column_values: (Facts::Model model, Facts facts) -> Hash[String, String]
 
@@ -4874,6 +4885,9 @@ module Sigfactory
       # @rbs receiver: Symbol
       # : (String?, Symbol) -> String?
       def query_replaced: (String?, Symbol) -> String?
+
+      # The class methods that make the records of every query from its rows.
+      RECORD_MAKERS: Array[String]
 
       # The class methods that give the relation a query starts from.
       CLASS_RELATIONS: Array[String]

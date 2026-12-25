@@ -121,10 +121,10 @@ module Sigfactory
     #: (Prism::Node, Guard) -> bool
     def self.unless_holds?(node, guard) = bare?(node, guard.test) || bare?(node, guard.reader)
 
-    # `if <reader>.nil?`.
+    # `if <reader>.nil?`. With `&.` it is nil for nil, and stops nothing.
     #: (Prism::Node, Guard) -> bool
     def self.if_empty?(node, guard)
-      node.is_a?(Prism::CallNode) && node.name == :nil? && node.arguments.nil? && !node.receiver.nil? && bare?(node.receiver, guard.reader)
+      node.is_a?(Prism::CallNode) && node.name == :nil? && !node.safe_navigation? && node.arguments.nil? && !node.receiver.nil? && bare?(node.receiver, guard.reader)
     end
 
     # A call on self of the name with no arguments and no block.
@@ -185,7 +185,7 @@ end
 
       attr_reader :sites #: Hash[[String, Symbol], Array[bool]]
 
-      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Guard) -> void
+      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Guard) -> void
       def initialize(code, modules, guard)
         super(code, modules, [], "", guard.kept.to_s.to_sym)
         @guard = guard
@@ -199,6 +199,10 @@ end
 
       #: ([String, Symbol], bool) -> void
       def called(key, guarded) = @sites[key] << guarded
+
+      # What a callback leaves in the variable says nothing of the reader.
+      #: (String, Symbol) -> bool
+      def ends_guarded?(_klass, _name) = false
     end
 
     # Reuse the branch joins, exits and call order of the variable walk.
@@ -259,7 +263,7 @@ end
       # @rbs @guards: Array[Guard]
       # @rbs @refusals: Hash[[String, Integer, String], Refusal]
       # @rbs @unwalked: Set[Symbol?]
-      # @rbs @modules: Hash[Symbol, Array[Prism::DefNode]]
+      # @rbs @modules: Hash[Symbol, Array[[String, Prism::DefNode]]]
       # @rbs @loose_calls: Hash[String, Set[Symbol]]
 
       #: (Assigned::Code, Hash[String, String], Array[Facts::Controller], Array[Guard], Set[Symbol?]) -> void
@@ -435,7 +439,7 @@ end
 
         found = @code.find(klass, name)
         # A def that no class holds is a module's, which the class may include.
-        (found ? [found.last.node] : @modules.fetch(name, [])).any? do |node|
+        (found ? [found.last.node] : @modules.fetch(name, []).map(&:last)).any? do |node|
           next true if guard.kept && Assigned::Code.writes(node).include?(guard.kept.to_sym)
           next true if Guards.hands_self?(node, guard)
 

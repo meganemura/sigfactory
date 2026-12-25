@@ -1,0 +1,91 @@
+# Generated from lib/sigfactory/kin_defs.rb with RBS::Inline
+
+module Sigfactory
+  # Every def that may answer a call on self in an object of a class. A reader
+  # of classes by name keeps one def a class, and follows a superclass only
+  # where its name stands in the text. A type that a method keeps its hands off
+  # a variable needs the others too: the class below a constant that holds the
+  # class (`Twin = Deck; class Low < Twin`), or below an expression, the class
+  # opened by such a constant, the first of two defs under a condition, and a
+  # def on one object (`def ONE.tick`).
+  #
+  # Pure: texts in, defs out. It goes by the last part of each name, so two
+  # classes of one last name count as one. It reads no def in a block or in
+  # another def: Redefined tells of those.
+  class KinDefs
+    # A superclass or a constant whose class the text does not show.
+    ODD: String
+
+    # The calls that make a class of their own kind, below no class of the app.
+    MAKERS: Array[String]
+
+    # every name a text sets, or opens as a class or a module
+    @opened: Set[String]
+
+    @indexed: Hash[String, Set[String]]
+
+    @unnamed: bool
+
+    @reached: Hash[String, Set[String]]
+
+    @defs: Hash[Symbol, Array[[ String?, Prism::DefNode ]]]
+
+    @above: Hash[String, Set[String]]
+
+    # @rbs texts: Enumerable[String]
+    # : (Enumerable[String]) -> void
+    def initialize: (Enumerable[String]) -> void
+
+    # The defs of the name that may run on an object of the class.
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # : (String, Symbol) -> Array[Prism::DefNode]
+    def answering: (String, Symbol) -> Array[Prism::DefNode]
+
+    # Every def that may stand on an object of the class.
+    # @rbs owner: String
+    # : (String) -> Array[Prism::DefNode]
+    def all: (String) -> Array[Prism::DefNode]
+
+    private
+
+    # A module, or the top of a text, may stand on any object.
+    # @rbs klass: String?
+    # @rbs owner: String
+    # : (String?, String) -> bool
+    def kin?: (String?, String) -> bool
+
+    # @rbs klass: String
+    # : (String) -> Set[String]
+    def above: (String) -> Set[String]
+
+    # @rbs node: Prism::Node
+    # @rbs klass: String?
+    # : (Prism::Node, String?) -> void
+    def read: (Prism::Node, String?) -> void
+
+    # Reads a part for the constants it sets alone.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> void
+    def constants: (Prism::Node) -> void
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> void
+    def constant: (Prism::Node) -> void
+
+    # @rbs name: String
+    # @rbs value: Prism::Node?
+    # : (String, Prism::Node?) -> void
+    def holds: (String, Prism::Node?) -> void
+
+    # The class that a superclass or a value gives, nil where it is of no class
+    # of the app.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def below: (Prism::Node?) -> String?
+
+    # @rbs name: String
+    # : (String) -> String
+    def last: (String) -> String
+  end
+end

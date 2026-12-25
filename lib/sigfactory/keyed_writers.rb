@@ -104,6 +104,16 @@ module Sigfactory
     # adds no key that its own arguments do not spell.
     KEEPS = %i[except slice compact compact_blank to_h to_hash merge reverse_merge with_defaults].freeze #: Array[Symbol]
 
+    # What leaves some pairs of a hash out by a block, and changes no key.
+    SIFTS = %i[reject select filter].freeze #: Array[Symbol]
+
+    # Those of KEEPS that take no other hash in.
+    LESSENS = %i[except slice compact compact_blank].freeze #: Array[Symbol]
+
+    # What the parameters of a request and the hashes made of them are, by the
+    # last names of their classes and of all that stands above them.
+    CARRIERS = %w[Parameters Hash HashWithIndifferentAccess Object BasicObject].freeze #: Array[String]
+
     # Libraries that write to an object of any class by the names a text spells.
     BUILDERS = /\b(?:FactoryBot|FactoryGirl|Fabricator|Fabricate|Machinist)\b/ #: Regexp
 
@@ -163,6 +173,14 @@ module Sigfactory
     # Text that lets a request choose the keys.
     PERMITS_ANY = /\b(?:permit!|permit_all_parameters)/ #: Regexp
 
+    # Text that gives a controller other parameters than the request's.
+    GIVES_PARAMS = /
+      @_params\b | \.params\s*=(?![=~]) | [:"']params=
+      | \bparams\.(?:extend|singleton_class|define_singleton_method|instance_eval|instance_exec)\b
+      | \b(?:define_method|define_singleton_method|alias_method)[\s(]+[:"']params\b | \balias\s+:?params\b
+      | (?:\.|send[\s(]+:|send[\s(]*["'])attr(?:_reader|_accessor)?\b["']?[\s(,]+(?:[:"'][\w"']+,\s*)*[:"']params\b
+    /x #: Regexp
+
     # What a library class above brings that writes no attribute from a hash.
     # Ruby, Active Support, pp, json, and debug mix the ones of the second
     # and third line into every object.
@@ -202,6 +220,11 @@ module Sigfactory
     # @rbs @modules: Set[String]
     # @rbs @mixed: Set[String]
     # @rbs @permits: String?
+    # @rbs @given_params: String?
+    # @rbs @adrift: Set[Prism::Node] -- the defs in a block, which may stand in a class that a call makes
+    # @rbs @loose_requests: Set[place] -- the calls in those
+    # @rbs @defines: Hash[String, Integer] -- how often the texts define each name
+    # @rbs @answers: Hash[String, Set[String]]
     # @rbs @builds: bool
     # @rbs @defined: Set[String]
     # @rbs @built: Array[String]? -- the names that the factories build by, nil where a text does not show them all
@@ -225,6 +248,9 @@ module Sigfactory
     # @rbs @locals: Hash[Prism::Node, Hash[String, bool]]
     # @rbs @iterated: Prism::Node? -- the block of the last iterator, which runs on the self around it
     # @rbs @defs: Hash[String, Array[Prism::DefNode]]
+    # @rbs @lasts: ^(String, Integer) -> bool
+    # @rbs @reading: String -- the file whose defs are read
+    # @rbs @fleeting: Hash[Prism::Node, bool] -- the defs that another method may replace while the app runs
     # @rbs @pairs: Hash[String, Array[Prism::Node]] -- what the texts give each key and each factory's block of the name
     # @rbs @given: Hash[Prism::Node, Prism::CallNode] -- the arguments of the calls that fill a record, each with the call
     # @rbs @starts: Set[String]? -- the last names of the classes with a method of their own that takes the hash (HANDED), nil where a text may give any class one
@@ -238,12 +264,18 @@ module Sigfactory
     # @rbs @open: Array[[place, String?, Prism::CallNode, Prism::Node?]] -- those calls, each with the class and the method around it
 
     # mixed names each module that the booted app mixes into something. A
-    # module that is not one of them may still be put into any class.
+    # module that is not one of them may still be put into any class. answers
+    # gives, for a controller of the booted app, the methods that a def of the
+    # app answers there. lasting says of a def, by its path and line, that
+    # nothing puts another method in its place while the app runs.
     # @rbs texts: Hash[String, String]
     # @rbs mixed: Set[String]
-    #: (Hash[String, String], ?mixed: Set[String]) -> void
-    def initialize(texts, mixed: Set.new)
+    # @rbs answers: Hash[String, Set[String]]
+    # @rbs lasting: ^(String, Integer) -> bool
+    #: (Hash[String, String], ?mixed: Set[String], ?answers: Hash[String, Set[String]], ?lasting: ^(String, Integer) -> bool) -> void
+    def initialize(texts, mixed: Set.new, answers: {}, lasting: ->(_path, _line) { true })
       @mixed = mixed
+      @answers = answers
       @modules = Set.new
       @words = {}
       @swapped = {}
@@ -261,6 +293,9 @@ module Sigfactory
       @nesting = []
       @around = nil
       @permits = texts.find { |_, text| text.match?(PERMITS_ANY) }&.first
+      @given_params = texts.find { |_, text| text.match?(GIVES_PARAMS) }&.first
+      @adrift = Set.new.compare_by_identity
+      @loose_requests = Set.new
       @shells = Set.new
       trees = texts.map do |path, text|
         parsed = Trees.parse(text)
@@ -269,7 +304,8 @@ module Sigfactory
       end #: Array[[String, Prism::ProgramNode]]
       optioned = texts.any? { |_, text| text.match?(OPTIONS) } && trees.any? { |_, tree| into?(tree) }
       @builds = optioned || texts.any? { |_, text| text.match?(BUILDERS) }
-      @defined = Set.new(texts.values.flat_map { |text| text.scan(DEFINES).flatten })
+      @defines = texts.values.flat_map { |text| text.scan(DEFINES).flatten }.tally
+      @defined = @defines.keys.to_set
       @assigned = Set.new
       @assigned << ANY if texts.any? { |_, text| text.match?(/[:"'](?:const_set|stub_const)\b/) }
       @inside = false
@@ -297,7 +333,13 @@ module Sigfactory
       @pairs = {}
       @open = []
       @defs = {}
-      trees.each { |_, tree| defs(tree, []) }
+      fleeting = {} #: Hash[Prism::Node, bool]
+      @fleeting = fleeting.compare_by_identity
+      @lasts = lasting
+      trees.each do |path, tree|
+        @reading = path
+        defs(tree, [])
+      end
       @linked = Set.new(texts.values.flat_map { |text| text.scan(/\b(?:belongs_to|has_one)[\s(]+:(\w+)/).flatten }) - @defined
       trees.each do |path, tree|
         @scope = tree
@@ -324,7 +366,7 @@ module Sigfactory
       return methods if methods.none? { _1.open.nil? && _1.name.end_with?("=") }
 
       places = calls.group_by { |call| [call.path, call.line, call.name] } #: Hash[place, Array[Parameters::Call]]
-      @open_requests = @permits || @added.find { |at| adds?(at, places) }&.first
+      @open_requests = @permits || @given_params || @added.find { |at| adds?(at, places) }&.first
       methods.map do |method|
         next method if method.open || !method.name.end_with?("=")
 
@@ -471,7 +513,9 @@ module Sigfactory
         next true if @sure.include?(place)
 
         given = [*call.arguments.map(&:last), *call.keywords.values_at("**").compact, call.spread].compact
-        given.any? { hash?(_1) }
+        # The checkers take self in the block of Class.new for the object
+        # around, and so its `params` for the one of a controller.
+        given.any? { hash?(_1) || (_1.include?(REQUEST) && @loose_requests.include?(place)) }
       end
     end
 
@@ -948,6 +992,7 @@ module Sigfactory
       elsif node.name.match?(FILLS) && !given.empty? && !(node.name == :set && node.receiver.nil? && @shells.include?(path))
         @given[node.arguments] = node if node.arguments
         @open << [[path, line, node.name.to_s], @around, node, @scope]
+        @loose_requests << [path, line, node.name.to_s] if @adrift.include?(@scope)
       end
       merged([path, line, node.name.to_s], given) if MERGES.include?(node.name)
       folded = given.last || node.block
@@ -1144,11 +1189,14 @@ module Sigfactory
     # where nothing but class and module statements are around it.
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]?
-    #: (Prism::Node, Array[String]?) -> void
-    def defs(node, nesting)
+    # @rbs block: bool
+    #: (Prism::Node, Array[String]?, ?bool) -> void
+    def defs(node, nesting, block = false)
       case node
       when Prism::DefNode
         (@defs[node.name.to_s] ||= []) << node
+        @fleeting[node] = true unless @lasts.call(@reading, node.location.start_line)
+        @adrift << node if block
         if HANDED.include?(node.name.to_s)
           owner = nesting&.last if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
           owner ? @starts&.add(owner.split("::").last.to_s) : @starts = nil
@@ -1165,7 +1213,8 @@ module Sigfactory
           @starts = nil if named.nil? || HANDED.include?(named)
         end
       end
-      node.compact_child_nodes.each { defs(_1, nesting) }
+      block ||= node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)
+      node.compact_child_nodes.each { defs(_1, nesting, block) }
     end
 
     # Whether the call takes text and values, and no hash that names attributes:
@@ -1417,7 +1466,7 @@ module Sigfactory
       return false unless node.variable_call? && !seen.include?(name) && !@words.key?(name) && (found = @defs[name])
 
       owner = @scope && @owners[@scope]
-      return false unless owner && found.any? { @owners[_1] == owner }
+      return false unless owner && found.any? { @owners[_1] == owner } && found.none? { @fleeting[_1] }
 
       outer = @scope
       known = found.all? do |method|
@@ -1426,6 +1475,60 @@ module Sigfactory
       end
       @scope = outer
       known
+    end
+
+    # Whether the call hands such a hash to a method of the app's own that only
+    # leaves pairs of it out, as `files_only(permitted, :cover)` may. The booted
+    # app says that a def of the app answers the name in each controller that
+    # has the method around the call, every def of the name is read, and
+    # nothing may put another method in the place of one.
+    # @rbs node: Prism::CallNode
+    # @rbs seen: Array[String]
+    #: (Prism::CallNode, Array[String]) -> bool
+    def lessened?(node, seen)
+      name = node.name.to_s
+      return false if !node.receiver.nil? || node.block || @framed || seen.include?(name) || @words.key?(name)
+
+      given = node.arguments&.arguments || []
+      around = @scope
+      owner = around && @owners[around]
+      return false unless around.is_a?(Prism::DefNode) && owner && given.any? && given.none? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
+
+      holders = @answers.values.select { _1.include?(around.name.to_s) }
+      return false unless @answers.fetch(owner, Set.new).include?(name) && holders.all? { _1.include?(name) }
+
+      found = @defs.fetch(name, [])
+      found.any? && found.all? { !@fleeting[_1] && lessens?(_1) } && spelled?(given.first, seen + [name])
+    end
+
+    # Whether all that the method does is to give its first parameter back with
+    # some of its pairs left out.
+    # @rbs method: Prism::DefNode
+    #: (Prism::DefNode) -> bool
+    def lessens?(method)
+      first = method.parameters&.requireds&.first
+      body = method.body
+      return false unless method.receiver.nil? && first.is_a?(Prism::RequiredParameterNode) && body.is_a?(Prism::StatementsNode) && body.body.size == 1
+
+      call = body.body.first
+      return false unless call.is_a?(Prism::CallNode) && call.receiver.is_a?(Prism::LocalVariableReadNode) && call.receiver.name == first.name && !carried?(call.name.to_s)
+      return LESSENS.include?(call.name) && call.block.nil? if call.block.nil? || !SIFTS.include?(call.name)
+
+      block = call.block
+      block.is_a?(Prism::BlockNode) && call.arguments.nil? && !leaves?(block, first.name)
+    end
+
+    # Whether the block may leave its method with another value, or reach what
+    # the name holds.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> bool
+    def leaves?(node, name)
+      case node
+      when Prism::ReturnNode, Prism::BreakNode then return true
+      when Prism::LocalVariableReadNode then return true if node.name == name
+      end
+      node.compact_child_nodes.any? { leaves?(_1, name) }
     end
 
     # @rbs node: Prism::Node
@@ -1448,7 +1551,7 @@ module Sigfactory
           # The hashes of nested records stand under a key of this form.
           !name.nil? && (!name.end_with?("_attributes") || inner?(pair.value))
         end
-      when Prism::CallNode then sql?(node) || permitted?(node, seen) || answered?(node, seen) || row?(node) || transient?(node)
+      when Prism::CallNode then sql?(node) || permitted?(node, seen) || answered?(node, seen) || lessened?(node, seen) || row?(node) || transient?(node)
       when Prism::LocalVariableReadNode then local?(node.name.to_s, seen)
       when Prism::ArrayNode then node.elements.all? { spelled?(_1, seen) }
       when Prism::IfNode, Prism::UnlessNode, Prism::ParenthesesNode then ends?(node, seen)
@@ -1465,23 +1568,38 @@ module Sigfactory
     # @rbs seen: Array[String]
     #: (Prism::CallNode, Array[String]) -> bool
     def permitted?(node, seen)
-      return false if @permits || node.block || node.safe_navigation? || @defined.include?(node.name.to_s)
+      return false if @permits || node.block || node.safe_navigation? || carried?(node.name.to_s)
 
       given = node.arguments&.arguments || []
       receiver = node.receiver
       return false if receiver.nil?
 
-      if %i[permit expect].include?(node.name) then given.all? { listed?(_1) } && request?(receiver)
+      if %i[permit expect].include?(node.name) then !@defined.include?(node.name.to_s) && given.all? { listed?(_1) } && request?(receiver)
       else KEEPS.include?(node.name) && ends?(receiver, seen) && given.all? { spelled?(_1) }
       end
     end
 
-    # `params`, or `params.require(:name)`.
+    # Whether a method of the app's own may answer the name on the parameters of
+    # a request or a hash. A def in the body of another class does not, as the
+    # `fetch` of a class that reads a document.
+    # @rbs name: String
+    #: (String) -> bool
+    def carried?(name)
+      times = @defines.fetch(name) { return false }
+      found = @defs.fetch(name, [])
+      found.size != times || found.any? do |method|
+        owner = @owners[method]
+        owner.nil? || @modules.include?(owner) || CARRIERS.include?(owner.split("::").last)
+      end
+    end
+
+    # `params`, or `params.require(:name)`. Another object may stand under the
+    # name in a class that is no controller, as a member of a Struct does.
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> bool
     def request?(node)
-      return false unless node.is_a?(Prism::CallNode) && node.block.nil? && !@defined.include?(node.name.to_s)
-      return node.receiver.nil? && node.arguments.nil? if node.name == :params
+      return false unless node.is_a?(Prism::CallNode) && node.block.nil? && !carried?(node.name.to_s)
+      return node.receiver.nil? && node.arguments.nil? && !@defined.include?("params") && @given_params.nil? && controller? if node.name == :params
 
       given = node.arguments&.arguments || []
       return given.size == 2 && name?(given[0]) && given[1].slice == "{}" && request?(node.receiver) if node.name == :fetch
@@ -1489,17 +1607,42 @@ module Sigfactory
       node.name == :require && given.all? { name?(_1) } && request?(node.receiver)
     end
 
+    # Whether the def around is one of a controller of the booted app that has
+    # no `params` of the app's own.
+    #: () -> bool
+    def controller?
+      owner = @scope && @owners[@scope]
+      answers = owner && @answers[owner]
+      !answers.nil? && !answers.include?("params")
+    end
+
     # Whether what `permit` takes is written out. An empty hash permits any key
-    # under its own, and the attributes of a nested record are keys too.
+    # under its own, and the attributes of a nested record are keys too. A
+    # condition may choose between names, and nil permits nothing.
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
     def listed?(node)
       case node
-      when Prism::SymbolNode, Prism::StringNode then true
+      when Prism::SymbolNode, Prism::StringNode, Prism::NilNode then true
+      when Prism::IfNode, Prism::UnlessNode, Prism::ParenthesesNode, Prism::StatementsNode, Prism::ElseNode then chosen(node).all? { listed?(_1) }
       when Prism::ArrayNode then node.elements.all? { listed?(_1) }
       when Prism::KeywordHashNode, Prism::HashNode
         !node.elements.empty? && node.elements.all? { |pair| pair.is_a?(Prism::AssocNode) && name?(pair.key) && listed?(pair.value) }
       else false
+      end
+    end
+
+    # The values that a condition may give, an absent branch left out.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def chosen(node)
+      case node
+      when Prism::IfNode then [node.statements, node.subsequent].compact
+      when Prism::UnlessNode then [node.statements, node.else_clause].compact
+      when Prism::ParenthesesNode then [node.body].compact
+      when Prism::ElseNode then [node.statements].compact
+      when Prism::StatementsNode then [node.body.last].compact
+      else []
       end
     end
 

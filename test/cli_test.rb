@@ -203,7 +203,7 @@ class CLITest < Minitest::Test
     in_copy do |dir|
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal [0, ""], [status, err]
-      assert_equal 87, out.lines.count { !_1.start_with?("  ") }
+      assert_equal 97, out.lines.count { !_1.start_with?("  ") }
       refute_includes out, "ActiveRecord::Base methods:"
       assert_includes out, "Tracking::Carrier methods: the signatures the app reads do not declare Tracking::Carrier, so sigfactory writes its methods untyped, as the booted app reports them\n  fix: declare it in a signature file under sig/\n"
       assert out.end_with?(<<~TEXT), out
@@ -222,7 +222,7 @@ class CLITest < Minitest::Test
 
       status, all, = Shop.sigfactory(dir, "untyped", "--all")
       assert_equal 0, status
-      assert_equal 680, all.lines.count { !_1.start_with?("  ") }
+      assert_equal 690, all.lines.count { !_1.start_with?("  ") }
       assert_includes all, "ActiveRecord::Base methods: the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)\n"
       refute_includes all, "sigfactory untyped --all lists each"
       refute_match(/ReceiptMailer what its actions return/, out)
@@ -279,10 +279,6 @@ class CLITest < Minitest::Test
           fix: add the missing methods to the library's signature
         ActiveSupport::CurrentAttributes library methods: the library defines 9 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
-        Array method compact_blank: activesupport's compact_blank has a type only where nothing answers compact_blank ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of compact_blank), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare compact_blank on the app's class in the app's own signature files if you know its type there
-        Array method to_sentence: activesupport's to_sentence has a type only where nothing answers to_sentence ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of to_sentence), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare to_sentence on the app's class in the app's own signature files if you know its type there
         CGI::EscapeExt added methods: libraries add methods to Ruby's module, and no signature declares 5 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         Comment association commentable: a polymorphic association can hold a record of any model
@@ -301,21 +297,27 @@ class CLITest < Minitest::Test
         Customer attribute settings: a serialized column holds whatever its coder loads
         Customer store accessor theme: the store settings declares no type for its keys
         Customer::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Customer::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Date method last_weekday: sigfactory has a type for it, and here Time#prev_day, which it calls, is answered by Time#prev_day in activesupport/lib/active_support/core_ext/time/calculations.rb, so it stays untyped
+          fix: declare last_weekday on the app's class in the app's own signature files if you know its type there
+        Date method next_weekday: sigfactory has a type for it, and here Time#next_day, which it calls, is answered by Time#next_day in activesupport/lib/active_support/core_ext/time/calculations.rb, so it stays untyped
+          fix: declare next_weekday on the app's class in the app's own signature files if you know its type there
+        Date method prev_weekday: sigfactory has a type for it, and here Time#prev_day, which it calls, is answered by Time#prev_day in activesupport/lib/active_support/core_ext/time/calculations.rb, so it stays untyped
+          fix: declare prev_weekday on the app's class in the app's own signature files if you know its type there
+        Date method all_day, Date method all_month, Date method all_quarter, and 120 more (123 in all; --all lists each): its type reads through `ActiveSupport::Duration#since`, which stays untyped here, so it does not hold either
+          fix: give `ActiveSupport::Duration#since` its type, and this one follows
+        Date method self.current: its type reads through `ActiveSupport::TimeZone#today`, which stays untyped here, so it does not hold either
+          fix: give `ActiveSupport::TimeZone#today` its type, and this one follows
+        Date method self.tomorrow: its type reads through `ActiveSupport::TimeZone#today`, which stays untyped here, so it does not hold either
+          fix: give `ActiveSupport::TimeZone#today` its type, and this one follows
+        Date method self.yesterday: its type reads through `ActiveSupport::TimeZone#today`, which stays untyped here, so it does not hold either
+          fix: give `ActiveSupport::TimeZone#today` its type, and this one follows
+        DateTime method self.current: its type reads through `ActiveSupport::TimeZone#now`, which stays untyped here, so it does not hold either
+          fix: give `ActiveSupport::TimeZone#now` its type, and this one follows
         Fiber added methods: libraries add methods to Ruby's class, and no signature declares 2 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         GiftCoupon attribute code: UpcaseString is a type sigfactory does not know
           fix: add to config/sigfactory.rb: Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
         GiftCoupon::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on GiftCoupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
-        Hash method compact_blank: activesupport's compact_blank has a type only where nothing answers compact_blank ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of compact_blank), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare compact_blank on the app's class in the app's own signature files if you know its type there
-        Integer method month: activesupport's month has a type only where nothing answers month ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of month), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare month on the app's class in the app's own signature files if you know its type there
-        Integer method months: activesupport's months has a type only where nothing answers months ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of months), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare months on the app's class in the app's own signature files if you know its type there
-        Integer method year: activesupport's year has a type only where nothing answers year ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of year), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare year on the app's class in the app's own signature files if you know its type there
-        Integer method years: activesupport's years has a type only where nothing answers years ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of years), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare years on the app's class in the app's own signature files if you know its type there
         Kernel added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         LineItem method destroy: sigfactory has a type for it, and app/models/line_item.rb:10 may give destroy another body or value on one object or while the app runs, so it stays untyped
@@ -324,31 +326,7 @@ class CLITest < Minitest::Test
           fix: give `LineItem#destroy` its type, and this one follows
         LineItem method summary: app/services/overrides/error_summary_override.rb:6 may give it another body after the boot, so its arguments and result stay untyped
         LineItem::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on LineItem::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
-        Numeric method day: activesupport's day has a type only where nothing answers day ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of day), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare day on the app's class in the app's own signature files if you know its type there
-        Numeric method days: activesupport's days has a type only where nothing answers days ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of days), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare days on the app's class in the app's own signature files if you know its type there
-        Numeric method fortnight: activesupport's fortnight has a type only where nothing answers fortnight ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of fortnight), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare fortnight on the app's class in the app's own signature files if you know its type there
-        Numeric method fortnights: activesupport's fortnights has a type only where nothing answers fortnights ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of fortnights), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare fortnights on the app's class in the app's own signature files if you know its type there
-        Numeric method hour: activesupport's hour has a type only where nothing answers hour ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of hour), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare hour on the app's class in the app's own signature files if you know its type there
-        Numeric method hours: activesupport's hours has a type only where nothing answers hours ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of hours), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare hours on the app's class in the app's own signature files if you know its type there
-        Numeric method minute: activesupport's minute has a type only where nothing answers minute ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of minute), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare minute on the app's class in the app's own signature files if you know its type there
-        Numeric method minutes: activesupport's minutes has a type only where nothing answers minutes ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of minutes), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare minutes on the app's class in the app's own signature files if you know its type there
-        Numeric method second: activesupport's second has a type only where nothing answers second ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of second), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare second on the app's class in the app's own signature files if you know its type there
-        Numeric method seconds: activesupport's seconds has a type only where nothing answers seconds ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of seconds), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare seconds on the app's class in the app's own signature files if you know its type there
-        Numeric method week: activesupport's week has a type only where nothing answers week ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of week), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare week on the app's class in the app's own signature files if you know its type there
-        Numeric method weeks: activesupport's weeks has a type only where nothing answers weeks ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of weeks), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare weeks on the app's class in the app's own signature files if you know its type there
-        Object method in?: activesupport's in? has a type only where nothing answers in? ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of in?), so it stays untyped
+        Object method in?: activesupport's in? has a type only where nothing answers in? ahead of the method it read after the app booted, and app/services/shipping_quote.rb:7 may (a module mixed in where the boot does not run it, or a definition of in?), so it stays untyped
           fix: mix modules in where a class body or a boot block runs, or declare in? on the app's class in the app's own signature files if you know its type there
         Object method presence: sigfactory has a type for it, and here ActiveSupport::Deprecation::DeprecatedConstantProxy answers the name ahead of Object, so it stays untyped
           fix: declare presence on the app's class in the app's own signature files if you know its type there
@@ -364,28 +342,16 @@ class CLITest < Minitest::Test
           fix: declare it in a signature file under sig/
         Shop::Application methods: the signatures the app reads do not declare Shop::Application, so sigfactory writes its methods untyped, as the booted app reports them
           fix: declare it in a signature file under sig/
-        Shop::Application method routes: railties's routes has a type only where nothing answers routes ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of routes), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare routes on the app's class in the app's own signature files if you know its type there
-        String method demodulize: activesupport's demodulize has a type only where nothing answers demodulize ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of demodulize), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare demodulize on the app's class in the app's own signature files if you know its type there
-        String method parameterize: activesupport's parameterize has a type only where nothing answers parameterize ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of parameterize), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare parameterize on the app's class in the app's own signature files if you know its type there
-        String method remove: activesupport's remove has a type only where nothing answers remove ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of remove), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare remove on the app's class in the app's own signature files if you know its type there
-        String method singularize: activesupport's singularize has a type only where nothing answers singularize ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of singularize), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare singularize on the app's class in the app's own signature files if you know its type there
-        String method squish: activesupport's squish has a type only where nothing answers squish ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of squish), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare squish on the app's class in the app's own signature files if you know its type there
-        String method truncate: activesupport's truncate has a type only where nothing answers truncate ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of truncate), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare truncate on the app's class in the app's own signature files if you know its type there
-        String method underscore: activesupport's underscore has a type only where nothing answers underscore ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of underscore), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare underscore on the app's class in the app's own signature files if you know its type there
-        String method inquiry: activesupport's inquiry has a type only where nothing answers inquiry ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of inquiry), so it stays untyped
-          fix: mix modules in where a class body or a boot block runs, or declare inquiry on the app's class in the app's own signature files if you know its type there
         String added methods: libraries add methods to Ruby's class, and no signature declares 3 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         Thread added methods: libraries add methods to Ruby's class, and no signature declares 2 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
+        Time method last_weekday: sigfactory has a type for it, and here Time#prev_day, which it calls, is answered by Time#prev_day in activesupport/lib/active_support/core_ext/time/calculations.rb, so it stays untyped
+          fix: declare last_weekday on the app's class in the app's own signature files if you know its type there
+        Time method next_weekday: sigfactory has a type for it, and here Time#next_day, which it calls, is answered by Time#next_day in activesupport/lib/active_support/core_ext/time/calculations.rb, so it stays untyped
+          fix: declare next_weekday on the app's class in the app's own signature files if you know its type there
+        Time method prev_weekday: sigfactory has a type for it, and here Time#prev_day, which it calls, is answered by Time#prev_day in activesupport/lib/active_support/core_ext/time/calculations.rb, so it stays untyped
+          fix: declare prev_weekday on the app's class in the app's own signature files if you know its type there
         Time method self.current: its type reads through `ActiveSupport::TimeZone#now`, which stays untyped here, so it does not hold either
           fix: give `ActiveSupport::TimeZone#now` its type, and this one follows
         Time added methods: libraries add methods to Ruby's class, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
@@ -428,7 +394,7 @@ class CLITest < Minitest::Test
       assert_includes entries, { "owner" => "ActiveRecord::Base", "subject" => "methods",
                                  "reason" => "the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)",
                                  "fix" => nil, "library" => "activerecord" }
-      assert_equal 680, entries.size
+      assert_equal 690, entries.size
     end
   end
 
