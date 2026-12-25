@@ -223,7 +223,7 @@ test/support/receipt_printer.rb:8:38: where is not checked: order.line_items is 
 呼び出しを検査対象にするには、`sig/` 配下のアプリ自身の RBS ファイルに `def heading: (Customer customer) -> String` のように型を宣言してください。
 `--json` ではメソッド名が `calls`、候補モデルが `models` に入ります。
 
-## `sigfactory untyped [--all] [--json]`
+## `sigfactory untyped [--all | --since REF [--quick]] [--json]`
 
 sigfactory が `untyped` のまま残した箇所、その理由、アプリ側でできる対処をクラス・モジュールごとに一覧表示します。
 同じ理由が 4 項目以上に当てはまる場合は、最初の項目の位置に 1 度だけ、3 項目の名前と全体の件数を付けて表示します。
@@ -238,6 +238,82 @@ Greeting parameter person of method heading has an interface alone, ::Sigfactory
 ```
 
 `--json` ではこれらを最後に、`owner`、`subject`、`interface`、`reason` を持つオブジェクトとして出力します。
+
+### `sigfactory untyped --since REF`
+
+変更で追加した行のうち、別の書き方なら型が付くのに、メソッド・引数・インスタンス変数を型なしのまま残している行を一覧表示します。
+該当する行があれば終了コード 1 で終わるので、CI で新しいコードだけを守らせることも、コーディングエージェントが作業を渡す前に自分で確かめることもできます。
+
+```
+$ sigfactory untyped --since origin/main
+app/services/import.rb:4: `JSON.parse(text)["title"]` is data from outside, and no code says what class it has
+  write: say what it is in a comment where you read it, `title = JSON.parse(text)["title"] #: String?`; nothing holds the value to that while the code runs, so where it has to be right, or is a number, convert it: `String(JSON.parse(text)["title"])`, or `Integer(String(...))` or `Float(String(...))` for a number; `String(nil)` is `""`, so ask `.presence` or `.empty?` where it may be missing
+  no type for: Import#title
+```
+
+`config/sigfactory.rb` に `Sigfactory.infer_types = true` が必要です。
+アプリ全体の型を求めるので、`sigfactory rbs` と同じだけ時間がかかります。
+小さな gem なら数秒、アプリでは何分もかかることがあります。
+変更とは、ブランチが `REF` から分かれたコミットと、いまディスクにあるファイルとの差です。
+コミットしていない変更も含みます。
+`HEAD` を渡すと、まだコミットしていない変更だけを見ます。
+分かれたコミットのコードは実行しません。
+そこにコミットされている `sig/sigfactory/` を読むので、`check --frozen` と同じく、`sigfactory rbs` が書いたファイルをコミットしておいてください。
+
+`--quick` は、書いては確かめることを繰り返すときのための指定です。
+前回の通常の実行が終わった状態を `.sigfactory/cache/` から読み、変更したファイルにあるものだけを調べ直します。
+通常の実行に 13 分かかるアプリで、小さな直しの後の確認が 3 分で終わりました。
+シグネチャは書きません。
+変更していないファイルの型が失われたかどうかは分からないので、コミットの前と CI では `--quick` なしで実行してください。
+前回の状態がなければ、通常の実行になります。
+
+次の 3 つは、変更の責任にしません。
+
+- 変更の前から型がなかった箇所
+- 変更で追加していない行、または移動しただけの行にある原因
+- 型のない gem など、アプリの中では誰も解決できない原因。件数だけを標準エラー出力に表示し、終了コードは 0 のままです
+
+指摘する書き方は次のとおりです。
+どれも両方の書き方をテストで実行し、書き換えた後に型が付くことを確かめています。
+
+| 追加した行 | 書き換え方 |
+| --- | --- |
+| `params[:q]` | `params[:q].to_s` に変換する。数値なら `Integer(String(...))` や `Float(String(...))`。コードを変えられない所では型コメントを書く(`q = params[:q] #: String?`) |
+| `JSON.parse`、`YAML.safe_load`、`session`、および `params` のほかの読み方で取り出した値 | 取り出す行に型コメントを書く(`title = data["title"] #: String?`)。文書全体なら `#: { "name" => String?, "size" => Integer? }`。値の正しさが必要な所は `String(...)` で囲む。数値なら `Integer(String(...))` や `Float(String(...))` |
+| 型コメント自体が `untyped` を含む | コードが読む名前とそのクラスを書く |
+| `count = Order.count #: String` のように、コメントの型がコードの返すクラスと食い違う | コメントを消すか、値を変換する |
+| `**options` や `options = {}` から読む `options[:limit]` | キーワード引数 `limit:` |
+| 空で始めて `each` の中で埋める配列やハッシュ | `map`、またはブロック付きの `to_h` |
+| `2 * 5.minutes` | `5.minutes * 2` |
+| 名前やコードが文面に現れない `public_send(name)`、`map(&name)`、`instance_variable_set`、`class_eval`、および `Marshal.load` | 呼び出し、変数、メソッドをそのまま書く。`public_send("mark_as_#{status}")` なら、`case` で呼び出しを 1 つずつ書き、`else` で `raise` する。`Marshal` の代わりに JSON を使う |
+| `Import.new(json, **import_options)` のように、キーワードの名前が呼び出しに現れないハッシュ | 呼び出しにキーワードを 1 つずつ書く(`limit: 5`) |
+| どのコードからも呼ばれないメソッドの引数 | 呼び出すかテストを書く。不要なら消す |
+
+型コメントはコードの動作を変えないので、既存のコードに導入しやすい方法です。
+ただし、コメントは書き手の宣言で、正しいことを何も証明していません。
+リクエストが `q[]=1` を送れば、コメントに何と書いてあっても `params[:q]` は Array になります。
+そこで String のメソッドを呼ぶと、`&.` を付けていても例外になります。
+`params[:q].to_s` なら、どのリクエストでも String になります。
+そのため `params` では、こちらを先に案内します。
+コメントから得た型は、ほかの型と同じように呼び出し側へ伝わります。
+どのコメントに頼っているかは [`sigfactory assumed`](#sigfactory-assumed---json-path-) が一覧表示します。
+gem では型コメントを読まないので、変換する書き方だけを案内します。
+
+失敗にはせず、助言として表示するものが 2 つあります。
+1 つは、`def statistics(**)` の中の `new(self, **)` のように、呼び出し側から受け取ったものをそのまま渡すメソッドです。
+引数に型は付きませんが、`limit: limit` と書けば付きます。
+もう 1 つは、新しいメソッドと同じ名前を gem や Ruby も呼んでいる場合です(`build(client)` など)。
+sigfactory は呼び出しを区別できないので、引数は型なしのまま残ります。
+ほかにない名前にすれば型が付きます。
+どちらもそのままで良い Ruby なので、終了コード 1 の理由にはしません。
+
+`map(&name)` のように 1 行でアプリの大半の型を失わせる行には、型を失った箇所も一緒に表示します。
+gem では呼び出し側が外にあるため、options、`**`、呼ばれないメソッド、助言は表示しません。
+最後の行は、テンプレートから呼ばれている可能性があるため、`Sigfactory.check_templates = true` のときだけ指摘します。
+どうしてもそのまま残したい行は、`sig/` 配下の自分の RBS ファイルにそのメソッドの型を書いてください。
+sigfactory はそのメソッドの型を書かなくなります。
+
+`--json` を付けると、変更の 1 行につき 1 オブジェクトを出力し、`path`、`line`、`form`、`what`、`write`、`places`、`lost`、`fails`(助言なら false)を含みます。
 
 ## `sigfactory assumed [--json] [PATH ...]`
 
@@ -256,7 +332,14 @@ Rails.application: library values: no code replaces a value that a library holds
 `library values` で始まる文は、多くの型が共有する [ライブラリが持つ値についての前提](../signatures/README.ja.md#ライブラリが持つ値についての前提) です。
 `grep` でまとめて検索できます。
 
-次に、レコードの読み取りを表示します。
+次に、`q = params[:q] #: String?` や `# @type var q: String?` のように、コード中のコメントが示す型を表示します。
+型検査器は、書き手の宣言をそのまま受け入れます。
+
+```
+app/controllers/orders_controller.rb:12: `String?`: The value is what the comment beside it says; nothing holds it to that while the code runs.
+```
+
+最後に、レコードの読み取りを表示します。
 レコードが保存される前に Rails が実行しないモデルのメソッドは、保存済みレコードのコードとして検査するため、その中では `NOT NULL` カラムを `nil` にならないものとして扱います（[保存済みレコードの前提](../rules/README.ja.md#保存済みレコードの前提) を参照）。
 しかし、どのメソッドも `new` したレコードから呼び出すことができます。
 `assumed` は、その場合に `nil` になり得る読み取りを 1 件ずつ表示します。
@@ -275,9 +358,9 @@ app/models/story.rb:88:11: Story#score can be nil if gone? runs before the recor
   concern や親クラスのコード、および `def name = ...` 形式の定義は一覧に含まれません。
 - `PATH` を指定すると、そのファイルの分だけを表示します。
 
-標準エラー出力に件数（例: `54 assumptions of the types sigfactory ships` と `36 reads taken as reads of a saved record`）を表示し、終了コード 0 で終了します。
+標準エラー出力に件数（例: `54 assumptions of the types sigfactory ships`、`3 types taken from a comment`、`36 reads taken as reads of a saved record`）を表示し、終了コード 0 で終了します。
 `--json` を付けると 1 件につき 1 オブジェクトを出力します。
-型の前提のオブジェクトは `method` と `assumed` を持ちます。
+ライブラリの型の前提のオブジェクトは `method` と `assumed` を、コメントのオブジェクトは `path`、`line`、`type`、`assumed` を持ちます。
 読み取りのフィールドは `check` の診断と同じで、モデルの用語で表示するものの kind は `unsaved_read` です。
 
 モデルのメソッドを保存前のレコードから呼ぶコードを書く前や、検査がこの前提にどれだけ依存しているかを知りたいときに確認してください。

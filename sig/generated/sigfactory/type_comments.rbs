@@ -1,0 +1,46 @@
+# Generated from lib/sigfactory/type_comments.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the comments out in which its author says the type
+  # of a value, as `#:` behind it or as `@type var` above. The
+  # checker takes such a type as given, and nothing holds a value to it while
+  # the code runs, so sigfactory lists them apart from what it has shown. It
+  # knows Prism and nothing of the checker, files, or Rails.
+  module TypeComments
+    # One comment: its line, and the type or, for a variable, `q: String`.
+    class Claim < Data
+      attr_reader line(): Integer
+
+      attr_reader type(): String
+
+      def self.new: (Integer line, String type) -> instance
+                  | (line: Integer, type: String) -> instance
+
+      def self.members: () -> [ :line, :type ]
+
+      def members: () -> [ :line, :type ]
+    end
+
+    PREMISE: String
+
+    AFTER: Regexp
+
+    VARIABLE: Regexp
+
+    # The macros whose comment says no type of a value: rbs-inline
+    # reads one behind a def or an attribute as the type of the method, and
+    # one on a line of its own as the type of the def below.
+    MACROS: Array[Symbol]
+
+    # @rbs text: String
+    # : (String) -> Array[Claim]
+    def self.of: (String) -> Array[Claim]
+
+    # The lines that a def's head or an attribute ends on. A def with no
+    # `end` has its value there too, and the checker reads the comment as
+    # that of the value.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Set[Integer]
+    def self.declarations: (Prism::Node) -> Set[Integer]
+  end
+end

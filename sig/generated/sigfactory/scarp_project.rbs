@@ -192,6 +192,13 @@ module Sigfactory
     # : (?Array[String], ?untyped: bool, ?every: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def diagnostics: (?Array[String], ?untyped: bool, ?every: bool, ?hints: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # Project's, asked of a run of its own: scarp leaves its hints out of a
+    # document unless it is told to keep them, and what else reads a document
+    # has never seen one.
+    # @rbs paths: Array[String]
+    # : (Array[String]) -> Array[[String, Integer, String]]
+    def false_comments: (Array[String]) -> Array[[ String, Integer, String ]]
+
     # The document of the files as they are is kept for the next question.
     # @rbs places: Hash[String, Array[ReaderTests::Place]]
     # @rbs in_place: Hash[String, String]
@@ -475,6 +482,13 @@ module Sigfactory
     # : (?results: bool, ?signatures: bool) -> Hash[String, Hash[String, untyped]]
     def check: (?results: bool, ?signatures: bool) -> Hash[String, Hash[String, untyped]]
 
+    # What one run of scarp writes. The Ruby files it is to read other than
+    # they are on disk are in changed (checked_inputs).
+    # @rbs args: Array[String]
+    # @rbs changed: Hash[String, String]
+    # : (Array[String], Hash[String, String]) -> Hash[String, untyped]
+    def document_of: (Array[String], Hash[String, String]) -> Hash[String, untyped]
+
     # What a write of a variable is in the parser's tree.
     WRITES: Array[Symbol]
 
@@ -525,6 +539,14 @@ module Sigfactory
     # @rbs folders: Set[String]
     # : (String, String, Hash[String, String], Set[String]) -> void
     def mirror: (String, String, Hash[String, String], Set[String]) -> void
+
+    # The parser's tree with a node around each value that a `#:` comment
+    # says the type of, as Steep makes one. Without it, what is read off the
+    # tree takes the value for the untyped call that it is, while scarp has
+    # the comment's word for it.
+    # @rbs buffer: untyped
+    # : (untyped) -> untyped
+    def asserted: (untyped) -> untyped
 
     # The parser's tree of a file and each node's parent, read once a check,
     # and again only where the text is another than the last one: most files

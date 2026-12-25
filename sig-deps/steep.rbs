@@ -46,6 +46,8 @@ module Steep
   class Source
     def self.parse: (String source_code, path: Pathname, factory: untyped) -> untyped
     def self.new_parser: () -> untyped
+    # The tree with a node around each value a comment says the type of.
+    def self.insert_type_node: (untyped node, Hash[Integer, untyped] comments) -> untyped
   end
 
   # The name of the method a call reached, as MethodCall::Typed#method_decls
@@ -132,6 +134,13 @@ module Steep
   end
 
   module AST
+    module Node
+      class TypeAssertion
+        def self.parse: (untyped location) -> TypeAssertion?
+        def line: () -> Integer
+      end
+    end
+
     module Builtin
       def self.any_type: () -> untyped
       def self.nil_type: () -> untyped

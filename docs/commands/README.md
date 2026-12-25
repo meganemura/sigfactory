@@ -127,7 +127,7 @@ test/support/receipt_printer.rb:8:38: where is not checked: order.line_items is 
 
 This is a statement about the models, not an inferred type: the value could be anything else that responds to the same names, and sigfactory writes no signature from it. To have the call checked, declare the type in the app's own signature files, such as `def heading: (Customer customer) -> String` under `sig/`. `--json` outputs these as `calls` and `models`.
 
-## `sigfactory untyped [--all] [--json]`
+## `sigfactory untyped [--all | --since REF [--quick]] [--json]`
 
 Lists what sigfactory leaves untyped, why, and what the app can do about it, grouped by class or module. A reason that holds more than three entries is printed once, at the first of them, with three of the entries and how many it holds. `--all` prints each entry on its own line. `--json` prints one object per entry with `owner`, `subject`, `reason`, and `fix`.
 
@@ -138,6 +138,50 @@ Greeting parameter person of method heading has an interface alone, ::Sigfactory
 ```
 
 `--json` prints them last, as objects with `owner`, `subject`, `interface`, and `reason`.
+
+### `sigfactory untyped --since REF`
+
+Lists the lines a change adds that keep a method, a parameter, or an instance variable without a type, where another way to write the line has one. It exits 1 when there is one, so CI can hold new code to it, and a coding agent can ask before it hands its work on:
+
+```
+$ sigfactory untyped --since origin/main
+app/services/import.rb:4: `JSON.parse(text)["title"]` is data from outside, and no code says what class it has
+  write: say what it is in a comment where you read it, `title = JSON.parse(text)["title"] #: String?`; nothing holds the value to that while the code runs, so where it has to be right, or is a number, convert it: `String(JSON.parse(text)["title"])`, or `Integer(String(...))` or `Float(String(...))` for a number; `String(nil)` is `""`, so ask `.presence` or `.empty?` where it may be missing
+  no type for: Import#title
+```
+
+It needs `Sigfactory.infer_types = true` in `config/sigfactory.rb`. It works out the types of the whole app, so it takes as long as `sigfactory rbs`: from seconds in a small gem to many minutes in an app. The change is what the files on disk hold, committed or not, since the commit where the branch left `REF`; with `HEAD`, it is what is not committed yet. sigfactory runs nothing of that commit. It reads the `sig/sigfactory/` committed there, so commit what `sigfactory rbs` writes, as `check --frozen` asks too.
+
+`--quick` is for the loop of writing, asking, and writing again. It goes on from where the last whole run settled, kept under `.sigfactory/cache/`, and works out only what the changed files hold. On an app where a whole run took 13 minutes, asking again after a small edit took 3. It writes no signatures, so ask once without it before you commit, as CI does: a type that a change takes away in a file it does not touch shows there alone. Where no whole run is kept, it is one.
+
+Three things are never held against a change:
+
+- a place that had no type before it;
+- a cause on a line that the change does not add, or that it only moves;
+- a cause that nobody can settle in the app, such as a gem with no types. The command counts these places on standard error, and exits 0.
+
+These are the forms it names. A test runs both sides of each, so what the message says to write has a type:
+
+| On a new line | Write instead |
+| --- | --- |
+| `params[:q]` | `params[:q].to_s`, or `Integer(String(...))` or `Float(String(...))` for a number. In code that has to stay as it is, a comment: `q = params[:q] #: String?` |
+| a value read out of `JSON.parse`, `YAML.safe_load`, `session`, or another read of `params` | a comment behind the read, `title = data["title"] #: String?`, or for a whole document `#: { "name" => String?, "size" => Integer? }`. Where the value has to be right, `String(...)` around the read, or `Integer(String(...))` or `Float(String(...))` for a number |
+| such a comment that says `untyped` itself | the names the code reads, with their classes |
+| `count = Order.count #: String`, where the code gives another class than the comment says | no comment, or a conversion |
+| `options[:limit]` of `**options` or `options = {}` | a keyword, `limit:` |
+| a list or a hash that starts empty and is filled in `each` | `map`, or `to_h` with a block |
+| `2 * 5.minutes` | `5.minutes * 2` |
+| `public_send(name)`, `map(&name)`, `instance_variable_set`, or `class_eval` with a name or code that the text does not write out, `Marshal.load` | the call, the variable, or the method written out; for `public_send("mark_as_#{status}")`, a `case` with each call and an `else` that raises; JSON in place of `Marshal` |
+| `Import.new(json, **import_options)`, with a hash whose keywords the call does not name | each keyword in the call, `limit: 5` |
+| a parameter of a method that no code calls | a call, a test, or no method |
+
+A comment changes nothing of what the code does, so it is the smaller step in code that exists. It is a claim that nothing proves, though: a request may send `q[]=1`, and `params[:q]` is then an Array whatever the comment says, and a method of String raises on it, behind `&.` too. `params[:q].to_s` is a String for every request, so for `params` the command names it first. The types that rest on a comment go on to the callers as any other, and [`sigfactory assumed`](#sigfactory-assumed---json-path-) lists each comment. In a gem the comments are not read, so there the command says to convert.
+
+Two things are said as advice, with no failure. A method that hands on what its caller gave, as `new(self, **)` in `def statistics(**)`, gives the parameters no type, where `limit: limit` does. And where a gem or Ruby calls a method of the same name as a new one, as `build(client)`, sigfactory cannot tell the calls apart, and the parameters stay untyped; a name that nothing else has gives them a type. Both are good Ruby as they are, so the command does not exit 1 for them.
+
+A line that takes the types of other places away is named with them, as one `map(&name)` can do for most of an app. The rows on options, on `**`, and on a method that no code calls, and the advice, are not asked of a gem, whose callers are outside. The last row is asked only where `Sigfactory.check_templates = true`, since a template may be the caller. Where a line has to stay as it is, write the type of its method in a signature file of your own under `sig/`; sigfactory then leaves that method to you.
+
+`--json` prints one object per line of the change, with `path`, `line`, `form`, `what`, `write`, `places`, `lost`, and `fails`, which is false for advice.
 
 ## `sigfactory assumed [--json] [PATH ...]`
 
@@ -152,6 +196,12 @@ Rails.application: library values: no code replaces a value that a library holds
 
 Where such a sentence does not hold in the app, copy it into `config/sigfactory.rb` as `Sigfactory.does_not_hold "..."`, and the types that rest on it stay untyped. The sentence that starts with `library values` is [the premise on values a library holds](../signatures/README.md#the-premise-on-values-a-library-holds), which many types share, so `grep` finds them all.
 
+Next come the types that a comment in the code says, as `q = params[:q] #: String?` or `# @type var q: String?`. The checker takes the author's word for them:
+
+```
+app/controllers/orders_controller.rb:12: `String?`: The value is what the comment beside it says; nothing holds it to that while the code runs.
+```
+
 Then come reads of a record. A method of a model that Rails does not run before the row is written is checked as code of a saved record, so a `NOT NULL` column reads as non-nil in it (see [Saved records](../rules/README.md#saved-records)). Any method can be called on a record from `new`, though, and `assumed` lists each read that is `nil` then:
 
 ```
@@ -163,7 +213,7 @@ app/models/story.rb:88:11: Story#score can be nil if gone? runs before the recor
 - A method is read this way only where `check` could read it so: a `def` in the model's own class body whose body starts on a line of its own. Code in a concern or in a parent class and an endless `def` are not in the list.
 - Passing one or more `PATH` arguments limits the list to those files.
 
-On stderr it prints the counts, such as `54 assumptions of the types sigfactory ships` and `36 reads taken as reads of a saved record`, and exits 0. `--json` prints one object per line: `method` and `assumed` for a type, and for a read an object with the fields of a `check` diagnostic; a read in the model's words has the kind `unsaved_read`.
+On stderr it prints the counts, such as `54 assumptions of the types sigfactory ships`, `3 types taken from a comment`, and `36 reads taken as reads of a saved record`, and exits 0. `--json` prints one object per line: `method` and `assumed` for a type of a library, `path`, `line`, `type`, and `assumed` for a comment, and for a read an object with the fields of a `check` diagnostic; a read in the model's words has the kind `unsaved_read`.
 
 Read the list before code starts to call a model's methods on records that are not saved, or to see how much the check leans on this. To make one of the reads safe, check for `nil` there.
 

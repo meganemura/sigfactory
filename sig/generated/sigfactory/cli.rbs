@@ -94,8 +94,9 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
-    # : (Project, Facts, Declarations, Array[Outline::Namespace]) -> [Array[String], Results::Decisions, Array[String]]
-    def write_signatures: (Project, Facts, Declarations, Array[Outline::Namespace]) -> [ Array[String], Results::Decisions, Array[String] ]
+    # @rbs quick: KeptRounds::State? -- where a quick run starts: it writes nothing, and gives the files it would write
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?quick: KeptRounds::State?) -> [Array[String], Results::Decisions, Array[String], Hash[String, String]?]
+    def write_signatures: (Project, Facts, Declarations, Array[Outline::Namespace], ?quick: KeptRounds::State?) -> [ Array[String], Results::Decisions, Array[String], Hash[String, String]? ]
 
     # The project and the declarations with the libraries the Steepfile
     # names, nil when there is no Steepfile or its collection is not
@@ -1036,6 +1037,38 @@ module Sigfactory
     # @rbs claim: FalseSignatures::Claims::Method
     # : (FalseSignatures::Claims::Method) -> String
     def claimed: (FalseSignatures::Claims::Method) -> String
+
+    # How many places a finding names.
+    PLACES_SHOWN: Integer
+
+    # The lines a change adds that keep a place without a type and have
+    # another form that sigfactory types, with that form (TypedForms), for CI
+    # and for an agent that asks before it hands its work on. What had no
+    # type before is not held against the change, and neither is what nobody
+    # can fix in it, which is only counted.
+    # @rbs ref: String
+    # @rbs json: bool
+    # : (String, json: bool, ?quick: bool) -> Integer
+    def since: (String, json: bool, ?quick: bool) -> Integer
+
+    # @rbs finding: TypedForms::Finding
+    # : (TypedForms::Finding) -> void
+    def say_finding: (TypedForms::Finding) -> void
+
+    # Each method, variable, and parameter that the rounds decide: its kind,
+    # owner, name, type, and the reason where it has none.
+    # @rbs decisions: Results::Decisions
+    # : (Results::Decisions) -> Array[[Symbol, String, String, String?, String?]]
+    def decided: (Results::Decisions) -> Array[[ Symbol, String, String, String?, String? ]]
+
+    # The places with no whole type that the change may have to answer for:
+    # each that had one at the commit it starts from, or did not exist there.
+    # @rbs decisions: Results::Decisions
+    # @rbs change: Change
+    # @rbs files: Hash[String, String]? -- the signatures, where they are not on disk
+    # @rbs whole: KeptRounds::State? -- for a quick run, which misses the types that come after the rounds: a place that had only such a one lost nothing
+    # : (Results::Decisions, Change, ?Hash[String, String]?, ?KeptRounds::State?) -> Array[TypedForms::Place]
+    def untyped_places: (Results::Decisions, Change, ?Hash[String, String]?, ?KeptRounds::State?) -> Array[TypedForms::Place]
 
     # What the facts leave untyped and what the signatures leave out, by
     # the class or module each belongs to. A library's class or module that

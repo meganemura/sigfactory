@@ -1,0 +1,448 @@
+# Generated from lib/sigfactory/typed_forms.rb with RBS::Inline
+
+module Sigfactory
+  # The places of a change that have no type because of a form of code that
+  # has another form sigfactory does type: which line, and what to write
+  # there. It is pure: the places with the reasons sigfactory gave, the texts
+  # of the changed files, and the lines the change adds in, the findings out.
+  # It knows Prism and nothing of git, files, the checker, or Rails.
+  #
+  # It is a list of forms, and a place whose cause is none of them is no
+  # finding: a check that fails for what nobody can fix in the app, such as
+  # a gem with no types, teaches people and agents to turn it off. A form is
+  # listed only where test/typed_forms_test.rb runs both sides of it and the
+  # other form has the type, and only where the other form is no worse Ruby.
+  # So `Order.group(:status).count` and a Struct are not here: sigfactory has
+  # to learn them. No type is ever written from this file.
+  module TypedForms
+    # A place that has no type, or a type with `untyped` in it. Its name is
+    # the method's, `self.` in front for one of the class, the variable's, or
+    # `method(parameter)`; before is the type it had, where it had a whole one.
+    class Place < Data
+      attr_reader kind(): Symbol
+
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader type(): String?
+
+      attr_reader reason(): String?
+
+      attr_reader before(): String?
+
+      attr_reader fresh(): bool
+
+      def self.new: (Symbol kind, String owner, String name, String? type, String? reason, String? before, bool fresh) -> instance
+                  | (kind: Symbol, owner: String, name: String, type: String?, reason: String?, before: String?, fresh: bool) -> instance
+
+      def self.members: () -> [ :kind, :owner, :name, :type, :reason, :before, :fresh ]
+
+      def members: () -> [ :kind, :owner, :name, :type, :reason, :before, :fresh ]
+    end
+
+    class Place
+      # @rbs kind: Symbol
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs type: String?
+      # @rbs reason: String?
+      # @rbs before: String?
+      # @rbs fresh: bool
+      # : (kind: Symbol, owner: String, name: String, type: String?, reason: String?, ?before: String?, ?fresh: bool) -> void
+      def initialize: (kind: Symbol, owner: String, name: String, type: String?, reason: String?, ?before: String?, ?fresh: bool) -> void
+
+      # : () -> String
+      def to_s: () -> String
+    end
+
+    # A line of the change to write another way: what is wrong there, what to
+    # write, the places it keeps without a type, and the ones that had a type.
+    class Finding < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader form(): Symbol
+
+      attr_reader what(): String
+
+      attr_reader write(): String
+
+      attr_reader places(): Array[String]
+
+      attr_reader lost(): Array[String]
+
+      attr_reader fails(): bool
+
+      def self.new: (String path, Integer line, Symbol form, String what, String write, Array[String] places, Array[String] lost, bool fails) -> instance
+                  | (path: String, line: Integer, form: Symbol, what: String, write: String, places: Array[String], lost: Array[String], fails: bool) -> instance
+
+      def self.members: () -> [ :path, :line, :form, :what, :write, :places, :lost, :fails ]
+
+      def members: () -> [ :path, :line, :form, :what, :write, :places, :lost, :fails ]
+    end
+
+    # What a form says of a node.
+    class Match < Data
+      attr_reader form(): Symbol
+
+      attr_reader node(): Prism::Node
+
+      attr_reader what(): String
+
+      attr_reader write(): String
+
+      def self.new: (Symbol form, Prism::Node node, String what, String write) -> instance
+                  | (form: Symbol, node: Prism::Node, what: String, write: String) -> instance
+
+      def self.members: () -> [ :form, :node, :what, :write ]
+
+      def members: () -> [ :form, :node, :what, :write ]
+    end
+
+    # The forms, by the name a finding gives them.
+    FORMS: Array[Symbol]
+
+    # The forms that are not asked of a gem: the ones whose other form has a
+    # type only where the project holds every caller, and the comments, which
+    # the rounds do not read there (Asserted).
+    CALLERS: Array[Symbol]
+
+    # The forms that a finding only tells of. To hand on what a caller gave with
+    # `**` or `...` is good Ruby. A name is the author's to choose,
+    # and what sigfactory cannot tell of a shared one today it may tell
+    # tomorrow, so no change fails for it.
+    ADVICE: Array[Symbol]
+
+    # The readers of data that comes from outside, by the constant they are
+    # called on, and the ones Rails gives a controller.
+    PARSERS: Hash[String, Array[Symbol]]
+
+    REQUEST: Array[Symbol]
+
+    # The reads of one key.
+    KEYED: Array[Symbol]
+
+    # The calls that take a value out of data.
+    READS: Array[Symbol]
+
+    # The calls that take the name of a method.
+    SENDS: Array[Symbol]
+
+    # Names that something calls by a protocol, so another name would break
+    # the code. A name with no letter in front is an operator, and one too.
+    PROTOCOL: Set[String]
+
+    # What the reasons of Parameters and Signatures say where a call that is
+    # not the app's may be meant for the method.
+    ELSEWHERE: Regexp
+
+    # What a reason says where a line may name any method or any variable.
+    BY_NAME: Regexp
+
+    NAMED: Regexp
+
+    DEF_AT: Regexp
+
+    WRITTEN: Regexp
+
+    PASSED: Regexp
+
+    SPREAD: Regexp
+
+    ON_LINE: Regexp
+
+    AT: Regexp
+
+    # The findings, and the places of the change that no listed form
+    # explains, with the ones that lost a type so.
+    # @rbs places: Array[Place]
+    # @rbs texts: Hash[String, String]
+    # @rbs added: Hash[String, Set[Integer]]
+    # @rbs forms: Array[Symbol]
+    # : (Array[Place], Hash[String, String], Hash[String, Set[Integer]], ?forms: Array[Symbol]) -> [Array[Finding], Array[Place]]
+    def self.findings: (Array[Place], Hash[String, String], Hash[String, Set[Integer]], ?forms: Array[Symbol]) -> [ Array[Finding], Array[Place] ]
+
+    # What the checker says of a comment whose type and the value's have
+    # nothing in common.
+    CONTRADICTED: Regexp
+
+    # A finding for each comment of the change that says another class than
+    # the code gives. The checker takes the comment's word, and says so in a
+    # hint that no check prints, so a wrong one would go on into the types.
+    # @rbs refusals: Array[[String, Integer, String]] -- path, line, and message of each such hint
+    # @rbs added: Hash[String, Set[Integer]]
+    # : (Array[[String, Integer, String]], Hash[String, Set[Integer]]) -> Array[Finding]
+    def self.contradicted: (Array[[ String, Integer, String ]], Hash[String, Set[Integer]]) -> Array[Finding]
+
+    # A def of a changed file.
+    class Def < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader node(): Prism::DefNode
+
+      attr_reader inside(): Array[Prism::Node]
+
+      attr_reader superclass(): String?
+
+      def self.new: (String owner, String name, Prism::DefNode node, Array[Prism::Node] inside, String? superclass) -> instance
+                  | (owner: String, name: String, node: Prism::DefNode, inside: Array[Prism::Node], superclass: String?) -> instance
+
+      def self.members: () -> [ :owner, :name, :node, :inside, :superclass ]
+
+      def members: () -> [ :owner, :name, :node, :inside, :superclass ]
+    end
+
+    class Def
+      # : () -> Array[Prism::CallNode]
+      def calls: () -> Array[Prism::CallNode]
+    end
+
+    # One changed file: its nodes, its defs by the class around them, and
+    # which of its lines the change adds.
+    class Reading
+      attr_reader path: String
+
+      attr_reader defs: Array[Def]
+
+      attr_reader nodes: Array[Prism::Node]
+
+      @added: Set[Integer]
+
+      @commented: Hash[Integer, String]
+
+      # @rbs path: String
+      # @rbs tree: Prism::Node
+      # @rbs added: Set[Integer]
+      # @rbs commented: Hash[Integer, String]
+      # : (String, Prism::Node, Set[Integer], Hash[Integer, String]) -> void
+      def initialize: (String, Prism::Node, Set[Integer], Hash[Integer, String]) -> void
+
+      # @rbs line: Integer
+      # : (Integer) -> bool
+      def new?: (Integer) -> bool
+
+      # The type that a comment on the line says of its value.
+      # @rbs line: Integer
+      # : (Integer) -> String?
+      def said: (Integer) -> String?
+
+      # Every node of a tree, the outer ones first.
+      # @rbs tree: Prism::Node
+      # : (Prism::Node) -> Array[Prism::Node]
+      def self.below: (Prism::Node) -> Array[Prism::Node]
+
+      private
+
+      # @rbs node: Prism::Node
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs superclass: String?
+      # : (Prism::Node, String, bool, String?) -> void
+      def walk: (Prism::Node, String, bool, String?) -> void
+    end
+
+    # One place, asked for the form that keeps it without a type.
+    class Asked
+      @forms: Array[Symbol]
+
+      @added: Hash[String, Set[Integer]]
+
+      @files: Array[Reading]
+
+      @place: Place
+
+      # @rbs place: Place
+      # @rbs files: Array[Reading]
+      # @rbs added: Hash[String, Set[Integer]]
+      # @rbs forms: Array[Symbol]
+      # : (Place, Array[Reading], Hash[String, Set[Integer]], Array[Symbol]) -> void
+      def initialize: (Place, Array[Reading], Hash[String, Set[Integer]], Array[Symbol]) -> void
+
+      # The first form that says why, on a line the change adds, with the
+      # file it stands in.
+      # : () -> [String, Match]?
+      def match: () -> [ String, Match ]?
+
+      # Whether the change wrote the place, or the line its reason names.
+      # : () -> bool
+      def of_change?: () -> bool
+
+      private
+
+      # A line that may name anything: it holds types far from it, so it is
+      # asked first, for the places that had one too.
+      # @rbs reason: String
+      # : (String) -> [String, Match]?
+      def named: (String) -> [ String, Match ]?
+
+      # What the def of a parameter says by itself: its name, and that no
+      # call reaches it.
+      # @rbs reason: String
+      # : (String) -> [String, Match]?
+      def own_def: (String) -> [ String, Match ]?
+
+      # A call that hands on keywords it does not name, so nothing says which
+      # value a parameter gets.
+      # @rbs reason: String
+      # : (String) -> [String, Match]?
+      def spread: (String) -> [ String, Match ]?
+
+      # The value the reason names, followed to where it comes from.
+      # @rbs reason: String
+      # : (String) -> [String, Match]?
+      def followed: (String) -> [ String, Match ]?
+
+      # The nodes a reason speaks of, with their file and the def around.
+      # @rbs reason: String
+      # : (String) -> [Reading?, Def?, Array[Prism::Node]]
+      def values: (String) -> [ Reading?, Def?, Array[Prism::Node] ]
+
+      # What a call passes for the parameter of the place: the keyword of its
+      # name, or, where the call names none so, all it passes by position,
+      # since the def may stand in a file that did not change.
+      # @rbs call: Prism::CallNode
+      # : (Prism::CallNode) -> Array[Prism::Node]
+      def given: (Prism::CallNode) -> Array[Prism::Node]
+
+      # The read of a value that starts at the node: `params[:order][:note]`
+      # for its `params`.
+      # @rbs node: Prism::Node
+      # @rbs file: Reading
+      # : (Prism::Node, Reading) -> Prism::Node
+      def whole: (Prism::Node, Reading) -> Prism::Node
+
+      # Whether a block stands between the node and the value that has no
+      # type, as in `JSON.parse(text).map { |row| String(row["name"]) }`,
+      # where converting in the block gives the list no type.
+      # @rbs node: Prism::Node
+      # @rbs file: Reading
+      # : (Prism::Node, Reading) -> bool
+      def blocked?: (Prism::Node, Reading) -> bool
+
+      # Data from outside: only the code that reads it knows what it is. The
+      # value is the whole read, as `params[:q]` is of `params`. A comment
+      # comes first, since it changes nothing of what the code does; a gem's
+      # comments are not read, so there the value is converted.
+      # @rbs node: Prism::Node
+      # @rbs value: Prism::Node
+      # @rbs file: Reading
+      # : (Prism::Node, Prism::Node, Reading) -> Match?
+      def outside: (Prism::Node, Prism::Node, Reading) -> Match?
+
+      # Data whose line has a comment. The comment gives the value its type,
+      # so the cause is further on, but where it says `untyped` itself.
+      # @rbs node: Prism::Node
+      # @rbs said: String
+      # @rbs shown: String
+      # : (Prism::Node, String, String) -> Match?
+      def unspoken: (Prism::Node, String, String) -> Match?
+
+      # A name for the local that takes a value: that of the key it is read by.
+      # @rbs value: Prism::Node
+      # : (Prism::Node) -> String
+      def taken: (Prism::Node) -> String
+
+      # An option read out of a hash that takes any key.
+      # @rbs node: Prism::Node
+      # @rbs around: Def?
+      # : (Prism::Node, Def?) -> Match?
+      def option: (Prism::Node, Def?) -> Match?
+
+      # A parameter that is such a hash, read by its keys on a new line.
+      # : () -> [String, Match]?
+      def options_taken: () -> [ String, Match ]?
+
+      # @rbs around: Def
+      # @rbs name: Symbol
+      # @rbs read: Prism::Node
+      # : (Def, Symbol, Prism::Node) -> Match?
+      def options: (Def, Symbol, Prism::Node) -> Match?
+
+      # A length of time behind a number.
+      # @rbs reason: String
+      # : (String) -> [String, Match]?
+      def duration: (String) -> [ String, Match ]?
+
+      # A list or a hash that starts empty and is filled in a block.
+      # : () -> [String, Match]?
+      def collected: () -> [ String, Match ]?
+
+      # A call that takes a name, or code, that the text does not write out.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Match?
+      def computed: (Prism::Node) -> Match?
+
+      # @rbs file: Reading
+      # @rbs match: Match
+      # : (Reading, Match) -> [String, Match]?
+      def kept: (Reading, Match) -> [ String, Match ]?
+
+      # The def of the place, where a changed file holds it.
+      # : () -> [Reading?, Def?]
+      def own: () -> [ Reading?, Def? ]
+
+      # @rbs path: String
+      # : (String) -> Reading?
+      def file: (String) -> Reading?
+
+      # @rbs path: String
+      # @rbs line: Integer
+      # : (String, Integer) -> bool
+      def new_line?: (String, Integer) -> bool
+
+      # @rbs file: Reading
+      # @rbs line: Integer
+      # : (Reading, Integer) -> Array[Prism::Node]
+      def on: (Reading, Integer) -> Array[Prism::Node]
+
+      # @rbs file: Reading
+      # @rbs line: Integer
+      # : (Reading, Integer) -> Def?
+      def around: (Reading, Integer) -> Def?
+
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Range[Integer]
+      def lines: (Prism::Node) -> Range[Integer]
+
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> String
+      def shown: (Prism::Node) -> String
+    end
+
+    # The nodes a value comes from: down its receivers, through the branches
+    # of a condition, and through the locals of the def, whose writes and
+    # whose block give them. What a call is handed is not where its value
+    # comes from: `Book.search(params[:q])` is a matter of search.
+    class Origins
+      @around: Def?
+
+      @nodes: Array[Prism::Node]
+
+      @seen: Set[Prism::Node]
+
+      # @rbs around: Def?
+      # @rbs nodes: Array[Prism::Node]
+      # : (Def?, Array[Prism::Node]) -> void
+      def initialize: (Def?, Array[Prism::Node]) -> void
+
+      # @rbs node: Prism::Node?
+      # @rbs &block: (Prism::Node) -> void
+      # : (Prism::Node?) { (Prism::Node) -> void } -> void
+      def each: (Prism::Node?) { (Prism::Node) -> void } -> void
+
+      private
+
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Array[Prism::Node?]
+      def from: (Prism::Node) -> Array[Prism::Node?]
+
+      # @rbs name: Symbol
+      # : (Symbol) -> Array[Prism::Node?]
+      def written: (Symbol) -> Array[Prism::Node?]
+    end
+  end
+end

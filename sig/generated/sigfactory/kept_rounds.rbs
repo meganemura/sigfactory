@@ -1,0 +1,48 @@
+# Generated from lib/sigfactory/kept_rounds.rb with RBS::Inline
+
+module Sigfactory
+  # Where the rounds of body inference stood when a whole run settled, kept
+  # so that a quick run after a small change starts from there and not from
+  # nothing. The types in it may hold each other up once the code below them
+  # changed, so only a run that writes no signature starts from it
+  # (Workspace#rounds). It reads and writes one file of the cache, and knows
+  # nothing of the checker or the app.
+  module KeptRounds
+    # The decisions as the last round left them, before the rules after the
+    # rounds; the types that bodies of libraries gave (Reading); the defs
+    # typed as a tuple or a record; and the names that raise on nil, with
+    # those that may not (NilCalls).
+    class State < Data
+      attr_reader decisions(): Results::Decisions
+
+      attr_reader bodied(): Array[NewLines::Written]
+
+      attr_reader tuples(): Hash[[ String, String, bool ], [ Integer, String ]]
+
+      attr_reader records(): Hash[[ String, String, bool ], Array[Symbol]]
+
+      attr_reader raising(): Set[String]
+
+      attr_reader taken(): Set[String]
+
+      attr_reader files(): Array[String]
+
+      def self.new: (Results::Decisions decisions, Array[NewLines::Written] bodied, Hash[[ String, String, bool ], [ Integer, String ]] tuples, Hash[[ String, String, bool ], Array[Symbol]] records, Set[String] raising, Set[String] taken, Array[String] files) -> instance
+                  | (decisions: Results::Decisions, bodied: Array[NewLines::Written], tuples: Hash[[ String, String, bool ], [ Integer, String ]], records: Hash[[ String, String, bool ], Array[Symbol]], raising: Set[String], taken: Set[String], files: Array[String]) -> instance
+
+      def self.members: () -> [ :decisions, :bodied, :tuples, :records, :raising, :taken, :files ]
+
+      def members: () -> [ :decisions, :bodied, :tuples, :records, :raising, :taken, :files ]
+    end
+
+    # @rbs path: String
+    # @rbs state: State
+    # : (String, State) -> void
+    def self.write: (String, State) -> void
+
+    # What the file holds, or nil where it holds nothing that can be used.
+    # @rbs path: String
+    # : (String) -> State?
+    def self.read: (String) -> State?
+  end
+end

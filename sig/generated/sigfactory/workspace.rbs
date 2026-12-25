@@ -30,6 +30,12 @@ module Sigfactory
 
     REFUSALS: String
 
+    # Where the rounds of the last whole run settled (KeptRounds).
+    ROUNDS_KEPT: String
+
+    # Where the quick run after it did, for the next one to go on from.
+    QUICK_KEPT: String
+
     SIGNATURES: String
 
     RUNNER: String
@@ -69,6 +75,9 @@ module Sigfactory
     @program: Reading::Program?
 
     @unheld: String?
+
+    # the signature files as a quick run found them
+    @left: Hash[String, String?]?
 
     @written_out: Hash[String, String]
 
@@ -1910,12 +1919,14 @@ module Sigfactory
 
       attr_reader bounded(): bool
 
-      def self.new: (Results::Decisions decisions, Integer rounds, Array[String] touched, bool bounded) -> instance
-                  | (decisions: Results::Decisions, rounds: Integer, touched: Array[String], bounded: bool) -> instance
+      attr_reader files(): Hash[String, String]?
 
-      def self.members: () -> [ :decisions, :rounds, :touched, :bounded ]
+      def self.new: (Results::Decisions decisions, Integer rounds, Array[String] touched, bool bounded, Hash[String, String]? files) -> instance
+                  | (decisions: Results::Decisions, rounds: Integer, touched: Array[String], bounded: bool, files: Hash[String, String]?) -> instance
 
-      def members: () -> [ :decisions, :rounds, :touched, :bounded ]
+      def self.members: () -> [ :decisions, :rounds, :touched, :bounded, :files ]
+
+      def members: () -> [ :decisions, :rounds, :touched, :bounded, :files ]
     end
 
     # Research, for the derivation of a gem: the instance variables that
@@ -2265,9 +2276,10 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
+    # @rbs quick: KeptRounds::State? -- where to go on from, for a run that leaves out what comes after the rounds and writes nothing
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain), with its hints too (hints)
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
-    def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [ String, String ]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]], ?quick: KeptRounds::State?, ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]], ?quick: KeptRounds::State?, ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [ String, String ]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
 
     # The writes with each one in a block that Rails runs on the test told as
     # that of an instance method (BlockSelf.test_writes), where the checker
@@ -2319,8 +2331,8 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic]
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
-    def rounds: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[ String, String ]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [ String, String ]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]], ?quick: KeptRounds::State?, ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    def rounds: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[ String, String ]], ?quick: KeptRounds::State?, ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [ String, String ]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
 
     # The decisions with a mark on each result that can be nil and gives the
     # same value twice (SteadyResults).
@@ -3043,6 +3055,24 @@ module Sigfactory
     # @rbs ahead: WrittenFirst?
     # : (Hash[String, String], Facts, ?WrittenFirst?) -> ViewVariables::Decision?
     def view_variables: (Hash[String, String], Facts, ?WrittenFirst?) -> ViewVariables::Decision?
+
+    # What a round of a quick run gives, with the rows that the change does
+    # not touch as the last whole run left them. A row moves where the
+    # changed files open its class or module, where it is new, and where the
+    # reason it has no type names a changed file, as one computed call there
+    # can take the types of the whole app. The rounds of a whole run settle
+    # what a few lines move elsewhere; a quick one leaves that to it.
+    # @rbs before: Results::Decisions
+    # @rbs found: Results::Decisions
+    # @rbs owners: Set[String]
+    # @rbs files: Array[String]
+    # : (Results::Decisions, Results::Decisions, Set[String], Array[String]) -> Results::Decisions
+    def self.near: (Results::Decisions, Results::Decisions, Set[String], Array[String]) -> Results::Decisions
+
+    # Where the last whole run settled, and where a quick one starts: there,
+    # or where the last quick run after it ended.
+    # : () -> [KeptRounds::State, KeptRounds::State]?
+    def kept_rounds: () -> [ KeptRounds::State, KeptRounds::State ]?
 
     # The decisions RESULTS holds for the project's code as it is now, nil
     # when it holds none for it.
