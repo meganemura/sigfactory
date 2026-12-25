@@ -224,6 +224,21 @@ class WriterCallsTest < Minitest::Test
                  why("def make; row = Lid.connection.exec_query(\"select 1 as size\").first; Box.new(row); end")
   end
 
+  # `build_box` makes a record of the class that the association names, not of
+  # the class of what it is called on, which is all that the checker says.
+  def test_a_record_that_an_association_makes
+    base = "class ApplicationRecord < ActiveRecord::Base; end; class Box < ApplicationRecord; end; class Desk < ApplicationRecord; %s; def make(row) = %s(row); end"
+    row = ->(name) { [[1, name, nil, "::Desk", "::Hash[untyped, untyped]"]] }
+    held = ["has_one :box", "belongs_to :box, optional: true", "has_one \"box\"", "belongs_to :box, class_name: \"Shop::Box\"", "with_options(optional: true) { |it| it.belongs_to :box }",
+            "belongs_to :box, **OPTIONS", "has_one(*NAMES)", "has_one :box, class_name: NAME", "belongs_to :box, class_name: \"ApplicationRecord\""]
+    held.each do |line|
+      %w[build_box create_box create_box!].each { |name| refute_nil why(format(base, line, name), rows: row.(name)), "#{line} #{name}" }
+    end
+    assert_nil why(format(base, "has_one :box, class_name: \"Lid\"", "build_box"), rows: row.("build_box"))
+    assert_nil why(format(base, "has_one :lid", "build_lid"), rows: row.("build_lid"))
+    refute_nil why(format(base, "has_one :lid, class_name: \"Box\"", "build_lid"), rows: row.("build_lid"))
+  end
+
   # A call on self in a method of a class makes or fills an object of that
   # class or of one below it, also where the checker does not know the call.
   def test_a_call_on_self_fills_the_class_around_it

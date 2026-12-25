@@ -195,6 +195,9 @@ module Sigfactory
 
     type place = [ String, Integer, String ]
 
+    # those of them that a method of the class around them calls on self
+    @homes: Set[Prism::Node]
+
     # a place that hands on the name of a call of FILLS
     @handed: String?
 
@@ -262,9 +265,6 @@ module Sigfactory
     # those calls, each with the class and the method around it
     @open: Array[[ place, String?, Prism::CallNode, Prism::Node? ]]
 
-    # those of them that a method of the class around them calls on self
-    @homes: Set[Prism::Node]
-
     # the classes, each with a module that it mixes in
     @mixes: Array[[ String, String ]]
 
@@ -316,6 +316,9 @@ module Sigfactory
 
     # the constant that the call is written on
     @asked: Hash[place, String]
+
+    # the class of the record that each association of one record gives, by the association's name, "" where the text does not say
+    @ones: Hash[String, Set[String]]
 
     # the associations that give one record, and that no text defines a method for
     @linked: Set[String]
@@ -440,6 +443,27 @@ module Sigfactory
     # @rbs calls: Hash[place, Array[Parameters::Call]]
     # : (place, String?, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
     def merges?: (place, String?, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+
+    # Whether the call may make a record of the family for an association, as
+    # `build_box` does: what it is called on is of another class.
+    # @rbs name: String
+    # @rbs family: Array[String]
+    # : (String, Array[String]) -> bool
+    def makes?: (String, Array[String]) -> bool
+
+    # The classes that the associations of one record give, by the names of
+    # those. A name that a text computes stands under "".
+    # @rbs texts: Hash[String, String]
+    # @rbs trees: Array[[String, Prism::ProgramNode]]
+    # : (Hash[String, String], Array[[String, Prism::ProgramNode]]) -> Hash[String, Set[String]]
+    def ones: (Hash[String, String], Array[[ String, Prism::ProgramNode ]]) -> Hash[String, Set[String]]
+
+    # The class that the association names, by its own name where its options
+    # are written out and none names another, "" where the text does not say.
+    # @rbs call: Prism::CallNode
+    # @rbs name: String
+    # : (Prism::CallNode, String) -> String
+    def given_class: (Prism::CallNode, String) -> String
 
     # Whether the receiver may be of the family. A call with no receiver is on
     # the class around it, or on an object of it.

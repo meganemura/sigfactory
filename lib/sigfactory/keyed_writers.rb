@@ -248,6 +248,7 @@ module Sigfactory
     # @rbs @over: Hash[Array[String], Set[String]]
     # @rbs @shells: Set[String] -- the scripts of a shell, which Ruby cannot read, so that `set -e` there is no call
     # @rbs @linked: Set[String] -- the associations that give one record, and that no text defines a method for
+    # @rbs @ones: Hash[String, Set[String]] -- the class of the record that each association of one record gives, by the association's name, "" where the text does not say
     # @rbs @asked: Hash[place, String] -- the constant that the call is written on
     # @rbs @selves: Set[place] -- those of them that are written on self in a method of that class
     # @rbs @scope: Prism::Node?
@@ -349,6 +350,7 @@ module Sigfactory
         @reading = path
         defs(tree, [])
       end
+      @ones = ones(texts, trees)
       @linked = Set.new(texts.values.flat_map { |text| text.scan(/\b(?:belongs_to|has_one)[\s(]+:(\w+)/).flatten }) - @defined
       trees.each do |path, tree|
         @scope = tree
@@ -530,7 +532,7 @@ module Sigfactory
       return false if asked && own_new?(asked) && !nested?(asked.split("::").last.to_s) && kin.none? { _1.split("::").last == asked.split("::").last }
 
       calls.fetch(place) { return true }.any? do |call|
-        next false unless call.kind != "typed" || on?(call, @fills[place], above, family)
+        next false unless call.kind != "typed" || makes?(place[2], family) || on?(call, @fills[place], above, family)
 
         next true if @sure.include?(place)
 
@@ -557,6 +559,55 @@ module Sigfactory
 
         [*call.arguments.map(&:last), *call.keywords.values_at("**").compact, call.spread].compact.any? { hash?(_1) }
       end
+    end
+
+    # Whether the call may make a record of the family for an association, as
+    # `build_box` does: what it is called on is of another class.
+    # @rbs name: String
+    # @rbs family: Array[String]
+    #: (String, Array[String]) -> bool
+    def makes?(name, family)
+      one = name[/\A(?:build|create)_(\w+?)!?\z/, 1] or return false
+      made = @ones[one] || @ones[""] or return false
+      kin = (family + over(family).to_a).to_set { plain(_1.split("::").last.to_s) }
+      made.any? { |klass| klass.empty? || kin.include?(plain(klass.split("::").last.to_s)) }
+    end
+
+    # The classes that the associations of one record give, by the names of
+    # those. A name that a text computes stands under "".
+    # @rbs texts: Hash[String, String]
+    # @rbs trees: Array[[String, Prism::ProgramNode]]
+    #: (Hash[String, String], Array[[String, Prism::ProgramNode]]) -> Hash[String, Set[String]]
+    def ones(texts, trees)
+      found = {} #: Hash[String, Set[String]]
+      asked = trees.select { |path, _| texts.fetch(path, "").match?(/\b(?:belongs_to|has_one)\b/) }
+      asked.each do |_, tree|
+        calls_in(tree).each do |call|
+          next unless %i[belongs_to has_one].include?(call.name) && (first = call.arguments&.arguments&.first)
+
+          name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : ""
+          (found[name] ||= Set.new) << given_class(call, name)
+        end
+      end
+      found
+    end
+
+    # The class that the association names, by its own name where its options
+    # are written out and none names another, "" where the text does not say.
+    # @rbs call: Prism::CallNode
+    # @rbs name: String
+    #: (Prism::CallNode, String) -> String
+    def given_class(call, name)
+      last = call.arguments&.arguments&.last
+      options = last.is_a?(Prism::KeywordHashNode) ? last.elements : [] #: Array[Prism::AssocNode | Prism::AssocSplatNode]
+      keys = options.to_h { |pair| [pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) ? key.unescaped : "", pair] }
+      # `with_options class_name: "Box" do |it|` hands its options to a call on
+      # its parameter.
+      return "" if !call.receiver.nil? || keys.key?("") || keys.key?("polymorphic")
+
+      given = keys["class_name"] or return name
+      value = given.value if given.is_a?(Prism::AssocNode)
+      value.is_a?(Prism::StringNode) ? value.unescaped : ""
     end
 
     # Whether the receiver may be of the family. A call with no receiver is on
