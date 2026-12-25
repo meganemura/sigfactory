@@ -1097,11 +1097,18 @@ module Sigfactory
     # name, since what a text defines in that module counts by itself. A macro
     # makes a method by the name it is given, as `scope :proc, -> { ... }` does,
     # so a text that spells one of the names anywhere says no.
+    # Neither does the definition say what gets a method in a block or in a
+    # string of code, as in `extend(Module.new { def proc(&) = super })`.
     # @rbs texts: Hash[String, String]
     # @rbs unread: Array[String]
     # @rbs known: GivenNames::Known
     # : (Hash[String, String], Array[String], GivenNames::Known) -> bool
     def procs_of_ruby?: (Hash[String, String], Array[String], GivenNames::Known) -> bool
+
+    # Whether a definition stands in a block, whose self the caller of the
+    # block decides.
+    # : (Hash[String, String], Redefined::Definition) -> bool
+    def in_block?: (Hash[String, String], Redefined::Definition) -> bool
 
     # The sends of the specs by a name that `let` writes (LetNames). A
     # definition that may put another method of one of the names on an example
