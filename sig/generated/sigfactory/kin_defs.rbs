@@ -19,6 +19,7 @@ module Sigfactory
     # The calls that make a class of their own kind, below no class of the app.
     MAKERS: Array[String]
 
+    # every name a text sets, or opens as a class or a module
     @opened: Set[String]
 
     @indexed: Hash[String, Set[String]]

@@ -28,7 +28,7 @@ module Sigfactory
     # @rbs @reached: Hash[String, Set[String]]
     # @rbs @unnamed: bool
     # @rbs @indexed: Hash[String, Set[String]]
-    # @rbs @opened: Set[String]
+    # @rbs @opened: Set[String] -- every name a text sets, or opens as a class or a module
 
     # @rbs texts: Enumerable[String]
     #: (Enumerable[String]) -> void
@@ -44,7 +44,7 @@ module Sigfactory
         read(parsed.value, nil) if parsed.success?
       end
       # What the app sets or opens may answer `[]` with any class.
-      @indexed.each { |on, names| names.each { |name| @above[name] << (@opened.include?(on) || @above.key?(on) ? ODD : on) } }
+      @indexed.each { |on, names| names.each { |name| @above[name] << (@opened.include?(on) ? ODD : on) } }
     end
 
     # The defs of the name that may run on an object of the class.
@@ -126,7 +126,9 @@ module Sigfactory
         holds(node.name.to_s, node.value)
       when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode
         holds(node.target.name.to_s, node.value)
-      when Prism::ConstantTargetNode, Prism::ConstantPathTargetNode then @above[node.name.to_s] << ODD
+      when Prism::ConstantTargetNode, Prism::ConstantPathTargetNode
+        @opened << node.name.to_s
+        @above[node.name.to_s] << ODD
       when Prism::CallNode
         return unless node.name == :const_set
 
@@ -141,6 +143,7 @@ module Sigfactory
     # @rbs value: Prism::Node?
     #: (String, Prism::Node?) -> void
     def holds(name, value)
+      @opened << name
       # `ActiveRecord::Migration[8.1]` gives a class of the constant.
       if value.is_a?(Prism::CallNode) && value.name == :[] && (on = value.receiver).is_a?(Prism::ConstantPathNode) &&
          (given = value.arguments&.arguments) && given.one? && (given.first.is_a?(Prism::FloatNode) || given.first.is_a?(Prism::IntegerNode))
