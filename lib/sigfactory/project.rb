@@ -88,6 +88,8 @@ module Sigfactory
     #     def no_subtyping?: (sub_type: untyped, super_type: untyped, **untyped) -> untyped
     #     def type_hash: (untyped, hint: untyped) -> untyped
     #     def type_send: (untyped, **untyped) -> untyped
+    #     def synthesize: (untyped, **untyped) -> untyped
+    #     def context: () -> untyped
     #   end
 
     # Steep's own methods, where joins keep untyped.
@@ -98,6 +100,21 @@ module Sigfactory
       UNION = Steep::AST::Types::Union #: untyped
       HASH = Steep::AST::Builtin::Hash #: untyped
       FOLDS = %i[inject reduce].freeze #: Array[Symbol]
+      KEPT = { or_asgn: :or, and_asgn: :and }.freeze #: Hash[Symbol, Symbol]
+
+      # A `||=` or a `&&=` on a local that holds a value. Steep types
+      # `x ||= y` as `x = y`, which leaves out what x keeps, so here it is
+      # typed as `x = x || y`.
+      # @rbs node: untyped
+      # @rbs options: untyped
+      #: (untyped, **untyped) -> untyped
+      def synthesize(node, **options)
+        return super unless Thread.current[KEY] && (kind = KEPT[node.type]) && (target = node.children[0]).type == :lvasgn && context.type_env[name = target.children[0]]
+
+        value = node.updated(kind, [target.updated(:lvar, [name]), node.children[1]])
+        pair = super(target.updated(nil, [name, value]), **options)
+        pair.constr.add_typing(target, type: pair.type).constr.add_typing(node, type: pair.type)
+      end
 
       # The arms of an `if` and a `case`. Steep keeps the larger of two
       # types where one holds the other. `::Array[untyped]` and
@@ -2836,18 +2853,22 @@ module Sigfactory
 
         queue.concat(node.children.grep(::Parser::AST::Node))
         # Steep attaches the written type of `x += v` to the op_asgn node,
-        # as with an instance variable. `x ||= v` and a target of a multiple
-        # assignment give no entry, and the local stays as Reassigned left it.
+        # as with an instance variable. A target of a multiple assignment
+        # gives no entry, and the local stays as Reassigned left it. Nor does
+        # `x ||= v` where Steep types it as `x = v` (SteepJoins).
         name, value = case node.type
                       when :lvasgn then [node.children[0], node.children[1]]
                       when :op_asgn
                         target = node.children[0]
                         [target.children[0], node.children[2]] if target.is_a?(::Parser::AST::Node) && target.type == :lvasgn
+                      when :or_asgn, :and_asgn
+                        target = node.children[0]
+                        [target.children[0], node.children[1]] if @exact_joins && target.type == :lvasgn
                       end
         next unless name && value
 
         begin
-          given = typing.type_of(node: node).to_s
+          given = typing.type_of(node: %i[or_asgn and_asgn].include?(node.type) ? node.children[0] : node).to_s
           type = overload_by_untyped?(node, typing) || untyped_part?(value, typing, parents) ? "untyped" : given
         rescue Steep::Typing::UnknownNodeError
           next
@@ -3306,7 +3327,9 @@ module Sigfactory
       opened = open_literals(body, pending, untyped)
       open = ->(node) { opened.any? { _1.equal?(node) } }
       follow = ->(part) {
-        pending.concat(writes.delete(part.children.first) || []) if %i[ivar gvar].include?(part.type) || (part.type == :lvar && !tested_local?(part, parents))
+        # A local's `||=` gives what an earlier write gave, too.
+        kept = part.children.first.children.first if %i[or_asgn and_asgn].include?(part.type)
+        pending.concat(writes.delete(kept || part.children.first) || []) if kept || %i[ivar gvar].include?(part.type) || (part.type == :lvar && !tested_local?(part, parents))
         check.call(part, false)
       }
       until pending.empty?
@@ -3571,8 +3594,10 @@ module Sigfactory
       when :resbody then parts = [parts[2]]
       when :or_asgn, :and_asgn
         # The checker reports the write alone. Short circuiting can
-        # return the value before the write instead.
-        return true
+        # return the value before the write instead, but for a local whose
+        # type holds both (SteepJoins).
+        return true if parts.first.type != :lvasgn || check.call(node)
+        parts = [parts[1]]
       when :lvasgn
         return true if check.call(node)
         parts = [parts[1]]

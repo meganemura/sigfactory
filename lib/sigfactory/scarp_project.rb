@@ -1059,6 +1059,7 @@ module Sigfactory
     #: (Hash[String, untyped], Hash[untyped, untyped]) -> ^(untyped) -> [bool, String?]
     def body_ends(file, parents)
       partial_writes = Set.new #: Set[[Integer, Integer, String]]
+      written = (file["locals"] || []).to_set { [_1.dig("start", "line"), _1.dig("start", "column"), _1.fetch("name")] } #: Set[[Integer, Integer, String]]
       (file["locals"] || []).each do |entry|
         next unless entry["untyped_branch"] || entry["chosen_by_untyped"]
 
@@ -1074,6 +1075,11 @@ module Sigfactory
       end
       lambda do |body|
         partial = partial_result?(body, parents, ->(n, bottom) {
+          # A scarp that types `x ||= y` as `x = y` lists no such write.
+          if %i[or_asgn and_asgn].include?(n.type)
+            place = [n.location.line, n.location.column, n.children.first.children.first.to_s] #: [Integer, Integer, String]
+            next !written.include?(place) || partial_writes.include?(place)
+          end
           if n.type == :lvasgn
             next partial_writes.include?([n.location.line, n.location.column, n.children.first.to_s])
           end
