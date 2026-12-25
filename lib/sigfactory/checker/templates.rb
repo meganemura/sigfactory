@@ -4,6 +4,7 @@
 require "digest"
 require "prism"
 require_relative "../contracts"
+require_relative "../trees"
 
 module Sigfactory
   # The app's templates as the checker reads them. Each template the booted
@@ -270,7 +271,7 @@ module Sigfactory
       at = lines.take(line - 1).sum(&:bytesize) + lines.fetch(line - 1, "").slice(0, column).to_s.bytesize
       found = nil #: String?
       literal = false
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       while (node = nodes.pop)
         location = node.location
         next unless location.start_offset <= at && at < location.end_offset

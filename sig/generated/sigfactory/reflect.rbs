@@ -2639,6 +2639,19 @@ module Sigfactory
     # : (untyped, Array[untyped], String, Set[String]) -> Array[Hash[Symbol, untyped]]
     def self.grouping: (untyped, Array[untyped], String, Set[String]) -> Array[Hash[Symbol, untyped]]
 
+    # The class an association holds, or nil where it cannot be loaded, or
+    # where the association leads back to itself: Active Record never ends
+    # there, and Ruby stops it.
+    # @rbs reflection: untyped
+    # : (untyped) -> untyped
+    def self.loaded_class: (untyped) -> untyped
+
+    # The columns an association is read by. One with inverse_of asks the
+    # other class for them, which may not load; a belongs_to never does.
+    # @rbs reflection: untyped
+    # : (untyped) -> untyped
+    def self.foreign_key_of: (untyped) -> untyped
+
     # Whether the association's records are the model's. A class Ruby
     # cannot load is compared by the name the association gives, and where
     # Active Record cannot give that either, the answer is unknown.
@@ -2829,14 +2842,17 @@ module Sigfactory
     # : (untyped, untyped, Array[untyped], Array[Hash[Symbol, untyped]], Array[[String, String, String]]) -> Hash[Symbol, untyped]
     def self.association: (untyped, untyped, Array[untyped], Array[Hash[Symbol, untyped]], Array[[ String, String, String ]]) -> Hash[Symbol, untyped]
 
-    # Why a through association cannot load, or nil. Rails defines its reader
-    # even when through: names no association of the model, and the reader
-    # raises HasManyThroughAssociationNotFoundError when it is called, so the
-    # association is kept with an untyped target.
+    # Why a through association cannot load, or nil. Rails boots with one that
+    # names no association of the model, or none of the model it goes through,
+    # and defines its reader, which raises when it is called. So the
+    # association is kept with an untyped target. Its foreign key is the one
+    # of the association it takes its records from, so a source that is
+    # broken itself, or that leads back here, breaks it too.
     # @rbs klass: untyped
     # @rbs reflection: untyped
-    # : (untyped, untyped) -> String?
-    def self.broken_through: (untyped, untyped) -> String?
+    # @rbs seen: Array[untyped] -- the associations on the way here
+    # : (untyped, untyped, ?Array[untyped]) -> String?
+    def self.broken_through: (untyped, untyped, ?Array[untyped]) -> String?
 
     # The modules an association's proxy extends: the extend option's and
     # the one Rails names for the association's block. One with no name

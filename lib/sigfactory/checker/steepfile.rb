@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 
 module Sigfactory
   # Names more libraries in a Steepfile's text, and is pure: a text in, a
@@ -27,7 +28,7 @@ module Sigfactory
 
       # Prism counts in bytes.
       bytes = text.b
-      blocks(Prism.parse(text).value).select { |name, _| wanted.key?(name) }.sort_by(&:last).reverse_each do |name, offset|
+      blocks(Trees.parse(text).value).select { |name, _| wanted.key?(name) }.sort_by(&:last).reverse_each do |name, offset|
         bytes.insert(offset, " #{call(wanted.fetch(name))};".b)
       end
       # Steep reads the top-level options once the whole file has run, so
@@ -49,7 +50,7 @@ module Sigfactory
       return text if names.empty?
 
       bytes = text.b
-      library_calls(Prism.parse(text).value).sort_by { _1.location.start_offset }.reverse_each do |node|
+      library_calls(Trees.parse(text).value).sort_by { _1.location.start_offset }.reverse_each do |node|
         arguments = node.arguments&.arguments || []
         kept = arguments.reject { |argument| names.include?(library_name(argument)) }
         next if kept.size == arguments.size
@@ -87,7 +88,7 @@ module Sigfactory
     #: (String) -> String
     def self.with_implicit_nil(text)
       bytes = text.b
-      blocks(Prism.parse(text).value).sort_by(&:last).reverse_each do |_name, offset|
+      blocks(Trees.parse(text).value).sort_by(&:last).reverse_each do |_name, offset|
         bytes.insert(offset, " implicitly_returns_nil!;".b)
       end
       bytes.force_encoding(text.encoding)
@@ -106,7 +107,7 @@ module Sigfactory
       return text if patterns.empty?
 
       bytes = text.b
-      blocks(Prism.parse(text).value).select { |name, _| name == target }.sort_by(&:last).reverse_each do |_name, offset|
+      blocks(Trees.parse(text).value).select { |name, _| name == target }.sort_by(&:last).reverse_each do |_name, offset|
         bytes.insert(offset, " check(#{patterns.map(&:inspect).join(", ")});".b)
       end
       bytes.force_encoding(text.encoding)
@@ -123,7 +124,7 @@ module Sigfactory
       return text if patterns.empty?
 
       bytes = text.b
-      blocks(Prism.parse(text).value).select { |name, _| name == target }.sort_by(&:last).reverse_each do |_name, offset|
+      blocks(Trees.parse(text).value).select { |name, _| name == target }.sort_by(&:last).reverse_each do |_name, offset|
         bytes.insert(offset, " ignore_signature(#{patterns.map(&:inspect).join(", ")});".b)
       end
       bytes.force_encoding(text.encoding)
@@ -147,7 +148,7 @@ module Sigfactory
     # @rbs signatures: Array[String]
     #: (String, String, String, ignored: Array[String], checks: Array[String], signatures: Array[String]) -> String
     def self.with_copy(text, from, name, ignored:, checks:, signatures:)
-      body = bodies(Prism.parse(text).value)[from] or return text
+      body = bodies(Trees.parse(text).value)[from] or return text
       calls = [
         ("ignore(#{ignored.map(&:inspect).join(", ")})" unless ignored.empty?),
         "check(#{checks.map(&:inspect).join(", ")})",
@@ -168,7 +169,7 @@ module Sigfactory
     #: (String, Array[String]) -> String
     def self.copy_body(source, signatures)
       bytes = source.b
-      Prism.parse(source).value.statements.body.reverse_each do |node|
+      Trees.parse(source).value.statements.body.reverse_each do |node|
         next unless node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name == :ignore_signature
 
         args = node.arguments&.arguments
@@ -187,7 +188,7 @@ module Sigfactory
     # The names of the targets whose blocks the text shows under their names.
     # @rbs text: String
     #: (String) -> Array[String]
-    def self.shown(text) = blocks(Prism.parse(text).value).map(&:first)
+    def self.shown(text) = blocks(Trees.parse(text).value).map(&:first)
 
     # Each `target` call with a literal name and a block, by its name, with
     # the byte range of its block's body.

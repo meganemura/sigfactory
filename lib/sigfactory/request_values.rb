@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "new_lines"
+require_relative "trees"
 
 module Sigfactory
   # The arguments that a text reads from the parameters of a request, as
@@ -71,7 +72,7 @@ module Sigfactory
       return {} unless text.match?(/\bparams\b/)
 
       found = {} #: Hash[[Integer, String], Array[Handed]]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         (found[[node.location.start_line, node.name.to_s]] ||= []) << handed(node) if node.is_a?(Prism::CallNode)
@@ -184,7 +185,7 @@ module Sigfactory
         quiet.compare_by_identity
         late = Set.new #: Set[Prism::Node]
         late.compare_by_identity
-        nodes = [[Prism.parse(text).value, false, false]] #: Array[[Prism::Node, bool, bool]]
+        nodes = [[Trees.parse(text).value, false, false]] #: Array[[Prism::Node, bool, bool]]
         nodes.each do |node, controls, stubs|
           controls = controller?(node) if node.is_a?(Prism::ClassNode)
           controls = false if node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::SingletonClassNode) || (node.is_a?(Prism::DefNode) && (node.receiver || RUNS.include?(node.name)))
@@ -271,7 +272,7 @@ module Sigfactory
       texts.sort.each do |path, text|
         next unless path.match?(%r{\Aconfig/routes(?:\.rb\z|/)}) || text.match?(DRAWING)
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.parse(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           # The value under a key of the path is what the path has to match.
           next if node.is_a?(Prism::AssocNode) && node.key.is_a?(Prism::SymbolNode) && %w[constraints requirements].include?(node.key.unescaped)

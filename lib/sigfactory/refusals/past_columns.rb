@@ -4,6 +4,7 @@
 require "prism"
 require_relative "../diagnosis"
 require_relative "../facts"
+require_relative "../trees"
 
 module Sigfactory
   # The columns a migration finds in the database although the models have
@@ -328,7 +329,7 @@ module Sigfactory
     #: (Integer, String) -> Migration
     def read(version, text)
       migration = Migration.new(version: version, effects: [], scopes: [])
-      program = Prism.parse(text).value
+      program = Trees.parse(text).value
       # A statement that the file defines itself does what that def does.
       visit(program, Around.new(scope: 0, down: false, held: {}, sure: !redefined?(program), leaves: nil, made: false), migration)
       migration.with(effects: migration.effects.sort_by.with_index { |effect, index| [effect.line, index] })

@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the patterns of the files it may run out, as
@@ -39,7 +40,7 @@ module Sigfactory
     def self.of(text)
       return [] unless text.match?(/\b(?:#{(RUNS + TAKES + EVALS).join("|")})\b/)
 
-      parsed = Prism.parse(text)
+      parsed = Trees.parse(text)
       parsed.success? ? new(parsed.value).patterns : []
     end
 

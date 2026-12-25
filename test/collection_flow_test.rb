@@ -620,7 +620,7 @@ end
       end
     RUBY
     named = Sigfactory::CollectionFlow.named([text])
-    assert_includes named, "\xFF"
+    assert_includes named, "\u{FFFD}"
     held, = Sigfactory::CollectionFlow.held_hashes([text.sub(/^  def other.*\n/, "")])
     assert_includes held, "@seen"
     assert_empty Sigfactory::CollectionFlow.reflected([text])

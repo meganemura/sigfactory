@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "trees"
 
 module Sigfactory
   # Pure: the texts of the libraries, the classes that the process holds, and
@@ -166,7 +167,7 @@ module Sigfactory
       @texts.each do |text|
         next unless text.b.match?(stands)
 
-        nodes = [[Prism.parse(text).value, [""]]] #: Array[[Prism::Node, Array[String]]]
+        nodes = [[Trees.parse(text).value, [""]]] #: Array[[Prism::Node, Array[String]]]
         nodes.each do |node, around|
           case node
           when Prism::ClassNode, Prism::ModuleNode

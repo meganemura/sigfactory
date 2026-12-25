@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "trees"
 
 module Sigfactory
   # Pure: a library's Ruby text in, the first line where it takes the
@@ -75,7 +76,7 @@ module Sigfactory
       by_block = nil #: Integer?
       return [nil, nil] unless text.b.match?(MAY)
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       # A template of a generator is no Ruby that ran.
       return [nil, nil] unless result.success?
 
@@ -172,7 +173,7 @@ module Sigfactory
 
       made = [Prism::DefNode, Prism::BlockNode, Prism::LambdaNode]
       # A line may hold several, and the place of a method is its line alone.
-      found = Prism.parse(text).value.breadth_first_search_all { |node| node.location.start_line == line && made.any? { node.is_a?(_1) } }
+      found = Trees.parse(text).value.breadth_first_search_all { |node| node.location.start_line == line && made.any? { node.is_a?(_1) } }
       found.empty? || found.any? { |each| each.breadth_first_search { |node| node.is_a?(Prism::CallNode) && gives?(node, true) } }
     end
 
@@ -307,7 +308,7 @@ module Sigfactory
     def self.reads?(code)
       return false unless code.is_a?(Prism::StringNode)
 
-      result = Prism.parse(code.unescaped)
+      result = Trees.parse(code.unescaped)
       return false unless result.success?
 
       queue = [result.value] #: Array[Prism::Node]

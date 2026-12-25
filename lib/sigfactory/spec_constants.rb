@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "outline"
+require_relative "trees"
 
 module Sigfactory
   # A root declaration in RBS is visible in every checked file. Give it
@@ -30,7 +31,7 @@ module Sigfactory
       text.scan(/\b[A-Z]\w*\b/).each { |word| @uses[word.to_s] += 1 }
       return unless path.start_with?("spec/") && path.end_with?("_spec.rb")
 
-      parsed = Prism.parse(text)
+      parsed = Trees.parse(text)
       return unless parsed.success?
 
       program = parsed.value

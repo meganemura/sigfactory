@@ -858,7 +858,7 @@ module Sigfactory
       return kept if kept && @overloads_key == @checked_key
 
       @overloads_key = @checked_key
-      (@overloads ||= DeclaredOverloads.new).read(library_texts.merge(signature_files.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }))
+      (@overloads ||= DeclaredOverloads.new).read(library_texts.merge(signature_files.to_h { [_1, Inputs.text(File.join(@root, _1))] }))
     end
 
     # The files of scarp's document, which is the calls JSON a rename tool

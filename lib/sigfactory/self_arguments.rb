@@ -4,6 +4,7 @@
 require "prism"
 require_relative "names/elsewhere"
 require_relative "results"
+require_relative "trees"
 
 module Sigfactory
   # The class of the `self` that a method passes on, as `Ledger.note(self)`
@@ -71,7 +72,7 @@ module Sigfactory
       texts.each do |path, text|
         next unless text.include?("self")
 
-        pending = [[Prism.parse(text).value, nil, true, ""]] #: Array[[Prism::Node, Passed?, bool, String?]]
+        pending = [[Trees.parse(text).value, nil, true, ""]] #: Array[[Prism::Node, Passed?, bool, String?]]
         while (row = pending.pop)
           # body is the class or module whose body the node stands in, "" at
           # the top, nil in a def or a block.
@@ -165,7 +166,7 @@ module Sigfactory
       defs = [] #: Array[String]
       calls = 0
       bare = false
-      pending = [Prism.parse(text).value] #: Array[Prism::Node]
+      pending = [Trees.parse(text).value] #: Array[Prism::Node]
       while (node = pending.pop)
         defs << node.name.to_s if node.is_a?(Prism::DefNode)
         if node.is_a?(Prism::CallNode) && node.name == :module_function
@@ -196,7 +197,7 @@ module Sigfactory
       texts.each_value do |text|
         next unless text.match?(/\balias/)
 
-        pending = [Prism.parse(text).value] #: Array[Prism::Node]
+        pending = [Trees.parse(text).value] #: Array[Prism::Node]
         while (node = pending.pop)
           pending.concat(node.compact_child_nodes)
           pair = case node
@@ -227,7 +228,7 @@ module Sigfactory
       found = [] #: Array[String]
       return found unless text.match?(/method\b/)
 
-      nodes = [Prism.parse(code(text)).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(code(text)).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         case node
@@ -257,7 +258,7 @@ module Sigfactory
     #: (String) -> String
     def self.code(text)
       ruby = text.include?("<%") && !Prism.parse_success?(text) ? Elsewhere.ruby_of(text) : text
-      result = Prism.parse(ruby)
+      result = Trees.parse(ruby)
       return ruby unless result.success?
 
       bytes = ruby.b

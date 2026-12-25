@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "../results"
 require_relative "tuple_ends"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the defs whose every exit is a symbol or an
@@ -36,7 +37,7 @@ module Sigfactory
     def self.scan(text)
       return [] unless text.include?("def ")
 
-      parsed = Prism.parse(text)
+      parsed = Trees.parse(text)
       return [] unless parsed.success?
 
       found = [] #: Array[Found]

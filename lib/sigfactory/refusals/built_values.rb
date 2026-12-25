@@ -8,6 +8,7 @@ require_relative "../diagnosis"
 require_relative "../filtered_lists"
 require_relative "../parameters"
 require_relative "test_nils"
+require_relative "../trees"
 
 module Sigfactory
   # The reads of a value that `initialize` wrote:
@@ -121,7 +122,7 @@ module Sigfactory
     def given?(diagnostic)
       return false if @built.empty? || !TestNils.nil?(diagnostic)
 
-      program = @trees[diagnostic.path] ||= Prism.parse(@text.call(diagnostic.path) || "").value
+      program = @trees[diagnostic.path] ||= Trees.parse(@text.call(diagnostic.path) || "").value
       call, owner = refused(program, diagnostic, [])
       case (value = call&.receiver)
       when Prism::InstanceVariableReadNode then @built.include?([owner.to_s, value.name.to_s])
@@ -139,7 +140,7 @@ module Sigfactory
       return [] if @built.empty?
 
       found = [] #: Array[FilteredLists::place]
-      calls_in(Prism.parse(text).value, path) { |place| found.push(FilteredLists.front(place, "("), FilteredLists.behind(place, "||::Kernel.raise)")) }
+      calls_in(Trees.parse(text).value, path) { |place| found.push(FilteredLists.front(place, "("), FilteredLists.behind(place, "||::Kernel.raise)")) }
       found
     end
 

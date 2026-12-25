@@ -17,6 +17,7 @@ class LiteralTest < Minitest::Test
   def test_pattern
     assert_equal "a\\.b", Sigfactory::Literal.pattern("a.b")
     assert_match Regexp.new("\\A#{Sigfactory::Literal.pattern("\xFF")}\\z"), "anything"
+    assert_equal ".*", Sigfactory::Literal.pattern("a\u{FFFD}")
   end
   # The text an app held: Assigned's scan of every literal raised on it.
   SNIFF = <<~'RUBY'

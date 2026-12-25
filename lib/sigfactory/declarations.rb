@@ -67,7 +67,7 @@ module Sigfactory
     def self.read(root, libraries, cache: nil)
       declarations = new
       app_files(root).each do |path|
-        buffer = RBS::Buffer.new(name: Pathname(path), content: File.read(File.join(root, path), encoding: "UTF-8"))
+        buffer = RBS::Buffer.new(name: Pathname(path), content: Inputs.text(File.join(root, path)))
         directives, decls = parse(buffer)
         declarations.add(decls, app: true, directives: !directives.empty?)
       end

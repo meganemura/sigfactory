@@ -6,6 +6,7 @@ require "set"
 require_relative "class_named"
 require_relative "names/elsewhere"
 require_relative "names/ruby_calls"
+require_relative "trees"
 
 module Sigfactory
   # The copies in the app's texts (`leafable.dup`) that copy no class: of what
@@ -65,7 +66,7 @@ module Sigfactory
     #: (String) -> Hash[Integer, String]
     def self.owners_in(text)
       found = {} #: Hash[Integer, String]
-      queue = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+      queue = [[Trees.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
       queue.each do |node, around|
         case node
         when Prism::ClassNode, Prism::ModuleNode
@@ -89,7 +90,7 @@ module Sigfactory
     #: (String, Hash[Integer, String], Hash[String, Set[String]]) -> Array[Integer]
     def self.own_copies(text, owners, values)
       found = [] #: Array[Integer]
-      queue = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+      queue = [[Trees.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
       queue.each do |node, owner|
         case node
         when Prism::DefNode then owner = owners.fetch(node.location.start_offset, nil)
@@ -114,7 +115,7 @@ module Sigfactory
     #: (String) -> Array[[Prism::DefNode, Integer, Integer]]
     def self.taken_copies(text)
       found = [] #: Array[[Prism::DefNode, Integer, Integer]]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::DefNode) && node.receiver.nil?
@@ -158,7 +159,7 @@ module Sigfactory
     #: (String, String, Integer, Set[String], Integer?) -> String
     def self.without_calls(text, name, index, values, defined)
       starts = [defined].compact
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::CallNode) && node.name.to_s == name && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))

@@ -1117,7 +1117,7 @@ module Sigfactory
       code = node.is_a?(Prism::StringNode) ? node.unescaped : node.parts.map { spelled(_1) || GIVEN }.join
       return [] unless code.valid_encoding? && code.match?(CODED_WRITE)
 
-      result = Prism.parse(code)
+      result = Trees.parse(code)
       return [] unless result.success?
 
       given = ivar_writes(result.value).filter_map(&:first).select { _1.include?(GIVEN) }
@@ -1655,7 +1655,7 @@ module Sigfactory
             found << [nil, line]
           end
           if first && !%i[instance_exec class_exec module_exec].include?(node.name)
-            code = first.is_a?(Prism::StringNode) ? Prism.parse(first.unescaped) : nil
+            code = first.is_a?(Prism::StringNode) ? Trees.parse(first.unescaped) : nil
             if code&.success?
               found.concat((ivar_writes(code.value) + variable_sets_in(code.value)).map { [_1[0], line] })
             else
@@ -1934,7 +1934,7 @@ module Sigfactory
               found << [nil, line]
             end
           elsif %i[instance_eval class_eval module_eval eval].include?(node.name) && first
-            code = first.is_a?(Prism::StringNode) ? Prism.parse(first.unescaped) : nil
+            code = first.is_a?(Prism::StringNode) ? Trees.parse(first.unescaped) : nil
             code&.success? ? found.concat(dynamic_mixins_in(code.value, true).map { [_1[0], line] }) : found << [nil, line]
           end
         end

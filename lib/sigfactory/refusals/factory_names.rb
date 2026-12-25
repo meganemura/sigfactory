@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "../diagnosis"
+require_relative "../trees"
 
 module Sigfactory
   # The attributes of a factory that the block of another attribute reads:
@@ -55,7 +56,7 @@ module Sigfactory
     def answered?(diagnostic)
       return false unless diagnostic.id == "Ruby::NoMethod" && REFUSED.match?(diagnostic.message)
 
-      places = @answered[diagnostic.path] ||= Set.new.tap { |found| read(Prism.parse(@text.call(diagnostic.path) || "").value, Set.new, found) }
+      places = @answered[diagnostic.path] ||= Set.new.tap { |found| read(Trees.parse(@text.call(diagnostic.path) || "").value, Set.new, found) }
       places.include?([diagnostic.line, diagnostic.column])
     end
 

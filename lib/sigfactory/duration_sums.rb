@@ -7,6 +7,7 @@ require_relative "duration_values"
 require_relative "next_values"
 require_relative "parameters"
 require_relative "results"
+require_relative "trees"
 
 module Sigfactory
   # Pure: a Ruby text and the calls the checker found in it in, the defs
@@ -98,7 +99,7 @@ module Sigfactory
       reads = given.any? { text.include?(_1) }
       return NextValues::NONE if found.empty? && !adds && !reads
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return NextValues::NONE unless result.success?
 
       defs = {} #: Hash[Integer, String]
@@ -400,7 +401,7 @@ module Sigfactory
 
     # @rbs text: String
     #: (String) -> Array[Prism::Node]
-    def self.nodes_of(text) = under(Prism.parse(text).value)
+    def self.nodes_of(text) = under(Trees.parse(text).value)
     private_class_method :nodes_of
 
     # @rbs node: Prism::Node
@@ -493,7 +494,7 @@ module Sigfactory
     def self.write_at(diagnostic, text)
       return unless text.lines[diagnostic.line - 1].to_s.match?(%r{[-+*/%]=})
 
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.find do |node|
         nodes.concat(node.compact_child_nodes)
         next false unless ADDS.any? { node.is_a?(_1) }

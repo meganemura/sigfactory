@@ -23,6 +23,37 @@ module Sigfactory
     # After how many new trees the ones of dropped texts go.
     SWEPT = 250 #: Integer
 
+    # What an escape of a byte looks like in a text. Only a text with one, or
+    # one with bytes that are no text, can give a string that is not valid.
+    ESCAPED = /\\[xMCc0-7]/n #: Regexp
+
+    # The tree of a text, in which each string literal is valid text. Ruby
+    # takes "\xFF" as it is, and a pattern held against such a string raises,
+    # so one literal of a picture's first bytes would end the whole run. The
+    # bytes that are no text read as U+FFFD, which stands in no name that a
+    # rule looks for. Every rule gets its tree here. Asking each rule to look
+    # at the encoding first was refused: hundreds of places read a literal,
+    # and the next one would forget it. A digest of a body reads Prism itself,
+    # since there each byte counts.
+    # @rbs text: String
+    # @rbs **options: untyped
+    #: (String, **untyped) -> Prism::ParseResult
+    def self.parse(text, **options)
+      result = Prism.parse(text, **options)
+      return result unless ESCAPED.match?(text.b) || !text.valid_encoding?
+
+      nodes = [result.value] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.respond_to?(:unescaped)
+
+        given = (_ = node).unescaped #: String
+        # Prism gives a frozen string and no way to give another in place.
+        node.instance_variable_set(:@unescaped, given.scrub.freeze) unless given.valid_encoding?
+      end
+      result
+    end
+
     # A text as it was when it was parsed, its tree, and what was said of it.
     # @rbs!
     #   type kept = [String, Prism::ParseResult, Hash[Symbol, untyped]]
@@ -37,7 +68,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Prism::ParseResult
     def self.of(text)
-      return Prism.parse(text) if text.bytesize < SHORT
+      return Trees.parse(text) if text.bytesize < SHORT
 
       found = @found ||= ObjectSpace::WeakMap.new #: ObjectSpace::WeakMap[String, kept]
       # A string can be changed in place, so the copy says what was parsed.
@@ -49,7 +80,7 @@ module Sigfactory
       # A tree holds the string it was made of, and `dup` of a frozen string
       # shares its bytes. Either would keep the text from going.
       copy = String.new(encoding: text.encoding) << text
-      result = Prism.parse(copy)
+      result = Trees.parse(copy)
       entry = [copy, result, {}] #: kept
       kept << entry
       found[text] = entry

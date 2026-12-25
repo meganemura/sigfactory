@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "trees"
 
 module Sigfactory
   # Pure: a Ruby text in, how each def that reads `super` with no argument
@@ -29,7 +30,7 @@ module Sigfactory
     def self.scan(text)
       return [] unless text.include?("super")
 
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       found = [] #: Array[Found]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)

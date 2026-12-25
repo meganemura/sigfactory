@@ -12,6 +12,7 @@ require_relative "outline"
 require_relative "names/app_paths"
 require_relative "names/own_scripts"
 require_relative "redefined"
+require_relative "trees"
 
 module Sigfactory
   # The type of each constant the app writes with a literal, as in
@@ -240,7 +241,7 @@ module Sigfactory
     # names an encoding whose strings are not read here.
     #: (String) -> Prism::Node?
     def self.tree(text)
-      parsed = Prism.parse(text)
+      parsed = Trees.parse(text)
       parsed.value if parsed.success? && EXACT.include?(parsed.encoding)
     end
 
@@ -938,7 +939,7 @@ module Sigfactory
         return if argument.nil? || argument.is_a?(Prism::BlockArgumentNode)
 
         code = literal(argument)
-        parsed = Prism.parse(code) if code
+        parsed = Trees.parse(code) if code
         parsed&.success? ? evaluated(parsed.value) : @unknown = true
       end
 

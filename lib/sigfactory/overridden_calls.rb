@@ -8,6 +8,7 @@ require_relative "outline"
 require_relative "parameters"
 require_relative "results"
 require_relative "specs"
+require_relative "trees"
 
 module Sigfactory
   # The calls whose object may answer with another body than the method that
@@ -99,7 +100,7 @@ module Sigfactory
       @taps = texts.each_value.none? { _1.match?(TAPS) }
       texts.each do |path, text|
         @bodies[path] = []
-        root = Prism.parse(text).value
+        root = Trees.parse(text).value
         walk(path, root, nil)
         next if groups.empty? || !text.match?(GROUPS)
 

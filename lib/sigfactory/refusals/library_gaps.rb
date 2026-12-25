@@ -4,6 +4,7 @@
 require "prism"
 require_relative "../diagnosis"
 require_relative "test_nils"
+require_relative "../trees"
 
 module Sigfactory
   # What Ruby's own library does and its signatures in RBS leave out, where
@@ -108,7 +109,7 @@ module Sigfactory
       return true if KEY.match?(diagnostic.message)
       return false unless [OPEN3, MAYBE, NUMBER, PARAMETERS, REFUSED].any? { _1.match?(diagnostic.message) }
 
-      program = @trees[diagnostic.path] ||= Prism.parse(@text.call(diagnostic.path) || "").value
+      program = @trees[diagnostic.path] ||= Trees.parse(@text.call(diagnostic.path) || "").value
       return last_required?(program, diagnostic) if PARAMETERS.match?(diagnostic.message)
       return true if REFUSED.match?(diagnostic.message) && socket?(program, diagnostic)
 

@@ -49,7 +49,7 @@ module Sigfactory
     def self.scan(text)
       written = text.scrub
       blocks = written.match?(MAY)
-      taken = written.match?(TAKES_APART) ? taken(Prism.parse(text).value) : {} #: Hash[Integer, bool]
+      taken = written.match?(TAKES_APART) ? taken(Trees.parse(text).value) : {} #: Hash[Integer, bool]
       return NextValues::NONE unless blocks || taken.any?
 
       reason = ->(node, ends) { "it takes the value of a multiple assignment" if node.is_a?(Prism::MultiWriteNode) && taken[node.location.start_offset] == ends }

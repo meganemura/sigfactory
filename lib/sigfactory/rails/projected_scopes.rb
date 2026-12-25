@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "../literal"
 require_relative "../scope_bodies"
+require_relative "../trees"
 
 module Sigfactory
   # Where code loads records of a model with some of its columns through a
@@ -182,7 +183,7 @@ module Sigfactory
       @reads = {}
       @unread = Set.new
       @direct = {}
-      trees = texts.transform_values { Prism.parse(_1).value }
+      trees = texts.transform_values { Trees.parse(_1).value }
       trees.each_value { survey(_1) }
       @higher = above.each_value.map { line(last(_1)) }.reduce(Set.new) { |all, names| all | names }
       trees.each { |path, tree| read(Place.new(path:, nesting: [], models: Set.new, in_module: false, on_class: false), tree) }

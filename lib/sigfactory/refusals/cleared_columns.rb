@@ -4,6 +4,7 @@
 require "prism"
 require_relative "../diagnosis"
 require_relative "../facts"
+require_relative "../trees"
 
 module Sigfactory
   # Finds the refusals of a nil that a writer of a model puts in a column of
@@ -54,7 +55,7 @@ module Sigfactory
     def cleared?(diagnostic)
       return false unless diagnostic.id == "Ruby::ArgumentTypeMismatch" && REFUSED.match?(diagnostic.message)
 
-      cleared_in?(Prism.parse(@text.call(diagnostic.path) || "").value, diagnostic, [])
+      cleared_in?(Trees.parse(@text.call(diagnostic.path) || "").value, diagnostic, [])
     end
 
     private

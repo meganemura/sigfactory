@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "literal"
+require_relative "trees"
 
 module Sigfactory
   # Where a text lets a loader build an object of the app's from data: with no
@@ -90,7 +91,7 @@ module Sigfactory
       texts.sort.each do |path, text|
         next unless SAFER.each_key.any? { text.include?(_1.to_s) }
 
-        result = Prism.parse(text)
+        result = Trees.parse(text)
         next unless result.success?
 
         loaders = new(Set[nil])

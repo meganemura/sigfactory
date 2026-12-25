@@ -13,6 +13,7 @@
 # files.
 
 require "prism"
+require_relative "trees"
 
 module Sigfactory
   module SameNamed
@@ -34,7 +35,7 @@ module Sigfactory
         body = text.match?(/\b(?:class|module)\b|[A-Z]\w*\s*=/)
         next unless body || text.match?(any)
 
-        tree = Prism.parse(text).value
+        tree = Trees.parse(text).value
         reads.bodies(tree, []) if body
         tree if text.match?(any)
       end

@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "trees"
 
 module Sigfactory
   # Whether a def that stands in front of a library's method hands on what it
@@ -36,7 +37,7 @@ module Sigfactory
     # @rbs keeps: bool
     #: (String, String, Integer, ?keeps: bool) -> bool
     def self.on?(text, name, line, keeps: false)
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return false unless result.success?
 
       found = every(result.value).grep(Prism::DefNode).select { _1.name.to_s == name && _1.location.start_line == line }

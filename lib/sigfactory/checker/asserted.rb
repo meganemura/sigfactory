@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the same text with every type comment the
@@ -30,7 +31,7 @@ module Sigfactory
       return text unless text.include?("#:") || text.include?("@type") || text.include?("@implements") || text.include?("@rbs")
 
       bytes = text.b
-      Prism.parse(text).comments.each do |comment|
+      Trees.parse(text).comments.each do |comment|
         next unless comment.is_a?(Prism::InlineComment)
 
         place = comment.location

@@ -90,7 +90,7 @@ module Sigfactory
         code = coded(node)
         if code&.match?(/[A-Z]/)
           scanned(code, found)
-          queue << Prism.parse(code).value if code.match?(/[=,]|\bfor\b/)
+          queue << Trees.parse(code).value if code.match?(/[=,]|\bfor\b/)
         end
         found.fetch(0).merge(node.constant_path.slice.split("::")) if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
         queue.concat(node.compact_child_nodes)

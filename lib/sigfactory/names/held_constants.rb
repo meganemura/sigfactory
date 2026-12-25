@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../closed_world"
+require_relative "../trees"
 
 module Sigfactory
   # Which names of the texts may stand for a class or a module that has
@@ -140,7 +141,7 @@ module Sigfactory
         @last << word
         @anywhere << word
       elsif ClosedWorld::STRING_EVALS.include?(name) && (code = literal(given.first))
-        parsed = Prism.parse(code)
+        parsed = Trees.parse(code)
         # The string runs in a body that the text around it may not name.
         within = HeldConstants.new([parsed.value])
         @any ||= within.any

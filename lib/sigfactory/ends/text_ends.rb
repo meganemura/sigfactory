@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "../closed_world"
+require_relative "../trees"
 
 module Sigfactory
   # The defs whose text alone says what they give: every way out ends with a
@@ -47,7 +48,7 @@ module Sigfactory
     # @rbs defined: Set[Symbol]
     #: (String, ?Set[Symbol]) -> Hash[Integer, String]
     def self.of(text, defined = Set.new)
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       defs = Hash.new { |hash, line| hash[line] = [] } #: Hash[Integer, Array[Prism::DefNode]]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)

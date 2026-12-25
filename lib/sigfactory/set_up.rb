@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "diagnosis"
 require_relative "reader_tests"
+require_relative "trees"
 
 module Sigfactory
   # Finds the refusals of a nil that a test cannot read, since the instance
@@ -143,7 +144,7 @@ module Sigfactory
       @yields = yields
       @runs = Set.new #: Set[Symbol]
       @tests = [] #: Array[Test]
-      each_class(Prism.parse(text).value, []) { |name, body| @tests.concat(tests(name, body, known)) }
+      each_class(Trees.parse(text).value, []) { |name, body| @tests.concat(tests(name, body, known)) }
     end
 
     # The text the checker is to read, or nil where it holds no such read.

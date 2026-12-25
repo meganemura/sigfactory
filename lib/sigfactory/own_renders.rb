@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "controller_reach"
+require_relative "trees"
 
 module Sigfactory
   # Pure: the texts of the app and a call of `render` in, whether it runs a
@@ -108,7 +109,7 @@ module Sigfactory
 
       around = [] #: Array[Prism::ClassNode | Prism::ModuleNode]
       offset = call.location.start_offset
-      pending = [Prism.parse(text).value] #: Array[Prism::Node]
+      pending = [Trees.parse(text).value] #: Array[Prism::Node]
       while (node = pending.pop)
         return nil if node.is_a?(Prism::SingletonClassNode)
 
@@ -135,7 +136,7 @@ module Sigfactory
     #: () -> Set[String]
     def spaces
       @spaces ||= @texts.each_value.with_object(Set.new) do |text, found|
-        pending = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+        pending = [[Trees.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
         while (pair = pending.pop)
           node, space = pair
           if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
@@ -168,7 +169,7 @@ module Sigfactory
       @texts.each_value do |text|
         next unless text.b.include?(name.b)
 
-        tree = Prism.parse(text)
+        tree = Trees.parse(text)
         return Set.new unless tree.success? && used?(tree.value, name, bodies)
       end
       bodies.all? { |node, _| writes_render?(node) } ? bodies.to_set(&:last) : Set.new
@@ -310,7 +311,7 @@ module Sigfactory
       @new = @texts.each_value.all? do |text|
         next true unless text.b.match?(/\bnew\b/n) && text.b.match?(/def\s+(?:[\w:]+\.)?new\b|\balias|define|delegat|\battr|send/n)
 
-        tree = Prism.parse(text)
+        tree = Trees.parse(text)
         tree.success? && !gives_new?(tree.value, false)
       end
     end

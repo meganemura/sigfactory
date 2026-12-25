@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the defs whose one exit is a call written in a
@@ -36,7 +37,7 @@ module Sigfactory
     #: (String) -> Array[Found]
     def self.scan(text)
       found = [] #: Array[Found]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::DefNode)

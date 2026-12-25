@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "../trees"
 
 module Sigfactory
   # Says whether a place that makes or calls a method by a computed name, as
@@ -117,7 +118,7 @@ module Sigfactory
     # @rbs asked: Array[String]
     #: (String, Array[String]) -> bool
     def harmless?(text, asked)
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       result.success? && EveryValue.nodes(result.value).none? do |node|
         case node
         when Prism::DefNode, Prism::CallNode then node.is_a?(Prism::DefNode) ? asked.include?(node.name.to_s) : MAKERS.include?(node.name.to_s)
@@ -134,6 +135,6 @@ module Sigfactory
 
     # @rbs path: String
     #: (String) -> Array[Prism::Node]
-    def tree(path) = @trees[path] ||= EveryValue.nodes(Prism.parse(@texts.fetch(path)).value)
+    def tree(path) = @trees[path] ||= EveryValue.nodes(Trees.parse(@texts.fetch(path)).value)
   end
 end
