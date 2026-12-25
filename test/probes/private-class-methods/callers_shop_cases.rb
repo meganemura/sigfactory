@@ -36,7 +36,7 @@ SHOP = {
   }
 }.freeze
 CASES = [
-  ["control", nil, ":odd", "Desk1#self.give1(text)"],
+  ["control", nil, "\"a\"", "Desk1#self.give1(text)"],
   ["a class below", nil, "7", "Desk2#self.give2(text)"],
   ["send by the name", nil, "7", "Desk3#self.give3(text)"],
   ["a method object", nil, "7", "Desk4#self.give4(text)"],
@@ -50,5 +50,5 @@ CASES = [
   ["a hash splat", nil, "7", "Desk12#self.give12(text)"],
   ["an eval of text", nil, "7", "Desk13#self.give13(text)"],
   ["a Rake task", nil, "7", "Desk14#self.give14(text)"],
-  ["control, private_class_method", nil, ":odd", "Desk20#self.give20(text)"]
+  ["control, private_class_method", nil, "\"a\"", "Desk20#self.give20(text)"]
 ].freeze
