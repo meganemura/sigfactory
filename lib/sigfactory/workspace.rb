@@ -5753,7 +5753,9 @@ module Sigfactory
           bounded = true
           break
         end
-        earlier = decisions
+        # A note that comes back gives the types of the round that had it
+        # before, and that is no circle: the notes settle.
+        earlier = had_notes == local_notes.notes ? decisions : nil
         decisions = found
         project.locals_at(local_notes.notes)
       end
@@ -7252,7 +7254,7 @@ module Sigfactory
       partly = places.to_h { |path, at| [path, Reassigned.loose(code_text(path), at).checks] } #: Hash[String, Array[Reassigned::Check]]
       told = local_notes.take(Workspace.noted_locals(open, partly, by_path), read)
       hidden = open.flat_map do |path, checks|
-        notes = read[path] or next [] #: Array[[String, Integer, Symbol]]
+        notes = read.fetch(path) { {} } #: Hash[Integer, [String, String]]
         untyped = checks.select { |check| notes.any? { |line, (name, type)| line.between?(check.line, check.last) && name == check.name && type == "untyped" } }
         Reassigned.unhidden(untyped, by_path.fetch(path, none), reported.fetch(path, Set.new)).map { [path, _1.line, _1.name.to_sym] }
       end #: Array[[String, Integer, Symbol]]

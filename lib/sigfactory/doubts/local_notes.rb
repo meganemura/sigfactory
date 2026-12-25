@@ -155,9 +155,9 @@ module Sigfactory
         return false if going.empty?
 
         @gone.merge(going)
-        left = @wanted.to_h do |(path, line), wanted|
-          stays = ->(names) { names.reject { going.include?([path, line, _1]) }.to_set } #: ^(Set[Symbol]) -> Set[Symbol]
-          [[path, line], wanted.with(unfollowed: stays.(wanted.unfollowed), loose: stays.(wanted.loose))]
+        left = @wanted.to_h do |place, wanted|
+          stays = ->(names) { names.reject { going.include?([*place, _1]) }.to_set } #: ^(Set[Symbol]) -> Set[Symbol]
+          [place, wanted.with(unfollowed: stays.(wanted.unfollowed), loose: stays.(wanted.loose))]
         end
         note(left.reject { |_, wanted| wanted.unfollowed.empty? && wanted.loose.empty? })
         true

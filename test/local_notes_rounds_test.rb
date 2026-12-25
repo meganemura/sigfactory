@@ -26,6 +26,14 @@ class LocalNotesRoundsTest < Minitest::Test
             x
           end
 
+          def replaced
+            x = 1
+            raise "x"
+          rescue
+            x ||= "s"
+            [x].first
+          end
+
           def self.found = [new, nil].sample
           def self.spare = "spare"
 
