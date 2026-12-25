@@ -30,9 +30,23 @@ module Sigfactory
 
     CONSTANTS: UnboundMethod
 
+    HELD: UnboundMethod
+
     CONSTANT: UnboundMethod
 
+    LOCATION: UnboundMethod
+
+    CLASS: UnboundMethod
+
+    ITS_OWN: UnboundMethod
+
     AUTOLOAD: UnboundMethod
+
+    # A call that hides constants, with what it is given up to the end of the
+    # statement, and the names in it.
+    HIDES: Regexp
+
+    NAMED: Regexp
 
     # @rbs path: String
     # : (String) -> void
@@ -51,6 +65,19 @@ module Sigfactory
     # touch no object of the app.
     # : () -> Array[String]
     def self.texts: () -> Array[String]
+
+    # The compiled files that the process has loaded and those its gems hold,
+    # since a line may load one later.
+    # : () -> Array[String]
+    def self.compiled: () -> Array[String]
+
+    # The names that the texts hide with private_constant, which
+    # Module#constants leaves out. Where the text of a call holds more than names, as
+    # `private_constant(*constants)` does, each name of its file may be one, for a
+    # class or a module that the file names: by the last name of that.
+    # @rbs paths: Array[String]
+    # : (Array[String]) -> [Array[String], Hash[String, Array[String]]]
+    def self.hides: (Array[String]) -> [ Array[String], Hash[String, Array[String]] ]
 
     # The class of one object that is no module, where it answers a name
     # otherwise than its class does: with a method of its own or a module it
@@ -92,7 +119,16 @@ module Sigfactory
     # of that very name, those that hold something else, and those that Ruby
     # loads when a line first names them, since asking for one loads it.
     # @rbs mod: Module
-    # : (Module) -> [Array[String], Array[String], Array[String]]
-    def self.held: (Module) -> [ Array[String], Array[String], Array[String] ]
+    # @rbs hidden: Array[String] -- names that it may hold as private
+    # : (Module, Array[String]) -> [Array[String], Array[String], Array[String]]
+    def self.held: (Module, Array[String]) -> [ Array[String], Array[String], Array[String] ]
+
+    # The file that gave each of the constants its value, with the class of the
+    # value, or the name of the class or module that it is. An object with
+    # methods of its own answers otherwise than its class says.
+    # @rbs mod: Module
+    # @rbs paths: Array[String]
+    # : (Module, Array[String]) -> Hash[String, [String, String, bool]]
+    def self.values: (Module, Array[String]) -> Hash[String, [ String, String, bool ]]
   end
 end

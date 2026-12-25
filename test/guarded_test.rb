@@ -221,6 +221,76 @@ class GuardedTest < Minitest::Test
     assert_equal ["refuse_heavy"], chained(others: { "config/initializers/a.rb" => "ParcelsController.skip_before_action :refuse_heavy" })
   end
 
+  PASSED = <<~RUBY
+    class ParcelsController < ApplicationController
+      before_action :find_parcel, only: [:show]
+
+      def show
+        @parcel.label
+      end
+
+      private
+
+      def find_parcel
+        @parcel = Parcel.find_by(code: params[:code])
+        refuse(@parcel)
+      end
+
+      def refuse(parcel)
+        if !parcel&.sent_to?(params[:address])
+          render :unknown, status: :bad_request
+        elsif parcel.heavy?
+          head :forbidden
+        end
+      end
+    end
+  RUBY
+
+  def passed?(text)
+    callback = Sigfactory::Facts::ActionCallback.new(method: "find_parcel", only: %w[show], except: [], conditional: false)
+    defined = %w[show find_parcel refuse].to_h { |name| [name, Sigfactory::Facts::Place.new(path: "parcels.rb", line: text.lines.index { _1.include?("def #{name}") } + 1)] }
+    controller = PARCELS_CONTROLLER.with(actions: %w[show], callbacks: [callback], defined:)
+    Sigfactory::Guarded.notes({ "parcels.rb" => text }, [controller], VARIABLES.take(1)).any? { text.lines.fetch(_1.line - 1).include?("def show") }
+  end
+
+  # The value that a callback hands to a method is the one that the method
+  # stops the request for.
+  def test_a_method_that_stops_the_request_for_what_it_is_given_guards_the_action
+    assert passed?(PASSED)
+    {
+      "a plain test" => ["if !parcel&.sent_to?(params[:address])", "if parcel.nil?"],
+      "a second place" => ["refuse(@parcel)", "refuse(1, @parcel)", "def refuse(parcel)", "def refuse(_, parcel)"],
+      "one more method" => ["def refuse(parcel)\n", "def refuse(given) = deny(given)\n\n  def deny(parcel)\n"],
+      "keywords beside it" => ["refuse(@parcel)", "refuse(@parcel, now: 1)", "def refuse(parcel)", "def refuse(parcel, now:)"]
+    }.each { |what, change| assert passed?(change.each_slice(2).reduce(PASSED) { |text, (from, to)| text.sub(from) { to } }), what }
+  end
+
+  def test_a_method_that_may_go_on_with_nil_guards_nothing
+    {
+      "a test that nil passes" => ["if !parcel&.sent_to?(params[:address])", "if parcel&.lost?"],
+      "a safe question for nil" => ["if !parcel&.sent_to?(params[:address])", "if parcel&.nil?"],
+      "no stop" => ["render :unknown, status: :bad_request", "logger.info(\"unknown\")"],
+      "another value" => ["refuse(@parcel)", "refuse(Parcel.first)"],
+      "the other parameter" => ["refuse(@parcel)", "refuse(Parcel.first, @parcel)", "def refuse(parcel)", "def refuse(parcel, _)"],
+      "a splat ahead of it" => ["refuse(@parcel)", "refuse(*list, @parcel)", "def refuse(parcel)", "def refuse(_, parcel)"],
+      "a parameter written again" => ["def refuse(parcel)\n", "def refuse(parcel)\n    parcel ||= Parcel.first\n"],
+      "a default that writes it" => ["def refuse(parcel)", "def refuse(parcel, other = (parcel ||= Parcel.first))"],
+      "a keyword's default that writes it" => ["def refuse(parcel)", "def refuse(parcel, other: (parcel ||= Parcel.first))"],
+      "two parameters of one name" => ["refuse(@parcel)", "refuse(Parcel.first, @parcel)", "def refuse(parcel)", "def refuse(_, _)", "if !parcel&.sent_to?(params[:address])", "if !_&.sent_to?(params[:address])", "elsif parcel.heavy?", "elsif _.heavy?"],
+      "a Binding by a send" => ["def refuse(parcel)\n", "def refuse(parcel)\n    send(:binding).local_variable_set(:parcel, Parcel.first)\n"],
+      "a Binding of a block" => ["def refuse(parcel)\n", "def fill(&block) = block.binding.local_variable_set(:parcel, Parcel.first)\n\n  def refuse(parcel)\n    fill { parcel }\n"],
+      "one written in a pattern" => ["def refuse(parcel)\n", "def refuse(parcel)\n    params => { parcel: }\n"],
+      "a way out ahead of the test" => ["def refuse(parcel)\n", "def refuse(parcel)\n    return if params[:quick]\n"],
+      "a call under a condition" => ["refuse(@parcel)", "refuse(@parcel) if params[:strict]"],
+      "a variable taken away in the method" => ["def refuse(parcel)\n", "def refuse(parcel)\n    @parcel = nil\n"],
+      "a variable taken away after the call" => ["refuse(@parcel)\n", "refuse(@parcel)\n    @parcel = nil\n"],
+      "an argument that takes it away" => ["refuse(@parcel)", "refuse(@parcel, (@parcel = nil))", "def refuse(parcel)", "def refuse(parcel, _)"],
+      "a block that takes it away" => ["refuse(@parcel)", "refuse(@parcel) { @parcel = nil }"],
+      "a default ahead of the write" => ["if !parcel&.sent_to?(params[:address])", "if !parcel&.sent_to?(@parcel = nil)"],
+      "another object's method" => ["refuse(@parcel)", "policy.refuse(@parcel)"]
+    }.each { |what, change| refute passed?(change.each_slice(2).reduce(PASSED) { |text, (from, to)| text.sub(from) { to } }), what }
+  end
+
   # `create` builds the object first, so an error of the store finds it.
   def test_a_rescue_of_a_store_finds_the_object_built_first
     text = <<~RUBY
@@ -344,16 +414,16 @@ end
     assert_includes notes(taken: { "parcels.rb" => Set[4] }), ["parcels.rb", 5, "@parcel", "::Parcel"]
   end
 
-  # `@folder&.nil?` is nil for nil and false for a value, so its no says
-  # nothing of the folder.
+  # `@folder&.nil?` and `@folder&.!` are nil for nil and false for a value, so
+  # their no says nothing of the folder.
   def test_a_safe_question_whose_no_nil_gives_too_guards_nothing
     lines = lambda do |test|
       text = "class Courier\n  def path\n    if #{test}\n      1\n    else\n      @folder.size\n    end\n  end\nend\n"
       Sigfactory::Guarded.notes({ "courier.rb" => text }, [], VARIABLES).map(&:line)
     end
 
-    %w[@folder.nil? @folder.blank? !@folder&.present? !@folder].each { refute_empty lines.call(_1), _1 }
-    %w[@folder&.nil? @folder&.blank? !!@folder&.nil?].each { assert_empty lines.call(_1), _1 }
+    %w[@folder.nil? @folder.blank? !@folder&.present? !@folder !@folder&.nil? !@folder&.any?(1) !@folder&.!].each { refute_empty lines.call(_1), _1 }
+    %w[@folder&.nil? @folder&.blank? !!@folder&.nil? @folder&.! !@folder&.!.! !(@folder&.present?)&.!].each { assert_empty lines.call(_1), _1 }
   end
 
   def test_a_type_without_nil_needs_no_note

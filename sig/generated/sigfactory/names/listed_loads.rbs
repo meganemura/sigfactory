@@ -1,0 +1,71 @@
+# Generated from lib/sigfactory/names/listed_loads.rb with RBS::Inline
+
+module Sigfactory
+  # The loads that run the files of a list, as the block of rake_tasks in an
+  # engine does with its own tasks:
+  #
+  #   Dir[File.join(__dir__, "tasks/**/*.rake")].each { |file| load file }
+  #
+  # Pure: the texts of the app in, each such load by its offset with the
+  # pattern of its files from the app's root out. The caller lists the files,
+  # and says of a load that it shows what it runs only where each one is a
+  # text. A list that the text gives in another form, a block that does more
+  # than the load, and a list whose `Dir` or `each` a text may have changed
+  # give no pattern. It knows Prism and nothing of files.
+  class ListedLoads
+    # The calls that put methods behind the ones that Array has itself.
+    BEHIND: Array[Symbol]
+
+    # The calls that give the same files in another order.
+    SAME: Array[Symbol]
+
+    # What a test may say of a stub that then answers for its own method alone.
+    TOLD: Array[Symbol]
+
+    # What a text may call on Dir with no change to it.
+    READS: Array[Symbol]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, Hash[Integer, String]]
+    def self.of: (Hash[String, String]) -> Hash[String, Hash[Integer, String]]
+
+    # The classes of Rails that may stand above one of the app's here: the
+    # ones that run such a block, and a migration's, which runs none.
+    ABOVE: Regexp
+
+    # Whether a class of the tree may stand above or below one of the names,
+    # Rails' own above it aside.
+    # : (Prism::Node, Set[String]) -> bool
+    def self.related?: (Prism::Node, Set[String]) -> bool
+
+    # @rbs path: String
+    # @rbs tree: Prism::Node
+    # @rbs own: ^(String) -> bool
+    # @rbs stubbed: Set[Symbol]
+    # : (String, Prism::Node, ^(String) -> bool, Set[Symbol]) -> Hash[Integer, String]
+    def self.loads: (String, Prism::Node, ^(String) -> bool, Set[Symbol]) -> Hash[Integer, String]
+
+    # What the list is made from: `Dir[pattern]` or `Dir.glob(pattern)`, where
+    # no test stubs that one of the two.
+    # : (Prism::Node?, Set[Symbol]) -> Prism::Node?
+    def self.listed: (Prism::Node?, Set[Symbol]) -> Prism::Node?
+
+    # The load of Ruby's own that is all that the block does with its one value.
+    # : (Prism::Node?) -> Prism::CallNode?
+    def self.only_load: (Prism::Node?) -> Prism::CallNode?
+
+    # The `Dir` of a call such as `allow(Dir).to receive(:exist?).with(path)`
+    # and the method that it stubs, which no other method of Dir runs.
+    # : (Prism::Node) -> [Prism::Node, Symbol]?
+    def self.stub_of_dir: (Prism::Node) -> [ Prism::Node, Symbol ]?
+
+    # : (Prism::Node, Prism::CallNode) -> [Prism::Node, Symbol]?
+    def self.stub_name: (Prism::Node, Prism::CallNode) -> [ Prism::Node, Symbol ]?
+
+    # Whether the text does anything with Dir but what is known to leave it as
+    # it is (a stub, a name of its own), or gives Array, whose `each` runs the
+    # block, other methods.
+    # : (String) -> bool
+    def self.changes?: (String) -> bool
+  end
+end

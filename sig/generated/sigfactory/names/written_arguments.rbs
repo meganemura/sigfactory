@@ -1,0 +1,37 @@
+# Generated from lib/sigfactory/names/written_arguments.rb with RBS::Inline
+
+module Sigfactory
+  # What every caller of a def writes for one of its parameters, where the
+  # texts show each caller. It is pure: the texts and a read of the parameter
+  # in, the arguments out, or nil. A def counts by its name alone, on any
+  # receiver, so a call that reaches another def of the name only adds one.
+  #
+  # The files that no one parsed are the caller's to ask. It knows Prism and
+  # nothing of Rails or files.
+  module WrittenArguments
+    # What may run an earlier line of a def once more.
+    AGAIN: Array[Class]
+
+    # The arguments; nil where a text may call the def by its name, spells the
+    # name in a string, passes on what it got with super, or hides the argument
+    # behind a splat, where no text calls it, and where Ruby or a sign of its
+    # own (`row[1] = 2`, `row.size += 1`) may. A block has a
+    # Binding, which could write the local before a read behind it: with
+    # blocks, the caller asks for a time before any such write.
+    # @rbs root: Prism::Node
+    # @rbs read: Prism::LocalVariableReadNode
+    # @rbs texts: Hash[String, String]
+    # @rbs settled: Hash[String, Set[Integer]] -- by path, the offsets of the calls by a name that is known to be another
+    # @rbs blocks: bool
+    # : (Prism::Node, Prism::LocalVariableReadNode, Hash[String, String], Hash[String, Set[Integer]], ?blocks: bool) -> Array[Prism::Node]?
+    def self.of: (Prism::Node, Prism::LocalVariableReadNode, Hash[String, String], Hash[String, Set[Integer]], ?blocks: bool) -> Array[Prism::Node]?
+
+    BY_NAME: Set[Symbol]
+
+    # : (Prism::Node) -> bool
+    def self.hides?: (Prism::Node) -> bool
+
+    # : (Prism::Node) -> bool
+    def self.named?: (Prism::Node) -> bool
+  end
+end

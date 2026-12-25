@@ -165,6 +165,12 @@ module Sigfactory
     # ancestor of Object.
     OBJECT_ANCESTORS: Array[String]
 
+    # The class that a library gives a method of every number, and the ones
+    # of the numbers that an app writes out.
+    NUMERIC: String
+
+    NUMBERS: Array[String]
+
     # The method_missing that answers any name that no class of the object has.
     ANSWERS_ANY: Array[String]
 
@@ -992,7 +998,7 @@ module Sigfactory
       # what a call on it gives.
       GIVEN: Array[String]
 
-      @models: Hash[String, Model]
+      @helper_views: Hash[String, Array[Facts::View]]
 
       @shared: Hash[String, Array[String]]
 
@@ -1039,7 +1045,7 @@ module Sigfactory
 
       @late: Hash[String, Array[[ Regexp, String ]]]
 
-      @helper_views: Hash[String, Array[Facts::View]]
+      @below: Hash[[ String, bool ], Hash[String?, String]]
 
       @handed_parameters: Hash[[ String, String ], String]
 
@@ -1085,7 +1091,7 @@ module Sigfactory
 
       @facts: Facts
 
-      @view_helpers: Hash[Array[String], Set[String]]
+      @models: Hash[String, Model]
 
       @base_helpers: Array[String]
 
@@ -1117,6 +1123,8 @@ module Sigfactory
 
       @patches_by_name: Hash[String, Facts::Patch]?
 
+      @library_adds: Hash[String, Set[[ String, bool ]]]?
+
       @class_lines: Hash[String, [ Array[String], Array[String] ]]?
 
       @handed_on: Hash[[ String, String ], String?]?
@@ -1130,8 +1138,6 @@ module Sigfactory
       @shipped_contract_names: Set[[ String, String ]]?
 
       @resting: Array[[ String, Contracts::Contract ]]
-
-      @below: Hash[[ String, bool ], Hash[String?, String]]
 
       @module_calls: Hash[String, Array[String]?]?
 
@@ -1176,6 +1182,8 @@ module Sigfactory
       @record_hosts: Set[String]?
 
       @column_tags: Hash[bool, Hash[String, Integer]]
+
+      @view_helpers: Hash[Array[String], Set[String]]
 
       attr_reader files: Hash[String, String]
 
@@ -1843,10 +1851,19 @@ module Sigfactory
       def block_type: (String, Facts::Method) -> String?
 
       # The public methods of the libraries that the texts name and that no
-      # signature and no contract types.
+      # signature and no contract types: those of the classes that sigfactory
+      # writes a skeleton for, and those that a library adds to a class that a
+      # signature declares, as Active Support does to String.
       # @rbs words: Set[String]
       # : (Set[String]) -> Array[[String, Facts::Method]]
       def untyped_of_libraries: (Set[String]) -> Array[[ String, Facts::Method ]]
+
+      # The classes of numbers whose objects answer the method with the one that
+      # a library adds to Numeric: `self * KILOBYTE` gives an Integer on an
+      # Integer, and no one type on every number.
+      # @rbs method: Facts::Method
+      # : (Facts::Method) -> Array[String]
+      def numbers: (Facts::Method) -> Array[String]
 
       # The result type the checker's answers give the method of the class
       # or module named, or nil where it stays untyped.
@@ -2467,6 +2484,14 @@ module Sigfactory
       # : (String, String, Symbol) -> bool
       def meet?: (String, String, Symbol) -> bool
 
+      # Whether some class or module that is the one named, or has it above
+      # it, answers itself with the methods that the other gives its objects,
+      # as a class does with those of a module that extends it.
+      # @rbs owner: String
+      # @rbs other: String
+      # : (String, String) -> bool
+      def class_answers?: (String, String) -> bool
+
       # Whether a class or module outside the app's code answers the method
       # on an object that runs the owner's: then a library may call it there.
       # A module has none above it, so each class that holds it is asked, the
@@ -2478,6 +2503,16 @@ module Sigfactory
       # @rbs but: Array[String] -- the classes and modules that do not count
       # : (String, bool, String, ?but: Array[String]) -> bool
       def library_above?: (String, bool, String, ?but: Array[String]) -> bool
+
+      # Whether a library adds the method to a class or module of Ruby's own
+      # that an object which runs the owner's answers from, as Active Support
+      # adds `as_json` and `to_param` to every object, a class included. Then
+      # the library calls it on whatever it is given.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs method: String
+      # : (String, bool, String) -> bool
+      def library_adds?: (String, bool, String) -> bool
 
       # The class named with what else its objects answer from.
       # @rbs name: String
@@ -3608,6 +3643,24 @@ module Sigfactory
       # @rbs answers: bool
       # : (Facts::Patch, answers: bool) -> Array[String]
       def library_methods: (Facts::Patch, answers: bool) -> Array[String]
+
+      # The methods of Numeric whose body gives a type on the class of numbers.
+      # @rbs patch: Facts::Patch
+      # : (Facts::Patch) -> Array[String]
+      def number_methods: (Facts::Patch) -> Array[String]
+
+      # Whether a signature declares the method where Ruby would find it from
+      # the class.
+      # @rbs patch: Facts::Patch
+      # @rbs method: Facts::Method
+      # : (Facts::Patch, Facts::Method) -> bool
+      def declared_above?: (Facts::Patch, Facts::Method) -> bool
+
+      # Whether library_methods writes the method with no type of a contract.
+      # @rbs patch: Facts::Patch
+      # @rbs method: Facts::Method
+      # : (Facts::Patch, Facts::Method) -> bool
+      def added_untyped?: (Facts::Patch, Facts::Method) -> bool
 
       # Each class of a library that the checked code calls a method of which
       # no signature declares, with that method, untyped, as the booted app
@@ -4759,6 +4812,22 @@ module Sigfactory
       # @rbs owner: String
       # : (String, Array[String], ?singleton: bool, ?owner: String) -> String?
       def define: (String, Array[String], ?singleton: bool, ?owner: String) -> String?
+
+      # The names that has_secure_password gives a finder by token.
+      TOKEN_FINDER: Regexp
+
+      # Whether a scope, an enum, or has_secure_password makes a class method
+      # of the name, which stands on the class itself, while a concern or a
+      # class above gives one too.
+      # @rbs name: String
+      # : (String) -> bool
+      def behind?: (String) -> bool
+
+      # The line of such a method. A class below may put the concern's ahead
+      # again, so it has no type.
+      # @rbs name: String
+      # : (String) -> String
+      def behind: (String) -> String
 
       # Whether another method than Rails' own answers the name on a record,
       # or may after the boot.

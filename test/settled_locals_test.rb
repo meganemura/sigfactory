@@ -48,7 +48,7 @@ class SettledLocalsTest < Minitest::Test
      "tags = nil\nbegin\n  Timeout.timeout(5) { tags = pick if go }\nrescue Timeout::Error\n  return\nend\ntags.«size»\n",
      "tags = nil\nOrder.transaction { tags = 1 if go }\ntags.«size»\n", "tags = nil\nbox&.synchronize { tags = 1 }\ntags.«size»\n",
      "tags = nil\nOrder.transaction { go || raise(ActiveRecord::Rollback); tags = 1 }\ntags.«size»\n", "tags = nil\nOrder.transaction { next if go; tags = 1 }\ntags.«size»\n",
-     "tags = nil\ntags = pick while go\ntags.«size»\n", "tags = nil\nuntil tags\n  break if go\n  tags = pick\nend\ntags.«size»\n", "tags = nil\ntags = pick while tags\ntags.«size»\n", "tags = nil\ntags = pick while tags&.nil?\ntags.«size»\n",
+     "tags = nil\ntags = pick while go\ntags.«size»\n", "tags = nil\nuntil tags\n  break if go\n  tags = pick\nend\ntags.«size»\n", "tags = nil\ntags = pick while tags\ntags.«size»\n", "tags = nil\ntags = pick while tags&.nil?\ntags.«size»\n", "tags = nil\ntags = pick while tags&.!\ntags.«size»\n",
      "tags = nil\ntags.«size»\n"].each { refute settled?(_1), _1 }
     refute settled?("tags = nil\nrun do\n  tags ||= 1\n  tags.«size»\nend\n", "Type `::Tag` does not have method `size`")
   end

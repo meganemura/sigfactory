@@ -79,11 +79,12 @@ class ReadingTest < Minitest::Test
 
   # The reader over both texts, with the methods named in held held back and
   # those in replaced open to another definition.
-  def reader(held: [], replaced: [], app_text: APP, &late)
+  def reader(held: [], replaced: [], app_text: APP, library: LIBRARY, &late)
     @dir ||= Dir.mktmpdir
+    text = library
     library, app, lookup = %w[library.rb app.rb lookup.json].map { File.join(File.realpath(@dir), _1) }
     unless File.exist?(lookup)
-      File.write(library, LIBRARY)
+      File.write(library, text)
       File.write(app, app_text)
       booted = File.expand_path("../lib/sigfactory/booted/lookup.rb", __dir__)
       assert system(RbConfig.ruby, "-r", booted, "-r", library, "-r", app, "-e", "Sigfactory::Lookup.write(ARGV.fetch(0))", lookup)
@@ -111,6 +112,104 @@ class ReadingTest < Minitest::Test
     assert_equal({ label: ["Shelf::Label"], text: nil, width: nil, kept: ["String"], pair: ["Array"], color: ["NilClass"], answered: %w[Integer Symbol], handed: nil, total: nil, loops: ["String"] }, given)
   end
 
+  # Each line writes a constant of the library, and `one` is what a method gives
+  # that returns it.
+  CONSTANT_LINES = {
+    "ONE = 1024" => "Integer", "ONE = ONE_K * 1024" => "Integer", "ONE = (ONE_K * 1.5)" => "Float", "ONE = %w[a b].freeze" => "Array", "ONE = /a/i" => "Regexp", "ONE = { a: 1 }" => "Hash",
+    "ONE = \"a\#{1}\"" => "String", "ONE = Other" => "singleton(Other)", "ONE = nil" => "NilClass", "ONE = ::Other::DEEP" => "Symbol",
+    "ONE = ENV[\"HOME\"]" => nil, "ONE = [1].first" => nil, "ONE = 1 if ENV[\"HOME\"]" => nil, "ONE = 1\n  Shop.send(:remove_const, :ONE)\n  ONE = 2" => nil, "ONE ||= 1" => nil, "ONE, = 1, 2" => nil,
+    "ONE = ENV[\"HOME\"] ? 1 : \"a\"" => nil, "begin\n    ONE = 1\n  rescue LoadError\n    ONE = \"a\"\n  end" => nil, "ONE = Object.new" => nil, "ONE = \"a\"\n  def ONE.size = nil" => nil,
+    "[1].each { ONE = 1 }" => nil, "Shop::ONE = 1" => nil, "const_set(:ONE, 1)" => nil, "ONE = 1\n  def self.late = const_set(:ONE, \"a\")" => nil, "ONE = 1\n  def self.late = Shop.send(:remove_const, \"ONE\")" => nil
+  }.freeze
+
+  def test_a_constant_of_a_library_holds_what_its_line_writes
+    given = CONSTANT_LINES.to_h do |line, _|
+      read = reader(library: "class Other\n  DEEP = :a\nend\nmodule Shop\n  ONE_K = 1024\n  #{line}\n  def self.one = ONE\nend\n", app_text: "class Cart\nend\n")
+      value = names(read.result("Shop", true, :one))
+      teardown
+      @dir = nil
+      [line, value&.join("|")]
+    end
+    assert_equal CONSTANT_LINES, given
+  end
+
+  # A text of the app may give the constant another value, by its name alone or
+  # by a name in full, and its own constants are not a library's.
+  def test_a_constant_that_a_text_of_the_app_names_is_not_known
+    library = "module Shop\n  ONE = 1\n  def self.one = ONE\nend\n"
+    given = ["", "Shop::ONE = 2 if ENV[\"NO\"]", "def self.late = Shop.const_set(:ONE, \"a\")", "def self.late = stub_const(\"Shop::ONE\", \"a\")", "def self.late = Shop.class_eval(\"ONE = nil\")", "module Shop\n    ONE = nil if ENV[\"NO\"]\n  end"].map do |line|
+      read = reader(library: library, app_text: "class Cart\n  #{line}\nend\n")
+      value = names(read.result("Shop", true, :one))
+      teardown
+      @dir = nil
+      value
+    end
+    assert_equal [["Integer"], nil, nil, nil, nil, nil], given
+  end
+
+  # A call on a Label may run the body of a class below it, and self is an
+  # object of that class there: it has the methods that Label lacks, and super
+  # goes on from it.
+  def test_self_in_a_body_of_a_class_below_the_receiver
+    library = <<~RUBY
+      module Shelf
+        class Label
+          def name = "label"
+          def tag = name
+          def kind = :plain
+          def self.of = "label"
+          def self.made = of
+        end
+
+        module Loud
+          def kind = volume
+          def volume = :loud
+        end
+
+        class Bold < Label
+          def name = weight + super
+          def weight = "bold "
+          def self.of = prefix + super
+          def self.prefix = "bold "
+        end
+
+        class Shout < Label
+          include Loud
+          def kind = super
+        end
+      end
+    RUBY
+    read = reader(library: library, app_text: "class Cart\nend\n")
+    given = %i[name tag kind].map { names(read.result("Shelf::Label", false, _1))&.uniq }
+    assert_equal [["String"], ["String"], ["Symbol"], ["String"]], [*given, names(read.result("Shelf::Label", true, :made))&.uniq]
+  end
+
+  # Ruby's own class writes a method of Object's over in C, and its signature
+  # leaves it out; one object has a method of its own.
+  def test_a_method_of_c_that_the_signature_leaves_out_and_one_object_with_a_method
+    library = <<~RUBY
+      module Shelf
+        class Text
+          def copied(text) = "a".dup
+          def same = "a".eql?("b")
+          def label = kind
+          def kind = "text"
+        end
+        ODD = Text.new
+        def ODD.kind = odd
+        def ODD.odd = :odd
+      end
+    RUBY
+    read = reader(library: library, app_text: "class Cart\nend\n")
+    assert_equal [["String"], %w[FalseClass TrueClass], %w[String Symbol]], %i[copied same label].map { names(read.result("Shelf::Text", false, _1)) }
+  end
+
+  # A type names no class beside the one it stands below.
+  def test_a_class_below_another_of_the_union_is_left_out
+    value = %w[Integer Numeric String NilClass].to_set { Sigfactory::Reading::Atom.new(itself: false, name: _1, exact: true) }
+    assert_equal "(::Numeric | ::String)?", reader.signed.written(value)
+  end
+
   def test_a_variable_of_the_app
     read = reader
     held = %i[@label @names @first @third @last].map { names(read.variable("Cart", _1)) }
@@ -123,6 +222,59 @@ class ReadingTest < Minitest::Test
     assert_nil names(reader(held: [["Cart", false, :held]]).result("Cart", false, :held))
     assert_equal ["String"], names(reader.result("Cart", false, :replaced))
     assert_nil names(reader(replaced: [:replaced]).result("Cart", false, :replaced))
+  end
+
+  COMPILED_GEM = <<~RUBY
+    module Ledger
+      class Page
+        attr_reader :number, :title, :lines
+        def initialize = @lines = []
+        def self.sheets = @sheets
+        def self.count = @count
+      end
+      class Other
+        attr_reader :number
+      end
+    end
+  RUBY
+
+  # What a gem with this text reads from its variables, beside a compiled file
+  # that holds these strings.
+  def beside_compiled(*strings, gem: "ledger-1.0", between: "\0")
+    Dir.mktmpdir do |made|
+      dir = File.realpath(made)
+      text, file = "#{dir}/gems/ledger-1.0/lib/ledger.rb", "#{dir}/gems/#{gem}/lib/ledger.so"
+      [text, file].each { FileUtils.mkdir_p(File.dirname(_1)) }
+      File.write(text, COMPILED_GEM)
+      File.binwrite(file, "\x7FELF\0\xFF".b + strings.join(between).b + "\0")
+      booted = File.expand_path("../lib/sigfactory/booted/lookup.rb", __dir__)
+      assert system(RbConfig.ruby, "-r", booted, "-r", text, "-e", "Sigfactory::Lookup.write(ARGV.fetch(0))", "#{dir}/lookup.json")
+      answers = JSON.parse(File.read("#{dir}/lookup.json"))
+      File.write("#{dir}/lookup.json", JSON.generate(answers.merge("compiled" => [file])))
+      env = RBS::Environment.from_loader(RBS::EnvironmentLoader.new).resolve_type_names
+      read = Sigfactory::Reading.open("#{dir}/lookup.json", own: []).reader(env, signatures: "#{dir}/sig") {}
+      [["Page", false, :number], ["Page", false, :title], ["Page", false, :lines], ["Page", true, :sheets], ["Page", true, :count], ["Other", false, :number]]
+        .to_h { |on, itself, name| ["#{on}#{itself ? "." : "#"}#{name}", names(read.result("Ledger::#{on}", itself, name))] }
+    end
+  end
+
+  # No text writes these variables, so they are nil unless the gem's own C or
+  # Rust does: it names them by strings.
+  def test_what_compiled_code_may_write_is_unknown
+    plain = { "Page#number" => ["NilClass"], "Page#title" => ["NilClass"], "Page#lines" => ["Array"], "Page.sheets" => ["NilClass"], "Page.count" => ["NilClass"], "Other#number" => ["NilClass"] }
+    unborn = plain.merge("Page#lines" => %w[Array NilClass])
+    # The file of another gem that names none of it says nothing.
+    assert_equal plain, beside_compiled("rb_iv_set", "rb_obj_alloc", "@number", "Page", gem: "other-1.0")
+    # One that builds the objects may leave a variable of initialize unset.
+    assert_equal unborn, beside_compiled("rb_obj_alloc", "Ledger", "Page", gem: "other-1.0")
+    assert_equal plain.merge("Page#number" => nil, "Page.sheets" => nil, "Other#number" => nil), beside_compiled("rb_iv_set", "@number", "@sheets")
+    assert_equal unborn.merge("Page#number" => nil), beside_compiled("rb_ivar_set", "rb_data_typed_object_wrap", "Ledger", "Page", "@number", gem: "other-1.0")
+    # A name that the file makes may be any.
+    all = plain.transform_values { nil }
+    assert_equal all, beside_compiled("rb_ivar_set", "rb_intern_str")
+    assert_equal all, beside_compiled("rb_iv_set", "@%s")
+    # Rust keeps its strings with nothing between them.
+    assert_equal plain.merge("Page#number" => nil, "Other#number" => nil), beside_compiled("RUST_BACKTRACE", "rb_ivar_set", "@number", between: "x")
   end
 
   # What code that no boot ran may put ahead of a method, with what is left of
@@ -274,6 +426,22 @@ class ReadingTest < Minitest::Test
     assert_equal %w[TrueClass], opened(writer.sub("@op", "@current_"), "@open = true")
     records = "module ActiveRecord\n  class Base\n    def self.instantiate(kind) = kind.allocate\n    def self.descendants = []\n  end\nend"
     assert_equal %w[NilClass TrueClass], opened(records, "@open = true", above: " < ActiveRecord::Base")
+  end
+
+  # Module#constants leaves out what private_constant hides, and Ruby finds it
+  # all the same. A line of code in a string may write the constant again.
+  def test_a_constant_of_a_library_that_is_hidden_or_written_again
+    given = {
+      "ONE = 1\n  class Kid\n    ONE = \"a\"\n    private_constant :ONE\n    def one = ONE\n  end" => ["String"],
+      "ONE = 1\n  class Kid\n    ONE = \"a\"\n    TWO = 2\n    private_constant(\n      # Not for others.\n      :TWO,\n      :ONE\n    )\n    def one = ONE\n  end" => ["String"],
+      "ONE = 1\n  class Kid\n    ONE = \"a\"\n    TWO = 2\n    private_constant(:TWO, *constants(false))\n    def one = ONE\n  end" => ["String"],
+      "class Base\n    ONE = \"a\"\n    private_constant :ONE\n  end\n  class Kid < Base\n    def one = ONE\n  end\nend\nONE = 1\nmodule Shop" => ["String"],
+      "class One\n    def self.tell = 1\n  end\n  class Kid\n    class One\n      def self.tell = \"a\"\n    end\n    private_constant :One\n    def one = One.tell\n  end" => ["String"],
+      "ONE = 1\n  def self.late = eval(\"ONE = 'a'\")\n  class Kid\n    def one = ONE\n  end" => nil,
+      "ONE = 1\n  def self.late = eval(\"p(ONE => 2)\")\n  class Kid\n    def one = ONE\n  end" => ["Integer"]
+    }
+    found = given.to_h { |body, _| [body, opened("module Shop\n  #{body}\nend", "@open = Shop::Kid.new.one")] }
+    assert_equal given, found
   end
 
   # A signature speaks of the method that it was read from, so it does not

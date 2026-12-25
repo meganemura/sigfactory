@@ -24,6 +24,16 @@ class VoidResultsTest < Minitest::Test
 
   def controller(body, **options) = dropped("class ShopsController\n  def show = tick\n#{body}\nend\n", "show", owner: "::ShopsController", action: true, **options) == ["show"]
 
+  # `LIST = class Shop ... end` takes the value of the last statement.
+  def test_the_last_statement_of_a_class_whose_own_value_is_taken
+    text = "class Shop\n  def run = tick\nend\n%s\n"
+    given = ["class Shop\nrun\nend", "class Shop\n1\nclass << self\nrun\nend\nend", "module Desk\nclass Shop\nrun\nend\nend", "LIST = class Shop\nrun\n1\nend",
+             "LIST = class Shop\nrun\nend", "p(class Shop\n1\nclass << self\nrun\nend\nend)", "def go = Module.new { class << self\nrun\nend }"].map do |code|
+      dropped(format(text, code), "run", related: ->(_, _) { true }) == ["run"]
+    end
+    assert_equal [true, true, true, true, false, false, false], given
+  end
+
   def test_a_statement_with_another_after_it_drops_the_value
     [
       "def go\n run\n 1\nend", "def go\n run if ready\n 1\nend", "def go\n unless ready then 2 else run end\n 1\nend",
