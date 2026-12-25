@@ -30,6 +30,8 @@ module Sigfactory
 
     @spread: Set[[ String, Integer, String ]]
 
+    @nameless: Set[Prism::Node]
+
     @held: Set[[ String, Integer, String ]]
 
     @fresh: Hash[[ String, Integer, String ], Prism::Node]

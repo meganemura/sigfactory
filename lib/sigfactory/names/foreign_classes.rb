@@ -40,6 +40,12 @@ module Sigfactory
     # A name of a constant in a string or a symbol.
     SPELLED = /[A-Z]\w*/ #: Regexp
 
+    # Code in a string that gives a constant a value, as
+    # `eval("class Tool < Order; end")` does, and the front of code whose
+    # name another part of the string gives.
+    CODE = /\b(?:class|module)\s+(?:::)?[A-Z]|\b[A-Z]\w*\s*(?:\|\||&&)?=(?![=~>])|\b[A-Z]\w*\s*,[^=\n]*=(?![=~>])/ #: Regexp
+    CODE_FRONT = /^\s*(?:class|module)\s+[\w:]*\z/ #: Regexp
+
     # What a call is said to be made on, by the constant's name.
     # @rbs written: String
     #: (String) -> String
@@ -110,8 +116,8 @@ module Sigfactory
         when Prism::DefNode then @any = true if node.name == :const_missing
         when Prism::SymbolNode, Prism::StringNode
           said = node.unescaped.scrub
-          @any = true if said == "const_missing"
-          @own.merge(said.scan(SPELLED).map(&:to_s)) unless said.match?(/\s/)
+          @any = true if said == "const_missing" || said.match?(CODE_FRONT)
+          @own.merge(said.scan(SPELLED).map(&:to_s)) if !said.match?(/\s/) || said.match?(CODE)
         when Prism::CallNode
           given = node.arguments&.arguments || []
           given.each { constants(_1) } if node.name == :new && node.receiver&.slice.to_s.delete_prefix("::") == "Class"

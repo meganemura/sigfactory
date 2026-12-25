@@ -34,6 +34,13 @@ module Sigfactory
     # A name of a constant in a string or a symbol.
     SPELLED: Regexp
 
+    # Code in a string that gives a constant a value, as
+    # `eval("class Tool < Order; end")` does, and the front of code whose
+    # name another part of the string gives.
+    CODE: Regexp
+
+    CODE_FRONT: Regexp
+
     # What a call is said to be made on, by the constant's name.
     # @rbs written: String
     # : (String) -> String
