@@ -53,18 +53,19 @@ class WidenedTest < Minitest::Test
     held = { ["a.rb", 1] => W::Held.new(entry: Struct.new(:node, :path).new(fn, "a.rb"), unsafe: Set["go:x"], open: false) }
     widened = W.new
     said = lambda do |second|
-      writes = { 2 => "(::Post | nil)", 3 => second }.map { |line, type| Sigfactory::Reassigned::LocalWrite.new(path: "a.rb", name: "x", line:, column: 2, type:, loose: false) }
-      widened.read(held, { "a.rb" => text }, writes, [], { %w[go f] => ["::Post | nil"] }, ->(_) { false })
+      writes = { 2 => "(::Array[::Integer] | nil)", 3 => second }.map { |line, type| Sigfactory::Reassigned::LocalWrite.new(path: "a.rb", name: "x", line:, column: 2, type:, loose: false) }
+      widened.read(held, { "a.rb" => text }, writes, [], { %w[go f] => ["::Integer"] }, ->(_) { false })
       widened.lines.fetch("a.rb", {}).values
     end
     refute widened.free(held)
     assert_equal [%w[x untyped]], said.("untyped")
     assert widened.free(held)
     assert_empty widened.lines.fetch("a.rb")
-    assert_empty said.("::Post")
+    typed = [["x", "::Array[untyped] | ::Post | nil"]]
+    assert_equal typed, said.("::Post")
     assert_equal [%w[x untyped]], said.("untyped")
     refute widened.free(held), "it came back"
-    assert_equal [["x", "(::Array[untyped] | ::Post | nil)"]], said.("(::Post | ::Array[::Integer])").map { |name, type| [name, "(#{type.delete("()").split(" | ").sort_by { |arm| arm == "nil" ? "~" : arm }.join(" | ")})"] }
+    assert_equal typed, said.("::Post")
   end
 
   def test_every_list_of_the_def_gets_a_note_and_the_next_check_stands
