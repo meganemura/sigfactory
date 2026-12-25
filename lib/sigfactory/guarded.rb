@@ -399,14 +399,16 @@ module Sigfactory
     # The names that the defs of the texts call on another object, by a call, a
     # send that spells the name, or a block made of it. An initializer may open
     # a class of Rails that has the controller at hand, and run
-    # `controller.wipe` there between the action and its page. The rest of a
-    # script or an initializer has run before any request.
+    # `controller.wipe` there between the action and its page. The rest of an
+    # initializer has run before any request, and a script that a shell starts
+    # answers none, unless another text names its file.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Hash[Symbol, bool]
     def self.called_elsewhere(texts)
       found = {} #: Hash[Symbol, bool]
-      texts.each do |path, text|
-        next if HelperSelf.test?(path)
+      apart, running = texts.reject { |path, _| HelperSelf.test?(path) }.partition { |_, text| text.start_with?("#!") }
+      named = apart.select { |path, _| running.any? { |_, text| text.include?(File.basename(path, ".*")) } }
+      (running + named).each do |_, text|
 
         pending = [[Trees.of(text).value, false]] #: Array[[Prism::Node, bool]]
         while (pair = pending.pop)
