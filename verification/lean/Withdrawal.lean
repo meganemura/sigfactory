@@ -8,9 +8,13 @@ abbrev Keys := List String
 
 -- A named module carries the key for the same method on that module.
 -- Anonymous entries of either kind and other kinds always obstruct.
+-- A class below that has a contract's type for the same call carries that
+-- key, and whether its type says no more than this one: the same parameters
+-- and a class below the one given here. It stands while that key does.
 inductive Ahead where
   | namedClass (known hasMethod : Bool)
   | namedModule (key : String)
+  | narrowerClass (key : String) (within : Bool)
   | other
 
 structure Graph where
@@ -22,11 +26,13 @@ structure Graph where
 def Supported (g : Graph) (s : Keys) (k : String) : Ahead → Prop
   | .namedClass known hasMethod => known = true → hasMethod = true
   | .namedModule w => w ∈ s ∧ g.signature w = g.signature k
+  | .narrowerClass w within => w ∈ s ∧ within = true
   | .other => False
 
 def permits (g : Graph) (s : Keys) (k : String) : Ahead → Bool
   | .namedClass known hasMethod => !known || hasMethod
   | .namedModule w => decide (w ∈ s) && g.signature w == g.signature k
+  | .narrowerClass w within => decide (w ∈ s) && within
   | .other => false
 
 theorem permits_iff (g : Graph) (s : Keys) (k : String) (a : Ahead) :
@@ -41,6 +47,8 @@ theorem persists (g : Graph) (s t : Keys) (sub : t ⊆ s) (k : String) (a : Ahea
     Supported g t k a → Supported g s k a := by
   cases a with
   | namedModule w =>
+    exact fun h => ⟨sub h.1, h.2⟩
+  | narrowerClass w within =>
     exact fun h => ⟨sub h.1, h.2⟩
   | _ => exact id
 
@@ -71,6 +79,7 @@ def roundIn (g : Graph) (s : Keys) : Keys :=
       (g.ahead k).all fun
         | .namedClass k h => !k || h
         | .namedModule w => kept.contains w && g.signature w == g.signature k
+        | .narrowerClass w within => kept.contains w && within
         | .other => false
 
 @[csimp] theorem round_in : @round = @roundIn := by
@@ -152,5 +161,17 @@ private def wrapped : Graph where
 #guard !accepts wrapped ["a", "b"] ["a"]
 #guard !accepts wrapped ["a", "b"] ["b"]
 #guard !accepts { wrapped with signature := id } ["a", "b"] ["a", "b"]
+
+-- A class below keeps the type while its own type is there and says no more.
+private def below (within : Bool) (lost : Keys) : Graph where
+  members := ["a", "b", "c"]
+  byKey := fun k => if k == "b" then lost else []
+  ahead := fun k => if k == "a" then [.narrowerClass "b" within] else if k == "c" then [.other] else []
+
+#guard accepts (below true []) ["a", "b"] ["a", "b"]
+#guard accepts (below false []) ["a", "b"] ["b"]
+#guard !accepts (below false []) ["a", "b"] ["a", "b"]
+#guard accepts (below true ["c"]) ["a", "b", "c"] []
+#guard accepts (below true []) ["a"] []
 
 end Withdrawal

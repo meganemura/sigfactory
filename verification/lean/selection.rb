@@ -216,10 +216,21 @@ module VerifiedGeneration
     # What stands ahead of the answer where a checked call can reach it.
     def reached(answer) = reached_ahead(answer)
 
-    def entry(ahead, method)
+    # answer is the method whose type the entry stands ahead of, and
+    # initial the types of the first round, which never change.
+    def entry(ahead, answer, initial)
       name = ahead.name
+      method = answer.name
       return ".other" unless name
 
+      # The object of a class below that has a type of its own for the call.
+      if ahead.kind == "singleton" && known?(name) && !own_singleton_method?(name, method) && !answers_class?(name, answer.owner)
+        key = ["#{name}::<<self", method]
+        if initial.key?(key)
+          within = narrower?(name, initial.fetch(key), initial.fetch([answer.owner, method], ""))
+          return ".narrowerClass #{key.join("#").to_json} #{within}"
+        end
+      end
       case ahead.kind
       when "singleton" then ".namedClass #{known?(name)} #{own_singleton_method?(name, method)}"
       when "class" then ".namedClass #{known?(name)} #{instance_method?(name, method)}"
@@ -520,8 +531,9 @@ module VerifiedGeneration
           keys.key?(dep) ? dep : answered.fetch([member.owner, dep], dep)
         end
       end
-      ahead = writer.answers.select { _1.owner == owner && _1.name == name }.flat_map { writer.reached(_1) }
-      entries = ahead.map { writer.entry(_1, name) }
+      entries = writer.answers.select { _1.owner == owner && _1.name == name }.flat_map do |answer|
+        writer.reached(answer).map { writer.entry(_1, answer, initial) }
+      end
       "(#{key.to_json}, #{deps.to_json}, [#{entries.join(",")}], #{initial.fetch([owner, name], "").to_json})"
     end
     states = (writer.rounds + [writer.result]).map { |table| table.keys.map { _1.join("#") } }
