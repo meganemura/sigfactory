@@ -8,6 +8,16 @@ require "sigfactory/doubts/frame_writes"
 class FrameWritesTest < Minitest::Test
   ONE = "def a\n  x = 1\n  take(x)\n  x\nend\n"
 
+  # An assertion runs its string also where the text calls it by a send, a
+  # method object, an alias, or a def of its own.
+  def test_an_assertion_under_another_name_may_write_a_local
+    ["send(:assert_difference, \"x = 'q'\") { x }", "method(:assert_changes).call(\"x = 'q'\") { x }", "alias_method :differs, :assert_no_difference", "alias differs assert_difference",
+     "public_send(kind, \"x = 'q'\") { x }", "send(\"assert_\#{kind}\", [\"0\", \"x = 'q'\"]) { x }", "def assert_difference(count) = super(\"x = 'q'\", count)"].each do |text|
+      assert_equal "app/models/a.rb:1", anywhere(text), text
+    end
+    ["send(:assert_equal, \"x = 'q'\", 1)", "public_send(kind, \"Box.count\") { x }", "public_send(\"\#{kind}_path\", \"x = 1\")", "def assert_difference(count) = count"].each { |text| assert_nil anywhere(text), text }
+  end
+
   def anywhere(text, unread = [], numbers: false) = Sigfactory::FrameWrites.anywhere({ "app/models/a.rb" => text }, unread, numbers:)&.label
 
   def scan(text, place = nil) = Sigfactory::FrameWrites.scan(text, place)
