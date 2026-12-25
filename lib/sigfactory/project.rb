@@ -2515,7 +2515,7 @@ module Sigfactory
     #: (String, Integer, String?, String, bool, untyped, untyped, Hash[untyped, untyped]) -> Results::Result
     def body_result(path, line, owner, name, singleton, body_node, typing, parents)
       body = body_node ? body_type(body_node, typing, parents) : "nil"
-      body = "untyped" if partial_result?(body_node, parents, ->(n, bottom) { bottom ? type_of(n, typing) == "bot" && !raising?(n, typing) : partial_call?(n, typing) }, ->(n) { untyped_value?(n, typing) })
+      body = "untyped" if partial_result?(body_node, parents, ->(n, bottom) { bottom ? type_of(n, typing) == "bot" && !raising?(n, typing) : partial_call?(n, typing) || held_write?(n, typing) }, ->(n) { untyped_value?(n, typing) })
       input = if body == "untyped"
                 unknown_input(body_node, ->(part) {
                   call = %i[send csend].include?(part.type) ? part : part.children.first
@@ -2528,6 +2528,17 @@ module Sigfactory
         returns: return_types_of(body_node, typing, parents),
         built: ends_built?(body_node)
       )
+    end
+
+    # Whether a node is a `||=` or a `&&=` whose local may hold a list
+    # (Reassigned.single?).
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> bool
+    def held_write?(node, typing)
+      return false unless %i[or_asgn and_asgn].include?(node.type)
+
+      !Reassigned.single?(type_of(node.children.first, typing).to_s)
     end
 
     # The methods whose bot says the call never returns: Kernel#raise and
