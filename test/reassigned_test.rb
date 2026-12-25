@@ -452,4 +452,13 @@ def test_a_value_built_from_such_a_local_counts_too
     assert_equal Set[5], found.lines
     assert_equal %i[data copy again].to_set, Sigfactory::Reassigned.copied(Prism.parse(text).value.statements.body.first.body, [:data]).to_set
   end
+
+  def test_a_local_of_a_class_body_that_a_block_closes_over
+    bodies = ->(text) { Sigfactory::Reassigned.scan(text).bodies.sort }
+    assert_equal [3], bodies.("class T\n  a = 1\n  setup { hand(a) }.go\n  a = 2\nend\n").grep(3)
+    assert_includes bodies.("class T\n  setup do\n    a = 1\n    [1].each { a = 2 }\n    @b = a\n  end\nend\n"), 5
+    assert_includes bodies.("setup do\n  a = 1\n  [1].each { a = 2 }\n  @b = a\nend\n"), 4
+    assert_empty bodies.("class T\n  a = 1\n  setup { hand(a) }\n  test do\n    b = 1\n    b = 2\n    hand(b)\n  end\nend\n")
+    assert_empty bodies.("class T\n  def a\n    b = 1\n    [1].each { b = 2 }\n    b\n  end\nend\n")
+  end
 end

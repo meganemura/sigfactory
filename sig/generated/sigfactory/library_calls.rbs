@@ -377,10 +377,18 @@ module Sigfactory
     # and that each text that writes one gives a list or a hash of names that
     # stand there. A name that is a class or a module somewhere is left out,
     # since a class can answer `[]` with anything. It is false where a text
-    # may put a name in that it computes, whichever constant it means.
+    # may put a name in that it computes, whichever constant it means: by a
+    # call on the constant, or on another name for it, as `OPTIONS = DEFAULT`
+    # and `def self.options = DEFAULT` give, where a write does not freeze it.
     # @rbs texts: Enumerable[String]
     # : (Enumerable[String]) -> Hash[Symbol, bool]
     def self.tables: (Enumerable[String]) -> Hash[Symbol, bool]
+
+    # The constants that a node gives on as they are: every part of it that is
+    # one, but the receiver of a call and the first part of a path.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Symbol]
+    def self.handed_on: (Prism::Node) -> Array[Symbol]
 
     # The reads, in the block of `instance_methods(false).each` that a class
     # of the library runs on itself, of the name the block is handed. The

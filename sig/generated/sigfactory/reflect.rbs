@@ -501,6 +501,12 @@ module Sigfactory
       def self.own_names: (untyped) -> Array[Symbol]
     end
 
+    # Whether a class method of the mailer that a library other than Rails
+    # writes names what makes a helper method of a mailer.
+    # @rbs mailer: untyped
+    # : (untyped) -> bool
+    def self.helped?: (untyped) -> bool
+
     # Whether a model is a concrete class with a table in the app's
     # database. A model whose table cannot be asked about has none.
     # @rbs klass: untyped

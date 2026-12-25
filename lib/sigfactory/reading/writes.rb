@@ -65,6 +65,7 @@ module Sigfactory
       # @rbs @quiet_blocks: Set[Prism::Node]
       # @rbs @allocated: Set[String]?
       # @rbs @anything_allocated: bool
+      # @rbs @withdrawn: Set[Symbol]
       # @rbs @named: Hash[Symbol, Array[Site]]
       # @rbs @computed: Array[Site]
       # @rbs @code: Array[[Site, String]]
@@ -76,8 +77,10 @@ module Sigfactory
       # @rbs paths: Array[String] -- every text of the process
       # @rbs own: Set[String] -- those of the app
       # @rbs pages: Array[String] -- the code of the templates, which no path holds
-      #: (Classes, Sources, paths: Array[String], own: Set[String], ?pages: Array[String]) -> void
-      def initialize(classes, sources, paths:, own:, pages: [])
+      # @rbs withdrawn: Set[Symbol] -- the premises that do not hold (Premises)
+      #: (Classes, Sources, paths: Array[String], own: Set[String], ?pages: Array[String], ?withdrawn: Set[Symbol]) -> void
+      def initialize(classes, sources, paths:, own:, pages: [], withdrawn: Set.new)
+        @withdrawn = withdrawn
         @classes = classes
         @sources = sources
         @paths = paths
@@ -147,7 +150,7 @@ module Sigfactory
       # the block, or hands it on to such a name.
       #: () -> Set[Symbol]
       def quiet
-        @quiet ||= begin
+        @quiet ||= @withdrawn.include?(:blocks) ? Set.new : begin
           places = {} #: Hash[Symbol, Set[[String, Integer, Symbol]]]
           @classes.rows.each_value do |row|
             [row.methods, row.own].each do |table|
@@ -341,8 +344,10 @@ module Sigfactory
       # @rbs start: String?
       #: (String, Prism::Node, Stand, String?, String?) -> void
       def computed(path, node, stand, on, start)
-        # On an object no text shows, only the app's own code counts.
-        @computed << site(path, node, :computed, stand, on, start: start) if on || @own.include?(path)
+        # On an object no text shows, a library's name counts where its start
+        # is known, as "@current_#{scope}" in Devise's test helpers is, and
+        # is taken for granted to miss the app's variables where nothing is.
+        @computed << site(path, node, :computed, stand, on, start: start) if on || @own.include?(path) || start.to_s.size > 1 || @withdrawn.include?(:named_writes)
       end
       private :computed
 

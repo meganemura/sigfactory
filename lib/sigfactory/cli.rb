@@ -829,6 +829,7 @@ module Sigfactory
         @out.puts(json ? JSON.generate({ method:, assumed: Signatures::COLUMNS_PREMISE }) : "#{method}: #{Signatures::COLUMNS_PREMISE}")
       end
       named_sends(project, facts, declared, decisions, json:) if facts.infer_types
+      read_from_bodies(project, decisions, json:) if facts.infer_types && !decisions.read.empty?
       callers = @workspace.typed_by_callers(facts, decisions)
       unless callers.empty?
         method = "#{count(callers.size, "parameter")} of public methods"
@@ -849,6 +850,23 @@ module Sigfactory
       @err.puts "#{count(taken.size, "read")} taken as #{taken.size == 1 ? "a read" : "reads"} of a saved record"
       @err.puts "#{count(@left_to_tests.size, "call")} that may be on nil left to the tests" unless @left_to_tests.empty?
       0
+    end
+
+    # What the types read from the bodies of methods take for granted
+    # (Reading::Premises), with how many types and how many typed calls may
+    # stand on each. As JSON a row names the types; which of them stand on one
+    # premise shows once it is withdrawn.
+    # @rbs project: Project
+    # @rbs decisions: Results::Decisions
+    # @rbs json: bool
+    #: (Project, Results::Decisions, json: bool) -> void
+    def read_from_bodies(project, decisions, json:)
+      types = decisions.read.map { |owner, name, singleton| "#{owner}#{singleton ? "." : "#"}#{name}" }.sort
+      calls = project.calls(project.checked_files.select { Project.ruby?(_1) }).count { |call| call.reached.any? { types.include?(_1) } }
+      method = "#{count(types.size, "type")} read from the bodies of methods, which #{count(calls, "call")} #{calls == 1 ? "gets" : "get"}"
+      @workspace.reading_premises.each do |premise|
+        @out.puts(json ? JSON.generate({ method:, assumed: premise, types: }) : "#{method}: #{premise}")
+      end
     end
 
     # Each send that counts for the names of the app's own callers. One that

@@ -3,6 +3,7 @@
 
 require "json"
 require_relative "library_places"
+require_relative "rails/record_mails"
 require_relative "tree_digest"
 
 module Sigfactory
@@ -694,11 +695,13 @@ end
                             "builder_keys" => %w[accessor] }.freeze #: Hash[String, Array[String]]
 
     # The names of the values the booted app fills the contracts'
-    # templates with.
+    # templates with, and of the ones that a rule on a contract's body reads
+    # beside it (RecordMails).
     # @rbs contracts: Array[Contract]
     #: (Array[Contract]) -> Array[String]
     def self.expanded(contracts)
-      (contracts.flat_map(&:typed) + contracts.flat_map(&:guards) + contracts.flat_map(&:answered)).filter_map(&:expands).uniq.sort - CHECKED_EXPANSIONS.keys
+      ((contracts.flat_map(&:typed) + contracts.flat_map(&:guards) + contracts.flat_map(&:answered)).filter_map(&:expands) +
+        (contracts.any? { _1.forwards.include?(RecordMails::RECEIVER) } ? [RecordMails::EXPANSION] : [])).uniq.sort - CHECKED_EXPANSIONS.keys
     end
 
     # The member once for each value of its expansion, filled with that

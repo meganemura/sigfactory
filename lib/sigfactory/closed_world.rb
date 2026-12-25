@@ -286,7 +286,8 @@ module Sigfactory
     def self.late_mixins(texts, in_sight: false)
       texts.sort.flat_map do |path, text|
         given = GivenNames.names_in(path, text)
-        found = late_calls(path, text).select { |node, own| !own && late_mixin?(node, given) }.map(&:first)
+        mails = GivenNames.mails_in(path, text)
+        found = late_calls(path, text).select { |node, own| !own && !mails.include?(node.location.start_offset) && late_mixin?(node, given) }.map(&:first)
         # A name that every caller writes is no hidden one.
         hidden = found.select { computed_name?(_1) && !given.key?(_1.arguments&.arguments&.first&.location&.start_offset || -1) }
         hidden.clear unless hidden.empty? || (in_sight && Outline.spelled_names(Trees.of(text).value, MIXERS.map(&:to_s)).empty?)

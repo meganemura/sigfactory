@@ -37,6 +37,10 @@ module ActiveRecord
     module ClassMethods
     end
   end
+  # It gives a record its own to_ary, which gives nil.
+  module Core
+  end
+
   # Whose define_attribute_methods a library overrides to add its own.
   module AttributeMethods
     module ClassMethods
@@ -49,6 +53,9 @@ module ActiveRecord
   end
 
   class ConnectionNotEstablished < StandardError
+  end
+
+  class StatementInvalid < StandardError
   end
 
   class NoDatabaseError < StandardError
@@ -333,5 +340,11 @@ module ActionDispatch
     end
     class RouteSet
     end
+  end
+end
+
+module ActiveModel
+  # Its method_missing is the one a record answers with where no app changed it.
+  module AttributeMethods
   end
 end

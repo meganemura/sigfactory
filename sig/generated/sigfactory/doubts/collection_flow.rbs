@@ -536,11 +536,17 @@ module Sigfactory
     # : (Prism::DefNode, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode) -> String
     def target_name: (Prism::DefNode, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode) -> String
 
-    # Whether the checker typed what a target takes as a collection.
+    # The values that hold no collection by their text, and the reads, which
+    # say through the edges what they hold.
+    PLAIN: Array[singleton(Prism::Node)]
+
+    # Whether a target may take a collection. The checkers say no type of a
+    # local's, so there the value it takes says it.
     # @rbs path: String
     # @rbs target: Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode
-    # : (String, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode) -> bool
-    def typed_target?: (String, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode) -> bool
+    # @rbs value: Prism::Node?
+    # : (String, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?) -> bool
+    def listed?: (String, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?) -> bool
 
     # The names whose collection a value may be: the branches of a
     # condition, the sides of an `||`, and the value of a write.

@@ -24,6 +24,7 @@ require_relative "outline"
 require_relative "parameters"
 require_relative "raises"
 require_relative "registry"
+require_relative "names/inherited_names"
 require_relative "names/ruby_calls"
 require_relative "results"
 require_relative "scope_bodies"
@@ -704,6 +705,13 @@ module Sigfactory
     # Where the class the checker reads a Rake file's top level as is
     # declared (RakeFiles).
     RAKE_PATH = "_rake.rbs" #: String
+    # Where `as_json` of Ruby's own classes stands as the app holds it.
+    AS_JSON_PATH = "_as_json.rbs" #: String
+    # The classes that the json library adds an `as_json` to, one file each
+    # (`json/add/symbol`). Its signature declares all of them, required or
+    # not. Active Support defines `as_json` on Object and on many of these,
+    # and gives another value: `:a.as_json` is "a" and no Hash.
+    JSON_ADDITIONS = %w[BigDecimal Complex Date DateTime Exception OpenStruct Range Rational Regexp Set Struct Symbol Time].freeze #: Array[String]
     GUARDS = "Sigfactory::Guards" #: String
     POLYMORPHIC = "ActionDispatch::Routing::PolymorphicRoutes" #: String
     POLYMORPHIC_ROUTES = %w[polymorphic_url polymorphic_path edit_polymorphic_url edit_polymorphic_path new_polymorphic_url new_polymorphic_path].freeze #: Array[String]
@@ -1089,6 +1097,7 @@ module Sigfactory
       namespaces = facts.namespaces.to_h { [_1.name, _1] }
       outside = outside(facts, declared).select(&:library).to_h { [_1.namespace.name, _1] }
       mixins = mixins_of(facts)
+      outlines = InheritedNames.written(outlines, known, above_each(facts))
       # A module of the checked code may mix in another as well.
       outlines.each { mixins[_1.name] = mixins.fetch(_1.name, []) | _1.includes.map { |found| resolve(found, known) } }
       outlines.group_by(&:name).each do |name, parts|
@@ -1294,6 +1303,14 @@ module Sigfactory
       found = facts.namespaces.to_h { [_1.name, _1.includes] }
       (facts.outside || []).each { found[_1.namespace.name] ||= _1.namespace.includes }
       found
+    end
+
+    # What each class or module of the facts has right above it, nearest
+    # first, as Ruby looks for a constant there.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, Array[String]]
+    def self.above_each(facts)
+      [*(facts.outside || []).map(&:namespace), *facts.namespaces].to_h { |space| [space.name, [*space.prepends, *space.includes, space.superclass].compact] }
     end
 
     # Whether one of the modules includes the named one, itself or through
@@ -3327,7 +3344,7 @@ module Sigfactory
           end
           Parameters::Method.new(owner: "::#{owner}", name: name, parameters: found.fetch(key).parameters,
                                  callers: callers.sort.map { "::#{_1}" }, open: reason && "#{reason}, so sigfactory leaves its parameters untyped",
-                                 forwarders: [], above: (callers.flat_map { reach.fetch(_1) }.uniq - callers).sort.map { "::#{_1}" }, unfollowed: {}, unasked: nil, stops: nil)
+                                 forwarders: [], above: (callers.flat_map { reach.fetch(_1) }.uniq - callers).sort.map { "::#{_1}" }, unfollowed: {}, unasked: nil, stops: nil, mixed: namespace_of(owner).kind == "module")
         end
       end
 
@@ -3366,7 +3383,7 @@ module Sigfactory
                      end
             Parameters::Method.new(owner: "::#{owner}", name: name, parameters: method.parameters,
                                    callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [], unfollowed: {},
-                                   unasked: (callers.find { unasked?(_1) && !never_run?(method.name, _1) } if every), stops: nil)
+                                   unasked: (callers.find { unasked?(_1) && !never_run?(method.name, _1) } if every), stops: nil, mixed: namespace_of(owner).kind == "module")
           end
         end + (every ? own_class_publics(own, kept) : [])
       end
@@ -3554,7 +3571,7 @@ module Sigfactory
             callers = [owner, *heirs].flat_map { ["::#{_1}", "singleton(::#{_1})"] } +
                       forwarders.map { _1.split("#").fetch(0) } + %w[::Class ::Module]
             Parameters::Method.new(owner: "::#{owner}", name: "self.#{name}", parameters: method.parameters,
-                                   callers: callers.sort, open: reason, forwarders: forwarders.sort, above: [], unfollowed: {}, unasked: nil, stops: nil)
+                                   callers: callers.sort, open: reason, forwarders: forwarders.sort, above: [], unfollowed: {}, unasked: nil, stops: nil, mixed: false)
           end
         end
       end
@@ -3640,7 +3657,7 @@ module Sigfactory
                  else overridden(owner, method.name, callers)
                  end
         Parameters::Method.new(owner: "::#{owner}", name: method.name, parameters: method.parameters,
-                               callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [], unfollowed: {}, unasked: nil, stops: nil)
+                               callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [], unfollowed: {}, unasked: nil, stops: nil, mixed: false)
       end
 
       # Why something other than a call of new that the checker sees may run
@@ -4061,8 +4078,23 @@ module Sigfactory
               [own, *ancestors_of(space.name, side == :singleton)].each { (index[_1] ||= Set.new) << own }
             end
           end
+          # What Object, Kernel, or BasicObject holds, each object has.
+          OBJECT_ANCESTORS.each do |root|
+            next unless @facts.namespace(root)
+
+            ancestors_of(root, false).each { |held, side| (index[[held, side]] ||= Set.new).merge(everything) unless OBJECT_ANCESTORS.include?(held) }
+          end
           index
         end
+      end
+
+      # The objects of each class and module, and each of those itself, which
+      # is an object too.
+      #: () -> Set[[String, Symbol]]
+      def everything
+        found = Set.new #: Set[[String, Symbol]]
+        @facts.namespaces.each { |space| found << [space.name, :instance] << [space.name, :singleton] }
+        found
       end
 
       # Counts the classes and modules of the unread texts among the holders.
@@ -4101,7 +4133,7 @@ module Sigfactory
       #: (Array[Overrides::Mixin]) -> Set[[String, String]]
       def add_mixins(mixins)
         listed = @facts.namespaces.map(&:name).group_by { last_name(_1) }
-        pairs = mixins.flat_map { |each| (listed[last_name(each.host)] || []).product(listed[each.mixed] || []).map { [_1, _2, each.how, each.direct] } } #: Array[[String, String, Symbol, bool]]
+        pairs = mixins.flat_map { |each| ((listed[last_name(each.host)] || []) | (OBJECT_ANCESTORS & [each.host])).product(listed[each.mixed] || []).map { [_1, _2, each.how, each.direct] } } #: Array[[String, String, Symbol, bool]]
         alone = pairs.map { _2 }.uniq.select { |mixed| holders.fetch([mixed, :instance], Set.new) == Set[[mixed, :instance]] }
         @prepended = pairs.select { _3 == :prepend }.to_set { _2 }
         @late_mixins = mixins.group_by { last_name(_1.host) }
@@ -4110,7 +4142,7 @@ module Sigfactory
         while grown
           grown = false
           pairs.each do |host, mixed, how, _|
-            gained = holders.fetch([host, how == :extend ? :singleton : :instance], Set.new)
+            gained = OBJECT_ANCESTORS.include?(host) && how != :extend ? everything : holders.fetch([host, how == :extend ? :singleton : :instance], Set.new)
             # A concern's class methods come with it.
             chain = [[mixed, :instance], *ancestors_of(mixed, false)] #: Array[[String, Symbol]]
             chain.each do |held|
@@ -6539,6 +6571,7 @@ module Sigfactory
         (endpoints = endpoint_classes) && texts[ENDPOINTS_PATH] = [endpoints]
         (definition = graphql_definition) && texts[GRAPHQL_PATH] = [definition]
         (forms = form_interface) && texts[FORMS_PATH] = [forms]
+        (json = json_answers) && texts[AS_JSON_PATH] = [json]
         (parameters = route_parameter_classes) && texts[ROUTE_PARAMETERS_PATH] = [parameters]
         extends = @facts.rake_files&.extends || []
         texts[RAKE_PATH] = [RakeFiles.signature(extends)] unless extends.empty?
@@ -6563,6 +6596,25 @@ module Sigfactory
         (constants = top_constants) && texts[CONSTANTS_PATH] = [constants]
         (concerns = anonymous_concerns) && texts[CONCERNS_PATH] = [concerns]
         texts.sort.to_h { |path, list| [path, "#{HEADER}#{list.join("\n")}"] }
+      end
+
+      # `as_json` with no type on each class whose signature says what the json
+      # library's addition gives, where a library defines the method on Object:
+      # which of the two answers follows the order that the files load in. RBS
+      # refuses a second def on the class, so a module goes ahead of it.
+      #: () -> String?
+      def json_answers
+        object = @facts.patches.find { _1.name == "Object" }
+        return nil unless object&.library_methods&.any? { !_1.singleton && _1.name == "as_json" }
+
+        opened = JSON_ADDITIONS.select { @declared.member?(_1, :instance, "as_json") }
+        return nil if opened.empty?
+
+        classes = opened.map do |name|
+          params = @declared.type_params(name)
+          "class ::#{name}#{"[#{params.join(", ")}]" unless params.empty?}\n  prepend ::Sigfactory::AsJson\nend\n"
+        end
+        ["module ::Sigfactory\nend\n", "module ::Sigfactory::AsJson\n  def as_json: (?untyped options) #{LIBRARY_BLOCK} -> untyped\nend\n", *classes].join("\n")
       end
 
       # The stand-in of each anonymous concern: a module whose included

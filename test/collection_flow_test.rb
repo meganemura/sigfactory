@@ -16,6 +16,7 @@ class CollectionFlowTest < Minitest::Test
     assert_equal({ "@a": "[1]", b: "2" }, pairs.("@a, b = [1], 2"))
     assert_equal({ a: "1", "@b": "[2]", c: "3" }, pairs.("a, (@b, c) = 1, [[2], 3]"))
     assert_equal({ a: "1", b: "x", "@c": nil }, pairs.("a, (b, @c) = 1, [x]"))
+    assert_equal({ a: "[1]" }, pairs.("a, = [1], 2"))
     ["@a, b = pair", "@a, b = *pair", "@a, b = 1, *pair", "@a, *b = 1, 2", "*@a, b = 1, 2"].each { assert_equal({ "@a": nil, b: nil }, pairs.(_1), _1) }
     assert_equal({ a: "1" }, pairs.("a, self.b, c[0], $d = 1, 2, 3, 4"))
   end

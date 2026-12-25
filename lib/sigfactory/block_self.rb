@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "handed_on"
 require_relative "trees"
 
 module Sigfactory
@@ -96,6 +97,37 @@ module Sigfactory
       end
       mixed = found.select { others.include?(_1.line) }.to_set { [_1.call, _1.name] }
       found.reject { mixed.include?([_1.call, _1.name]) }
+    end
+
+    # What a test hands to an assertion of Minitest is as it was.
+    ASSERTS = /\A(?:assert|refute)(?:_not)?(?:_equal|_empty|_includes|_nil|_same|_kind_of|_instance_of|_predicate|_operator)?\z/ #: Regexp
+
+    # The variables that such a block of the texts reads where the value may
+    # change there, or may go to code that changes it: `setup { @rows << 1 }`.
+    # @rbs texts: Enumerable[String]
+    #: (Enumerable[String]) -> Set[String]
+    def self.changed(texts)
+      way = HandedOn.new { |call| call.receiver.nil? && ASSERTS.match?(call.name) }
+      found = Set.new #: Set[String]
+      texts.each do |text|
+        next unless text.include?("@") && ON_TESTS.any? { text.include?(_1) }
+
+        blocks = [Trees.parse(text).value] #: Array[Prism::Node]
+        blocks.each do |node|
+          blocks.concat(node.compact_child_nodes)
+          block = node.block if node.is_a?(Prism::CallNode) && ON_TESTS.include?(node.name.to_s)
+          body = block.body if block.is_a?(Prism::BlockNode)
+          next unless body
+
+          paths = [[body]] #: Array[Array[Prism::Node]]
+          paths.each do |path|
+            part = path.fetch(-1)
+            part.compact_child_nodes.each { paths << [*path, _1] }
+            found << part.name.to_s if part.is_a?(Prism::InstanceVariableReadNode) && way.way(path)
+          end
+        end
+      end
+      found
     end
 
     # The variables that the texts write in the body of a library's class or

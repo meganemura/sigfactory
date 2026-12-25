@@ -9,6 +9,7 @@ require_relative "closed_world"
 require_relative "names/folds"
 require_relative "names/held_constants"
 require_relative "outline"
+require_relative "rails/record_mails"
 require_relative "names/ruby_calls"
 require_relative "trees"
 require "set"
@@ -474,6 +475,7 @@ module Sigfactory
       code = CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
       handed = {} #: Hash[Prism::Node, Array[String]]
       trees.each { |path, tree| handed.merge!(GivenNames.reads(path, texts.fetch(path), tree)) }
+      trees.each { |path, tree| handed.merge!(RecordMails.calls(GivenNames.known.mailed, path, texts.fetch(path), tree)) }
       # The literal arguments of each method a string macro may be.
       macros = macro_calls(trees, handed)
       # A walk reads the aliases of runners the walk before it found, until
@@ -804,6 +806,9 @@ module Sigfactory
             arguments = arguments.drop(1)
           end
           label = case name
+                  # `[Box, :title].reduce(:attr_writer)` is `Box.attr_writer(:title)`,
+                  # on whatever the list holds.
+                  when :inject, :reduce then Folds.names(arguments, node.block).filter_map { Outline.spelled(_1) }.find { code.include?(_1.to_sym) }&.then { "#{name} by #{_1}" }
                   when :eval then "eval of an instruction sequence" if arguments.empty? && node.receiver
                   when :result, :run, :result_with_hash, :def_method, :def_class, :def_module then "#{name} of a template" if template?(node.receiver, templates, path)
                   when :load
@@ -3227,6 +3232,12 @@ end
           # method_missing passing the missed call on as it came: the
           # call is in the texts, where it counts on any owner.
           return if passed_on?(arguments)
+
+          # A record of Devise that sends its own mail (RecordMails).
+          if (classes = @handed[node])
+            add(node, scope, classes, nil, nil, "#{name} of a computed name to a mailer")
+            return
+          end
 
           sent = names(arguments.first, scope)
           # A send of an eval, of another send, or of a method object runs

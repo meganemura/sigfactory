@@ -73,6 +73,8 @@ module Sigfactory
 
     @literal_constants: bool
 
+    @unread_premises: Set[Symbol]
+
     @hypotheses: Array[String]
 
     @closed_world_unread: Hash[String, String]?
@@ -332,6 +334,7 @@ module Sigfactory
     def by_own_names: (Hash[String, String], ?lists: bool) -> Hash[String, String]
 
     # The checker's calls with the names that the texts of by_own_names have.
+    # A mail that a record of Devise sends has the mailer for its receiver.
     # @rbs calls: Array[Parameters::Call]
     # : (Array[Parameters::Call]) -> Array[Parameters::Call]
     def calls_by_own_names: (Array[Parameters::Call]) -> Array[Parameters::Call]
@@ -403,6 +406,24 @@ module Sigfactory
     # @rbs checked: Array[String]
     # : (Declarations, Array[String]) -> FalseSignatures::Claims
     def asking: (Declarations, Array[String]) -> FalseSignatures::Claims
+
+    # What gives the action of a request another name while it runs, as
+    # `self.action_name = "show"`: Rails asks that name which callbacks to run.
+    RENAMES_ACTION: Regexp
+
+    # The facts of an app whose code may give a request another action's name
+    # say of no callback that it runs for some actions alone: any of them may
+    # run it, and none surely does. A test names an action before the request
+    # has one, and Rails then writes the name itself.
+    # @rbs facts: Facts
+    # @rbs checked: Array[String]
+    # : (Facts, Array[String]) -> Facts
+    def without_filters: (Facts, Array[String]) -> Facts
+
+    # The place of the app's code that may name the action of a request.
+    # @rbs checked: Array[String]
+    # : (Array[String]) -> String?
+    def renames_action: (Array[String]) -> String?
 
     # The facts with the values a run fills from the checked files
     # (Contracts::CHECKED_EXPANSIONS), which the facts never keep: the
@@ -521,6 +542,10 @@ module Sigfactory
     # calls.
     # : () -> Array[String]
     def sent_by_parameter: () -> Array[String]
+
+    # What the types read from the bodies of methods take for granted here.
+    # : () -> Array[String]
+    def reading_premises: () -> Array[String]
 
     # The parameters of public methods that have their type from the callers,
     # each of which stands on the premise CLOSED_WORLD.
@@ -794,6 +819,18 @@ module Sigfactory
     # : (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
     def written_keys: (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
 
+    # The controllers whose params hold a key of the route by the actions that
+    # a callback runs for, where the app's code may run the callback's method
+    # for another action too: it names the action itself, or it calls a method
+    # of a controller by a name that no text spells, on the controller or on
+    # any object that may be one. The facts read the calls on self alone.
+    # @rbs typed: Array[Contracts::Member]
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations?
+    # : (Array[Contracts::Member], Hash[String, String], Facts, Declarations?) -> Hash[String, String]
+    def unrouted_params: (Array[Contracts::Member], Hash[String, String], Facts, Declarations?) -> Hash[String, String]
+
     # The concerns whose params hold a key of the route on every controller,
     # and that a text of the app may give an object which no route reached:
     # a page that extends its view, a controller that only a test makes, or a
@@ -1053,6 +1090,27 @@ module Sigfactory
     # @rbs declared: Declarations?
     # : (Array[String], Facts, Declarations?) -> GivenNames::Known
     def known_names: (Array[String], Facts, Declarations?) -> GivenNames::Known
+
+    # The calls by which a record of Devise sends its own mail (RecordMails),
+    # each with the classes that one may define a method on. The booted app
+    # shows which classes have Devise's `devise_mailer`, that it gives this
+    # mailer, and that no such record stands for a text. A text that may
+    # change one of these after the boot leaves every such call as it is, one
+    # that may run any method of any class. What these calls define
+    # themselves is on the mailer, so the first change would come from a
+    # definition that is not theirs.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # @rbs facts: Facts
+    # @rbs known: GivenNames::Known
+    # : (Hash[String, String], Array[String], Facts, GivenNames::Known) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def record_mails: (Hash[String, String], Array[String], Facts, GivenNames::Known) -> Hash[String, [ String, Hash[Integer, Array[String]] ]]
+
+    # Whether the definition may give a method of one of the names.
+    # @rbs definition: Redefined::Definition
+    # @rbs names: Array[String]
+    # : (Redefined::Definition, Array[String]) -> bool
+    def may_give?: (Redefined::Definition, Array[String]) -> bool
 
     # The classes whose objects are no modules, as the booted app shows each
     # class above them.
@@ -1357,7 +1415,9 @@ module Sigfactory
     # Ruby looks at D's modules first, so a def there, or a module prepended
     # or mixed in there, answers behind it. A class whose ancestors the
     # facts do not settle, a module, and a class the facts do not name are
-    # never aside. The facts hold the mixins as the booted app made them, so
+    # never aside, but the class that the records of Devise send mails with,
+    # which may be Devise's own and which the app says all of (RecordMails).
+    # The facts hold the mixins as the booted app made them, so
     # where a checked file mixes in a module of Action Controller or
     # Abstract Controller, which may hold one of them, only the models are.
     # @rbs facts: Facts
@@ -2138,13 +2198,16 @@ module Sigfactory
 
     # The writes with each one in a block that Rails runs on the test told as
     # that of an instance method (BlockSelf.test_writes), where the checker
-    # says that the block's call is Rails' own.
+    # says that the block's call is Rails' own. A list or a hash that such a
+    # block may change is left out, since only the defs are read for what
+    # they put in one.
     # @rbs assigned: Array[Results::Assignment]
     # @rbs calls: Array[Parameters::Call]
     # @rbs writes: Hash[String, Hash[Integer, BlockSelf::TestWrite]]
     # @rbs places: Set[[String, Integer, String]]
-    # : (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[String, Integer, String]]) -> Array[Results::Assignment]
-    def on_tests: (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[ String, Integer, String ]]) -> Array[Results::Assignment]
+    # @rbs changed: Set[String] -- the variables (BlockSelf.changed)
+    # : (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[String, Integer, String]], Set[String]) -> Array[Results::Assignment]
+    def on_tests: (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[ String, Integer, String ]], Set[String]) -> Array[Results::Assignment]
 
     # The methods whose type gives a collection that the code may change with
     # no type of sigfactory's own in doubt: the ones a person's signature
@@ -2587,6 +2650,12 @@ module Sigfactory
     # @rbs types: Array[NewLines::Written]
     # : (Results::Decisions, Array[NewLines::Written]) -> Results::Decisions
     def self.bodied: (Results::Decisions, Array[NewLines::Written]) -> Results::Decisions
+
+    # Where the decisions hold a type that a body gave (Reading).
+    # @rbs decisions: Results::Decisions
+    # @rbs types: Array[NewLines::Written]
+    # : (Results::Decisions, Array[NewLines::Written]) -> Array[[String, String, bool]]
+    def self.read_places: (Results::Decisions, Array[NewLines::Written]) -> Array[[ String, String, bool ]]
 
     # The decisions without those types, which a rule after the rounds may
     # have made narrower and then keeps.

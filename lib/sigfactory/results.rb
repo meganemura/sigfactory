@@ -204,7 +204,8 @@ module Sigfactory
       :interfaces, #: Array[Interfaces::Decision]
       :blocks, #: Array[Block]
       :answers, #: Array[ArgumentAnswers::Row]
-      :library #: Array[Decision]
+      :library, #: Array[Decision]
+      :read #: Array[[String, String, bool]] -- the places whose type a body gave (Reading): owner, name, and whether it is the class's own
     )
 
     class Decisions
@@ -215,11 +216,12 @@ module Sigfactory
       # @rbs blocks: Array[Block]
       # @rbs answers: Array[ArgumentAnswers::Row]
       # @rbs library: Array[Decision]
-      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision]) -> void
-      def initialize(methods:, variables:, parameters:, interfaces: [], blocks: [], answers: [], library: []) = super
+      # @rbs read: Array[[String, String, bool]]
+      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision], ?read: Array[[String, String, bool]]) -> void
+      def initialize(methods:, variables:, parameters:, interfaces: [], blocks: [], answers: [], library: [], read: []) = super
     end
 
-    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: [], blocks: [], answers: [], library: []) #: Decisions
+    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: [], blocks: [], answers: [], library: [], read: []) #: Decisions
 
     # The types a result or a variable may not be. untyped as a whole would
     # say nothing; self, instance, and class mean another type in each

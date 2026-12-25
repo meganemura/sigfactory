@@ -837,7 +837,7 @@ module Sigfactory
               edges << [to, to.delete_prefix("@")] if to.start_with?("@")
               literal << to if container?(value)
               sets << to if @typed.sets.include?(place)
-              arrays << to if container?(value) || typed_target?(entry.path, target)
+              arrays << to if listed?(entry.path, target, value)
               references(fn.name, value).each { edges << [to, _1] } if @unsure.include?(target) || !@typed.flat.include?(place)
             end
             # `key, list = pair` gives a name to a part of the value, which
@@ -1276,7 +1276,7 @@ module Sigfactory
               place = [entry.path, target.location.start_line, at] #: [String, Integer, Integer | String]
               held << name if @typed.places.include?(place)
               nested << name if @typed.nested.include?(place)
-              other << name if container?(value) || typed_target?(entry.path, target)
+              other << name if listed?(entry.path, target, value)
               same << [name, named_value(entry, value)] if value.is_a?(Prism::LocalVariableReadNode) || value.is_a?(Prism::InstanceVariableReadNode)
             end
           when Prism::CallNode
@@ -1330,7 +1330,7 @@ module Sigfactory
     # @rbs value: Prism::Node?
     #: (Prism::MultiWriteNode | Prism::MultiTargetNode, ?Prism::Node?) -> Array[[Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?]]
     def self.written_targets(node, value = node.is_a?(Prism::MultiWriteNode) ? node.value : nil)
-      elements = value.elements if value.is_a?(Prism::ArrayNode) && value.elements.grep(Prism::SplatNode).empty? && node.rest.nil?
+      elements = value.elements if value.is_a?(Prism::ArrayNode) && value.elements.grep(Prism::SplatNode).empty? && !node.rest.is_a?(Prism::SplatNode)
       found = [] #: Array[[Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?]]
       [*node.lefts, node.rest, *node.rights].compact.each_with_index do |part, index|
         target = part.is_a?(Prism::SplatNode) ? part.expression : part
@@ -1348,15 +1348,22 @@ module Sigfactory
     #: (Prism::DefNode, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode) -> String
     def target_name(fn, target) = target.is_a?(Prism::LocalVariableTargetNode) ? "#{fn.name}:#{target.name}" : target.name.to_s
 
-    # Whether the checker typed what a target takes as a collection.
+    # The values that hold no collection by their text, and the reads, which
+    # say through the edges what they hold.
+    PLAIN = [Prism::IntegerNode, Prism::FloatNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode,
+             Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode].freeze #: Array[singleton(Prism::Node)]
+
+    # Whether a target may take a collection. The checkers say no type of a
+    # local's, so there the value it takes says it.
     # @rbs path: String
     # @rbs target: Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode
-    #: (String, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode) -> bool
-    def typed_target?(path, target)
-      line = target.location.start_line
-      return @typed.variables.include?([path, line, target.name.to_s]) if target.is_a?(Prism::InstanceVariableTargetNode)
+    # @rbs value: Prism::Node?
+    #: (String, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?) -> bool
+    def listed?(path, target, value)
+      return true if container?(value)
+      return @typed.variables.include?([path, target.location.start_line, target.name.to_s]) if target.is_a?(Prism::InstanceVariableTargetNode)
 
-      @typed.locals.include?([path, line, target.location.start_character_column])
+      !(PLAIN.any? { value.is_a?(_1) } || (value.is_a?(Prism::CallNode) && says?(path, value, :value)))
     end
 
     # The names whose collection a value may be: the branches of a

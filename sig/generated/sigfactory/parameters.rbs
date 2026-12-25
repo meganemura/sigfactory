@@ -201,6 +201,8 @@ module Sigfactory
     # where no call says so, and the method then leaves each value to its
     # default. stops says of a parameter whether no code sees a nil that a
     # call passes for it.
+    # mixed says that the owner is a module, which any class or object may be
+    # extended with, so that the class itself runs the method too.
     class Method < Data
       attr_reader owner(): String
 
@@ -222,12 +224,14 @@ module Sigfactory
 
       attr_reader stops(): NilStops?
 
-      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open, Array[String] forwarders, Array[String] above, Hash[String, String] unfollowed, String? unasked, NilStops? stops) -> instance
-                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, forwarders: Array[String], above: Array[String], unfollowed: Hash[String, String], unasked: String?, stops: NilStops?) -> instance
+      attr_reader mixed(): bool
 
-      def self.members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed, :unasked, :stops ]
+      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open, Array[String] forwarders, Array[String] above, Hash[String, String] unfollowed, String? unasked, NilStops? stops, bool mixed) -> instance
+                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, forwarders: Array[String], above: Array[String], unfollowed: Hash[String, String], unasked: String?, stops: NilStops?, mixed: bool) -> instance
 
-      def members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed, :unasked, :stops ]
+      def self.members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed, :unasked, :stops, :mixed ]
+
+      def members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed, :unasked, :stops, :mixed ]
     end
 
     class Method
@@ -241,8 +245,9 @@ module Sigfactory
       # @rbs unfollowed: Hash[String, String]
       # @rbs unasked: String?
       # @rbs stops: NilStops?
-      # : (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?, ?stops: NilStops?) -> void
-      def initialize: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?, ?stops: NilStops?) -> void
+      # @rbs mixed: bool
+      # : (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?, ?stops: NilStops?, ?mixed: bool) -> void
+      def initialize: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?, ?stops: NilStops?, ?mixed: bool) -> void
     end
 
     # Where a node is written: the kind of the body around it, and the def
@@ -747,8 +752,18 @@ module Sigfactory
     # @rbs call: Call
     # @rbs callers: Set[String]
     # @rbs builds: bool -- whether it is about initialize, which a call of new by its name runs too
-    # : (Call, Set[String], ?builds: bool) -> bool
-    def self.by_name_on_any?: (Call, Set[String], ?builds: bool) -> bool
+    # @rbs of: Method? -- the method it is about, where a class object may run it as well
+    # : (Call, Set[String], ?builds: bool, ?of: Method?) -> bool
+    def self.by_name_on_any?: (Call, Set[String], ?builds: bool, ?of: Method?) -> bool
+
+    # Whether an object of the type runs the method though no class of the
+    # callers says so. Each object runs a method of Object, and a class runs
+    # those of Module and of each module it is extended with. The extend may
+    # run late or stand in a library's hook, so no class counts as free of it.
+    # @rbs arm: String
+    # @rbs method: Method
+    # : (String, Method) -> bool
+    def self.on_a_class?: (String, Method) -> bool
 
     # Whether the call may make an instance of one of the callers other
     # than through their new: `Class.new(C)` makes a class that inherits
