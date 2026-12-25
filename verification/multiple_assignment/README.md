@@ -13,5 +13,8 @@ Cases for `bin/probe`, with what they showed.
 | `part_of_a_call_cases.rb` | a list that goes into a call and comes out as a part of its value | not run | at 768b50d45 none of 70 |
 | `sent_anything_cases.rb` | the same send where neither class nor name is in the text | not run | at 768b50d45 5 of 11 wrong |
 | `handed_out_cases.rb` | a list written inside an expression that gives it out, `@x \|\| (@x = [1])`, then changed by another method | not run | at b42c11e76 39 of 77 wrong |
+| `given_back_cases.rb` | a list handed to a method that gives it back in 50 ways, then changed by the caller | not run | at b42c11e76 23 of 100 wrong |
 
 A line that says `no variable Q@x in the signatures` means that the variable is untyped and left out.
+
+At 72664fcac, where main has the first fixes, `list_writes`, `first_alone`, `patterns`, `ruby_values`, and `part_of_a_call` are all right, `sent_writers` and `near` as at 67a3c61ab.

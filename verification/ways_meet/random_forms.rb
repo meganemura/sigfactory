@@ -4,7 +4,7 @@
 #
 #   SEED=1 COUNT=60 FORMS=verification/ways_meet/random_forms.rb ruby verification/constant_elements/shop_groups.rb
 #
-# Each class is asked with four rows of flags, for what the method gives and for two variables. A class holds few forms, since one value with no type takes the types of all that it reaches.
+# Names are the class's own, since many rules ask by the name alone. Each class is asked with four rows of flags, for what the method gives and for two variables. A class holds few forms, since one value with no type takes the types of all that it reaches.
 RND = Random.new(Integer(ENV.fetch("SEED", "1")))
 SOURCES = <<~RUBY
   class Zsrc
@@ -58,11 +58,11 @@ Array.new(Integer(ENV.fetch("PARTS", "1"))) do |part|
     names = RND.rand(3).zero? ? %w[a b @x @y] : %w[a b @x]
     body = "    a = #{value.(1, [])}\n    b = #{value.(1, %w[a])}\n    @x = #{value.(0, %w[a b])}\n#{Array.new(1 + RND.rand(2)) { line.(1, names, "    ") }.join}    #{value.(1, names)}\n"
     help = pick.(["p && q", "p || q", "p.nil? ? q : p", "p", "q"])
-    "class Zr#{n}\n  attr_reader :x, :y, :kept\n\n  def got(f0, f1, f2, f3)\n#{body}  end\n\n  private\n\n  attr_writer :kept\n\n  def two(on) = on ? [Date.tomorrow, 1.day] : [1, nil]\n\n  def keep(v)\n    @y = v\n    nil\n  end\n\n  def help(p, q) = #{help}\nend\n"
+    "class Zr#{n}\n  attr_reader :x, :y, :kept\n\n  def got(f0, f1, f2, f3)\n#{body}  end\n\n  private\n\n  attr_writer :kept\n\n  def two(on) = on ? [Date.tomorrow, 1.day] : [1, nil]\n\n  def keep(v)\n    @y = v\n    nil\n  end\n\n  def help(p, q) = #{help}\nend\n".gsub(/\b(?:kept|keep|help|two|x|y)\b/) { "#{_1}#{n}" }
   end
   asked = built.each_index.flat_map do |n|
     Array.new(4) { Array.new(4) { pick.(%w[true false]) }.join(", ") }.uniq.flat_map do |flags|
-      ["Zr#{n}.new.got(#{flags})", *%w[x y kept].map { |name| "(z = Zr#{n}.new; z.got(#{flags}); z.#{name})" }]
+      ["Zr#{n}.new.got(#{flags})", *%w[x y kept].map { |name| "(z = Zr#{n}.new; z.got(#{flags}); z.#{name}#{n})" }]
     end
   end
   files = { "app/services/zsrc.rb" => SOURCES, "app/services/qq.rb" => "class Qq\n#{asked.each_with_index.map { |ask, n| "  def zq#{n} = #{ask}\n" }.join}end\n" }
