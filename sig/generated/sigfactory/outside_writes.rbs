@@ -10,7 +10,8 @@ module Sigfactory
   # Other code reaches the object by a method that it calls on a receiver, by
   # a name it holds as a symbol or a string (a callback, a send), or by a block
   # that writes the variable and runs later. A controller is reached by its own
-  # code alone, unless that hands self on. A write whose value the checker
+  # code alone, unless that hands self on, or a page or a helper calls a method
+  # on `controller`, which a render in the middle of an action runs. A write whose value the checker
   # typed without nil takes no value away.
   #
   # It is pure: the app's Ruby texts, the classes that Assigned read, the
@@ -25,6 +26,12 @@ module Sigfactory
 
     # The calls that only read the variable whose name they are given.
     READS: Array[Symbol]
+
+    # What a page, a helper, or a test calls the controller by.
+    HOLDERS: Array[Symbol]
+
+    # The calls that give their receiver on, or run a block on it.
+    HANDS: Set[Symbol]
 
     @controllers: Set[String]
 
@@ -57,6 +64,15 @@ module Sigfactory
     @asked: Set[String]
 
     @made: bool
+
+    # the names that a text calls on `controller`
+    @sent: Set[String]
+
+    # whether a text hands `controller` on
+    @passed: bool
+
+    # whether one calls a name on it that the text does not give
+    @any: bool
 
     @revived: bool
 
@@ -126,6 +142,17 @@ module Sigfactory
     # @rbs on: Prism::Node
     # : (Prism::CallNode, Prism::Node) -> void
     def called: (Prism::CallNode, Prism::Node) -> void
+
+    # Whether the node names the controller of a page, `controller` or
+    # `view.controller`.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def holder?: (Prism::Node) -> bool
+
+    # Keeps what a call on `controller` runs.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> void
+    def sent: (Prism::CallNode) -> void
 
     # @rbs text: String
     # : (String) -> void

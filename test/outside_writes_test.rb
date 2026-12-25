@@ -64,6 +64,11 @@ class OutsideWritesTest < Minitest::Test
     assert ask.("  def hand = Board.new(self)\n")
     assert ask.("  before_action { Board.new(self) }\n")
     assert open?(format(text, ""), "card.wipe", owner: "::CardsController")
+
+    # A page, a helper, or a test holds the controller.
+    ["controller.show", "card.wipe\ncontroller.action_name", "controller.send(:show)"].each { |more| refute ask.("", more), more }
+    ["controller.wipe", "@controller.wipe", "controller&.send(:wipe)", "view.controller.wipe", "controller.send(name)", "controller.instance_exec { wipe }", "controller.tap { |one| one.wipe }",
+     "held = controller\nheld.wipe", "Board.new(controller)\ncard.wipe", "controller.method(:wipe).call", "page(inline: \"<% controller.wipe %>\")", "controller.wipe ||= 1"].each { |more| assert ask.("", more), more }
   end
 
   # A def counts by itself, and a block outside of a def may run on any object

@@ -10,7 +10,9 @@ module Sigfactory
   # holds in the next process only where every process gives the class the
   # same ones. This lists the forms whose text settles that: a macro under no
   # condition, with symbols, strings, lists of them, lambdas, or a constant
-  # that the texts write with these. Any other form counts, as does a class
+  # that the texts write with these and never change after (`OPEN << :show`).
+  # Any other form counts, as do a module or a superclass that an expression
+  # chooses (`include(ENV["OPEN"] ? OpenGate : ShutGate)`), and a class
   # method of the controller that changes its callbacks and that no text
   # calls, since what calls it is not in sight.
   #
@@ -31,6 +33,16 @@ module Sigfactory
     BRANCHES: Array[singleton(Prism::Node)]
 
     EXITS: Array[singleton(Prism::Node)]
+
+    # The calls on a list or a hash that change nothing and give no part of
+    # it away.
+    ASKS: Set[Symbol]
+
+    # The calls that take a constant by its name.
+    NAMES: Set[Symbol]
+
+    # The one value that a call gives and that every process has alike.
+    ROUTES: Regexp
 
     # The settings of one environment, which the others never read.
     ENVIRONMENTS: Regexp
@@ -74,6 +86,9 @@ module Sigfactory
     @places: Array[Place]
 
     @called: Set[Symbol]
+
+    # the constants whose value some text may change
+    @changed: Set[Symbol]
 
     @constants: Hash[Symbol, Array[Prism::Node?]]
 
@@ -125,6 +140,26 @@ module Sigfactory
     # : (Prism::DefNode) -> Set[Symbol]
     def given: (Prism::DefNode) -> Set[Symbol]
 
+    # The names, of constants or of locals, that some read hands to code that
+    # may change the value: any but the arguments of a macro, the parts of
+    # a list or a hash in them, and a call of ASKS.
+    # : (Prism::Node, *singleton(Prism::Node)) -> Set[Symbol]
+    def leaked: (Prism::Node, *singleton(Prism::Node)) -> Set[Symbol]
+
+    # Whether the call changes nothing of the part of it.
+    # : (Prism::CallNode, Prism::Node) -> bool
+    def passes?: (Prism::CallNode, Prism::Node) -> bool
+
+    # Whether every process gives the same module or class for the node.
+    # : (Prism::Node, Set[Symbol]) -> bool
+    def mixable?: (Prism::Node, Set[Symbol]) -> bool
+
+    # Whether the constant names one module or class. A name that no text
+    # writes with `=` does.
+    # : (Symbol) -> bool
+    def module?: (Symbol) -> bool
+
+    # Whether every process gives the node the same value, as far as the
     # Whether every process gives the node the same value, as far as the
     # callbacks go: a lambda is asked for each request.
     # : (Prism::Node, Set[Symbol]) -> bool
@@ -133,6 +168,10 @@ module Sigfactory
     # A name that no text writes is a class or a module, or a library's.
     # : (Symbol) -> bool
     def constant?: (Symbol) -> bool
+
+    # Whether no call can change the value.
+    # : (Prism::Node?) -> bool
+    def fixed?: (Prism::Node?) -> bool
 
     # Whether the body may end before its last statement.
     # : (Prism::Node) -> bool
