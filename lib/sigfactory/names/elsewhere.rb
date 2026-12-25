@@ -425,7 +425,7 @@ module Sigfactory
 
         arguments = node.arguments&.arguments || []
         first = arguments.first
-        names = known[first.location.start_offset] if first.is_a?(Prism::LocalVariableReadNode)
+        names = (known[first.location.start_offset] if first.is_a?(Prism::LocalVariableReadNode))
         if names && names.none? { TAKES.include?(Literal.symbol(_1)) }
           names.each { |name| [@words, @called, @classes].each { _1[name] ||= path } }
           next

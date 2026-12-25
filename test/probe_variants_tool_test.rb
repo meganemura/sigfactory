@@ -58,4 +58,15 @@ class ProbeVariantsToolTest < Minitest::Test
       assert_equal rows.size, found.size
     end
   end
+
+  # Where the control has no type, no other case of the run can fail.
+  SEEDS.each do |kind, (source, klass, name, ivar, singleton)|
+    define_method("test_the_control_of_the_#{kind}_ways_has_a_type") do
+      rows = ProbeVariants.cases(source, klass, name, ivar: ivar, singleton: singleton, construct: "#{klass}.new", args: nil)
+      control, text, expression, target = rows.first
+      assert_equal "control: no interference", control
+      out, err, = Open3.capture3(RbConfig.ruby, File.expand_path("../bin/probe", __dir__), "--checker", "steep", "-e", text, "-x", expression, "-t", target)
+      assert_match(/^ok +steep .*::Integer/, out, err)
+    end
+  end
 end
