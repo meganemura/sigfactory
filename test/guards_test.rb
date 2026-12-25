@@ -117,6 +117,7 @@ class GuardsTest < Minitest::Test
       "store_location\n    redirect_to root_path unless member_signed_in?" =>
         "authenticate_member! has 2 statements, and only a body of one statement",
       "redirect_to root_path if member_signed_in?" => "authenticate_member! does not test current_member",
+      "redirect_to root_path if current_member&.nil?" => "authenticate_member! does not test current_member",
       "flash[:alert] = 'no' unless member_signed_in?" => "authenticate_member! does not stop the request",
       "redirect_to root_path unless member_signed_in? && admin?" => "authenticate_member! does not test current_member",
       "if member_signed_in?\n    else\n      redirect_to root_path\n    end" => "authenticate_member! is no `if` or `unless` with no other branch"
