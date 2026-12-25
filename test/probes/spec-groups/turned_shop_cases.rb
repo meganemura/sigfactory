@@ -4,10 +4,10 @@ SHOP = {
   "config" => ["Sigfactory.check_tests = true"],
   "insert" => [
     ["app/models/coupon.rb", "  # A class-level switch", <<~RUBY.gsub(/^(?=.)/, "  ")]
-      def self.gh1(given) = given
-      def self.gh2(given) = given
-      def self.gh3(given) = given
-      def self.gh4(given) = given
+      def self.gh1(given) = [given]
+      def self.gh2(given) = [given]
+      def self.gh3(given) = [given]
+      def self.gh4(given) = [given]
 
     RUBY
   ],
@@ -35,8 +35,8 @@ SHOP = {
   }
 }.freeze
 CASES = [
-  ["gh1", nil, "1", "Coupon.gh1"],
-  ["gh2", nil, "1", "Coupon.gh2"],
-  ["gh3", nil, "1", "Coupon.gh3"],
-  ["gh4", nil, "1", "Coupon.gh4"]
+  ["gh1", nil, "[1]", "Coupon.gh1"],
+  ["gh2", nil, "[1]", "Coupon.gh2"],
+  ["gh3", nil, "[1]", "Coupon.gh3"],
+  ["gh4", nil, "[1]", "Coupon.gh4"]
 ].freeze

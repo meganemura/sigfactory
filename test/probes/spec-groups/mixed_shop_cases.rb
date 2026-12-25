@@ -4,7 +4,7 @@ SHOP = {
   "config" => ["Sigfactory.check_tests = true"],
   "insert" => [
     ["app/models/coupon.rb", "  # A class-level switch", <<~RUBY.gsub(/^(?=.)/, "  ")]
-      def self.gi2(given) = given
+      def self.gi2(given) = [given]
 
     RUBY
   ],
@@ -30,5 +30,5 @@ SHOP = {
   }
 }.freeze
 CASES = [
-  ["gi2", nil, "1", "Coupon.gi2"]
+  ["gi2", nil, "[1]", "Coupon.gi2"]
 ].freeze

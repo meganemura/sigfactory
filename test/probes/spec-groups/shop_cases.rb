@@ -8,20 +8,20 @@ SHOP = {
   "config" => ["Sigfactory.check_tests = true"],
   "insert" => [
     ["app/models/coupon.rb", "  # A class-level switch", <<~RUBY.gsub(/^(?=.)/, "  ")]
-      def self.gg0(given) = given
-      def self.gg1(given) = given
-      def self.gg2(given) = given
-      def self.gg3(given) = given
-      def self.gh0(given) = given
-      def self.gh5(given) = given
-      def self.gh6(given) = given
-      def self.gi0(given) = given
-      def self.gi1(given) = given
-      def self.gi3(given) = given
-      def self.gi4(given) = given
-      def self.gi5(given) = given
-      def self.gi6(given) = given
-      def self.gi7(given) = given
+      def self.gg0(given) = [given]
+      def self.gg1(given) = [given]
+      def self.gg2(given) = [given]
+      def self.gg3(given) = [given]
+      def self.gh0(given) = [given]
+      def self.gh5(given) = [given]
+      def self.gh6(given) = [given]
+      def self.gi0(given) = [given]
+      def self.gi1(given) = [given]
+      def self.gi3(given) = [given]
+      def self.gi4(given) = [given]
+      def self.gi5(given) = [given]
+      def self.gi6(given) = [given]
+      def self.gi7(given) = [given]
 
     RUBY
   ],
@@ -120,8 +120,8 @@ SHOP = {
       RSpec.describe "around" do
         let(:zname) { "a" }
         around do |example|
-          Coupon.gi6(zname)
-          example.run
+          kept = Coupon.gi6(zname)
+          example.run if kept
         end
 
         context "nested" do
@@ -139,18 +139,18 @@ SHOP = {
   }
 }.freeze
 CASES = [
-  ["right, gg0", nil, "\"a\"", "Coupon.gg0"],
-  ["right, gg1", nil, "\"a\"", "Coupon.gg1"],
-  ["right, gg2", nil, "\"a\"", "Coupon.gg2"],
-  ["right, gg3", nil, "\"a\"", "Coupon.gg3"],
-  ["gh0", nil, "1", "Coupon.gh0"],
-  ["gh5", nil, "1", "Coupon.gh5"],
-  ["gh6", nil, "1", "Coupon.gh6"],
-  ["gi0", nil, "1", "Coupon.gi0"],
-  ["gi1", nil, "1", "Coupon.gi1"],
-  ["gi3", nil, "1", "Coupon.gi3"],
-  ["gi4", nil, "1", "Coupon.gi4"],
-  ["gi5", nil, "1", "Coupon.gi5"],
-  ["gi6", nil, "1", "Coupon.gi6"],
-  ["gi7", nil, "1", "Coupon.gi7"]
+  ["right, gg0", nil, "[\"a\"]", "Coupon.gg0"],
+  ["right, gg1", nil, "[\"a\"]", "Coupon.gg1"],
+  ["right, gg2", nil, "[\"a\"]", "Coupon.gg2"],
+  ["right, gg3", nil, "[\"a\"]", "Coupon.gg3"],
+  ["gh0", nil, "[1]", "Coupon.gh0"],
+  ["gh5", nil, "[1]", "Coupon.gh5"],
+  ["gh6", nil, "[1]", "Coupon.gh6"],
+  ["gi0", nil, "[1]", "Coupon.gi0"],
+  ["gi1", nil, "[1]", "Coupon.gi1"],
+  ["gi3", nil, "[1]", "Coupon.gi3"],
+  ["gi4", nil, "[1]", "Coupon.gi4"],
+  ["gi5", nil, "[1]", "Coupon.gi5"],
+  ["gi6", nil, "[1]", "Coupon.gi6"],
+  ["gi7", nil, "[1]", "Coupon.gi7"]
 ].freeze

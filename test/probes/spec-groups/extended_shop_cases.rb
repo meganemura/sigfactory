@@ -4,8 +4,8 @@ SHOP = {
   "config" => ["Sigfactory.check_tests = true"],
   "insert" => [
     ["app/models/coupon.rb", "  # A class-level switch", <<~RUBY.gsub(/^(?=.)/, "  ")]
-      def self.gj0(given) = given
-      def self.gj1(given) = given
+      def self.gj0(given) = [given]
+      def self.gj1(given) = [given]
 
     RUBY
   ],
@@ -23,7 +23,7 @@ SHOP = {
       RSpec.describe "turned" do
         def self.zname = "a"
         context "own" do
-          Coupon.gj0(zname)
+          [Coupon.gj0(zname)].each { |kept| kept.size }
           [1].each { Coupon.gj1(zname) }
         end
       end
@@ -31,6 +31,6 @@ SHOP = {
   }
 }.freeze
 CASES = [
-  ["gj0 extended", nil, "1", "Coupon.gj0"],
-  ["gj1 extended, in a block", nil, "1", "Coupon.gj1"]
+  ["gj0 extended", nil, "[1]", "Coupon.gj0"],
+  ["gj1 extended, in a block", nil, "[1]", "Coupon.gj1"]
 ].freeze
