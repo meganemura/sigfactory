@@ -360,7 +360,8 @@ module Sigfactory
     Strays = Data.define(
       :defs, #: Hash[Symbol, Array[Prism::DefNode]]
       :aliases, #: Hash[Symbol?, Array[Symbol]]
-      :blocks #: Set[Symbol?] -- the variables that a block in no def writes, and what it calls on self, nil for a name that the text does not give
+      :blocks, #: Set[Symbol?] -- the variables that a block in no def writes, and what it calls on self, nil for a name that the text does not give
+      :called #: Hash[Symbol, bool] -- what a file that the check does not read calls on a receiver, and whether some such call passes no argument
     )
 
     # @rbs files: Hash[String, String]
@@ -392,8 +393,43 @@ module Sigfactory
           pending.concat(node.compact_child_nodes)
         end
       end
-      Strays.new(defs:, aliases:, blocks: files.reject { |path, _| HelperSelf.test?(path) }.each_value.with_object(Set.new) { |text, found| in_blocks(Trees.parse(text).value, found, above) })
+      Strays.new(defs:, aliases:, blocks: files.reject { |path, _| HelperSelf.test?(path) }.each_value.with_object(Set.new) { |text, found| in_blocks(Trees.parse(text).value, found, above) }, called: called_elsewhere(Assigned.run(others)))
     end
+
+    # The names that the texts call on another object, by a call, a send that
+    # spells the name, or a block made of it. An initializer may open a class
+    # of Rails that has the controller at hand, and run `controller.wipe`
+    # there between the action and its page.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[Symbol, bool]
+    def self.called_elsewhere(texts)
+      found = {} #: Hash[Symbol, bool]
+      texts.each_value do |text|
+        nodes = [Trees.of(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          case node
+          when Prism::CallNode
+            block = node.block
+            found[Literal.symbol(block.expression.unescaped)] = true if block.is_a?(Prism::BlockArgumentNode) && block.expression.is_a?(Prism::SymbolNode)
+            on = node.receiver
+            next if on.nil? || on.is_a?(Prism::SelfNode) || ((on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode)) && on.name.to_s.match?(/[a-z]/))
+
+            given = node.arguments&.arguments || []
+            if BY_NAME.include?(node.name) || %i[instance_variable_set remove_instance_variable].include?(node.name)
+              # The variable's name begins with an @, so it is no method's.
+              name = literal_name(given.first) and found[name] = true
+            else
+              found[node.name] = found.fetch(node.name, false) || given.empty? || given.any?(Prism::SplatNode)
+            end
+          when Prism::CallTargetNode then found[node.name] = true
+          when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then [node.read_name, node.write_name].each { found[_1] = true }
+          end
+        end
+      end
+      found
+    end
+    private_class_method :called_elsewhere
 
     # The variables that the blocks of a text outside its defs write, and the
     # calls they make on self: a library may run one on an object at any time,
@@ -950,10 +986,17 @@ module Sigfactory
           defined = @controllers.find { _1.name == controller }&.defined || {} #: Hash[String, Facts::Place]
           next cleared[controller] = true if strays.blocks.any? { _1.nil? || _1 == @name || writes?(controller, _1) }
 
+          next cleared[controller] = true if strays.called.key?(@name) || strays.called.any? { |called, bare| (bare || takes?(controller, called)) && (defined.key?(called.to_s) || called.end_with?("=")) && writes?(controller, called) }
+
           names = defined.keys | (strays.defs.keys | strays.aliases.keys.compact).map(&:to_s)
           cleared[controller] = names.any? { writes?(controller, _1.to_sym) && above.call(controller, _1) }
         end
       end
+
+      # Whether the controller's def of the name takes an argument. A call that
+      # passes one to a def with none raises before the def runs.
+      #: (String, Symbol) -> bool
+      def takes?(controller, name) = @code.find(controller, name)&.last&.node&.then { !_1.parameters.nil? } != false
 
       # The defs of the class and its subclasses, each with its class and name.
       #: () -> Array[[String, Symbol, Assigned::Def]]
@@ -1027,6 +1070,8 @@ module Sigfactory
         place = Facts::Place.new(path: found.path, line: found.node.location.start_line)
         hosts = @controllers.select { _1.actions.include?(method.to_s) && _1.defined[method.to_s] == place }
         return if hosts.empty? || @outside&.runs?(@owner, method.to_s) || !ways_known?(@owner, method)
+        # An action that a chain runs too has a turn ahead of its last writer.
+        return if @controllers.any? { |host| host.defined[method.to_s] == place && [*host.callbacks, *host.arounds].any? { _1.method == method.to_s } }
 
         types = hosts.map { callback_type(_1, method.to_s, writes) }
         types.first if types.uniq.size == 1

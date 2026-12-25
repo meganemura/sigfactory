@@ -36,7 +36,29 @@ class ForeignDefsTest < Minitest::Test
     ["include PageCache::Quiet", "PageCache.const_get(:Quiet)", "\"PageCache::Quiet\".constantize", "Quiet = Loud"].each { |more| assert_empty names(text, more), more }
   end
 
+  def test_a_module_that_the_class_hands_to_a_controller
+    ["ActionController::Base.prepend(Quiet)", "on_load(:action_controller) { prepend Quiet }", "def self.install(on) = on.prepend(Quiet)", "prepend Quiet if on?", "KEPT = Quiet", "Quiet.prepended(self)"].each do |line|
+      assert_empty names("class PageCache\n  module Quiet\n    def cache = super\n  end\n  #{line}\nend\n") - [:install], line
+    end
+    assert_empty names("class PageCache\n  def cache = 1\nend\n", "Object.const_set(:PageCache, Items)")
+    assert_empty names("class PageCache\n  def cache = 1\nend\n", "Object.const_set(name, Items)")
+  end
+
+  # Rails hands the controller to its own classes, and a def that is patched
+  # there may run what the controller defines by a name that no text shows.
+  def test_a_class_that_may_run_a_method_that_its_text_does_not_name
+    more = "class Cleaner\n  def self.clean(one) = one.wipe\nend\nWIPE = proc { _1.wipe }\n"
+    ["one.send(name)", "one.each(&kept)", "one.instance_exec { @item = nil }", "one.instance_variable_set(:@item, nil)", "WIPE.call(one)", "one.process(name)", "Cleaner.clean(one)", "Cleaner.new(one).clean"].each do |body|
+      assert_empty names("class PageCache\n  def cache(one) = (#{body}; super)\nend\n", more), body
+    end
+    assert_empty names("class PageCache\n  def cache = super\n  def clear(one) = one.send(name)\nend\n", more)
+    ["one.size", "Cleaner.list", "one.map { |each| each.to_s }", "one.each(&:wipe)", "File.write(one, name)"].each do |body|
+      assert_equal [:cache], names("class PageCache\n  def cache(one) = (#{body}; super)\nend\n", more), body
+    end
+  end
+
   def test_the_classes_above_every_controller
+
     above = { "ItemsController" => "ApplicationController", "ApplicationController" => "::ActionController::Base", "GuestsController" => "Library::Guests" }
     hosts = ->(*names) { Sigfactory::ForeignDefs.hosts(names) { |name| above[name] } }
     assert_equal Set["Base", "API", "Metal", "Object", "BasicObject", "ItemsController", "ApplicationController"], hosts.("::ItemsController")

@@ -325,6 +325,9 @@ module Sigfactory
 
       @dispatches: bool
 
+      # the renders in files that the check does not read
+      @away: Array[Site]?
+
       # what each open render may render
       @rendered: Hash[PartialPlaces::Place, Array[String]?]
 
@@ -380,8 +383,9 @@ module Sigfactory
       # @rbs view: String
       # @rbs name: String
       # @rbs dispatches: bool -- whether code of the app runs an action that no route names
-      # : (String, String, ?dispatches: bool) -> Hash[String, Array[Page]?]
-      def pages: (String, String, ?dispatches: bool) -> Hash[String, Array[Page]?]
+      # @rbs away: Hash[String, String] -- the Ruby of the app that the check does not read, as an initializer
+      # : (String, String, ?dispatches: bool, ?away: Hash[String, String]) -> Hash[String, Array[Page]?]
+      def pages: (String, String, ?dispatches: bool, ?away: Hash[String, String]) -> Hash[String, Array[Page]?]
 
       private
 
@@ -393,6 +397,20 @@ module Sigfactory
       # @rbs seen: Set[String]
       # : (Facts::Template, Set[String]) -> Array[Page]?
       def pages_of: (Facts::Template, Set[String]) -> Array[Page]?
+
+      # The renders in files that the check does not read. An initializer may
+      # give every controller a method that renders a page of any of them, as
+      # `class ActionController::Base; def action_missing(*) = render(:show); end`
+      # does, and no action comes before that one.
+      # @rbs away: Hash[String, String]
+      # : (Hash[String, String]) -> Array[Site]
+      def away_sites: (Hash[String, String]) -> Array[Site]
+
+      # Whether one of those may render the template, by the last part of the
+      # name it gives.
+      # @rbs template: Facts::Template
+      # : (Facts::Template) -> bool
+      def rendered_away?: (Facts::Template) -> bool
 
       # @rbs template: Facts::Template
       # : (Facts::Template) -> Array[Page]?
@@ -422,8 +440,9 @@ module Sigfactory
       # The renders that no action and no method on self runs, each in no def,
       # so that no write comes before it. It counts as a render of every page
       # it can name, and one that a send runs names none.
-      # : () -> Array[Site]
-      def outside_sites: () -> Array[Site]
+      # @rbs texts: Hash[String, String]
+      # : (Hash[String, String]) -> Array[Site]
+      def outside_sites: (Hash[String, String]) -> Array[Site]
 
       # The one controller that the first constant of a render's receiver
       # names, as in `HeldController.renderer.render(:show)`.
