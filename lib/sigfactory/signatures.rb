@@ -6125,7 +6125,12 @@ module Sigfactory
             (found[answer.owner] ||= []) << [answer.name, reason ? "(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped" : answer.type]
           end
         end
-        found
+        # Two contracts may answer one name, as one that declares each name a
+        # zoned time sends to its Time and one that types some of them. The
+        # one with a type says more.
+        found.transform_values do |rows|
+          rows.group_by(&:first).values.map { |same| same.find { |_, type| !type.end_with?(" -> untyped") } || same.fetch(0) }
+        end
       end
 
       # Why the app does not get the contract's type of the method, with
