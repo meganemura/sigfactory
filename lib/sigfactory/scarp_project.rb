@@ -1389,6 +1389,17 @@ module Sigfactory
     #: (Hash[String, untyped]) -> [Integer, Integer, Integer, Integer]
     def range_in(entry) = [entry.dig("start", "line"), entry.dig("start", "column"), entry.dig("end", "line"), entry.dig("end", "column")]
 
+    # @rbs path: String
+    #: (String) -> Hash[[Integer, Integer, String], Array[String]]
+    def reached_at(path)
+      found = {} #: Hash[[Integer, Integer, String], Array[String]]
+      ((@files || check)[path]&.fetch("calls", nil) || []).each do |entry|
+        names = entry["method_decls"] || [] #: Array[String]
+        (found[[entry.dig("start", "line"), entry.dig("start", "column"), entry.fetch("method_name")]] ||= []).concat(names.empty? ? [""] : names)
+      end
+      found
+    end
+
     # The document's call of a send of the tree, by its range and name. A
     # call Steep builds around the tree's nodes has no send of its own.
     # @rbs file: Hash[String, untyped]

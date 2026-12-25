@@ -3316,7 +3316,7 @@ module Sigfactory
           end
           Parameters::Method.new(owner: "::#{owner}", name: name, parameters: found.fetch(key).parameters,
                                  callers: callers.sort.map { "::#{_1}" }, open: reason && "#{reason}, so sigfactory leaves its parameters untyped",
-                                 forwarders: [], above: (callers.flat_map { reach.fetch(_1) }.uniq - callers).sort.map { "::#{_1}" }, unfollowed: {}, unasked: nil)
+                                 forwarders: [], above: (callers.flat_map { reach.fetch(_1) }.uniq - callers).sort.map { "::#{_1}" }, unfollowed: {}, unasked: nil, stops: nil)
         end
       end
 
@@ -3355,7 +3355,7 @@ module Sigfactory
                      end
             Parameters::Method.new(owner: "::#{owner}", name: name, parameters: method.parameters,
                                    callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [], unfollowed: {},
-                                   unasked: (callers.find { unasked?(_1) && !never_run?(method.name, _1) } if every))
+                                   unasked: (callers.find { unasked?(_1) && !never_run?(method.name, _1) } if every), stops: nil)
           end
         end + (every ? own_class_publics(own, kept) : [])
       end
@@ -3543,7 +3543,7 @@ module Sigfactory
             callers = [owner, *heirs].flat_map { ["::#{_1}", "singleton(::#{_1})"] } +
                       forwarders.map { _1.split("#").fetch(0) } + %w[::Class ::Module]
             Parameters::Method.new(owner: "::#{owner}", name: "self.#{name}", parameters: method.parameters,
-                                   callers: callers.sort, open: reason, forwarders: forwarders.sort, above: [], unfollowed: {}, unasked: nil)
+                                   callers: callers.sort, open: reason, forwarders: forwarders.sort, above: [], unfollowed: {}, unasked: nil, stops: nil)
           end
         end
       end
@@ -3629,7 +3629,7 @@ module Sigfactory
                  else overridden(owner, method.name, callers)
                  end
         Parameters::Method.new(owner: "::#{owner}", name: method.name, parameters: method.parameters,
-                               callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [], unfollowed: {}, unasked: nil)
+                               callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [], unfollowed: {}, unasked: nil, stops: nil)
       end
 
       # Why something other than a call of new that the checker sees may run

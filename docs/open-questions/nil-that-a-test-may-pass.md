@@ -18,18 +18,16 @@ Without the nil, the type would be one that a caller may break: a nil gets into 
 
 ## What the code does now
 
-The parameter stays `untyped`, with the reason in `sigfactory untyped`: the value is an instance variable that may be nil there, and a guard may hold it (`Parameters`).
-Every parameter that `perform` hands the value on to stays `untyped` with it.
+The parameter takes the class without the nil where no code sees that nil (`NilStops`): each read of it is the receiver of a call that raises on nil, or stands behind such a call, in the method and in every method of the object that it hands the value to.
+A run with nil then ends in a `NoMethodError`, and no line reads the parameter as the class while it holds nil.
+That goes only for a call in a test that the app's Steepfile does not name, and `sigfactory check` says nothing of the nil that such a test may pass.
+A nil that code of `app/` may pass keeps the parameter `untyped`, since the check would refuse that call where a guard such as `return unless ready?` holds the nil back.
 
-## Size
+Every other parameter of the kind stays `untyped`, with the reason in `sigfactory untyped`: the value is an instance variable that may be nil there, and a guard may hold it (`Parameters`).
+Every parameter that the method hands the value on to stays `untyped` with it.
+That is so where the body asks `if customer` or `customer&.name`, keeps the value in a variable, or passes it to another object or a library before it calls anything on it.
 
-Six parameters in the applications measured on December 24, 2026: Campfire 3, Writebook 2, and CodeTriage 1.
-Three of the six get the value from a test.
-In a trial that gave the one of CodeTriage the class without nil by hand, together with one job that no code calls, 10 more parameters and 3 more results got a type.
+## What would settle the rest
 
-## What would settle it
-
-Either of these:
-
-- the guards that keep nil out (`Guarded`) are read during the rounds and not only after them, which settles a value that a guard of the caller holds, but not a test's
-- a body that calls a method on the value before anything else can run, in every method it is handed on to, so that no value of a wrong type is ever seen inside
+The guards that keep nil out (`Guarded`) are read during the rounds and not only after them.
+That settles a value that a guard of the caller holds, but not a test's.
