@@ -1093,7 +1093,10 @@ module Sigfactory
 
     # Whether no text may give a class or a module a `proc` or a `lambda` of
     # its own. A definition for the objects of a class that is no module, as
-    # the booted app shows it, does not.
+    # the booted app shows it, does not. Nor does a prepend of a module by its
+    # name, since what a text defines in that module counts by itself. A macro
+    # makes a method by the name it is given, as `scope :proc, -> { ... }` does,
+    # so a text that spells one of the names anywhere says no.
     # @rbs texts: Hash[String, String]
     # @rbs unread: Array[String]
     # @rbs known: GivenNames::Known
