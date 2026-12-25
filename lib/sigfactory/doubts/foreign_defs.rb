@@ -133,7 +133,7 @@ module Sigfactory
 
         on = node.receiver
         given = !node.arguments.nil? && (on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode)) && own.include?(last(on))
-        given || HIDING.include?(node.name) || (node.block.is_a?(Prism::BlockArgumentNode) && !spelled(node.block.expression))
+        given || HIDING.include?(node.name) || (node.block.is_a?(Prism::BlockArgumentNode) && !node.block.expression.is_a?(Prism::SymbolNode))
       end
     end
     private_class_method :hides?
