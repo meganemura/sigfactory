@@ -8,6 +8,7 @@ require_relative "facts"
 require_relative "assigned"
 require_relative "away_modules"
 require_relative "closed_world"
+require_relative "doubts/frame_writes"
 require_relative "held_blocks"
 require_relative "results"
 require_relative "names/ruby_calls"
@@ -103,8 +104,9 @@ module Sigfactory
     # @rbs replaceable: Set[[String, Integer]] -- the defs that other code may put another in the place of, by path and line
     # @rbs made: ^(String, Symbol) -> bool -- whether a controller, or a class below it, may get a method of the name in another way than by a def
     # @rbs published: bool -- whether code that the texts do not show calls the public methods
-    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool) -> Array[Note]
-    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false)
+    # @rbs framed: (^() -> FrameWrites::Place?)? -- where code may write the locals of a frame by their names, asked only when a guard stands on a local
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?framed: (^() -> FrameWrites::Place?)?) -> Array[Note]
+    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false, framed: nil)
       code = Assigned::Code.new(files, replaced:)
       outside = OutsideWrites.new(code, files, others, controllers.to_set(&:name), written, published:) if typing
       kin = KinDefs.new([*files.values, *Assigned.run(others).values]) if typing
@@ -116,6 +118,7 @@ module Sigfactory
       running = controllers.empty? ? unwalked : unwalked(files, others, controllers:)
       named = controllers.to_set(&:name)
       callbacks = controllers.empty? ? Set.new : callback_names([*files.values, *others.values]) #: Set[Symbol]
+      by_name = named_frames(files, framed || -> { FrameWrites.anywhere(others.merge(files)) })
       used = taken.transform_values(&:dup)
       groups = writes.group_by { [_1.owner.to_s, _1.name] }
       blocks = HeldBlocks.new([*files.values, *Assigned.run(others).values])
@@ -129,7 +132,7 @@ module Sigfactory
 
         ways = code.family(owner).all? { named.include?(_1) } ? running : unwalked
         ways |= unread(code, kin, owner) if kin
-        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:)
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:, by_name:)
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
@@ -137,6 +140,21 @@ module Sigfactory
           place = place(found, files.fetch(found.path, ""), used[found.path] ||= Set.new) or next
           Note.new(path: found.path, line: place, owner: owner, name: name, type: chosen)
         end
+      end
+    end
+
+    # What gives, for a path, the first lines of the defs whose locals code
+    # may write by their names. It reads the texts when it is first asked.
+    # @rbs files: Hash[String, String]
+    # @rbs framed: ^() -> FrameWrites::Place?
+    #: (Hash[String, String], ^() -> FrameWrites::Place?) -> ^(String) -> Array[Integer]
+    def self.named_frames(files, framed)
+      asked = [] #: Array[FrameWrites::Place?]
+      kept = {} #: Hash[String, Array[Integer]]
+      lambda do |path|
+        asked << framed.call if asked.empty?
+        text = files.fetch(path, "")
+        kept[path] ||= FrameWrites.scan(text, asked.first, GivenNames.names_in(path, text)).defs.keys
       end
     end
 
@@ -560,6 +578,8 @@ module Sigfactory
       # @rbs @name: Symbol
       # @rbs @calls: Hash[[String, Symbol], Array[bool]]
       # @rbs @ends: Hash[[String, Symbol], bool]
+      # @rbs @passes: Hash[[String, Symbol, Integer], bool]
+      # @rbs @by_name: ^(String) -> Array[Integer]
       # @rbs @writers: Hash[[String, Symbol], bool]
       # @rbs @seen: Set[[String, Symbol]]
       # @rbs @written: Set[[String, Integer, String]]
@@ -577,8 +597,9 @@ module Sigfactory
       attr_reader :open #: bool
 
 
-      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?) -> void
-      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil)
+      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?by_name: ^(String) -> Array[Integer]) -> void
+      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil, by_name: ->(_) { [] })
+        @by_name = by_name
         @outside = outside
         @typing = !outside.nil?
         @open = outside&.open?(owner, name.to_s) || false
@@ -598,6 +619,7 @@ module Sigfactory
         @name = name
         @calls = Hash.new { |hash, at| hash[at] = [] }
         @ends = {}
+        @passes = {}
         @writers = {}
         @seen = seen
         @written = written
@@ -867,6 +889,41 @@ module Sigfactory
         @ends[key] = Path.new(self, klass, @name, path, halts: true).run(node.body, false) != false
       end
 
+      # Whether the def that a call on self runs lets the request go on only
+      # where its parameter at the place holds a value, as `refuse(client)`
+      # does that renders unless the client is one. Nothing in the def, a
+      # default of another parameter among it, may give the parameter another
+      # value, and no code that takes a Binding of it.
+      #: (String, Symbol, Integer) -> bool
+      def passes_held?(klass, name, at)
+        key = [klass, name, at] #: [String, Symbol, Integer]
+        return @passes.fetch(key) if @passes.key?(key)
+
+        @passes[key] = false
+        path, node = answering(klass, name)
+        return false if path.nil? || node.nil? || @replaceable.include?([path, node.location.start_line]) || @made.(klass, name)
+
+        parameter = node.parameters&.requireds.to_a[at]
+        return false unless parameter.is_a?(Prism::RequiredParameterNode)
+
+        # Ruby lets two parameters share a name such as `_`.
+        others = (node.parameters&.compact_child_nodes || []).reject { _1.equal?(parameter) }
+        return false if [node.body, *others].any? { rewritten?(_1, parameter.name) } || @by_name.(path).include?(node.location.start_line)
+
+        @passes[key] = PassedPath.new(self, klass, parameter.name, path, halts: true).run(node.body, false) != false
+      end
+
+      # Whether a part may give the local another value: a write of any form,
+      # a parameter of a block with its name, or code that takes the Binding.
+      #: (Prism::Node?, Symbol) -> bool
+      def rewritten?(node, local)
+        return false if node.nil?
+        return true if node.respond_to?(:name) && !node.is_a?(Prism::LocalVariableReadNode) && (_ = node).name == local && !node.is_a?(Prism::CallNode)
+        return true if node.is_a?(Prism::CallNode) && (node.name == :binding || ClosedWorld::STRING_EVALS.include?(node.name))
+
+        node.compact_child_nodes.any? { rewritten?(_1, local) }
+      end
+
       # A call site of a def, with whether the variable is guarded there.
       #: ([String, Symbol], bool) -> void
       def called(key, guarded) = @calls[key] << guarded
@@ -1106,14 +1163,15 @@ module Sigfactory
         # `if (@x = find)` is true only when the value written is one.
         return :held if node.is_a?(Prism::InstanceVariableWriteNode) && node.name == @name
         return nil unless node.is_a?(Prism::CallNode)
+        # A safe call gives nil for nil, whatever it asks.
+        return writes?(node) ? nil : :held if node.safe_navigation? && ours?(node.receiver)
 
         if node.name == :! && node.arguments.nil?
           inner = test(node.receiver)
           return { held: :empty, empty: :held }[inner] if inner
         end
         return nil unless ours?(node.receiver) && node.arguments.nil?
-        # `@parcel&.nil?` is nil for nil, so its no says nothing.
-        return node.safe_navigation? ? nil : :empty if EMPTY.include?(node.name)
+        return :empty if EMPTY.include?(node.name)
 
         HELD.include?(node.name) ? :held : nil
       end
@@ -1132,11 +1190,14 @@ module Sigfactory
         negated(inner(node.receiver))
       end
 
-      # Steps a condition that test reads: only the value of a write in it
-      # runs code; the test itself reads the variable as guarded.
+      # Steps a condition that test reads: only the value of a write in it and
+      # what a safe call is given run code; the test itself reads the variable
+      # as guarded.
       #: (Prism::Node?, state) -> state
       def tested(node, state)
         found = negated(inner(node))
+        return step(found, state) if found.is_a?(Prism::CallNode) && found.safe_navigation?
+
         found.is_a?(Prism::InstanceVariableWriteNode) ? step(found.value, state) : state
       end
 
@@ -1355,13 +1416,52 @@ module Sigfactory
         return :gone if receiver.nil? && @walk.ends?(node.name, @halts)
 
         key = on_self ? @walk.target(@klass, node.name) : nil
-        @walk.called(key, at == true) if key
+        reached(key, at == true) if key
         # A callback that calls another goes on to the action only where that
         # one lets it.
-        return true if @halts && on_self && !node.safe_navigation? && @walk.ends_guarded?(@klass, node.name)
+        return true if @halts && on_self && !node.safe_navigation? && leads_held?(node)
 
-        @walk.clearing?(@klass, node) ? false : at
+        cleared = @walk.clearing?(@klass, node)
+        return true if @halts && on_self && !cleared && passes_held?(node)
+
+        cleared ? false : at
       end
+
+      #: ([String, Symbol], bool) -> void
+      def reached(key, guarded) = @walk.called(key, guarded)
+
+      # Whether the call on self goes on to the action only where the
+      # variable holds a value.
+      #: (Prism::CallNode) -> bool
+      def leads_held?(node) = @walk.ends_guarded?(@klass, node.name)
+
+      # Whether the call on self is given the variable's value and goes on to
+      # the action only where that is one.
+      #: (Prism::CallNode) -> bool
+      def passes_held?(node)
+        given = node.arguments&.arguments.to_a
+        return false if node.block || given.any? { writes?(_1) }
+
+        placed = given.take_while { !_1.is_a?(Prism::SplatNode) && !_1.is_a?(Prism::KeywordHashNode) && !_1.is_a?(Prism::ForwardingArgumentsNode) }
+        placed.each_index.any? { |at| ours?(placed[at]) && @walk.passes_held?(@klass, node.name, at) }
+      end
+    end
+
+    # The walk of a def for the value of one of its parameters, which no line
+    # of the def writes. What the def does to the variable that was passed is
+    # the caller's to ask.
+    class PassedPath < Path
+      private
+
+      #: (Prism::Node?) -> bool
+      def ours?(node) = node.is_a?(Prism::LocalVariableReadNode) && node.name == @name
+
+      # The sites say whether the variable is guarded, not the parameter.
+      #: ([String, Symbol], bool) -> void
+      def reached(_key, _guarded) = nil
+
+      #: (Prism::CallNode) -> bool
+      def leads_held?(_node) = false
     end
   end
 end
