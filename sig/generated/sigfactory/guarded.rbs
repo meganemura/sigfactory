@@ -121,6 +121,20 @@ module Sigfactory
 
     IN_PLACE: Set[Symbol]
 
+    # The macros of a callback that runs after the action, and so inside each
+    # around callback that was given before it.
+    AFTER: Regexp
+
+    # Whether the def runs the block it was given one time at most. A yield in
+    # a loop, or in a block that is not known to run once, may run it again,
+    # and so may a retry, or a second yield where an error of the first one
+    # leads to it. A def that names its block can hand it on, so its text does
+    # not say.
+    # @rbs node: Prism::DefNode
+    # @rbs own: ^(Symbol) -> bool -- whether a text of the app defines a method of the name
+    # : (Prism::DefNode, ^(Symbol) -> bool) -> bool
+    def self.yields_once?: (Prism::DefNode, ^(Symbol) -> bool) -> bool
+
     # The calls that take the names of before callbacks, or take one away.
     CALLBACKS: Array[Symbol]
 
@@ -289,6 +303,8 @@ module Sigfactory
 
       @ways_known: (^(String, Symbol, String) -> bool)?
 
+      @after: bool
+
       @controllers: Array[Facts::Controller]
 
       @owner: String
@@ -325,8 +341,8 @@ module Sigfactory
       # (OutsideWrites), so that whatever may run other code ends a guard.
       attr_reader open: bool
 
-      # : (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?) -> void
-      def initialize: (Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?) -> void
+      # : (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool) -> void
+      def initialize: (Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool) -> void
 
       # The defs that read the variable where it needs a value, each read
       # guarded.
@@ -479,6 +495,20 @@ module Sigfactory
       # beside what its yield runs.
       # : (Facts::Controller, String) -> bool
       def wrapped?: (Facts::Controller, String) -> bool
+
+      # Whether the variable is still guarded where an around callback of the
+      # action runs what it wraps a second time, as one does that tries the
+      # action again after an error. The first run may then have taken the
+      # value away, and a before callback ahead of the around one does not run
+      # again. Only a type asks, given the callbacks that run from the def
+      # that is asked about on.
+      # : (Facts::Controller, String, Array[Facts::ActionCallback]) -> bool
+      def same_again?: (Facts::Controller, String, Array[Facts::ActionCallback]) -> bool
+
+      # Whether each def that may answer the name on the controller runs its
+      # block one time at most.
+      # : (String, Symbol) -> bool
+      def once?: (String, Symbol) -> bool
 
       # The def that a callback's name runs on a controller, with its file: the
       # class's own, or the one of a module that the booted app says answers,

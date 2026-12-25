@@ -120,6 +120,7 @@ module Sigfactory
       used = taken.transform_values(&:dup)
       groups = writes.group_by { [_1.owner.to_s, _1.name] }
       blocks = HeldBlocks.new([*files.values, *Assigned.run(others).values])
+      after = [*files.values, *others.values].any? { _1.match?(AFTER) }
       variables.sort.flat_map do |owner, name, type|
         held = held(type)
         next [] unless code.classes.key?(owner)
@@ -133,7 +134,7 @@ module Sigfactory
 
         ways = family.all? { named.include?(_1) } ? running : unwalked
         ways |= unread(code, kin, owner) if kin
-        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:, ways_known: (ways_known if typing && family.any? { named.include?(_1) }))
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:, ways_known: (ways_known if typing && family.any? { named.include?(_1) }), after:)
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
@@ -170,6 +171,49 @@ module Sigfactory
                           times upto downto step find_index index create create! find_or_create_by find_or_create_by! find_or_initialize_by take_while drop_while to_h inject reduce zip cycle loop find_each find_in_batches in_batches
                           index_by index_with sort uniq with_index with_object gsub sub scan delete_if keep_if select! filter! reject! map! collect! sort_by! uniq!
                           transform_values transform_keys transform_values! transform_keys!]).freeze #: Set[Symbol]
+
+    # The macros of a callback that runs after the action, and so inside each
+    # around callback that was given before it.
+    AFTER = /\b(?:append_|prepend_)?after_action\b/ #: Regexp
+
+    # Whether the def runs the block it was given one time at most. A yield in
+    # a loop, or in a block that is not known to run once, may run it again,
+    # and so may a retry, or a second yield where an error of the first one
+    # leads to it. A def that names its block can hand it on, so its text does
+    # not say.
+    # @rbs node: Prism::DefNode
+    # @rbs own: ^(Symbol) -> bool -- whether a text of the app defines a method of the name
+    #: (Prism::DefNode, ^(Symbol) -> bool) -> bool
+    def self.yields_once?(node, own)
+      return false if node.parameters&.block
+
+      leaving = [] #: Array[Integer]
+      going_on = [] #: Array[Integer]
+      caught = false
+      pending = [[node.body, false, false]] #: Array[[Prism::Node?, bool, bool]]
+      until pending.empty?
+        child, again, leaves = pending.pop || break
+        case child
+        when nil then next
+        when Prism::RetryNode, Prism::RedoNode, Prism::ForwardingSuperNode, Prism::SuperNode then return false
+        when Prism::RescueModifierNode, Prism::RescueNode, Prism::EnsureNode then caught = true
+        when Prism::WhileNode, Prism::UntilNode, Prism::ForNode, Prism::LambdaNode, Prism::DefNode then again = true
+        when Prism::CallNode
+          again = true if child.block && (!ONCE.include?(child.name) || own.call(child.name))
+        when Prism::ReturnNode then leaves = true
+        when Prism::YieldNode
+          return false if again
+
+          (leaves ? leaving : going_on) << child.location.start_offset
+        end
+        child.compact_child_nodes.each { pending << [_1, again, leaves] }
+      end
+      return true if leaving.size + going_on.size < 2
+
+      # A `return yield` ends the def, so only one that comes before it can
+      # have run as well.
+      !caught && going_on.size < 2 && leaving.all? { |at| going_on.all? { _1 > at } }
+    end
 
     # The calls that take the names of before callbacks, or take one away.
     CALLBACKS = %i[before_action prepend_before_action append_before_action skip_before_action].freeze #: Array[Symbol]
@@ -560,6 +604,7 @@ module Sigfactory
       # @rbs @made: ^(String, Symbol) -> bool
       # @rbs @kin: KinDefs?
       # @rbs @ways_known: (^(String, Symbol, String) -> bool)?
+      # @rbs @after: bool
       # @rbs @controllers: Array[Facts::Controller]
       # @rbs @owner: String
       # @rbs @name: Symbol
@@ -582,9 +627,10 @@ module Sigfactory
       attr_reader :open #: bool
 
 
-      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?) -> void
-      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil, ways_known: nil)
+      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool) -> void
+      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil, ways_known: nil, after: true)
         @ways_known = ways_known
+        @after = after
         @outside = outside
         @typing = !outside.nil?
         @open = outside&.open?(owner, name.to_s) || false
@@ -956,8 +1002,9 @@ module Sigfactory
       #: (Facts::Controller, String, ?ahead: String?) -> bool
       def guards?(controller, action, ahead: nil)
         running = controller.callbacks.select { _1.runs?(action) }
+        rest = running.drop_while { _1.method != ahead } if ahead
         running = running.take_while { _1.method != ahead } if ahead
-        return false if wrapped?(controller, action)
+        return false if wrapped?(controller, action) || !same_again?(controller, action, rest || [])
 
         # A block's callback has no name, so it guards nothing.
         guarding = running.select { |callback| (method = callback.method) && ends_guarded?(controller.name, method.to_sym) }
@@ -976,6 +1023,33 @@ module Sigfactory
           nodes = found ? [found.last.node] : @modules.fetch(name, []).map(&:last)
           nodes.empty? || nodes.any? { clears?(controller.name, _1, yields: false) }
         end
+      end
+
+      # Whether the variable is still guarded where an around callback of the
+      # action runs what it wraps a second time, as one does that tries the
+      # action again after an error. The first run may then have taken the
+      # value away, and a before callback ahead of the around one does not run
+      # again. Only a type asks, given the callbacks that run from the def
+      # that is asked about on.
+      #: (Facts::Controller, String, Array[Facts::ActionCallback]) -> bool
+      def same_again?(controller, action, rest)
+        return true unless @typing
+
+        around = controller.arounds.select { _1.runs?(action) }
+        return true if around.all? { |callback| (method = callback.method) && once?(controller.name, method.to_sym) }
+
+        ran = answering(controller.name, action.to_sym)
+        !@after && ran && !clears?(controller.name, ran.last) &&
+          rest.all? { |callback| (method = callback.method) && !writes?(controller.name, method.to_sym) } || false
+      end
+
+      # Whether each def that may answer the name on the controller runs its
+      # block one time at most.
+      #: (String, Symbol) -> bool
+      def once?(klass, name)
+        found = @code.find(klass, name)
+        nodes = found ? [found.last.node] : @modules.fetch(name, []).map(&:last)
+        !nodes.empty? && nodes.all? { |node| Guarded.yields_once?(node, ->(called) { @code.defines?(called) }) }
       end
 
       # The def that a callback's name runs on a controller, with its file: the
