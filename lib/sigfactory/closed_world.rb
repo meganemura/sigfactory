@@ -378,6 +378,8 @@ module Sigfactory
     # places: RSpec runs them on groups that match, and a group is a class
     # that RSpec makes itself. Only a statement of the block itself, at the
     # top of the text, on the block's own parameter, which nothing writes.
+    # `config.extend` puts its module on the classes themselves, which are
+    # values of any class, so it counts as one that may go anywhere.
     # @rbs program: Prism::ProgramNode
     #: (Prism::ProgramNode) -> Hash[[Integer, Integer], String]
     def self.grouped(program)
@@ -396,7 +398,7 @@ module Sigfactory
         next unless body.is_a?(Prism::StatementsNode)
 
         body.body.each do |each|
-          next unless each.is_a?(Prism::CallNode) && %i[include prepend extend].include?(each.name)
+          next unless each.is_a?(Prism::CallNode) && %i[include prepend].include?(each.name)
 
           receiver = each.receiver
           found[[each.location.start_offset, each.location.end_offset]] = GROUPS if receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == config.name

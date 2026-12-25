@@ -295,11 +295,11 @@ end
       Sigfactory::ClosedWorld.mixins_later(texts, ran: Set.new, held: Set["Low"], boot: Sigfactory::ClosedWorld.boot(texts, {}, []))&.uniq
     end
     configure = ->(body) { "RSpec.configure do |config|\n  #{body}\nend\n" }
-    ["config.include Shop::Loud", "config.include Loud, type: :request", "config.prepend(Loud)", "config.extend Loud, :js", "config.include(Loud); config.fail_fast = true"].each do |body|
+    ["config.include Shop::Loud", "config.include Loud, type: :request", "config.prepend(Loud)", "config.include(Loud); config.fail_fast = true"].each do |body|
       assert_equal [[groups, "Loud"]], given.(configure.(body)), body
     end
     assert_equal [[groups, "Loud"]], given.("::RSpec.configure { |c| c.include Loud }\n")
-    ["Low.include Loud; config.include Loud", "config = Low; config.include Loud", "list.each { |config| config.include Loud }", "config.include Loud if (config = Low)", "other.include Loud"].each do |body|
+    ["Low.include Loud; config.include Loud", "config = Low; config.include Loud", "list.each { |config| config.include Loud }", "config.include Loud if (config = Low)", "other.include Loud", "config.extend Loud, :js"].each do |body|
       refute_equal [[groups, "Loud"]], given.(configure.(body)), body
     end
     ["Shop.configure { |config| config.include Loud }\n", "module Shop\n  RSpec.configure { |config| config.include Loud }\nend\n", "RSpec.configure { |list, config| config.include Loud }\n",
