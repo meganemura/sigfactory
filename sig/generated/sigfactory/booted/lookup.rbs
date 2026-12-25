@@ -32,6 +32,12 @@ module Sigfactory
 
     CONSTANT: UnboundMethod
 
+    LOCATION: UnboundMethod
+
+    CLASS: UnboundMethod
+
+    ITS_OWN: UnboundMethod
+
     AUTOLOAD: UnboundMethod
 
     # @rbs path: String
@@ -99,5 +105,13 @@ module Sigfactory
     # @rbs mod: Module
     # : (Module) -> [Array[String], Array[String], Array[String]]
     def self.held: (Module) -> [ Array[String], Array[String], Array[String] ]
+
+    # The file that gave each of the constants its value, with the class of the
+    # value, or the name of the class or module that it is. An object with
+    # methods of its own answers otherwise than its class says.
+    # @rbs mod: Module
+    # @rbs paths: Array[String]
+    # : (Module, Array[String]) -> Hash[String, [String, String, bool]]
+    def self.values: (Module, Array[String]) -> Hash[String, [ String, String, bool ]]
   end
 end

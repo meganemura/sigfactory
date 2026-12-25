@@ -19,6 +19,8 @@ module Sigfactory
 
       @writes: Writes
 
+      @constants: Constants
+
       @withdrawn: Set[Symbol]
 
       # @rbs classes: Classes

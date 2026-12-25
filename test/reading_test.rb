@@ -112,6 +112,41 @@ class ReadingTest < Minitest::Test
     assert_equal({ label: ["Shelf::Label"], text: nil, width: nil, kept: ["String"], pair: ["Array"], color: ["NilClass"], answered: %w[Integer Symbol], handed: nil, total: nil, loops: ["String"] }, given)
   end
 
+  # Each line writes a constant of the library, and `one` is what a method gives
+  # that returns it.
+  CONSTANT_LINES = {
+    "ONE = 1024" => "Integer", "ONE = ONE_K * 1024" => "Integer", "ONE = (ONE_K * 1.5)" => "Float", "ONE = %w[a b].freeze" => "Array", "ONE = /a/i" => "Regexp", "ONE = { a: 1 }" => "Hash",
+    "ONE = \"a\#{1}\"" => "String", "ONE = Other" => "singleton(Other)", "ONE = nil" => "NilClass", "ONE = ::Other::DEEP" => "Symbol",
+    "ONE = ENV[\"HOME\"]" => nil, "ONE = [1].first" => nil, "ONE = 1 if ENV[\"HOME\"]" => nil, "ONE = 1\n  Shop.send(:remove_const, :ONE)\n  ONE = 2" => nil, "ONE ||= 1" => nil, "ONE, = 1, 2" => nil,
+    "ONE = ENV[\"HOME\"] ? 1 : \"a\"" => nil, "begin\n    ONE = 1\n  rescue LoadError\n    ONE = \"a\"\n  end" => nil, "ONE = Object.new" => nil, "ONE = \"a\"\n  def ONE.size = nil" => nil,
+    "[1].each { ONE = 1 }" => nil, "Shop::ONE = 1" => nil, "const_set(:ONE, 1)" => nil, "ONE = 1\n  def self.late = const_set(:ONE, \"a\")" => nil, "ONE = 1\n  def self.late = Shop.send(:remove_const, \"ONE\")" => nil
+  }.freeze
+
+  def test_a_constant_of_a_library_holds_what_its_line_writes
+    given = CONSTANT_LINES.to_h do |line, _|
+      read = reader(library: "class Other\n  DEEP = :a\nend\nmodule Shop\n  ONE_K = 1024\n  #{line}\n  def self.one = ONE\nend\n", app_text: "class Cart\nend\n")
+      value = names(read.result("Shop", true, :one))
+      teardown
+      @dir = nil
+      [line, value&.join("|")]
+    end
+    assert_equal CONSTANT_LINES, given
+  end
+
+  # A text of the app may give the constant another value, by its name alone or
+  # by a name in full, and its own constants are not a library's.
+  def test_a_constant_that_a_text_of_the_app_names_is_not_known
+    library = "module Shop\n  ONE = 1\n  def self.one = ONE\nend\n"
+    given = ["", "Shop::ONE = 2 if ENV[\"NO\"]", "def self.late = Shop.const_set(:ONE, \"a\")", "def self.late = stub_const(\"Shop::ONE\", \"a\")", "def self.late = Shop.class_eval(\"ONE = nil\")", "module Shop\n    ONE = nil if ENV[\"NO\"]\n  end"].map do |line|
+      read = reader(library: library, app_text: "class Cart\n  #{line}\nend\n")
+      value = names(read.result("Shop", true, :one))
+      teardown
+      @dir = nil
+      value
+    end
+    assert_equal [["Integer"], nil, nil, nil, nil, nil], given
+  end
+
   # A call on a Label may run the body of a class below it, and self is an
   # object of that class there: it has the methods that Label lacks, and super
   # goes on from it.

@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "body"
 require_relative "classes"
+require_relative "constants"
 require_relative "signed"
 require_relative "sources"
 require_relative "values"
@@ -30,6 +31,9 @@ module Sigfactory
       ROUNDS = 20 #: Integer
       SENDS = Writes::SENDS #: Array[Symbol]
       RECORD = "ActiveRecord::Base" #: String
+      # The methods that a line may call that gives a constant of a library its
+      # value: arithmetic, and `freeze`, which gives its receiver back.
+      LOADED = %i[+ - * / ** % << >> | & -@ freeze].freeze #: Array[Symbol]
       # The classes whose library makes objects with allocate on a class that
       # its text does not show: a record that a query loads, and a connection
       # in a test of Action Cable.
@@ -49,6 +53,8 @@ module Sigfactory
       # @rbs @signed: Signed
       # @rbs @sources: Sources
       # @rbs @writes: Writes
+      # @rbs @constants: Constants
+      # @rbs @naming: Array[String] -- the constants whose lines are being read
       # @rbs @held: Set[[String, bool, Symbol]]
       # @rbs @held_variables: Set[[String, Symbol]]
       # @rbs @replaced: ^(Entry, Set[Atom]) -> (:late | :signed)?
@@ -70,18 +76,21 @@ module Sigfactory
       # @rbs signed: Signed
       # @rbs sources: Sources
       # @rbs writes: Writes
+      # @rbs constants: Constants
       # @rbs held: Set[[String, bool, Symbol]] -- the methods whose body another rule does not trust
       # @rbs held_variables: Set[[String, Symbol]]
       # @rbs standard: String -- the folder of Ruby's own library
       # @rbs withdrawn: Set[Symbol] -- the premises that do not hold (Premises)
       # @rbs &replaced: (Entry, Set[Atom]) -> (:late | :signed)? -- why its body is not read on the value: code of the app may put another method in its place, or its signature speaks for it
-      #: (Classes, Signed, Sources, Writes, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]], ?standard: String, ?withdrawn: Set[Symbol]) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
-      def initialize(classes, signed, sources, writes, held: Set.new, held_variables: Set.new, standard: RbConfig::CONFIG["rubylibdir"].to_s, withdrawn: Set.new, &replaced)
+      #: (Classes, Signed, Sources, Writes, Constants, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]], ?standard: String, ?withdrawn: Set[Symbol]) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
+      def initialize(classes, signed, sources, writes, constants, held: Set.new, held_variables: Set.new, standard: RbConfig::CONFIG["rubylibdir"].to_s, withdrawn: Set.new, &replaced)
         @withdrawn = withdrawn
         @classes = classes
         @signed = signed
         @sources = sources
         @writes = writes
+        @constants = constants
+        @naming = []
         @held = held
         @held_variables = held_variables
         @standard = standard
@@ -584,8 +593,8 @@ module Sigfactory
       end
       private :only_yields?
 
-      # What a constant holds: a class or a module, or what the app's
-      # signatures say of it.
+      # What a constant holds: a class or a module, what the app's signatures
+      # say of it, or what the line of a library that writes it gives.
       # @rbs written: String
       # @rbs nesting: Array[String]
       #: (String, Array[String]) -> (Unknown | Set[Atom])
@@ -596,8 +605,56 @@ module Sigfactory
         return path if path.is_a?(Unknown)
         return Set[Atom.new(itself: true, name: path, exact: true)].freeze if @classes.holds?(path)
 
-        @signed.constant(path) || Values.unknown("constant #{written}")
+        @signed.constant(path) || constant_of_library(path)
       end
+
+      # What the line that writes the constant gives, where the booted app
+      # holds such a value.
+      # @rbs path: String
+      #: (String) -> (Unknown | Set[Atom])
+      def constant_of_library(path)
+        return Values.unknown("constant #{path}") if @naming.include?(path)
+
+        line = @constants.line(path)
+        return line if line.is_a?(Unknown)
+
+        @naming.push(path)
+        value = given_by(line.value, line.nesting)
+        @naming.pop
+        return Values.unknown("constant #{path}: #{value.why}") if value.is_a?(Unknown)
+
+        _, name, itself = @classes.values.fetch(path)
+        held = @classes.ancestors(name, false)
+        value.any? { _1.itself == itself && (_1.name == name || (!itself && !_1.exact && held.include?(_1.name))) } ? value : Values.unknown("constant #{path} holds another value")
+      end
+      private :constant_of_library
+
+      # The value of a line that runs while a library loads: a literal, another
+      # constant, and what the methods of LOADED give on them. Any other call
+      # may have run another method then than the one that answers now.
+      # @rbs node: Prism::Node?
+      # @rbs nesting: Array[String]
+      #: (Prism::Node?, Array[String]) -> (Unknown | Set[Atom])
+      def given_by(node, nesting)
+        case node
+        when Prism::TrueNode then Values::TRUE
+        when Prism::FalseNode then Values::FALSE
+        when Prism::NilNode then Values::NIL
+        when Prism::ParenthesesNode
+          body = node.body
+          body.is_a?(Prism::StatementsNode) && body.body.one? ? given_by(body.body.first, nesting) : Values.unknown("more than one line")
+        when Prism::ConstantReadNode, Prism::ConstantPathNode then constant(node.slice, nesting)
+        when Prism::CallNode
+          return Values.unknown("a call of #{node.name} while a library loads") if node.receiver.nil? || node.block || node.safe_navigation? || !LOADED.include?(node.name)
+
+          values = [node.receiver, *(node.arguments&.arguments || [])].map { given_by(_1, nesting) }
+          lost = values.find { _1.is_a?(Unknown) }
+          lost || call(values.first || Values::NONE, node.name, Given.new(positional: values.drop(1), keywords: {}), nil)
+        else
+          Body::LITERALS.key?(node.class) ? Values.one(Body::LITERALS.fetch(node.class)) : Values.unknown("a line of another form")
+        end
+      end
+      private :given_by
     end
   end
 end

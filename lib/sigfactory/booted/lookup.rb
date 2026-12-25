@@ -24,6 +24,9 @@ module Sigfactory
     HIDDEN = Module.instance_method(:private_method_defined?) #: UnboundMethod
     CONSTANTS = Module.instance_method(:constants) #: UnboundMethod
     CONSTANT = Module.instance_method(:const_get) #: UnboundMethod
+    LOCATION = Module.instance_method(:const_source_location) #: UnboundMethod
+    CLASS = Kernel.instance_method(:class) #: UnboundMethod
+    ITS_OWN = Kernel.instance_method(:singleton_methods) #: UnboundMethod
     AUTOLOAD = Module.instance_method(:autoload?) #: UnboundMethod
 
     # @rbs path: String
@@ -51,12 +54,14 @@ module Sigfactory
       constants = [] #: Array[String]
       later = [] #: Array[String]
       others = [] #: Array[String]
+      values = {} #: Hash[String, [String, String, bool]]
       rows = modules.to_h do |mod|
         itself = SINGLETON.bind_call(mod)
         if NAME.bind_call(mod)
           mine, other, waiting = held(mod)
           constants.concat(mine)
           others.concat(other)
+          values.update(values(mod, other))
           later.concat(waiting)
         end
         [named(mod, names), {
@@ -65,7 +70,7 @@ module Sigfactory
         }]
       end
       rows.merge!(singles.filter_map { single(_1, names) }.to_h)
-      { modules: rows, constants: constants.sort, later: later.sort, others: others.sort, loaded: texts, compiled: compiled }
+      { modules: rows, constants: constants.sort, later: later.sort, others: others.sort, values: values, loaded: texts, compiled: compiled }
     end
 
     # The texts that the process has loaded, without those of sigfactory, which
@@ -177,6 +182,29 @@ module Sigfactory
         false
       end
       [mine.map(&:first), other.map(&:first), waiting.map { "#{prefix}#{_1}" }]
+    end
+
+    # The file that gave each of the constants its value, with the class of the
+    # value, or the name of the class or module that it is. An object with
+    # methods of its own answers otherwise than its class says.
+    # @rbs mod: Module
+    # @rbs paths: Array[String]
+    #: (Module, Array[String]) -> Hash[String, [String, String, bool]]
+    def self.values(mod, paths)
+      found = {} #: Hash[String, [String, String, bool]]
+      paths.each do |path|
+        name = path.split("::").last.to_s
+        file, line = LOCATION.bind_call(mod, name, false)
+        value = CONSTANT.bind_call(mod, name, false)
+        itself = Module === value
+        next if file.nil? || line.to_i.zero? || (!itself && !ITS_OWN.bind_call(value).empty?)
+
+        named = NAME.bind_call(itself ? value : CLASS.bind_call(value))
+        found[path] = [file, named, itself] if named
+      rescue NameError, LoadError, TypeError
+        next
+      end
+      found
     end
   end
 end

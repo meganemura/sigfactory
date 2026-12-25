@@ -34,6 +34,7 @@ module Sigfactory
       # @rbs @constants: Set[String]
       # @rbs @later: Set[String]
       # @rbs @others: Set[String]
+      # @rbs @values: Hash[String, [String, String, bool]]
       # @rbs @loaded: Array[String]
       # @rbs @compiled: Array[String]
       # @rbs @below: Hash[String, Array[String]]
@@ -41,6 +42,9 @@ module Sigfactory
       # @rbs @extended: Hash[String, Array[String]]
 
       attr_reader :rows #: Hash[String, Row]
+      # The file that wrote each constant that holds no class of its name, with
+      # the class of its value, or the class or module that it is.
+      attr_reader :values #: Hash[String, [String, String, bool]]
       attr_reader :loaded #: Array[String]
       attr_reader :compiled #: Array[String]
 
@@ -56,7 +60,7 @@ module Sigfactory
             methods: places.call(row.fetch("methods")), own: places.call(row.fetch("own")), writers: row.fetch("writers").to_set, own_writers: row.fetch("own_writers").to_set
           )
         end
-        new(rows, constants: read.fetch("constants").to_set, later: read.fetch("later").to_set, others: read.fetch("others").to_set, loaded: read.fetch("loaded"), compiled: read.fetch("compiled"))
+        new(rows, constants: read.fetch("constants").to_set, later: read.fetch("later").to_set, others: read.fetch("others").to_set, values: read.fetch("values"), loaded: read.fetch("loaded"), compiled: read.fetch("compiled"))
       rescue SystemCallError, JSON::ParserError, KeyError, NoMethodError
         nil
       end
@@ -65,14 +69,16 @@ module Sigfactory
       # @rbs constants: Set[String]
       # @rbs later: Set[String] -- the constants that a line loads when it first names them
       # @rbs others: Set[String] -- the constants that hold no class of their name
+      # @rbs values: Hash[String, [String, String, bool]] -- of those, by the name in full
       # @rbs loaded: Array[String]
       # @rbs compiled: Array[String] -- the compiled files of the libraries
-      #: (Hash[String, Row], constants: Set[String], later: Set[String], others: Set[String], loaded: Array[String], compiled: Array[String]) -> void
-      def initialize(rows, constants:, later:, others:, loaded:, compiled:)
+      #: (Hash[String, Row], constants: Set[String], later: Set[String], others: Set[String], values: Hash[String, [String, String, bool]], loaded: Array[String], compiled: Array[String]) -> void
+      def initialize(rows, constants:, later:, others:, values:, loaded:, compiled:)
         @rows = rows
         @constants = constants
         @later = later
         @others = others
+        @values = values
         @loaded = loaded
         @compiled = compiled
         @below = {}

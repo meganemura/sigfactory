@@ -47,6 +47,8 @@ module Sigfactory
 
       @loaded: Array[String]
 
+      @values: Hash[String, [ String, String, bool ]]
+
       @others: Set[String]
 
       @later: Set[String]
@@ -56,6 +58,10 @@ module Sigfactory
       @rows: Hash[String, Row]
 
       attr_reader rows: Hash[String, Row]
+
+      # The file that wrote each constant that holds no class of its name, with
+      # the class of its value, or the class or module that it is.
+      attr_reader values: Hash[String, [ String, String, bool ]]
 
       attr_reader loaded: Array[String]
 
@@ -70,10 +76,11 @@ module Sigfactory
       # @rbs constants: Set[String]
       # @rbs later: Set[String] -- the constants that a line loads when it first names them
       # @rbs others: Set[String] -- the constants that hold no class of their name
+      # @rbs values: Hash[String, [String, String, bool]] -- of those, by the name in full
       # @rbs loaded: Array[String]
       # @rbs compiled: Array[String] -- the compiled files of the libraries
-      # : (Hash[String, Row], constants: Set[String], later: Set[String], others: Set[String], loaded: Array[String], compiled: Array[String]) -> void
-      def initialize: (Hash[String, Row], constants: Set[String], later: Set[String], others: Set[String], loaded: Array[String], compiled: Array[String]) -> void
+      # : (Hash[String, Row], constants: Set[String], later: Set[String], others: Set[String], values: Hash[String, [String, String, bool]], loaded: Array[String], compiled: Array[String]) -> void
+      def initialize: (Hash[String, Row], constants: Set[String], later: Set[String], others: Set[String], values: Hash[String, [ String, String, bool ]], loaded: Array[String], compiled: Array[String]) -> void
 
       # @rbs name: String
       # : (String) -> bool
