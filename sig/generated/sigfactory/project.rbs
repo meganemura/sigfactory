@@ -43,6 +43,8 @@ module Sigfactory
       def type_hash: (untyped, hint: untyped) -> untyped
 
       def type_send: (untyped, **untyped) -> untyped
+
+      def synthesize: (untyped, **untyped) -> untyped
     end
 
     # Steep's own methods, where joins keep untyped.
@@ -56,7 +58,22 @@ module Sigfactory
 
       HASH: untyped
 
+      LOGIC: untyped
+
       FOLDS: Array[Symbol]
+
+      # The right side of `a && (b || c)`. Steep reads it as a condition, so
+      # its type holds what each outcome says of the locals, and Steep takes
+      # that for the value's type without looking inside. No signature can
+      # spell it.
+      # @rbs types: untyped
+      # : (*untyped) -> untyped
+      def union_type: (*untyped) -> untyped
+
+      # @rbs node: untyped
+      # @rbs options: untyped
+      # : (untyped, **untyped) -> untyped
+      def synthesize: (untyped, **untyped) -> untyped
 
       # The arms of an `if` and a `case`. Steep keeps the larger of two
       # types where one holds the other. `::Array[untyped]` and
@@ -89,6 +106,10 @@ module Sigfactory
       def type_hash: (untyped, hint: untyped) -> untyped
 
       private
+
+      # @rbs type: untyped
+      # : (untyped) -> untyped
+      def value_of: (untyped) -> untyped
 
       # Whether a fold hands on a value that its type leaves out. Steep solves
       # the type from the first value alone, and takes any untyped part of what
