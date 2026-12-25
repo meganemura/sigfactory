@@ -22,3 +22,5 @@ Forms that override what a render goes through (`render_to_body`, `view_context`
 `x ||= @parcel.name` is the form that real code writes.
 
 At 20902c93c the fifteen forms above are refused. At 710cf6b54 a def of the controller's own in the place of one that Rails calls between the action and the page (`default_render`, `render`, `lookup_context`) is refused too. Still taken there, with nil from Rails: a def that stands under a condition (`between_under_env`, `conditional_wipe`), one on the object itself (`between_singleton_def`, `singleton_wipe`), and an `alias` (`between_alias_word`). Many `between_*` forms hold the control of a group as well, so run them one at a time beside `right_test`.
+
+`shop.rb` also says what a helper gets for the variable in the page ("shown"). At a44d5b443 the page loses the nil where a method that Rails calls between the action and the page clears the variable (`between_by_helper`, `between_concern`).

@@ -5,6 +5,8 @@
 # beside a control that must be typed: where the control is untyped, a form of the group holds the whole app, so run them apart.
 # Rails runs the requests, and "WRONG" is a parameter typed without the nil that it got.
 #
+# With CHECK=1 the action also calls `@item.succ`, and the form is "WRONG" where `sigfactory check` reports no nil there though it came.
+#
 #   BUNDLE_GEMFILE=<checkout>/Gemfile bundle exec ruby run.rb CHECKOUT FORM...
 checkout, *names = ARGV
 $LOAD_PATH.unshift("#{checkout}/lib", "#{checkout}/test")
@@ -20,6 +22,9 @@ Form = Data.define(:top, :show, :gate, :more, :hidden, :files, :go, :kind) do
 end
 ONLY = "before_action :set_item, :require_item, only: :show"
 TWICE = "item_of_NAME(@item)\n@item = nil\nraise \"again\" unless @again\nhead :ok"
+WIPE = "public def wipe = @item = nil"
+CLEARS = { "app/models/clears.rb" => "class Clears\n  def clear(one) = one.wipe\n  def before(one) = one.wipe\n  def keep(one)\n    @one = one\n    self\n  end\n  def wipe_it = @one.wipe\nend\n" }.freeze
+DENY = "def deny(item) = (head(:not_found) unless item)"
 FORMS = {
   "plain" => Form.new(go: "ask.(:show, 1)"),
   # The action runs again after it cleared the variable.
@@ -61,6 +66,37 @@ FORMS = {
   "expires" => Form.new(gate: "expires_now unless @item"),
   "sends" => Form.new(gate: "send_data(\"\") unless @item"),
   "digest" => Form.new(gate: "authenticate_with_http_basic { |one, _| one } unless @item"),
+  # The guard hands the variable to a method that stops the request for nil, and another method answers instead.
+  "arg_plain" => Form.new(gate: "deny(@item)", hidden: DENY, go: "ask.(:show, 1)"),
+  "arg_below" => Form.new(gate: "deny(@item)", hidden: DENY, files: { "app/controllers/lower_controller.rb" => "class LowerController < ArgBelowController\n  private def deny(item) = nil\nend\n" }, go: "LowerController.then { |low| rack.(low, :show, 2) }"),
+  "arg_mixed" => Form.new(top: "prepend Denies\n#{GUARD}", gate: "deny(@item)", hidden: DENY, files: { "app/controllers/concerns/denies.rb" => "module Denies\n  private def deny(item) = nil\nend\n" }),
+  "arg_block_module" => Form.new(top: "prepend(Module.new { def deny(item) = nil })\n#{GUARD}", gate: "deny(@item)", hidden: DENY),
+  "arg_alias" => Form.new(gate: "deny(@item)", hidden: "#{DENY}\ndef soft(item) = nil\nalias deny soft"),
+  "arg_alias_method" => Form.new(gate: "deny(@item)", hidden: "#{DENY}\ndef soft(item) = nil\nalias_method :deny, :soft"),
+  "arg_define" => Form.new(gate: "deny(@item)", hidden: "#{DENY}\ndefine_method(:deny) { |item| nil }"),
+  "arg_env" => Form.new(gate: "deny(@item)", hidden: "#{DENY}\nif ENV[\"OPEN\"]\n  def deny(item) = nil\nend", go: "again.(:show, 2)"),
+  "arg_own_def" => Form.new(gate: "def self.deny(item) = nil\ndeny(@item)", hidden: DENY),
+  "arg_undef" => Form.new(gate: "deny(@item)", hidden: "#{DENY}\ndef method_missing(*) = nil\ndef respond_to_missing?(*) = false\nundef deny"),
+  "arg_outside" => Form.new(gate: "deny(@item)", hidden: DENY, files: { "config/initializers/soft.rb" => "Rails.application.config.to_prepare do\n  ArgOutsideController.class_eval do\n    private def deny(item) = nil\n  end\nend\n" }),
+  "arg_default" => Form.new(gate: "deny(@item)", hidden: "def deny(item, other = (item ||= 1)) = (head(:not_found) unless item)"),
+  "arg_binding" => Form.new(gate: "deny(@item)", hidden: "def deny(item)\n  fill { item }\n  head(:not_found) unless item\nend\ndef fill(&block) = block.binding.local_variable_set(:item, 1)"),
+  "arg_concern" => Form.new(top: "include Denies\n#{GUARD}", gate: "deny(@item)", files: { "app/controllers/concerns/denies.rb" => "module Denies\n  private def deny(item) = (head(:not_found) unless item)\nend\n" }, go: "ask.(:show, 1)"),
+  # Another object takes the variable away, and gets the controller in a way that writes no `self`.
+  "gives_self" => Form.new(show: "Clears.new.clear(self)\nitem_of_NAME(@item)\nhead :ok", hidden: WIPE, files: CLEARS, go: "ask.(:show, 1)"),
+  "gives_itself" => Form.new(show: "Clears.new.clear(itself)\nitem_of_NAME(@item)\nhead :ok", hidden: WIPE, files: CLEARS, go: "ask.(:show, 1)"),
+  "gives_by_tap" => Form.new(show: "tap { |one| Clears.new.clear(one) }\nitem_of_NAME(@item)\nhead :ok", hidden: WIPE, files: CLEARS, go: "ask.(:show, 1)"),
+  "gives_by_then" => Form.new(show: "then { Clears.new.clear(_1) }\nitem_of_NAME(@item)\nhead :ok", hidden: WIPE, files: CLEARS, go: "ask.(:show, 1)"),
+  "gives_by_method" => Form.new(show: "Clears.new.clear(method(:wipe).receiver)\nitem_of_NAME(@item)\nhead :ok", hidden: WIPE, files: CLEARS, go: "ask.(:show, 1)"),
+  "callback_object" => Form.new(top: "#{GUARD}\nbefore_action Clears.new", hidden: WIPE, files: CLEARS, go: "ask.(:show, 1)"),
+  "callback_block" => Form.new(top: "#{GUARD}\nbefore_action { |one| Clears.new.clear(one) }", hidden: WIPE, files: CLEARS, go: "ask.(:show, 1)"),
+  "condition_block" => Form.new(top: "#{GUARD}\nbefore_action :nothing, if: ->(one) { Clears.new.clear(one) }", hidden: "#{WIPE}\ndef nothing = nil", files: CLEARS, go: "ask.(:show, 1)"),
+  "page_wipes" => Form.new(show: "render_to_string(inline: \"<% controller.send(:wipe) %>\")\nitem_of_NAME(@item)", hidden: WIPE, go: "ask.(:show, 1)"),
+  "page_file_wipes" => Form.new(show: "render_to_string(template: \"page_file_wipes/note\")\nitem_of_NAME(@item)", hidden: WIPE, files: { "app/views/page_file_wipes/note.html.erb" => "<% controller.send(:wipe) %>\n" }, go: "ask.(:show, 1)"),
+  "conditional_def" => Form.new(show: "hand\nitem_of_NAME(@item)\nhead :ok", hidden: "#{WIPE}\nif true\n  def hand = Clears.new.clear(self)\nend", files: CLEARS, go: "ask.(:show, 1)"),
+  "concerning_def" => Form.new(top: "#{GUARD}\nconcerning :Handing do\n  def hand = Clears.new.clear(self)\nend", show: "hand\nitem_of_NAME(@item)\nhead :ok", hidden: WIPE, files: CLEARS, go: "ask.(:show, 1)"),
+  "conditional_def_later" => Form.new(top: "#{GUARD}, :hand", show: "$clears.wipe_it\nitem_of_NAME(@item)\nhead :ok", hidden: "#{WIPE}\nif true\n  def hand = $clears = Clears.new.keep(self)\nend", files: CLEARS, go: "ask.(:show, 1)"),
+  "concerning_def_later" => Form.new(top: "concerning :Handing do\n  def hand = $clears = Clears.new.keep(self)\nend\n#{GUARD}, :hand", show: "$clears.wipe_it\nitem_of_NAME(@item)\nhead :ok", hidden: WIPE, files: CLEARS, go: "ask.(:show, 1)"),
+  "def_later" => Form.new(top: "#{GUARD}, :hand", show: "$clears.wipe_it\nitem_of_NAME(@item)\nhead :ok", hidden: "#{WIPE}\ndef hand = $clears = Clears.new.keep(self)", files: CLEARS, go: "ask.(:show, 1)"),
   # Another process gives it other callbacks.
   "changed_list" => Form.new(top: "OPEN = %i[index]\nOPEN << :show if ENV[\"OPEN\"]\nbefore_action :set_item\nbefore_action :require_item, except: OPEN", go: "again.(:show, 2)"),
   "changed_list_later" => Form.new(top: "OPEN = %i[index]\nOPEN.push(*ENV[\"OPEN\"].to_s.split.map(&:to_sym))\nbefore_action :set_item\nbefore_action :require_item, except: OPEN", go: "again.(:show, 2)"),
@@ -91,7 +127,7 @@ Dir.mktmpdir do |dir|
   app = File.read(File.join(dir, "config/application.rb"))
   write.("config/application.rb", app.sub('require "rails"', "require \"rails\"\nrequire \"action_controller/railtie\""))
   forms.each do |name, form|
-    text = "class #{camel.(name)}Controller < #{form.kind}\n#{form.top}\n#{form.more}\n#{"def show\n#{form.show}\nend" unless name == "shared"}\nprivate\ndef set_item = @item = params[:id] == \"1\" ? 7 : nil\ndef require_item\n#{form.gate}\nend\n#{form.hidden}\n#{"def item_of_NAME(item) = ($item = item)" unless name == "shared"}\nend\n"
+    text = "class #{camel.(name)}Controller < #{form.kind}\n#{form.top}\n#{form.more}\n#{"def show\n#{form.show}\n#{"@item.succ\n" if ENV["CHECK"]}end" unless name == "shared"}\nprivate\ndef set_item = @item = params[:id] == \"1\" ? 7 : nil\ndef require_item\n#{form.gate}\nend\n#{form.hidden}\n#{"def item_of_NAME(item) = ($item = item)" unless name == "shared"}\nend\n"
     write.("app/controllers/#{name}_controller.rb", text.gsub("NAME", name))
     form.files.each { |path, more| write.(path, more) }
   end
@@ -104,8 +140,19 @@ Dir.mktmpdir do |dir|
   File.delete(File.join(dir, "tell.rb"))
   ran = said.scan(/^RAN (\S+) (\[.*?\]) (.*)$/).to_h { |name, got, why| [name, [got, why]] }
   warn err[0, 800] if ran.empty?
-  status, out, err = Shop.sigfactory(dir, "rbs")
-  abort "#{names.join(" ")}: #{out}#{err}"[0, 600] unless status == 0
+  status, out, err = Shop.sigfactory(dir, ENV["CHECK"] ? "check" : "rbs")
+  abort "#{names.join(" ")}: #{out}#{err}"[0, 600] unless status == 0 || ENV["CHECK"]
+  if ENV["CHECK"]
+    forms.each_key do |name|
+      path = "app/controllers/#{name}_controller.rb"
+      line = File.readlines(File.join(dir, path)).index { _1.include?("@item.succ") }.to_i + 1
+      said = out.lines.any? { _1.include?("#{path}:#{line}") }
+      got, why = ran.fetch(name, ["nothing", ""])
+      puts "#{said ? "ok   " : got.include?("nil") ? "WRONG" : "quiet"} #{name}: check #{said ? "reports" : "says nothing of"} line #{line} (got #{got}) #{why}"
+    end
+    puts out.lines.last(2) if ENV["CHECK"] == "out"
+    next
+  end
   rows = JSON.parse(File.read(File.join(dir, ".sigfactory/results.json"))).fetch("parameters")
   forms.each_key do |name|
     row = rows.find { _1["method"].to_s == "item_of_#{name}" || _1["name"].to_s == "item_of_#{name}" }

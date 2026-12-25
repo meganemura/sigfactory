@@ -9,7 +9,7 @@ require "json"
 require "open3"
 require "tmpdir"
 require_relative "random_cases"
-SAID = { "Integer" => /::Integer\b/, "String" => /::String\b|"s"/, "Symbol" => /::Symbol\b|(?<!:):x\b/, "Float" => /::Float\b/, "NilClass" => /\bnil\b|\?/, "Array" => /::Array\b|\[/, "TrueClass" => /\bbool\b|\btrue\b/ }.freeze
+SAID = { "Integer" => /::Integer\b/, "String" => /::String\b|"/, "Symbol" => /::Symbol\b|(?<!:):x\b/, "Float" => /::Float\b/, "NilClass" => /\bnil\b|\?/, "Array" => /::Array\b|\[/, "TrueClass" => /\bbool\b|\btrue\b/ }.freeze
 sources = CASES.to_h { |title, source, _, _| [title.split.first, source] }
 seen = CASES.group_by { _1.first.split.first }.transform_values { |rows| rows.map { _1.first.split.last } }
 Dir.mktmpdir do |dir|

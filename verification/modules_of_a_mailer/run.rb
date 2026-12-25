@@ -3,7 +3,7 @@
 # Modules that a class of mails gets in another place than the booted app shows, in a booted copy of the shop with the stand-in for Devise.
 # `devise_mailer.send(notification, self, *args)` may then run the module's private `tally`, whose `count` must stay untyped.
 #
-#   GROUP=<name> CHECKOUT=<sigfactory> BUNDLE_GEMFILE=<checkout>/Gemfile bundle exec ruby run.rb
+#   FORM=<name>,<name> CHECKOUT=<sigfactory> BUNDLE_GEMFILE=<checkout>/Gemfile bundle exec ruby run.rb
 $LOAD_PATH.unshift("#{ENV.fetch("CHECKOUT")}/lib", "#{ENV.fetch("CHECKOUT")}/test")
 Dir.chdir(ENV.fetch("CHECKOUT"))
 require "minitest"
@@ -58,26 +58,31 @@ FORMS = {
   "extends_itself" => { "Free" => ["config/initializers/late.rb", LATER.("def Free.extended(kind) = (super; kind.extend(Deep)); LetterMailer.extend(Free)")], :more => { "app/models/deep.rb" => "module Deep\nend" } },
   "hook_only" => { "Free" => ["app/models/wide.rb", "module Wide\n  def self.extended(kind) = (super; kind.singleton_class.include(Free) if #{ON})\nend"], :more => { "config/initializers/late.rb" => LATER.("LetterMailer.extend(Wide)") } }
 }.freeze
-abort FORMS.keys.join(" ") unless (form = ENV["FORM"])
-given = FORMS.fetch(form)
-MORE = given[:more] || {}
-counted = given.except(:more)
-own = counted.keys & %w[ClassMethods Inner]
+abort FORMS.keys.join(" ") unless ENV["FORM"]
+# Each form has names of its own, so that several stand in one shop. One that names no module holds the rest, the right one with them.
+OWN = /\b(?:Free|Freecontroller|Wide|Widen|Shelf|Extra|Inner|Deep|Fine|Sends|OtherMailer)\b/
+renamed = lambda do |form, text|
+  word = form.delete("_")
+  text.gsub(OWN) { |name| "#{name}#{word}" }.gsub(%r{(?<=/)(wide|widen|shelf|deep|sends|other_mailer|late)(?=\.(?:rb|rake)\b|"\z)}) { |name| "#{name}#{word}" }
+end
 RecordMailsShopTest.send(:remove_const, :COUNTED)
 RecordMailsShopTest::COUNTED = {}.freeze
 laid = lambda do |dir|
-  counted.each do |name, (path, text)|
-    (own.include?(name) ? {} : { "app/models/#{name.downcase}.rb" => "module #{name}\n  private def tally(_customer, count) = count\n  def total = tally(nil, 1)\nend\n" }).merge(path => "#{text}\n").each do |at, body|
-      FileUtils.mkdir_p(File.dirname(File.join(dir, at)))
-      File.write(File.join(dir, at), body, mode: "a")
-    end
+  write = lambda do |path, text|
+    FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+    File.write(File.join(dir, path), "#{text}\n", mode: "a")
   end
-  MORE.each do |at, body|
-    FileUtils.mkdir_p(File.dirname(File.join(dir, at)))
-    File.write(File.join(dir, at), "#{body}\n", mode: "a")
+  ENV.fetch("FORM").split(",").each do |form|
+    given = FORMS.fetch(form)
+    given.except(:more).each do |name, (path, text)|
+      own = renamed.(form, name)
+      write.("app/models/#{own.downcase}.rb", "module #{own}\n  private def tally(_customer, count) = count\n  def total = tally(nil, 1)\nend") unless %w[ClassMethods Inner].include?(name)
+      write.(renamed.(form, path), renamed.(form, text))
+    end
+    (given[:more] || {}).each { |path, text| write.(renamed.(form, path), renamed.(form, text)) }
   end
 end
 Shop.singleton_class.prepend(Module.new { define_method(:sigfactory) { |dir, *args| (laid.(dir) if args.first == "rbs"); super(dir, *args) } })
 rows = RecordMailsShopTest.new("x").results("")["parameters"].select { _1["parameter"] == "count" }
-rows.each { |row| puts "#{row["type"].nil? ? "open " : form == "right" ? "right" : "WRONG"} #{form} #{row["owner"]}: #{row["type"] || row["reason"].to_s[0, 120]}" }
-puts "none  #{form}" if rows.empty?
+rows.each { |row| puts "#{row["type"].nil? ? "open " : row["owner"].end_with?("right") ? "right" : "WRONG"} #{row["owner"]}: #{row["type"] || row["reason"].to_s[0, 90]}" }
+puts "none  #{ENV["FORM"]}" if rows.empty?

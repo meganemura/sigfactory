@@ -17,3 +17,5 @@ At f1332612:
 A method of a gem's module that has the name of a `let` is a premise that `sigfactory assumed` prints.
 
 At 3ca2c591 the first two rows are untyped. A computed stub on a constant that holds the example (`stubbed_constant`), or on a group of RSpec's (`stubbed_group`), still keeps `String`.
+
+At d959bbc0 both are untyped too. Five forms keep `String`: `memoized` calls a private method of RSpec, `mutated_by_object` changes every string of the process through ObjectSpace, `extended_any` mixes a module of a computed name into the example, which the printed premise covers, and `written_first` and `copied_first` write a file before the load, as main allows.

@@ -15,3 +15,5 @@ Conditions for the rule:
 3. A writer that is made from a computed name opens every variable of the class.
 
 `singleton_new_module.rb` (for bin/probe): a module with no name that goes on a class itself. On main (fda096c2e) `singleton_class.include(Module.new { def size = "late" })` is not seen, and a call that reached the class above keeps its type. With `prepend`, `extend`, `class << self`, or a named module it is.
+
+`new_module_cases.rb` has 60 more ways to make, fill, or mix in a module with no name. At c20df8de9 all of them leave the result untyped.

@@ -8,3 +8,6 @@
 At be8b1352e a test on the right of `||=` and `&&=` and in a safe call's argument counted (`test/probes/guarded-reads/parts_cases.rb`). At afa3c35f1 a `break` in a loop's own condition jumped over the test (`break1` to `break3`). At 76b9ad496 none of the 69 forms and of 1,000 random methods is wrong, and 128 of the random ones are typed without nil.
 
 A variable with an attribute writer has no type at all, so the methods here clear it by a writer of their own (`def wipe=`). Names are the class's own, since one class can hold a name for all.
+
+`questions.rb` asks each short question about a variable (`@top&.nil?`, `!@top.blank?`, 1,200 in all) as the test ahead of a read, and Ruby answers each with nil and with a value.
+At e71564fcb `return 0 if @top&.!` lost the nil in 7 of them. At 36311234a none does but `(@top&.to_s) and return 0`, which main has too: the checker takes the rest for the case where the method gave nil.
