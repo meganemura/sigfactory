@@ -2041,13 +2041,11 @@ module Sigfactory
     # method on, or `send` and its kin, since those can mix a module in.
     # A last name stands for every class of that name, which may make a
     # plain class look mixed, never the other way. With bases: false, a
-    # class that is only the superclass of another one is left out, and with
-    # below: false, one that only names a superclass is.
+    # class that is only the superclass of another one is left out.
     # @rbs text: String
     # @rbs bases: bool
-    # @rbs below: bool
-    #: (String, ?bases: bool, ?below: bool) -> Array[String]
-    def self.mixed(text, bases: true, below: true)
+    #: (String, ?bases: bool) -> Array[String]
+    def self.mixed(text, bases: true)
       result = Trees.of(text)
       return [] unless result.success?
 
@@ -2061,7 +2059,7 @@ module Sigfactory
         when Prism::ClassNode
           name = node.constant_path.slice.split("::").last.to_s
           if (parent = node.superclass) && !%w[Object ::Object BasicObject ::BasicObject].include?(parent.slice)
-            found << name if below
+            found << name
             bases && (named = last.(parent)) && found << named
           end
           inner = name
