@@ -2605,6 +2605,19 @@ module Sigfactory
       (found + sent.flat_map { |path, (text, names)| names.keys.map { |offset| [path, text.byteslice(0, offset).to_s.count("\n") + 1] } }).uniq.sort #: Array[[String, Integer]]
     end
 
+    # The first place that may write the locals of a frame by their names
+    # (FrameWrites), for a caller that holds no rounds.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> FrameWrites::Place?
+    def frame_writer(texts, facts)
+      knowing(texts.keys, facts) do
+        own = by_own_names(texts)
+        every, unread = framed(own, Assigned.run(left_out(own.keys + facts.templates.map(&:path))), facts)
+        binding_writer(every, unread, facts)
+      end
+    end
+
     # What SettledSends finds in the app, for a caller that holds no rounds.
     # @rbs project: Project
     # @rbs checked: Array[String]
