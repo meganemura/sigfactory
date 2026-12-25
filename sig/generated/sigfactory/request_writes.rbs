@@ -611,9 +611,10 @@ module Sigfactory
     # : (Prism::Node?) -> bool
     def text?: (Prism::Node?) -> bool
 
-    # Whether a call on self in the class body of a model reads a column of it
-    # that holds a String. A class of the last name in another module counts as
-    # another one.
+    # Whether a call on self in an instance method of a model reads a column
+    # of it that holds a String. The model, or a module in front of it, may
+    # answer the name with a method of its own, which `super` calls the column
+    # from. A class of the last name in another module counts as another one.
     # @rbs call: Prism::CallNode
     # : (Prism::CallNode) -> bool
     def of_model?: (Prism::CallNode) -> bool

@@ -190,7 +190,10 @@ class RequestWritesTest < Minitest::Test
   def test_a_def_that_reads_a_column_on_self_is_one_of_the_model
     ["class Good\n  def word = to\nend", "class Good < ApplicationRecord\n  def word = self.to\nend"].each { |text| assert_empty places({ "test/goods_test.rb" => ASKS, "app/models/good.rb" => text }, ["to"]).keys, text }
     ["class Note\n  def word = to\nend", "module Good\n  def word = to\nend", "module Old\n  class Good\n    def word = to\n  end\nend", "class Good\n  class << self\n    def word = to\n  end\nend",
-     "Note = Class.new do\n  def word = to\nend"].each do |text|
+     "Note = Class.new do\n  def word = to\nend", "class Good\n  def word = to\n  def to = [super]\nend", "class Good\n  prepend Listed\n  def word = to\nend\nmodule Listed\n  def to = [super]\nend",
+     "class Good\n  def word = to\n  define_method(:to) { [super()] }\nend", "class Good\n  def word = to\n  after_initialize { def self.to = [super] }\nend",
+     "class Good\n  def word = to\n  define_method([\"t\", \"o\"].join) { [super()] }\nend", "class Good\n  def self.word = to\nend",
+     "class Good\n  def word = to\n  def method_missing(name) = [name]\nend", "class Good\n  def word = tap { to }.then { to }\n  def self.made\n    def word = to\n  end\nend"].each do |text|
       assert_equal ["id"], places({ "test/goods_test.rb" => ASKS, "app/models/good.rb" => text }, ["to"]).keys, text
     end
   end

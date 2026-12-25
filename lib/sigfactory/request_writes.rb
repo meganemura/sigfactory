@@ -766,7 +766,7 @@ module Sigfactory
     #: (Prism::CallNode, String) -> bool
     def column?(call, path)
       models = @strings[call.name.to_s]
-      return false if models.nil? || !call.arguments.nil? || !call.block.nil?
+      return false if models.nil? || !call.arguments.nil? || !call.block.nil? || computes_name?(call.name.to_s)
 
       model = record(call.receiver, path, [])
       !model.nil? && models.include?(model)
@@ -1094,16 +1094,22 @@ module Sigfactory
       end
     end
 
-    # Whether a call on self in the class body of a model reads a column of it
-    # that holds a String. A class of the last name in another module counts as
-    # another one.
+    # Whether a call on self in an instance method of a model reads a column
+    # of it that holds a String. The model, or a module in front of it, may
+    # answer the name with a method of its own, which `super` calls the column
+    # from. A class of the last name in another module counts as another one.
     # @rbs call: Prism::CallNode
     #: (Prism::CallNode) -> bool
     def of_model?(call)
       models = @strings[call.name.to_s] or return false
+      return false if opaque? || defs.key?(call.name) || member?(call.name) || computes_name?(call.name.to_s)
 
       around = @parents[call]
-      around = @parents[around] until around.nil? || around.is_a?(Prism::ClassNode) || around.is_a?(Prism::ModuleNode) || around.is_a?(Prism::SingletonClassNode) || around.is_a?(Prism::BlockNode)
+      around = @parents[around] until around.nil? || around.is_a?(Prism::DefNode) || around.is_a?(Prism::BlockNode)
+      return false unless around.is_a?(Prism::DefNode) && around.receiver.nil?
+
+      around = @parents[around]
+      around = @parents[around] until around.nil? || around.is_a?(Prism::DefNode) || around.is_a?(Prism::ClassNode) || around.is_a?(Prism::ModuleNode) || around.is_a?(Prism::SingletonClassNode) || around.is_a?(Prism::BlockNode)
       return false unless around.is_a?(Prism::ClassNode)
 
       names = [around.constant_path.slice.delete_prefix("::")] #: Array[String]
