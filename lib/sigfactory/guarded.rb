@@ -1112,7 +1112,8 @@ module Sigfactory
           return { held: :empty, empty: :held }[inner] if inner
         end
         return nil unless ours?(node.receiver) && node.arguments.nil?
-        return :empty if EMPTY.include?(node.name)
+        # `@parcel&.nil?` is nil for nil, so its no says nothing.
+        return node.safe_navigation? ? nil : :empty if EMPTY.include?(node.name)
 
         HELD.include?(node.name) ? :held : nil
       end
