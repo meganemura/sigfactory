@@ -87,11 +87,14 @@ module Sigfactory
     MAY = /\b(?:#{Regexp.union((SENDS + ClosedWorld::STRING_EVALS).map(&:to_s)).source})\b/ #: Regexp
 
     # callers holds what the calls of the libraries pass each method, by the
-    # keys `asked` gives. A method it lacks is not settled.
+    # keys `asked` gives. A method it lacks is not settled. With by_name, code
+    # may write a local by its name, so only the reads that call a method, as
+    # that of a `let` (LetNames), keep their names.
     # @rbs texts: Hash[String, String]
     # @rbs callers: Hash[String, Array[Array[String?]?]]
-    #: (Hash[String, String], Hash[String, Array[Array[String?]?]]) -> Found
-    def self.of(texts, callers)
+    # @rbs by_name: bool
+    #: (Hash[String, String], Hash[String, Array[Array[String?]?]], ?by_name: bool) -> Found
+    def self.of(texts, callers, by_name: false)
       trees = [] #: Array[[String, Prism::Node]]
       given = Hash.new.compare_by_identity #: Hash[Prism::Node, Array[String]]
       whole = true
@@ -112,6 +115,8 @@ module Sigfactory
       # A name that takes the next one, or that makes an object, says less
       # than what it runs.
       given.reject! { |_, names| takes?(names) }
+      return found(trees, trees.flat_map { |path, tree| evals(tree).map { [path, _1] } }, given.select { |read, _| read.is_a?(Prism::CallNode) }.compare_by_identity, Hash.new.compare_by_identity) if by_name
+
       uses = trees.flat_map { uses(_1) }
       finders = FINDERS.reject { |name| words.include?(name.to_s) || trees.any? { |_, tree| spells?(tree, name) } }
       whole &&= !uses.empty? && trees.none? { |path, tree| Redefined.binds?(tree) || handed_on?(tree, path.start_with?("test/", "spec/") ? finders : []) }

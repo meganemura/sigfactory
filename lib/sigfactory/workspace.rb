@@ -27,6 +27,8 @@ require_relative "rails/apart_calls"
 require_relative "rails/late_changes"
 require_relative "rails/record_mails"
 require_relative "ledger"
+require_relative "names/let_names"
+require_relative "names/listed_loads"
 require_relative "names/loaded_blocks"
 require_relative "names/loaded_files"
 require_relative "names/foreign_classes"
@@ -40,6 +42,7 @@ require_relative "next_values"
 require_relative "doubts/rest_keys"
 require_relative "rests"
 require_relative "repeated_reads"
+require_relative "normalizers"
 require_relative "overrides"
 require_relative "every_value"
 require_relative "nil_calls"
@@ -724,7 +727,7 @@ module Sigfactory
     # A mail that a record of Devise sends has the mailer for its receiver.
     # @rbs calls: Array[Parameters::Call]
     #: (Array[Parameters::Call]) -> Array[Parameters::Call]
-    def calls_by_own_names(calls) = RecordMails.received(GivenNames.known.mailed, @renamed&.called(calls) || calls)
+    def calls_by_own_names(calls) = RecordMails.received(GivenNames.known.mailed, @renamed&.called(calls) || calls, GivenNames.known.beside)
 
     # Whether a file holds code by its kind.
     # @rbs path: String
@@ -2440,7 +2443,10 @@ module Sigfactory
       # The boot ran the file that a model's class comes from, whoever
       # loaded it.
       files = booted | facts.models.map(&:path)
-      found.merge!(changed_models(late_changes(texts, facts, chains).reject { held.(_1, files) }, facts)) { |_, place, _| place }
+      # The boot ran each normalizes, and code may change what it calls later.
+      replaced = Normalizers.replaced(texts, definitions)
+      late = late_changes(texts, facts, chains).reject { held.(_1, files) && !replaced.include?([_1.path, _1.offset]) }
+      found.merge!(changed_models(late, facts)) { |_, place, _| place }
     end
 
     # Whether the boot ran a definition of the texts for sure, asked of the
@@ -2650,15 +2656,13 @@ module Sigfactory
 
     # The sends and the strings of code whose names every caller writes
     # (SettledSends). A Binding that code apart takes could give a
-    # parameter another value, so none stands beside one.
+    # parameter another value, so only the names of a `let` stand beside one.
     # @rbs texts: Hash[String, String]
     # @rbs by_name: FrameWrites::Place?
     # @rbs outside: Assigned::Library
     #: (Hash[String, String], FrameWrites::Place?, Assigned::Library) -> SettledSends::Found
     def sends_seen(texts, by_name, outside)
-      return SettledSends::NONE if by_name
-
-      SettledSends.of(by_own_names(texts), outside.callers)
+      SettledSends.of(by_own_names(texts), outside.callers, by_name: !by_name.nil?)
     end
 
     # A text that does not parse, or a template of which no one reads the
@@ -2694,9 +2698,19 @@ module Sigfactory
       opened = trees.flatten.flat_map { Redefined.modules_in(_1).first.to_a }
       libraries |= opened.select { declared.library?("::#{_1}") } if declared
       every = others.merge(texts)
-      known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") }, plain: plain_names(facts), mailed: {})
+      known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") }, plain: plain_names(facts), mailed: {}, beside: nil, loads: listed_loads(every), procs: false)
+      lets = @library_names ? let_names(every, unread, known) : {} #: Hash[String, [String, Hash[Integer, Array[String]]]]
+      known = known.with(sent: joined(known.sent, lets))
+      # Which definitions there are hangs on the sends, and these on the loads.
+      unless known.loads.empty? || loads_of_ruby?(every, known)
+        known = known.with(sent: names.sent(every), loads: {})
+        lets = let_names(every, unread, known) if @library_names
+        known = known.with(sent: joined(known.sent, lets))
+      end
       known = known.with(mailed: record_mails(every, unread, facts, known))
-      certain = names.sent(every, blocks: false)
+      known = known.with(beside: modules_of_mailer(every, unread, facts, known)) unless known.mailed.empty?
+      known = known.with(procs: procs_of_ruby?(every, unread, facts, known))
+      certain = joined(names.sent(every, blocks: false), lets)
       return known if known.sent == certain
 
       # A block's Binding can write the parameter before the send reads it.
@@ -2704,6 +2718,141 @@ module Sigfactory
       codes = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
       GivenNames.knowing(known) { binding_writer(codes.merge(every), unread, facts) } ? known.with(sent: certain) : known
     end
+
+    # Whether no text may give a class or a module a `proc` or a `lambda` of
+    # its own. A definition for the objects of a class that is no module, as
+    # the booted app shows it, does not. Nor does a prepend of a module by its
+    # name, since what a text defines in that module counts by itself. A macro
+    # makes a method by the name it is given, as `scope :proc, -> { ... }` does,
+    # so a text that spells one of the names anywhere says no.
+    # Neither does the definition say what gets a method in a block or in a
+    # string of code, as in `extend(Module.new { def proc(&) = super })`.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # @rbs facts: Facts
+    # @rbs known: GivenNames::Known
+    #: (Hash[String, String], Array[String], Facts, GivenNames::Known) -> bool
+    def procs_of_ruby?(texts, unread, facts, known)
+      names = Elsewhere::PROCS.map(&:to_s)
+      return false if unread.any? { _1.scrub.match?(/\b(?:def|define_method|alias\w*)\b[^\n]*\b(?:proc|lambda)\b/) }
+
+      return false if texts.each_value.any? do |text|
+        text.match?(/\b(?:proc|lambda)\b/) && Trees.nodes(Trees.of(text).value).any? do |node|
+          (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) || node.is_a?(Prism::XStringNode)) &&
+            (names.include?(node.unescaped.delete_prefix(":")) || node.unescaped.b.match?(/\b(?:def|alias)\b[^\n;]*\b(?:proc|lambda)\b/n))
+        end
+      end
+
+      objects = known.plain - Redefined::Hierarchy::OBJECTS
+      GivenNames.knowing(known) do
+        Redefined.definitions(texts).none? do |each|
+          each.label != Redefined::COMPUTED_LOAD && !each.label.match?(/\Aprepend of (?:::)?[A-Z][\w:]*\z/) && may_give?(each, names) &&
+            (in_block?(texts, each) || !((each.singleton == false && each.owners&.all? { objects.include?(_1.delete_prefix("::")) }) || apart_of_procs?(texts, facts, each.owners)))
+        end
+      end
+    end
+
+    # Whether a method that these classes have themselves is on none of the
+    # classes whose bodies call `proc`: the booted app shows every class of
+    # such a name, and what stands above it. So what a record of Devise may
+    # define on the mailer's class says nothing of a model.
+    #: (Hash[String, String], Facts, Array[String]?) -> bool
+    def apart_of_procs?(texts, facts, owners)
+      owners = owners&.map { _1.delete_prefix("::") } or return false
+      named, settled = known_classes(facts)
+      # The mailer of Devise is a class that the facts may name there alone.
+      mailers = (facts.expansions&.fetch(RecordMails::EXPANSION, nil) || []).map { _1.fetch("listed") }
+      return false if owners.empty? || owners.any? { |name| %w[Object Kernel BasicObject Module Class].include?(name) || !(named[name]&.kind == "class" || mailers.include?(name)) }
+
+      bodies = texts.each_value.flat_map { |text| text.match?(/\b(?:proc|lambda)\b/) ? Elsewhere.classes_with_procs(Trees.of(text).value) : [] }.uniq
+      bodies.all? do |last|
+        held = (named.keys | settled.keys).select { _1.split("::").last == last }
+        held.any? && held.all? { |name| (above = ancestors_of(name, named, settled, Set.new)) && !above.intersect?(owners) }
+      end
+    end
+
+    # Whether a definition stands in a block whose self the caller of the block
+    # may decide. An iterator leaves it, where no text writes one of its name.
+    #: (Hash[String, String], Redefined::Definition) -> bool
+    def in_block?(texts, each)
+      text = texts[each.path] or return true
+      around = Trees.nodes(Trees.of(text).value).select { _1.location.start_offset < each.offset && each.offset < _1.location.end_offset }
+      kept = around.filter_map { |node| node.block if node.is_a?(Prism::CallNode) && ITERATES.include?(node.name) && texts.each_value.none? { |other| other.match?(/\b(?:def|alias\w*|define_method)\b[^\n]*\b#{node.name}\b/) } }
+      around.any? { |node| (node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)) && kept.none? { _1.equal?(node) } }
+    end
+
+    ITERATES = %i[each each_with_index each_pair each_key each_value].to_set.freeze #: Set[Symbol]
+
+    # The sends of the specs by a name that `let` writes (LetNames). A
+    # definition that may put another method of one of the names on an example
+    # leaves them all: one on a class whose objects are no examples, as the
+    # booted app shows it, does not. What the sends define themselves is read
+    # by the names they are given here.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # @rbs known: GivenNames::Known
+    #: (Hash[String, String], Array[String], GivenNames::Known) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def let_names(texts, unread, known)
+      none = {} #: Hash[String, [String, Hash[Integer, Array[String]]]]
+      found = LetNames.of(texts, unread)
+      return none if found.sent.empty?
+
+      sent = found.sent.to_h { |path, names| [path, [texts.fetch(path), names]] } #: Hash[String, [String, Hash[Integer, Array[String]]]]
+      apart = known.plain - Redefined::Hierarchy::OBJECTS
+      GivenNames.knowing(known.with(sent: joined(known.sent, sent))) do
+        given = Redefined.definitions(texts).any? do |each|
+          each.label != Redefined::COMPUTED_LOAD && may_give?(each, found.asked) && !each.owners&.all? { apart.include?(_1.delete_prefix("::")) }
+        end
+        given ? none : sent
+      end
+    end
+
+    # The names of two readings, by path.
+    #: (Hash[String, [String, Hash[Integer, Array[String]]]], Hash[String, [String, Hash[Integer, Array[String]]]]) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def joined(one, other) = one.merge(other) { |_, (text, names), (_, more)| [text, names.merge(more)] }
+
+    # The loads of a list (ListedLoads) that find files now and each of them
+    # among the texts, with those files. A folder that tools write may hold
+    # another one tomorrow, and one that a link leads to has a second name.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def listed_loads(texts)
+      root = File.realpath(@root)
+      ListedLoads.of(texts).filter_map do |path, patterns|
+        files = patterns.transform_values { |pattern| Dir.glob(pattern, base: root).reject { File.directory?(File.join(root, _1)) } }
+        shown = files.select do |_, given|
+          !given.empty? && given.all? { |file| texts.key?(file) && !(NOT_CODE + WRITTEN).any? { file.start_with?("#{_1}/") } && File.realpath(file, root) == File.join(root, file) }
+        end
+        [path, [texts.fetch(path), shown]] unless shown.empty?
+      end.to_h
+    end
+
+    # Whether no text may give the object that runs such a load a `load` of its
+    # own. That is the class around the load, or for the block of rake_tasks an
+    # engine of it, so a method of another class's objects says nothing, nor does
+    # one that a class or a module holds itself. A class of the app above or
+    # below that one could, so there may be none.
+    # @rbs texts: Hash[String, String]
+    # @rbs known: GivenNames::Known
+    #: (Hash[String, String], GivenNames::Known) -> bool
+    def loads_of_ruby?(texts, known)
+      around = known.loads.flat_map { |_, (text, found)| found.keys.filter_map { Redefined.nesting_at(Trees.of(text).value, _1)&.split("::")&.last } }.to_set
+      return false if texts.each_value.any? { |text| around.any? { text.match?(/\b#{_1}\b/) } && ListedLoads.related?(Trees.of(text).value, around) }
+
+      GivenNames.knowing(known) do
+        Redefined.definitions(texts).none? do |each|
+          next false if each.label == Redefined::COMPUTED_LOAD || each.label.match?(/\Aprepend of (?:::)?[A-Z][\w:]*\z/) || !may_give?(each, ["load"])
+
+          on = each.owners&.map { _1.delete_prefix("::") }
+          next true if on.nil? || on.empty? || on.any? { _1 == Redefined::ANY || _1.start_with?("Rails") || around.include?(_1.split("::").last) || EVERY_CLASS.include?(_1) || Redefined::Hierarchy::OBJECTS.include?(_1) }
+
+          each.singleton != true && !on.all? { known.plain.include?(_1) }
+        end
+      end
+    end
+
+    # What gives its methods to a class itself, or to everything.
+    EVERY_CLASS = %w[Kernel Module Class].freeze #: Array[String]
 
     # The calls by which a record of Devise sends its own mail (RecordMails),
     # each with the classes that one may define a method on. The booted app
@@ -2792,6 +2941,32 @@ module Sigfactory
 
         read = Contracts.unforwarded(@contracts, facts.bodies, RecordMails::HELPER).nil?
         mailed.(read && told && records.all? { _1.fetch("told") == "plain" } && !changes.(RecordMails::OF_ITS_TEXT, false, around) && (joining.empty? || nowhere.(RecordMails::OF_ITS_TEXT)))
+      end
+    end
+
+    # The modules whose methods the mailer's class, or an object of it, may
+    # answer with, by their last names: the ones that the booted app shows, and
+    # each that a text may mix into one of these, whether it ran while the app
+    # booted or not, since a condition may leave it out here alone. Nil where a
+    # text mixes in a module that it does not name.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # @rbs facts: Facts
+    # @rbs known: GivenNames::Known
+    #: (Hash[String, String], Array[String], Facts, GivenNames::Known) -> Array[String]?
+    def modules_of_mailer(texts, unread, facts, known)
+      row = facts.expansions&.fetch(RecordMails::EXPANSION, nil)&.first or return
+      # A concern gives the module that its `ClassMethods` holds then.
+      return if texts.each_value.any? { _1.match?(/import_methods|const_set|\bClassMethods\s*(?:\|\|)?=(?!=)/) }
+      # What a page mixes in is in no text that these readers follow.
+      return if facts.templates.any? { |template| template.code&.then { RecordMails.mixes?(_1) } } || unread.any? { _1.b.match?(/\b(?:extend|include|prepend|const_set)\b/n) }
+
+      held = row.fetch_values("above", "beside").flat_map(&:split).to_set { _1.split("::").last.to_s }
+      GivenNames.knowing(known) do
+        booted = ClosedWorld.boot(texts, hooks(facts), Redefined.definitions(texts))
+        mixed = ClosedWorld.mixins_later(texts.transform_values { RecordMails.unconfigured(_1) }, ran: Set.new, held: booted_names(facts), boot: booted, unnamed: true) or next
+        joining = RecordMails.joining(mixed, held)
+        (held | joining).to_a.sort unless joining.include?(ClosedWorld::UNNAMED)
       end
     end
 
@@ -5441,7 +5616,8 @@ module Sigfactory
       # Tests for a class that an object of another one passes (ClassTests).
       whole = apart.merge(texts)
       held_names = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
-      class_tests = ClassTests.new(whole, facts.stand_ins, Interfaces.replaced(Redefined.definitions(whole), whole, held_names))
+      definitions = Redefined.definitions(whole)
+      class_tests = ClassTests.new(whole, facts.stand_ins, Interfaces.replaced(definitions, whole, held_names))
       tested = texts.select { |_, text| class_tests.may?(text) || text.scrub.match?(MisreadForms::TAKES_APART) }.keys
       nil_writers = NilReaders.written(whole.values)
       record_classes = facts.models.to_set { "::#{_1.name}" }
@@ -5449,7 +5625,9 @@ module Sigfactory
       # Files that may hold an enumerator of two values (YieldedValues).
       paired = texts.select { |_, text| text.match?(YieldedValues::MAY) }
       with_types = nil #: Set[String]?
-      blocks = BlockSelves.new(texts, apart, ->(method) { (with_types ||= typed_blocks(writer, declared)).include?(method) }, changers)
+      groups = outlines.map(&:name).select { _1.start_with?("#{Specs::NAMESPACE}::") }.to_set #: Set[String]
+      classes = (outlines + facts.namespaces).select { _1.kind == "class" }.to_set { |one| one.name.delete_prefix("::") } #: Set[String]
+      blocks = BlockSelves.new(texts, apart, ->(method) { (with_types ||= typed_blocks(writer, declared)).include?(method) }, changers, groups: Specs.opened_apart?(definitions) || (groups.any? && Specs.written_again?(definitions, whole, classes)) ? Set.new : groups)
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
                                     booted: (booted_app(facts) unless plain?),
@@ -5508,7 +5686,7 @@ module Sigfactory
       end #: ^(String, String, Hash[[String, String, bool], Results::Decision]) -> Results::ViewAnswer?
       asked_of_views = writer.view_calls.flat_map { |helper, names| names.filter_map { |name| (answering.(helper, name) unless beside_views.(name))&.then { [helper, name, _1] } } } #: Array[[String, String, Array[String]]]
       overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, ahead,
-                                       groups: facts.namespaces.map(&:name).select { _1.start_with?("#{Specs::NAMESPACE}::") }.to_set, hosted: writer.answering_classes(ahead), written: writer.written_for(overrides, at_boot))
+                                       groups:, hosted: writer.answering_classes(ahead), written: writer.written_for(overrides, at_boot))
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition. A
       # file that the check leaves out may define it again after the boot.
@@ -7499,9 +7677,14 @@ module Sigfactory
       Thread.new do
         Thread.current.report_on_exception = false
         writer.untyped_of_libraries(words).each do |owner, method|
-          value = reader.result(owner, method.singleton, method.name.to_sym)
-          type = reader.signed.written(value) unless value.is_a?(Reading::Unknown)
-          found << Results::Decision.new(owner: "::#{owner}", name: method.name, singleton: method.singleton, type: type, reason: nil, pure: false, steady: false, takes: nil) if type
+          given = lambda do |on|
+            value = reader.result(on, method.singleton, method.name.to_sym)
+            type = reader.signed.written(value) unless value.is_a?(Reading::Unknown)
+            next false unless type
+
+            found << Results::Decision.new(owner: "::#{on}", name: method.name, singleton: method.singleton, type: type, reason: nil, pure: false, steady: false, takes: nil)
+          end #: ^(String) -> untyped
+          given.(owner) || (writer.numbers(method).each(&given) if owner == Signatures::NUMERIC)
         end
       end.join
       found

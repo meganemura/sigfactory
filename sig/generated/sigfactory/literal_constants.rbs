@@ -266,55 +266,57 @@ module Sigfactory
 
       @own: Set[String]?
 
-      @known: Set[Prism::Node]
-
-      @spelled: Set[String]
-
-      @writes: Array[Write]
-
-      @reopened: Set[String]
-
-      @unknown: bool
-
-      @passing: bool
-
-      @elsewhere: bool
-
-      @program: Prism::Node?
+      @asked: Set[String]
 
       @def: Prism::DefNode?
 
-      @handed: Hash[Prism::Node, Array[String]]
+      @program: Prism::Node?
 
-      @mails: Set[Prism::Node]
+      @elsewhere: bool
 
-      @macros: Hash[Symbol, Array[Array[Prism::Node]]]
+      @passing: bool
 
-      @apart: Set[String]
+      @unknown: bool
 
-      @started: bool
+      @reopened: Set[String]
 
-      @keys: Set[Prism::Node]
+      @writes: Array[Write]
 
-      @named: Hash[String, Array[Write]]
+      @spelled: Set[String]
 
-      @readable: Set[String]
-
-      @settled: Hash[String, String?]
-
-      @held: Hash[String, String]
-
-      @elements: Hash[String, Array[String]]
-
-      @classes: Set[String]
-
-      @answered: ^(String, Array[String], bool) -> bool
-
-      @around: String?
+      @known: Set[Prism::Node]
 
       @kept: Set[String]
 
-      @asked: Set[String]
+      @around: String?
+
+      @answered: ^(String, Array[String], bool) -> bool
+
+      @classes: Set[String]
+
+      @elements: Hash[String, Array[String]]
+
+      @held: Hash[String, String]
+
+      @settled: Hash[String, String?]
+
+      @readable: Set[String]
+
+      @named: Hash[String, Array[Write]]
+
+      @keys: Set[Prism::Node]
+
+      @started: bool
+
+      @apart: Set[String]
+
+      @macros: Hash[Symbol, Array[Array[Prism::Node]]]
+
+      @listed: Set[Prism::Node]
+
+      @mails: Set[Prism::Node]
+
+      @handed: Hash[Prism::Node, Array[String]]
 
       # unplaced are the trees of the texts whose path says nothing here.
       # handed has the names that a read a send calls by can give
@@ -329,8 +331,8 @@ module Sigfactory
       # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
       # @rbs apart: Set[String]
       # @rbs mails: Set[Prism::Node] -- the calls that GivenNames.mails_in gives
-      # : (Hash[String, Prism::Node], Array[Prism::Node], skipped: Array[String], linked: bool, handed: Hash[Prism::Node, Array[String]], macros: Hash[Symbol, Array[Array[Prism::Node]]], apart: Set[String], mails: Set[Prism::Node]) -> void
-      def initialize: (Hash[String, Prism::Node], Array[Prism::Node], skipped: Array[String], linked: bool, handed: Hash[Prism::Node, Array[String]], macros: Hash[Symbol, Array[Array[Prism::Node]]], apart: Set[String], mails: Set[Prism::Node]) -> void
+      # : (Hash[String, Prism::Node], Array[Prism::Node], skipped: Array[String], linked: bool, handed: Hash[Prism::Node, Array[String]], macros: Hash[Symbol, Array[Array[Prism::Node]]], apart: Set[String], mails: Set[Prism::Node], listed: Set[Prism::Node]) -> void
+      def initialize: (Hash[String, Prism::Node], Array[Prism::Node], skipped: Array[String], linked: bool, handed: Hash[Prism::Node, Array[String]], macros: Hash[Symbol, Array[Array[Prism::Node]]], apart: Set[String], mails: Set[Prism::Node], listed: Set[Prism::Node]) -> void
 
       # : () -> void
       def run: () -> void

@@ -414,16 +414,16 @@ end
     assert_includes notes(taken: { "parcels.rb" => Set[4] }), ["parcels.rb", 5, "@parcel", "::Parcel"]
   end
 
-  # `@folder&.nil?` is nil for nil and false for a value, so its no says
-  # nothing of the folder.
+  # `@folder&.nil?` and `@folder&.!` are nil for nil and false for a value, so
+  # their no says nothing of the folder.
   def test_a_safe_question_whose_no_nil_gives_too_guards_nothing
     lines = lambda do |test|
       text = "class Courier\n  def path\n    if #{test}\n      1\n    else\n      @folder.size\n    end\n  end\nend\n"
       Sigfactory::Guarded.notes({ "courier.rb" => text }, [], VARIABLES).map(&:line)
     end
 
-    %w[@folder.nil? @folder.blank? !@folder&.present? !@folder !@folder&.nil? !@folder&.any?(1)].each { refute_empty lines.call(_1), _1 }
-    %w[@folder&.nil? @folder&.blank? !!@folder&.nil?].each { assert_empty lines.call(_1), _1 }
+    %w[@folder.nil? @folder.blank? !@folder&.present? !@folder !@folder&.nil? !@folder&.any?(1) !@folder&.!].each { refute_empty lines.call(_1), _1 }
+    %w[@folder&.nil? @folder&.blank? !!@folder&.nil? @folder&.! !@folder&.!.! !(@folder&.present?)&.!].each { assert_empty lines.call(_1), _1 }
   end
 
   def test_a_type_without_nil_needs_no_note

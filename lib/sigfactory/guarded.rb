@@ -1166,7 +1166,10 @@ module Sigfactory
         # A safe call gives nil for nil, whatever it asks.
         return writes?(node) ? nil : :held if node.safe_navigation? && ours?(node.receiver)
 
+        # `@parcel&.!` is nil for nil and false for a value, so it says nothing.
         if node.name == :! && node.arguments.nil?
+          return nil if node.safe_navigation?
+
           inner = test(node.receiver)
           return { held: :empty, empty: :held }[inner] if inner
         end
@@ -1185,7 +1188,7 @@ module Sigfactory
 
       #: (Prism::Node?) -> Prism::Node?
       def negated(node)
-        return node unless node.is_a?(Prism::CallNode) && node.name == :! && node.arguments.nil?
+        return node unless node.is_a?(Prism::CallNode) && node.name == :! && node.arguments.nil? && !node.safe_navigation?
 
         negated(inner(node.receiver))
       end

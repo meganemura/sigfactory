@@ -65,7 +65,7 @@ module Sigfactory
         }]
       end
       rows.merge!(singles.filter_map { single(_1, names) }.to_h)
-      { modules: rows, constants: constants.sort, later: later.sort, others: others.sort, loaded: texts }
+      { modules: rows, constants: constants.sort, later: later.sort, others: others.sort, loaded: texts, compiled: compiled }
     end
 
     # The texts that the process has loaded, without those of sigfactory, which
@@ -74,6 +74,15 @@ module Sigfactory
     def self.texts
       mine = "#{File.dirname(__dir__.to_s)}/"
       $LOADED_FEATURES.map(&:to_s).select { _1.start_with?("/") && _1.end_with?(".rb") && !_1.start_with?(mine) }
+    end
+
+    # The compiled files that the process has loaded and those its gems hold,
+    # since a line may load one later.
+    #: () -> Array[String]
+    def self.compiled
+      folders = Gem.loaded_specs.values.flat_map(&:full_require_paths).select { _1.include?("/gems/") || _1.include?("/extensions/") }
+      loaded = $LOADED_FEATURES.map(&:to_s).select { _1.start_with?("/") && !_1.end_with?(".rb") }
+      (loaded + folders.uniq.flat_map { Dir.glob("#{_1}/**/*.{so,bundle}") }).uniq.sort
     end
 
     # The class of one object that is no module, where it answers a name

@@ -27,6 +27,16 @@ class SettledSendsTest < Minitest::Test
     assert_equal({ ["box.rb", 2] => %w[size] }, keyword.names)
   end
 
+  # Beside code that writes a local by its name, a read of a local says
+  # nothing, and one of a method that `let` makes says the same as before.
+  def test_only_what_let_gives_stands_beside_a_binding
+    spec = "before { send(verb, 1) }\n"
+    texts = { "box.rb" => BOX, "user.rb" => USER, "spec/a_spec.rb" => spec }
+    known = Sigfactory::GivenNames.known.with(sent: { "spec/a_spec.rb" => [spec, { spec.index("verb") => %w[get] }], "box.rb" => [BOX, { BOX.index("target, 1") => %w[size] }] })
+    found = Sigfactory::GivenNames.knowing(known) { S.of(texts, {}, by_name: true) }
+    assert_equal({ ["spec/a_spec.rb", 1] => %w[get] }, found.names)
+  end
+
   def test_a_caller_that_the_texts_do_not_show_settles_nothing
     { "a string, which can grow" => "Box.new.relay(\"size\")", "a computed name" => "Box.new.relay(name)", "a splat" => "Box.new.relay(*names)", "a block" => "Box.new.relay(:size) { 1 }",
       "a computed send" => "Box.new.send(name, value)", "a method object" => "Box.new.method(name).call(value)", "a second name" => "class Box\n  alias other relay\nend",

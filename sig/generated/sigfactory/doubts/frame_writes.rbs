@@ -90,6 +90,40 @@ module Sigfactory
     # : (Hash[String, String], ?Array[String], ?numbers: bool) -> Place?
     def self.anywhere: (Hash[String, String], ?Array[String], ?numbers: bool) -> Place?
 
+    # The sends of a text by `name + "="`, where every caller writes a string
+    # for the name: String's own `+` ends what it gives with that text, and
+    # none of HELD ends so. The first write by a Binding would come before the
+    # local could hold anything else, and none of these calls is that one.
+    # @rbs path: String
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # : (String, Hash[String, String], Array[String]) -> Set[Integer]
+    def self.joined: (String, Hash[String, String], Array[String]) -> Set[Integer]
+
+    # Whether a text may give a String another `+`. A def in the body of a
+    # class of another name does not, unless a text gives that name a value,
+    # which may be String.
+    # : (String, Hash[String, String]) -> bool
+    def self.plus?: (String, Hash[String, String]) -> bool
+
+    # Whether a definition by a computed name may put a `+` on a String.
+    # : (Redefined::Definition) -> bool
+    def self.computed_plus?: (Redefined::Definition) -> bool
+
+    # Whether a def is one of a class that no String is an object of.
+    # : (Prism::DefNode, Array[Prism::Node], Hash[String, String]) -> bool
+    def self.elsewhere?: (Prism::DefNode, Array[Prism::Node], Hash[String, String]) -> bool
+
+    # What may give the defs in it another owner.
+    BODIES: Array[Class]
+
+    # The calls that give an object a method of a name they are handed.
+    PLUS: Array[Symbol]
+
+    # The name of the def around a read.
+    # : (Prism::Node, Prism::Node) -> String
+    def self.around: (Prism::Node, Prism::Node) -> String
+
     SENDERS: Array[Symbol]
 
     # Whether a text may have a Binding made of a frame that holds no block
