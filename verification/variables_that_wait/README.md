@@ -13,3 +13,14 @@ def keep = @b = (@b ? @a : 2)
 ```
 
 `@a` is written `String | nil`. `pick(false)` gives `:x`, and `keep` then `pick(true)` gives 2. The write of `@b` waits for its own type and for `@a`, the write of `pick` waits for `@b`, and neither comes back, so all that stands beside the reads is lost. With a value for `@b` from any other write (`M`) the types are right. A write that still waits when the rounds end has to leave its variable open.
+
+3f8fbcd2b closes `left_out_cases.rb`. `random_batch.rb CHECKOUT` puts many random classes in one project and takes a minute for 300. Seeds 22 and 23 give six wrong types at 6a979d944, the same six as main fda096c2e. The smallest:
+
+```ruby
+def w0 = @a = @c
+def w1 = @a = nil
+def w2 = @b = { k: @c }[:k]
+def w3 = @c = (@a ? @b : 1)
+```
+
+`@a` is written `nil` and gets 1.

@@ -16,3 +16,5 @@ The receiver of the call is what goes wrong. The rule asks the name of the call 
 Before the rule all three were untyped, and so was `column_of_local`. A table of sent mails has the columns `to` and `cc`, and its test reads `ActionMailer::Base.deliveries.last.to` in the same breath, so the case is not a made-up one.
 
 The type is right where the receiver is shown to be a record: a fixture reader, a `create!`, `find`, `first`, or `last` on the constant of a model that has the column, or a name whose every value is one of these.
+
+`records.rb CHECKOUT FORM` gives the String column of a fixture (`customers(:ada).to`) as the key, one booted shop a form, with what may answer the reader of the fixture or the column in its place. At f0110ff57 a method of the model that reads its own reader (`def slug = to` beside `def to = [super]`) was wrong. At 6a979d944 none is.
