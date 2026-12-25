@@ -21,6 +21,11 @@ module Sigfactory
     # hash they are given, on the object or on one that they make.
     FILLS: Regexp
 
+    # Those of them that fill the object itself, or make one of its own class.
+    # `build_box` and `create_box` make one of the class that an association
+    # names.
+    OWN_FILLS: Regexp
+
     # The calls by which a relation takes in a hash of its own parts, whose
     # `create_with` fills what it makes later. A Hash answers them too.
     MERGES: Array[Symbol]

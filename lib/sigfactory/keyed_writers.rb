@@ -30,6 +30,11 @@ module Sigfactory
     # hash they are given, on the object or on one that they make.
     FILLS = /\A(?:new|create!?|create_or_find_by!?|find_or_(?:create|initialize)_by!?|first_or_(?:create|initialize)!?|update!?|build|(?:build|create)_\w+!?|assign_attributes|attributes=|from_json|authenticate_by|where!?|rewhere|create_with!?|with|set|\w+_attributes=)\z/ #: Regexp
 
+    # Those of them that fill the object itself, or make one of its own class.
+    # `build_box` and `create_box` make one of the class that an association
+    # names.
+    OWN_FILLS = /\A(?:new|create!?|create_or_find_by!?|find_or_(?:create|initialize)_by!?|update!?|assign_attributes|attributes=)\z/ #: Regexp
+
     # The calls by which a relation takes in a hash of its own parts, whose
     # `create_with` fills what it makes later. A Hash answers them too.
     MERGES = %i[merge merge!].freeze #: Array[Symbol]
@@ -690,8 +695,12 @@ module Sigfactory
       when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then written(node.write_name, path, line)
       when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::IndexTargetNode
         @added << [path, line, "[]="] unless (node.arguments&.arguments || []).all? { name?(_1) }
-      when Prism::ConstantWriteNode then @assigned << [*@nesting, node.name].join("::") unless data?(node.value) || struct?(node.value)
-      when Prism::ConstantPathWriteNode then @assigned << node.target.slice.delete_prefix("::")
+      when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode
+        @assigned << [*@nesting, node.name].join("::") unless data?(node.value) || struct?(node.value)
+      when Prism::ConstantTargetNode, Prism::ConstantOperatorWriteNode then @assigned << [*@nesting, node.name].join("::")
+      when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode
+        @assigned << node.target.slice.delete_prefix("::")
+      when Prism::ConstantPathTargetNode then @assigned << node.slice.delete_prefix("::")
       when Prism::ConstantReadNode, Prism::ConstantPathNode
         # A constant of FactoryBot's, or FactoryBot itself handed on, may reach
         # what makes its objects.
@@ -1009,7 +1018,7 @@ module Sigfactory
       elsif node.name.match?(FILLS) && !given.empty? && !(node.name == :set && node.receiver.nil? && @shells.include?(path))
         @given[node.arguments] = node if node.arguments
         @open << [[path, line, node.name.to_s], @around, node, @scope]
-        @homes << node if home?(node.receiver)
+        @homes << node if node.name.match?(OWN_FILLS) && home?(node.receiver)
         @loose_requests << [path, line, node.name.to_s] if @adrift.include?(@scope)
       end
       merged([path, line, node.name.to_s], given) if MERGES.include?(node.name)

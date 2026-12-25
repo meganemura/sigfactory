@@ -237,8 +237,13 @@ class WriterCallsTest < Minitest::Test
      "module Makes; def make(row) = new(row); end", "Class.new(Box) { def self.make(row) = new(row) }", "class Desk; Class.new(Box) { def self.make(row) = new(row) }; end", "def make(row) = new(row)",
      "class Object; def make(row) = new(row); end", "class Desk; RUN = ->(row) { new(row) }; end", "class Desk; def self.make(row) = new(row); Box.go { def self.make(row) = new(row) }; end",
      "class Desk; class << self; delegate :new, to: :Box; def make(row) = new(row); end; end", "class Desk; extend Gem::Makes; def self.make(row) = new(row); end",
+     "Lid ||= Box; class Lid; def self.make(row) = new(row); end", "Lid, Two = Box, 1; class Lid; def self.make(row) = new(row); end",
+     "module Shop; end; Shop::Lid ||= Box; class Shop::Lid; def self.make(row) = new(row); end", "module Shop; end; Shop::Lid, Two = Box, 1; class Shop::Lid; def self.make(row) = new(row); end",
      "class Desk; def self.make(row) = [new(row), Box.new(row)]; end"].each do |text|
       assert_equal HELD, why(base + text), text
+    end
+    ["build_box(row)", "create_box!(row)", "self.box_attributes = row"].each do |call|
+      refute_nil why(base + "class Desk < ApplicationRecord; has_one :box; def make(row) = #{call}; end"), call
     end
     below = "class Low < ApplicationRecord; def self.make(row) = new(row); end; class Box < Low; end"
     assert_equal HELD, why("class ApplicationRecord < ActiveRecord::Base; end; #{below}")
