@@ -72,11 +72,14 @@ FORMS = [
   "Array(1)",
   "Array([[1, 2]]).first",
   "Array(\"a\").first",
-  "Rows[[[1, 2]]][1]"
+  "Rows[[[1, 2]]][1]",
+  "[[1, \"a\"]].map { | # one\n(a)| a }.first",
+  "[[1, \"a\"]].map { |( # one\na)| a }.first",
+  "[[1, \"a\"]].map { |\n# one\n# two\n(a)| a }.first"
 ].freeze
 
 CASES = FORMS.map do |form|
-  [form.lines.map(&:strip).join("; "), <<~RUBY, "Q.new.get", "Q#get"]
+  [form.lines.map(&:strip).join(form.include?("#") ? " " : "; "), <<~RUBY, "Q.new.get", "Q#get"]
     class Rows < Hash
     end
 

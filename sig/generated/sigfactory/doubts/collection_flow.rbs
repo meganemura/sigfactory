@@ -718,14 +718,28 @@ module Sigfactory
     # : (Prism::Node) -> bool
     def scalars?: (Prism::Node) -> bool
 
-    # The name whose collection a value may be, or hold, as a method hands
+    # The names whose collection a value may be, or hold, as a method hands
     # it out: the variable itself, a call on it that can give back its
     # receiver, or an element of one not known to hold only scalars.
     # @rbs method: Symbol
     # @rbs node: Prism::Node?
     # @rbs flat: Set[String]
-    # : (Symbol, Prism::Node?, Set[String]) -> String?
-    def handed: (Symbol, Prism::Node?, Set[String]) -> String?
+    # : (Symbol, Prism::Node?, Set[String]) -> Array[String]
+    def handed: (Symbol, Prism::Node?, Set[String]) -> Array[String]
+
+    # What a def may give back: what its body ends with, and what each
+    # `return` gives.
+    # @rbs fn: Prism::DefNode
+    # @rbs nodes: Array[Prism::Node]
+    # : (Prism::DefNode, Array[Prism::Node]) -> Array[Prism::Node]
+    def given_out: (Prism::DefNode, Array[Prism::Node]) -> Array[Prism::Node]
+
+    # The parts that a value may be: the last statement of a body, each
+    # branch of a condition, both sides of an `||`, what a rescue gives in
+    # place of the body, and what a `break` leaves a loop with.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def self.ends: (Prism::Node?) -> Array[Prism::Node]
 
     # Whether a send may store in its receiver. The checker looks at nothing
     # a send passes on, and the class of the receiver may be a library's,

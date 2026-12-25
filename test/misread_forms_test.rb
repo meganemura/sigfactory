@@ -14,7 +14,7 @@ class MisreadFormsTest < Minitest::Test
     assert_equal Set[2, 3], found.lines
     [
       "a { |b = 1, c| c }", "a { |b = 1, c = 2| c }", "a { |b, c = 1, *d| c }", "a { |b = 1, *c| c }", "a { |b,\n  c = 1| c }", "a { |b, c: 1| b }", "a { |b, c:| b }", "a { |b, **c| b }", "a { |b = 1, c: 1| b }",
-      "super { |b, c = 1| c }", "super() { |b, c: 1| b }", "a(&->(b) { b })", "a(&(->(b) { b }))", "a(&lambda { |b| b })", "a & 1; b(& ->(c) { c })", "a { |(b)| b }", "a { |(b); c| b }", "a do |\n (b)\n| b end", "lambda { |(b)| b }", "super { |(b)| b }"
+      "super { |b, c = 1| c }", "super() { |b, c: 1| b }", "a(&->(b) { b })", "a(&(->(b) { b }))", "a(&lambda { |b| b })", "a & 1; b(& ->(c) { c })", "a { |(b)| b }", "a { |(b); c| b }", "a do |\n (b)\n| b end", "lambda { |(b)| b }", "super { |(b)| b }", "a { | # one\n(b)| b }", "a { |( # one\nb)| b }"
     ].each { |line| assert_equal [2], scan("\ndef get(x) = (#{line})").defs.keys, line }
   end
 
@@ -34,6 +34,13 @@ class MisreadFormsTest < Minitest::Test
     # What a def ends with is its value, and no write in it holds it.
     assert_equal [Set.new, Set[2]], ["@a, @b = x", "@c = (@a, @b = x)"].map { scan("def get(x)\n#{_1}\nend").lines }
     assert_empty scan("def initialize(x)\n  @a, @b = x\nend\ndef pair=(x)\n  @a, @b = x\nend\nc, d = 1").defs
+  end
+
+  def test_a_local_written_in_the_value_of_a_safe_write
+    { "||=" => "order&.note ||= (kept = 1)", "&&=" => "order&.note &&= [kept = 1].first", "+=" => "order&.note += (kept, _ = 1, 2; 1)" }.each do |operator, line|
+      assert_equal ["it writes a local in the value of a `#{operator}` after `&.` on line 2, which the checker reads in another way than Ruby"], scan("def get(order)\n  #{line}\n  kept\nend\n").defs.values, line
+    end
+    ["order.note ||= (kept = 1)", "order&.note ||= 1", "order&.note = (kept = 1)"].each { |line| assert_empty scan("def get(order) = (#{line})").defs, line }
   end
 
   # Ruby takes an object with no `to_ary` whole, and the checkers call `to_a`.

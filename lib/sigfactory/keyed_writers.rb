@@ -195,6 +195,7 @@ module Sigfactory
     # @rbs @words: Hash[String, String]
     # @rbs @swapped: Hash[String, String]
     # @rbs @written: Hash[String, Array[place]]
+    # @rbs @counts: Hash[place, Integer]
     # @rbs @fills: Hash[place, String?] -- with the class the call stands in, nil where the text does not say one
     # @rbs @nesting: Array[String]
     # @rbs @around: String?
@@ -247,6 +248,7 @@ module Sigfactory
       @words = {}
       @swapped = {}
       @written = {}
+      @counts = Hash.new(0)
       @sure = Set.new
       @shaped = {}
       @handed = nil
@@ -343,7 +345,9 @@ module Sigfactory
     #: (String, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> String?
     def why(writer, above, family, calls)
       word = writer.delete_suffix("=")
-      place = @written.fetch(writer, []).find { |at| calls.fetch(at) { [] }.none? { !_1.arguments.empty? } }
+      # Two writes on one line, one of them unsaid, look alike but for their
+      # number.
+      place = @written.fetch(writer, []).find { |at| calls.fetch(at) { [] }.reject { _1.arguments.empty? }.size < @counts[at] }
       return "the write at #{place[0]}:#{place[1]} calls #{writer}, and the checker gives no type of what it passes" if place
 
       record = !above.all? { QUIET.include?(_1) }
@@ -602,6 +606,7 @@ module Sigfactory
     def read(node, path)
       line = node.location.start_line
       place = "#{path}:#{line}"
+      @counts[[path, line, node.name.to_s]] += 1 if node.is_a?(Prism::CallNode) && node.attribute_write?
       case node
       when Prism::SymbolNode, Prism::StringNode
         text = node.unescaped
@@ -796,6 +801,7 @@ module Sigfactory
     def written(name, path, line)
       place = [path, line, name.to_s] #: place
       (@written[name.to_s] ||= []) << place
+      @counts[place] += 1
       return unless name.match?(FILLS)
 
       @fills[place] = nil

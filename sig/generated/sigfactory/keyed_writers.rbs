@@ -177,9 +177,6 @@ module Sigfactory
 
     type place = [ String, Integer, String ]
 
-    # the classes, each with a module that it mixes in
-    @mixes: Array[[ String, String ]]
-
     # a place that hands on the name of a call of FILLS
     @handed: String?
 
@@ -223,6 +220,8 @@ module Sigfactory
     # with the class the call stands in, nil where the text does not say one
     @fills: Hash[place, String?]
 
+    @counts: Hash[place, Integer]
+
     @written: Hash[String, Array[place]]
 
     @swapped: Hash[String, String]
@@ -231,6 +230,9 @@ module Sigfactory
 
     # those calls, each with the class and the method around it
     @open: Array[[ place, String?, Prism::CallNode, Prism::Node? ]]
+
+    # the classes, each with a module that it mixes in
+    @mixes: Array[[ String, String ]]
 
     # the last names of the classes that mix in a module of a library's
     @lent: Set[String]

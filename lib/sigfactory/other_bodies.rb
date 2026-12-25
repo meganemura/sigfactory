@@ -35,6 +35,12 @@ module Sigfactory
 
     ANY = "*" #: String
 
+    # A text that is the name of a constant.
+    PATH = /\A(?:::)?(?:[A-Z]\w*::)*([A-Z]\w*)\z/ #: Regexp
+
+    # The calls that give a module whose name their text may not spell.
+    FOUND = /\b(?:const_get|(?:safe_)?constantize|constants|ancestors|included_modules|each_object)\b/ #: Regexp
+
     # The calls that mix the modules they are given into their receiver.
     MIXES = %i[include prepend extend].freeze #: Array[Symbol]
 
@@ -49,6 +55,7 @@ module Sigfactory
       mixed = held(trees, mixed) if mixed
       given, any = given(texts)
       placed = placed(trees, given.keys + modules.map { last(_1) }, any) #: Set[String]
+      placed = Set.new if mixed.nil? && texts.each_value.any? { _1.match?(FOUND) }
       ahead = {} #: Hash[String, Array[[Redefined::Definition, Set[String]?, String, bool]]]
       headers = headers(trees)
       behind = behind(texts)
@@ -244,6 +251,9 @@ module Sigfactory
           node, place, mixed = row
           if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
             (mixed ? found : elsewhere) << node.name.to_s
+          elsif (node.is_a?(Prism::StringNode) || node.is_a?(Prism::SymbolNode)) && (name = node.unescaped.scrub[PATH, 1])
+            # Code may look the module up by the word.
+            elsewhere << name
           elsif node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
             pending << [node.superclass, nil, false] if node.is_a?(Prism::ClassNode) && node.superclass
             pending << [node.body, node.is_a?(Prism::ClassNode) ? :body : nil, false] if node.body

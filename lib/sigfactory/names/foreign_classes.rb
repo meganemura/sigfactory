@@ -116,7 +116,7 @@ module Sigfactory
         when Prism::DefNode then @any = true if node.name == :const_missing
         when Prism::SymbolNode, Prism::StringNode
           said = node.unescaped.scrub
-          @any = true if said == "const_missing" || said.match?(CODE_FRONT)
+          @any = true if said.match?(/\bconst_missing\b/) || said.match?(CODE_FRONT)
           @own.merge(said.scan(SPELLED).map(&:to_s)) if !said.match?(/\s/) || said.match?(CODE)
         when Prism::CallNode
           given = node.arguments&.arguments || []
