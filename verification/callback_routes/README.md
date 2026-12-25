@@ -11,3 +11,9 @@ A rule on paper: a read of `params[:id]` in a concern's method that only `before
 | `run_callbacks(:process_action)` in the controller | untyped: right | count it as a run of every callback |
 
 The method in a concern is untyped in all forms on main.
+
+## Built
+
+At 513225b40 a method in a concern has the key where nothing but callbacks runs it and the routes of their actions give it. `ways_shop_cases.rb` now hands `params[:id]` to a second method, whose parameter is what is judged, since the result of a method that only a callback runs may be `void`. Read there with scarp: no form above is wrong, in the controller or in a concern, and both `right` forms keep `::String`.
+
+`more_ways_shop_cases.rb` has 47 more ways: the method reached by an alias, a method object, a list of names, a layout, a view, or `rescue_from`; the line of the callback in a loop, in `with_options`, in the controller, with a constant or with nil; another controller, a child, a route with no key, an optional key, `:action` in the path, a mounted action; params changed on the way. None is wrong. `only_empty` never runs the method and is not counted.
