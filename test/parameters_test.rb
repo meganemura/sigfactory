@@ -52,6 +52,7 @@ class ParametersTest < Minitest::Test
     assert_equal ["after_ship"], names.("after_ship Stamp.new, if: :paid?")
     assert_empty names.("before_ship :stamp, if: :paid?")
     assert_equal ["before_ship"], names.("Order.before_ship(STAMP)")
+    assert_empty names.("def late? = before_noon?(self) || after_noon!(STAMP)")
     assert_equal ["before_ship"], names.("set_callback :ship, :before, STAMP")
     assert_equal [nil], names.("set_callback name, :before, STAMP")
     assert_empty names.("set_callback :ship, :before, :stamp")
@@ -991,6 +992,8 @@ end
     typed = ->(name, names = [], parameters = [parameter("req", "item")]) { decide(method(name, parameters), [call(name, reached: ["::Crate##{name}"])], names).fetch("item") }
     assert_equal "a library may join the name carrier= and hand it a value, so sigfactory leaves its parameters untyped", typed.("carrier=")
     %w[after_paint before paint_around].each { assert_match(/\ARails may run #{_1} on an object given as a callback/, typed.(_1)) }
+    # define_callbacks writes the name of a callback into the middle of a def's, so none ends so.
+    %w[before_noon? after_paint!].each { assert_equal "::Integer", typed.(_1), _1 }
     assert_equal "::Integer", typed.("hereafter_paint")
     assert_equal "::Integer", typed.("held_attribute")
     affix = P.names_in("config/initializers/held.rb", "class Crate\n  attribute_method_prefix \"held_\"\nend\n")

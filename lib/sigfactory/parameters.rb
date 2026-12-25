@@ -1881,6 +1881,12 @@ module Sigfactory
       (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && ClosedWorld::STRING_EVALS.include?(Literal.symbol(node.unescaped))
     end
 
+    # The name of a macro that `define_model_callbacks :ship` makes. Active
+    # Support puts the name of the callbacks in the middle of methods that it
+    # writes as text, so none ends in `?` or `!`: `before_noon?(order)` is a
+    # call of the app's own method.
+    MODEL_CALLBACK = /\A(?:before|after|around)_\w+\z/ #: Regexp
+
     # The names that Rails makes of what a class macro takes and calls with
     # a value of its own: `before_ship STAMP` calls STAMP.before_ship(record)
     # (ActiveModel::Callbacks), `set_callback :ship, :before, STAMP` does too, and `attribute_method_suffix "_was"` has a
@@ -1896,7 +1902,7 @@ module Sigfactory
         return [name.is_a?(Prism::SymbolNode) && kind.is_a?(Prism::SymbolNode) ? "#{kind.unescaped}_#{name.unescaped}" : nil]
       end
       # A symbol names a method itself, and is read as a name already.
-      return given.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::KeywordHashNode) } ? [] : [node.name.to_s] if node.name.match?(/\A(?:before|after|around)_/)
+      return given.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::KeywordHashNode) } ? [] : [node.name.to_s] if node.name.match?(MODEL_CALLBACK)
       return [] unless ATTRIBUTE_MACROS.include?(node.name)
 
       parts = given.flat_map { _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::HashNode) ? _1.elements.reject { |pair| pair.is_a?(Prism::AssocNode) && pair.key.slice == "parameters:" }.map { |pair| pair.is_a?(Prism::AssocNode) ? pair.value : pair } : [_1] }
