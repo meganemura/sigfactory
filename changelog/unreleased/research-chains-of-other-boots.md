@@ -4,3 +4,4 @@
   - a mailer that `default template_path:` or its own `mailer_name` sends to another folder renders the pages there
   - a text that names `_protected_ivars` may keep a variable from the view
   - a query gives untyped where something else makes its records (`instantiate_instance_of`) or reads its rows (`ActiveRecord::Result#cast_values`)
+  - a call on a mail, such as `NotesMailer.note(user).multipart?`, answers nil where the action ends before `mail`

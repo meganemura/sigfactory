@@ -7209,10 +7209,14 @@ module Sigfactory
       return nil if program.nil?
 
       @program = program
+      # A mailer's action is written to return its mail, and one that calls no
+      # `mail` gives an ActionMailer::Base::NullMail, which answers every name
+      # with nil. So no body of the mail's class says what a call on it gives.
+      mails = facts.namespaces.any? { !_1.mailer_actions.empty? }
       reader = nil #: Reading::Reader?
       reader = program.reader(env, signatures: signatures, held: held, held_variables: kept) do |entry, on|
         classes = reader&.classes
-        next :late if classes.nil? || late.answers?(entry, on, classes)
+        next :late if classes.nil? || late.answers?(entry, on, classes) || (mails && on.any? { !_1.itself && _1.name == Signatures::MESSAGE })
 
         :signed if libraries && entry.place.is_a?(Array) && (own.include?(entry.place[0]) || entry.place[0].start_with?("#{root}/"))
       end
