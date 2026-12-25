@@ -258,6 +258,9 @@ module Sigfactory
 
       @moved: bool
 
+      # whether a text names the folder of a mail's page
+      @folder_named: bool
+
       @actions: Hash[String, Set[[ String, Integer ]]]
 
       @controllers: Hash[String, Facts::Controller]
@@ -377,6 +380,26 @@ module Sigfactory
       # @rbs seen: Set[String]
       # : (Facts::Template, Set[String]) -> Array[String]
       def read_may_run: (Facts::Template, Set[String]) -> Array[String]
+
+      # Whether a render that no class near the page's controller holds may be
+      # one of the page, since it may name the page in full: `render(name)`
+      # with a name the text does not give, or a mail whose folder and name
+      # the text gives, or may give.
+      # @rbs site: Site
+      # @rbs full: String
+      # @rbs action: String
+      # @rbs family: Set[String]
+      # : (Site, String, String, Set[String]) -> bool
+      def from_afar?: (Site, String, String, Set[String]) -> bool
+
+      # Whether a mail may take the page for its text. A mailer looks in its
+      # own folder unless `template_path:` names another, so a mail given a
+      # hash that the text does not show counts only in an app that writes
+      # that name somewhere.
+      # @rbs site: Site
+      # @rbs full: String
+      # : (Site, String) -> bool
+      def mails?: (Site, String) -> bool
 
       # The controllers in whose views a partial may run that not every known
       # render settles: those of each place that may render it, and those of

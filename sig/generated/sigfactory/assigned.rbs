@@ -210,6 +210,10 @@ module Sigfactory
 
       attr_reader named: Set[Symbol]
 
+      attr_reader run: Set[Symbol]
+
+      attr_reader asked: Set[Symbol]
+
       attr_reader loose: Array[[ String, Prism::InstanceVariableReadNode ]]
 
       attr_accessor superclass: String?
@@ -221,6 +225,12 @@ module Sigfactory
     # The classes the texts define, by absolute name, and the variables
     # that modules read.
     class Code
+      # The calls in a class body that name what runs before an action, and
+      # the ones that name what runs after the callbacks or what no longer runs.
+      BEFORE: Set[Symbol]
+
+      AFTERWARDS: Set[Symbol]
+
       attr_reader classes: Hash[String, Body]
 
       attr_reader modules: Hash[String, Body]
@@ -883,6 +893,16 @@ module Sigfactory
       # : (Prism::Node?, Array[String], String, String, Body) -> void
       def statements: (Prism::Node?, Array[String], String, String, Body) -> void
 
+      # The symbols of a class body's statement that may have Rails run a
+      # method of the name: the callbacks that it lists, and every other one,
+      # as in `if: :ready` or in a macro that the text does not explain. An
+      # action that `only:` names runs nothing here, and a view's helper and a
+      # layout come after the callbacks.
+      # @rbs node: Prism::Node
+      # @rbs body: Body
+      # : (Prism::Node, Body) -> void
+      def runs: (Prism::Node, Body) -> void
+
       # : (Prism::Node) -> Array[Symbol]
       def symbols: (Prism::Node) -> Array[Symbol]
 
@@ -1025,7 +1045,8 @@ module Sigfactory
       # protected def when every call of it in the class sits after a
       # write. The calls are read again until nothing changes; each round
       # can only add a def, since a written start never makes a call less
-      # written.
+      # written. An action that a def also calls before a write is no longer
+      # one, and all is read again without it.
       # : (Array[[String, Symbol, Def]]) -> Hash[[String, Symbol], bool]
       def settle: (Array[[ String, Symbol, Def ]]) -> Hash[[ String, Symbol ], bool]
 
@@ -1034,6 +1055,19 @@ module Sigfactory
       # as an action is not settled.
       # : (String, Symbol, Def) -> bool
       def action?: (String, Symbol, Def) -> bool
+
+      # Whether Rails may run a public def before the variable is written,
+      # as a callback that no writing one comes before, as an around_action,
+      # whose place among them the facts do not say, or for a name that a
+      # class body gives a macro.
+      # @rbs name: Symbol
+      # @rbs found: Def
+      # : (Symbol, Def) -> bool
+      def first?: (Symbol, Def) -> bool
+
+      # Whether a callback has run in each action that a later one runs in.
+      # : (Facts::ActionCallback, Facts::ActionCallback) -> bool
+      def covers?: (Facts::ActionCallback, Facts::ActionCallback) -> bool
 
       # : (Facts::Controller, String, ?Array[Facts::ActionCallback]) -> bool
       def before?: (Facts::Controller, String, ?Array[Facts::ActionCallback]) -> bool

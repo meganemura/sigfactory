@@ -27,8 +27,8 @@ module Sigfactory
   # It is an allowlist over every def that a controller holds and every def
   # above those. A def starts with the variable written where
   # - it is an action that only Rails' dispatch runs, and a before_action
-  #   with no condition writes the variable for that action, and also ahead
-  #   of the action where that one is a before_action too,
+  #   with no condition writes the variable for that action and before each
+  #   place where a callback runs the method itself,
   # - it is private, each before_action that runs it comes after such a one
   #   for each action it runs for, and each call of it comes after a write.
   # Every other def starts with it unset, and one read there of an unset
@@ -46,6 +46,10 @@ module Sigfactory
     # The macros that run a method they are given by name at another time.
     HANDLERS = %i[after_action prepend_after_action append_after_action around_action prepend_around_action append_around_action
                   rescue_from helper_method layout define_method alias_method].freeze #: Array[Symbol]
+    # The macros whose names run nothing before a callback has run: what runs
+    # after the action, what a view asks for, and what no longer runs.
+    AFTERWARDS = %i[after_action append_after_action prepend_after_action skip_after_action skip_around_action helper_method layout
+                    private protected public].freeze #: Array[Symbol]
     # What decides which def an action runs, and whether its callbacks run
     # first, where a controller has a def of its own by the name.
     DISPATCH = %i[method_for_action _find_action_name send_action run_callbacks action_name].freeze #: Array[Symbol]
@@ -132,6 +136,7 @@ module Sigfactory
       attr_reader :reads #: Array[Loose]
       attr_reader :calls #: Array[Loose]
       attr_reader :symbols #: Hash[String, Set[String?]] -- the names that a symbol or a string spells in no instance method and no before_action, each with the classes and modules around it
+      attr_reader :handled #: Hash[String, Set[String?]] -- the names that a macro of a class body takes to run at a time the callbacks do not say, as `rescue_from Lost, with: :lost` does
       attr_reader :befores #: Set[String] -- the names that a before_action takes
       attr_reader :odd #: String? -- a place that may change how Rails runs an action
 
@@ -145,6 +150,7 @@ module Sigfactory
         @reads = []
         @calls = []
         @symbols = {}
+        @handled = {}
         @befores = Set.new
         @odd = nil
         @macros = Set.new
@@ -227,6 +233,7 @@ module Sigfactory
           own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
           dispatches(node.name, path, line) if CHANGES.include?(node.name.to_s)
           calls << Loose.new(owner:, name: node.name, path:, line:) if own && !inside
+          handles(node.arguments, owner) if !inside && (own ? !owner.nil? : node.name == :rescue_from) && !BEFORE.include?(node.name) && !AFTERWARDS.include?(node.name)
           if CHAINS.include?(node.name) && !((first = node.arguments&.arguments&.first).is_a?(Prism::SymbolNode) && first.unescaped != "process_action")
             @odd ||= "#{path}:#{line} changes a chain of callbacks"
           end
@@ -263,10 +270,27 @@ module Sigfactory
             # `only:` and `except:` name actions, which VoidResults reads.
             next if key.is_a?(Prism::SymbolNode) && %w[only except raise].include?(key.unescaped)
 
+            handles(pair, owner)
             visit(pair, path, owner, false, false)
           end
         end
         visit(node.block, path, owner, false, false) if node.block
+      end
+
+      # Keeps the names that a macro takes. An action that `only:` names runs
+      # nothing there.
+      # @rbs node: Prism::Node?
+      # @rbs owner: String?
+      #: (Prism::Node?, String?) -> void
+      def handles(node, owner)
+        case node
+        when nil, Prism::DefNode, Prism::BlockNode then nil
+        when Prism::SymbolNode, Prism::StringNode then (handled[node.unescaped.scrub] ||= Set.new) << owner
+        when Prism::AssocNode
+          key = node.key
+          handles(node.value, owner) unless key.is_a?(Prism::SymbolNode) && %w[only except].include?(key.unescaped)
+        else node.compact_child_nodes.each { handles(_1, owner) }
+        end
       end
 
       # @rbs name: Symbol | String
@@ -596,6 +620,8 @@ module Sigfactory
         # A macro that names an action, as after_action does, runs it once more.
         return false if controller.named.include?(name)
         return false unless controller.actions.include?(name) && ready?(controller, writers, name, controller.callbacks.size)
+        # A public method may be a callback too, and then runs in its place.
+        return false if @texts.handled.fetch(name, []).any? { runs?(controller.name, _1) } || controller.arounds.any? { _1.method == name }
 
         dispatched?(controller, row)
       end
