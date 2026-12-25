@@ -13,3 +13,22 @@ The reason holds for a plain record. `forms.rb` runs the ways around it (Ruby 3.
 | a public `attr_accessor` of the mailer's instances | `seat=` runs as an action and writes the record there |
 
 By reading only: `Devise.mailer` set by a condition (`Rails.env`, `ENV`) is another class in production than at the boot, and a block given to the send runs with the class as self.
+
+## The built rule, in a booted Shop
+
+`line_shop_cases.rb` lays a gem with Devise's name and bodies beside a copy of the Shop and writes one form a run (`ONLY=<form>`); `../views_and_cycles/truth.rb` gives Ruby's value for each. Read at 29cea0e78 with scarp.
+
+| Forms | What sigfactory writes |
+|---|---|
+| `right_*`: the plain line, Devise's documented wrapper, the line in `I18n.with_locale`, a page, a module's method | the right type (untyped on main at 0ba2d1b6e) |
+| a record that stands for a text: `missing`, `attribute`, `late_attribute`, `extended`, `singleton`, `made_class` | untyped |
+| a class method of the mailer that takes a name, a list, or a value behind the record: `given_name`, `macro_text`, `sent_name`, `list_literal`, `list_sent` | untyped |
+| what a view answers: `own_to_s`, `own_to_ary`, `to_s_extended`, `expose` | untyped |
+| what Rails or Ruby calls on the record: `before`, `delivered`, `write` | untyped |
+| a private method that `Kernel` or `Module` holds: `tally_kernel`, `tally_module` | untyped |
+| a private method of a module that the mailer's class is extended with: `tally_extended`, `tally_singleton`, `tally_late`, `tally_env` | **wrong**: `Integer` where the line hands it a String |
+| `code_to_s`: a `to_s` that gives Ruby code, sent to `helper_method` | **wrong**, but the text of a record would have to be code; to be named, not guarded |
+
+The wrong type has a cause that is older than the rule. For `LetterMailer.send(name, ...)` the parameters rule asks whether the receiver is an instance of a class that holds the method. A class that is extended with a module holds the module's methods itself, and `singleton(::LetterMailer)` is not among them. So `direct` and `direct_late`, which write the class out and need no Devise, are wrong on main too.
+
+A query that names a column `to_str` (`select(name: :to_str)`, an Arel alias, SQL without AS) is no way in: the record answers `to_str` when it is called, but Ruby's own conversion finds no such method and raises.
