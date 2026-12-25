@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "controller_reach"
 
+require_relative "doubts/made_objects"
 require_relative "literal"
 require_relative "trees"
 
@@ -52,7 +53,8 @@ module Sigfactory
     # is how many positional arguments the call may pass, nil where that is
     # not shown, keys says that it writes a keyword, open that it
     # reaches no private method, and apart that the receiver's text names no
-    # controller (ControllerReach).
+    # controller (ControllerReach). on is a receiver that the checker gave no
+    # type.
     Place = Data.define(
       :name, #: String
       :how, #: String
@@ -62,7 +64,8 @@ module Sigfactory
       :counts, #: Array[Integer]?
       :keys, #: bool
       :open, #: bool
-      :apart #: bool
+      :apart, #: bool
+      :on #: Prism::Node?
     )
 
     # A method the caller asks about: where its defs open, whether it may be
@@ -223,6 +226,7 @@ module Sigfactory
     # @rbs @above: Hash[String, String?]
     # @rbs @reach: ControllerReach
     # @rbs @page: bool
+    # @rbs @made: MadeObjects?
 
     # What says of a receiver whether it may be a controller.
     attr_reader :reach #: ControllerReach
@@ -267,6 +271,7 @@ module Sigfactory
       @yields = {}
       @above = {}
       @page = false
+      @made = nil
       @definitions = definitions.reject { _1.def || _1.label.start_with?("prepend") }
       @remade = {}
       @given = {}
@@ -509,7 +514,13 @@ module Sigfactory
       # `perform` of a value with no type may be a job's: few names are as
       # rare on other objects.
       job = method.through == RUNS_JOB #: bool
-      found.select { |place| (place.owner != UNKNOWN || job) && !(apart && place.apart) && at_home?(place) && (place.owner != LOOSE || method.through != RUNS_MIGRATION) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
+      # An action of an object that a text makes from a class it does not name
+      # runs with no callback ahead of it.
+      made = lambda do |place|
+        on = place.on
+        method.through == RUNS_ACTION && !on.nil? && (@made ||= MadeObjects.new(@texts.merge(@pages))).made?(place.path, on)
+      end #: ^(Place) -> bool
+      found.select { |place| (place.owner != UNKNOWN || job || made.call(place)) && !(apart && place.apart) && at_home?(place) && (place.owner != LOOSE || method.through != RUNS_MIGRATION) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
     end
 
     # Whether self may be a controller at the place: outside every class and
@@ -686,11 +697,12 @@ module Sigfactory
     # @rbs keys: bool
     # @rbs open: bool
     # @rbs apart: bool
-    #: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool, ?apart: bool) -> void
-    def note(name, how, line, frame, counts: nil, keys: false, open: false, apart: false)
+    # @rbs on: Prism::Node?
+    #: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool, ?apart: bool, ?on: Prism::Node?) -> void
+    def note(name, how, line, frame, counts: nil, keys: false, open: false, apart: false, on: nil)
       # Two defs on a line cannot be told apart.
       how = "read" if how == "given" && line && @opened[[@path, line]] > 1
-      @found << Place.new(name: name, how: how, path: @path, line: line, owner: frame.owner, counts: counts, keys: keys, open: open, apart: apart)
+      @found << Place.new(name: name, how: how, path: @path, line: line, owner: frame.owner, counts: counts, keys: keys, open: open, apart: apart, on: on)
     end
 
     # Reads a node whose value has the fate that how says.
@@ -851,7 +863,7 @@ module Sigfactory
       # to Ruby and to the checker, and never what `name=` returns.
       fate = node.attribute_write? ? "dropped" : how
       on.each do |place|
-        note(name, fate, frame.line, place, counts: counts, keys: keys, open: !node.receiver.nil? && !node.receiver.is_a?(Prism::SelfNode), apart: apart)
+        note(name, fate, frame.line, place, counts: counts, keys: keys, open: !node.receiver.nil? && !node.receiver.is_a?(Prism::SelfNode), apart: apart, on: (receiver if place.owner == UNKNOWN))
       end
       hands_on(node, name, given, how, on, frame)
       walk(node.receiver, "read", frame)
