@@ -142,6 +142,40 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[Symbol, Array[[String, Prism::DefNode]]]
     def self.module_defs: (Hash[String, String]) -> Hash[Symbol, Array[[ String, Prism::DefNode ]]]
 
+    # The defs that a class's own table and module_defs leave out, by name,
+    # and the names that an alias gives a def, each with the defs' own names:
+    # a def under a condition, one of a single object, or one in a block or
+    # another def. A nil name is an alias whose text does not give it.
+    class Strays < Data
+      attr_reader defs(): Hash[Symbol, Array[Prism::DefNode]]
+
+      attr_reader aliases(): Hash[Symbol?, Array[Symbol]]
+
+      def self.new: (Hash[Symbol, Array[Prism::DefNode]] defs, Hash[Symbol?, Array[Symbol]] aliases) -> instance
+                  | (defs: Hash[Symbol, Array[Prism::DefNode]], aliases: Hash[Symbol?, Array[Symbol]]) -> instance
+
+      def self.members: () -> [ :defs, :aliases ]
+
+      def members: () -> [ :defs, :aliases ]
+    end
+
+    # @rbs files: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs code: Assigned::Code
+    # @rbs modules: Hash[Symbol, Array[[String, Prism::DefNode]]]
+    # : (Hash[String, String], Hash[String, String], Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]]) -> Strays
+    def self.strays: (Hash[String, String], Hash[String, String], Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]]) -> Strays
+
+    # @rbs aliases: Hash[Symbol?, Array[Symbol]]
+    # @rbs new_name: Prism::Node?
+    # @rbs old_name: Prism::Node?
+    # : (Hash[Symbol?, Array[Symbol]], Prism::Node?, Prism::Node?) -> void
+    def self.renames: (Hash[Symbol?, Array[Symbol]], Prism::Node?, Prism::Node?) -> void
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Symbol?
+    def self.literal_name: (Prism::Node?) -> Symbol?
+
     # The calls that can run a def on self with a state no walk of a class's
     # defs follows: a call with no receiver, or on self, in a module's def, in
     # a block outside any def, or anywhere in a file the check leaves out, by
@@ -286,6 +320,8 @@ module Sigfactory
 
       @kin: KinDefs?
 
+      @strays: Strays?
+
       @controllers: Array[Facts::Controller]
 
       @owner: String
@@ -322,8 +358,8 @@ module Sigfactory
       # (OutsideWrites), so that whatever may run other code ends a guard.
       attr_reader open: bool
 
-      # : (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?) -> void
-      def initialize: (Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?) -> void
+      # : (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?strays: Strays?) -> void
+      def initialize: (Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?strays: Strays?) -> void
 
       # The defs that read the variable where it needs a value, each read
       # guarded.

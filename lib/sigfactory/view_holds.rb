@@ -45,6 +45,7 @@ module Sigfactory
     # @rbs @sent: Set[Symbol?]?
     # @rbs @later: Set[Symbol]?
     # @rbs @above: ^(String, String) -> bool
+    # @rbs @unlisted: Array[String]
     # @rbs @cleared: Hash[[String, String], bool]
 
     # making gives the walk of Guarded for a class and a variable. others holds
@@ -56,12 +57,14 @@ module Sigfactory
     # @rbs making: ^(String, Symbol) -> Walk
     # @rbs others: Hash[String, String]
     # @rbs above: ^(String, String) -> bool -- whether a library answers the method on the controller, under the def of the app
-    #: (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?, making: ^(String, Symbol) -> Walk, above: ^(String, String) -> bool, ?others: Hash[String, String]) -> void
-    def initialize(texts, facts, templates, making:, above:, replaced: nil, others: {})
+    # @rbs unlisted: Array[Symbol] -- the names of the defs that the booted app may not list for a controller: one object's, or a later one's
+    #: (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?, making: ^(String, Symbol) -> Walk, above: ^(String, String) -> bool, ?others: Hash[String, String], ?unlisted: Array[Symbol]) -> void
+    def initialize(texts, facts, templates, making:, above:, replaced: nil, others: {}, unlisted: [])
       super(texts, facts, templates, replaced:)
       @run = texts.merge(others).reject { |path, _| HelperSelf.test?(path) }
       @making = making
       @above = above
+      @unlisted = unlisted.map(&:to_s)
       @cleared = {}
       @walks = {}
     end
@@ -86,8 +89,9 @@ module Sigfactory
       unwalked = Guarded.unwalked(files, others, controllers: facts.controllers)
       callbacks = Guarded.callback_names([*files.values, *others.values])
       blocks = HeldBlocks.new([*files.values, *Assigned.run(others).values])
-      making = ->(owner, name) { Walk.new(code, modules, facts.controllers, owner, name, seen:, written:, truths:, unwalked:, callbacks:, blocks:) } #: ^(String, Symbol) -> Walk
-      new(files, facts, templates, making:, above:, replaced:, others:)
+      strays = Guarded.strays(files, others, code, modules)
+      making = ->(owner, name) { Walk.new(code, modules, facts.controllers, owner, name, seen:, written:, truths:, unwalked:, callbacks:, blocks:, strays:) } #: ^(String, Symbol) -> Walk
+      new(files, facts, templates, making:, above:, replaced:, others:, unlisted: strays.defs.keys | strays.aliases.keys.compact)
     end
 
     # The variables of each template, by its path, that hold a value in every
@@ -144,7 +148,7 @@ module Sigfactory
       key = [controller.name, name] #: [String, String]
       return @cleared.fetch(key) if @cleared.key?(key)
 
-      @cleared[key] = controller.defined.each_key.any? { walk.writes?(controller.name, _1.to_sym) && @above.call(controller.name, _1) }
+      @cleared[key] = (controller.defined.keys | @unlisted).any? { walk.writes?(controller.name, _1.to_sym) && @above.call(controller.name, _1) }
     end
 
     # @rbs controller: Facts::Controller

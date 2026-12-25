@@ -110,6 +110,8 @@ module Sigfactory
       kin = KinDefs.new([*files.values, *Assigned.run(others).values]) if typing
       truths = library_only(truths, files, others)
       modules = module_defs(files)
+      # The rounds ask made for what these say.
+      strays = strays(files, others, code, modules) unless typing
       unwalked = unwalked(files, others)
       # What can run a def of a controller, for an owner whose objects are all
       # controllers.
@@ -129,7 +131,7 @@ module Sigfactory
 
         ways = code.family(owner).all? { named.include?(_1) } ? running : unwalked
         ways |= unread(code, kin, owner) if kin
-        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:)
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:, strays:)
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
@@ -225,6 +227,57 @@ module Sigfactory
       end
       found
     end
+
+    # The defs that a class's own table and module_defs leave out, by name,
+    # and the names that an alias gives a def, each with the defs' own names:
+    # a def under a condition, one of a single object, or one in a block or
+    # another def. A nil name is an alias whose text does not give it.
+    Strays = Data.define(
+      :defs, #: Hash[Symbol, Array[Prism::DefNode]]
+      :aliases #: Hash[Symbol?, Array[Symbol]]
+    )
+
+    # @rbs files: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs code: Assigned::Code
+    # @rbs modules: Hash[Symbol, Array[[String, Prism::DefNode]]]
+    #: (Hash[String, String], Hash[String, String], Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]]) -> Strays
+    def self.strays(files, others, code, modules)
+      known = code.classes.each_value.flat_map { |body| body.defs.each_value.map { [_1.path, _1.node.location.start_offset] } }.to_set #: Set[[String, Integer]]
+      modules.each_value { |rows| rows.each { |path, node| known << [path, node.location.start_offset] } }
+      defs = {} #: Hash[Symbol, Array[Prism::DefNode]]
+      aliases = {} #: Hash[Symbol?, Array[Symbol]]
+      files.merge(Assigned.run(others)).each do |path, text|
+        pending = [Trees.parse(text).value] #: Array[Prism::Node]
+        while (node = pending.pop)
+          case node
+          when Prism::DefNode then (defs[node.name] ||= []) << node unless known.include?([path, node.location.start_offset])
+          when Prism::AliasMethodNode then renames(aliases, node.new_name, node.old_name)
+          when Prism::CallNode
+            given = node.arguments&.arguments.to_a
+            given = given.drop(1) if ClosedWorld::SENDS.include?(node.name) && literal_name(given.first) == :alias_method
+            renames(aliases, given[-2], given[-1]) if given.size >= 2 && (node.name == :alias_method || given.size < node.arguments&.arguments.to_a.size)
+          end
+          pending.concat(node.compact_child_nodes)
+        end
+      end
+      Strays.new(defs:, aliases:)
+    end
+
+    # @rbs aliases: Hash[Symbol?, Array[Symbol]]
+    # @rbs new_name: Prism::Node?
+    # @rbs old_name: Prism::Node?
+    #: (Hash[Symbol?, Array[Symbol]], Prism::Node?, Prism::Node?) -> void
+    def self.renames(aliases, new_name, old_name)
+      old = literal_name(old_name) or return
+      (aliases[literal_name(new_name)] ||= []) << old
+    end
+    private_class_method :renames
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Symbol?
+    def self.literal_name(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped.to_sym : nil
+    private_class_method :literal_name
 
     # The calls that can run a def on self with a state no walk of a class's
     # defs follows: a call with no receiver, or on self, in a module's def, in
@@ -555,6 +608,7 @@ module Sigfactory
       # @rbs @replaceable: Set[[String, Integer]]
       # @rbs @made: ^(String, Symbol) -> bool
       # @rbs @kin: KinDefs?
+      # @rbs @strays: Strays?
       # @rbs @controllers: Array[Facts::Controller]
       # @rbs @owner: String
       # @rbs @name: Symbol
@@ -577,8 +631,9 @@ module Sigfactory
       attr_reader :open #: bool
 
 
-      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?) -> void
-      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil)
+      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?strays: Strays?) -> void
+      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil, strays: nil)
+        @strays = strays
         @outside = outside
         @typing = !outside.nil?
         @open = outside&.open?(owner, name.to_s) || false
@@ -733,6 +788,10 @@ module Sigfactory
         kin = @kin
         nodes = kin ? kin.answering(klass, name) : [@code.find(klass, name)&.last&.node, *@code.family(klass).map { @code.classes.fetch(_1).defs[name]&.node }].compact #: Array[Prism::DefNode]
         nodes |= @modules.fetch(name, []).map(&:last)
+        if (strays = @strays)
+          nodes |= strays.defs.fetch(name, [])
+          return true if (strays.aliases.fetch(name, []) + strays.aliases.fetch(nil, [])).any? { _1 != name && writes?(klass, _1) }
+        end
         @writers[key] = (@typing && @made.(klass, name)) || (nodes.empty? ? name.to_s == "#{@name.to_s.delete_prefix("@")}=" : nodes.any? { clears?(klass, _1) })
       end
 

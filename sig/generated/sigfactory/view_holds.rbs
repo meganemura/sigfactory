@@ -28,6 +28,8 @@ module Sigfactory
   class ViewHolds < ViewVariables::Decision
     @cleared: Hash[[ String, String ], bool]
 
+    @unlisted: Array[String]
+
     @above: ^(String, String) -> bool
 
     @later: Set[Symbol]?
@@ -51,8 +53,9 @@ module Sigfactory
     # @rbs making: ^(String, Symbol) -> Walk
     # @rbs others: Hash[String, String]
     # @rbs above: ^(String, String) -> bool -- whether a library answers the method on the controller, under the def of the app
-    # : (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?, making: ^(String, Symbol) -> Walk, above: ^(String, String) -> bool, ?others: Hash[String, String]) -> void
-    def initialize: (Hash[String, String], Facts, Array[Facts::Template], making: ^(String, Symbol) -> Walk, above: ^(String, String) -> bool, ?replaced: Set[Symbol]?, ?others: Hash[String, String]) -> void
+    # @rbs unlisted: Array[Symbol] -- the names of the defs that the booted app may not list for a controller: one object's, or a later one's
+    # : (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?, making: ^(String, Symbol) -> Walk, above: ^(String, String) -> bool, ?others: Hash[String, String], ?unlisted: Array[Symbol]) -> void
+    def initialize: (Hash[String, String], Facts, Array[Facts::Template], making: ^(String, Symbol) -> Walk, above: ^(String, String) -> bool, ?replaced: Set[Symbol]?, ?others: Hash[String, String], ?unlisted: Array[Symbol]) -> void
 
     # The finder for an app, whose walks read what Guarded reads for a def of a
     # controller: seen, written, truths, others, and replaced are those of

@@ -124,6 +124,27 @@ class ViewHoldsTest < Minitest::Test
     assert_equal %w[confirm sent], with.("def forget = @parcel = nil")
   end
 
+  # A def that a class body does not list in plain sight is one all the same:
+  # under a condition, of one object, or under another name.
+  def test_a_def_that_stands_elsewhere_or_goes_by_another_name_counts
+    within = ->(code) { held(PARCELS.sub("  private\n", "  #{code}\n\n  private\n")) }
+    finds = ->(code) { held(PARCELS.sub("    def find_parcel\n".delete_prefix("  "), "  def find_parcel\n    #{code}\n")) }
+    acts = ->(code, call = "") { held(PARCELS.sub("  private\n", "  #{code}\n\n  private\n").sub("render :sent", "wipe\n      render :sent").sub("      reject\n    elsif", "      #{call.empty? ? "reject" : "#{call}\n      reject"}\n    elsif")) }
+
+    assert_equal [], within.("if ENV[\"HOME\"]\n    def default_render = (@parcel = nil; super)\n  end")
+    assert_equal [], finds.("def self.default_render = (@parcel = nil; super)")
+    assert_equal [], within.("def wiping = @parcel = nil\n  alias default_render wiping")
+    assert_equal [], within.("def wiping = @parcel = nil\n  alias_method :default_render, :wiping")
+    assert_equal [], within.("def wiping = @parcel = nil\n  %w[default_render].each { alias_method _1, :wiping }")
+    assert_equal %w[confirm sent], within.("def quiet = nil\n  alias default_render quiet")
+    assert_equal %w[confirm sent], within.("if ENV[\"HOME\"]\n    def default_render = head(:ok)\n  end")
+
+    assert_equal %w[confirm sent], acts.("")
+    assert_equal %w[confirm], acts.("if ENV[\"HOME\"]\n    def wipe = @parcel = nil\n  end")
+    assert_equal %w[confirm], acts.("def reset = @parcel = nil\n  alias wipe reset")
+    assert_equal %w[confirm], acts.("def show_all = nil", "def self.wipe = @parcel = nil")
+  end
+
   # A send runs an action with no callback before it: one that spells the name,
   # on any object, or one on self that spells none. Another object's send of a
   # name that the text does not give is no way into a controller.
