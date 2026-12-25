@@ -43,6 +43,10 @@ module Sigfactory
       def type_hash: (untyped, hint: untyped) -> untyped
 
       def type_send: (untyped, **untyped) -> untyped
+
+      def synthesize: (untyped, **untyped) -> untyped
+
+      def context: () -> untyped
     end
 
     # Steep's own methods, where joins keep untyped.
@@ -57,6 +61,16 @@ module Sigfactory
       HASH: untyped
 
       FOLDS: Array[Symbol]
+
+      KEPT: Hash[Symbol, Symbol]
+
+      # A `||=` or a `&&=` on a local that holds a value. Steep types
+      # `x ||= y` as `x = y`, which leaves out what x keeps, so here it is
+      # typed as `x = x || y`.
+      # @rbs node: untyped
+      # @rbs options: untyped
+      # : (untyped, **untyped) -> untyped
+      def synthesize: (untyped, **untyped) -> untyped
 
       # The arms of an `if` and a `case`. Steep keeps the larger of two
       # types where one holds the other. `::Array[untyped]` and
