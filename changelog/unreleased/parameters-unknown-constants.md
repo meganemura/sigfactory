@@ -1,0 +1,1 @@
+- With `Sigfactory.infer_types = true`, `Printer::Runner.new("a", "b")` on a constant that nothing declares and no class of the app has no longer holds back the `initialize` of the app's classes.
