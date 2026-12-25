@@ -21,7 +21,8 @@
           "path": "lib/action_view/base.rb",
           "key": "ActionView::Base#initialize@0",
           "bodies": [
-            "5e7fc8f8c29038939da7da49fdb0f762c8b94ab257a146978dd2f14e6f10994e"
+            "5e7fc8f8c29038939da7da49fdb0f762c8b94ab257a146978dd2f14e6f10994e",
+            "afee29a888a87c99d248866824deaf90b148479c4b5e8e5e749c6046abd512f5"
           ],
           "where_loaded": false,
           "where_written": false
@@ -185,6 +186,7 @@
           "path": "lib/action_view/rendering.rb",
           "key": "ActionView::Rendering#render_to_body@0",
           "bodies": [
+            "1db3da94243c1a32ba16d33538ef8f2136390444144017b0b61232b1c9d8b62d",
             "1ef18d9be75f7bea4470f48cdf58ad7db50ada268e74e80c8d6efcc3159763de",
             "9b4f23af6d19fa1399faa86a79556cd34fd44aa5f96e41195c56024342dc30e2"
           ],
@@ -309,7 +311,8 @@
           "path": "lib/action_controller/metal/instrumentation.rb",
           "key": "ActionController::Instrumentation#render@0",
           "bodies": [
-            "00fe0e52530b0a02e57d09e93f226aaea830deddf17e86e4bdd510a0d7611604"
+            "00fe0e52530b0a02e57d09e93f226aaea830deddf17e86e4bdd510a0d7611604",
+            "edf0d4cf1a436856c23d9b6d654590dacba98723beef38ab36e07b8ca4526869"
           ],
           "where_loaded": false,
           "where_written": false
@@ -319,7 +322,8 @@
           "path": "lib/action_controller/metal/streaming.rb",
           "key": "ActionController::Streaming#_render_template@0",
           "bodies": [
-            "2fb2a88c86ff47b1b13277335679c57eaf2da048558a9f0f6019bd8eb0a30993"
+            "2fb2a88c86ff47b1b13277335679c57eaf2da048558a9f0f6019bd8eb0a30993",
+            "65c46bf299cfbbcd631ad7abb3c22aaa71127ebc545bd7f6934765dd7c369c69"
           ],
           "where_loaded": false,
           "where_written": false
@@ -366,7 +370,8 @@
           "path": "lib/action_view/base.rb",
           "key": "ActionView::Base#initialize@0",
           "bodies": [
-            "5e7fc8f8c29038939da7da49fdb0f762c8b94ab257a146978dd2f14e6f10994e"
+            "5e7fc8f8c29038939da7da49fdb0f762c8b94ab257a146978dd2f14e6f10994e",
+            "afee29a888a87c99d248866824deaf90b148479c4b5e8e5e749c6046abd512f5"
           ],
           "where_loaded": false,
           "where_written": false
@@ -530,6 +535,7 @@
           "path": "lib/action_view/rendering.rb",
           "key": "ActionView::Rendering#render_to_body@0",
           "bodies": [
+            "1db3da94243c1a32ba16d33538ef8f2136390444144017b0b61232b1c9d8b62d",
             "1ef18d9be75f7bea4470f48cdf58ad7db50ada268e74e80c8d6efcc3159763de",
             "9b4f23af6d19fa1399faa86a79556cd34fd44aa5f96e41195c56024342dc30e2"
           ],
@@ -654,7 +660,8 @@
           "path": "lib/action_controller/metal/instrumentation.rb",
           "key": "ActionController::Instrumentation#render@0",
           "bodies": [
-            "00fe0e52530b0a02e57d09e93f226aaea830deddf17e86e4bdd510a0d7611604"
+            "00fe0e52530b0a02e57d09e93f226aaea830deddf17e86e4bdd510a0d7611604",
+            "edf0d4cf1a436856c23d9b6d654590dacba98723beef38ab36e07b8ca4526869"
           ],
           "where_loaded": false,
           "where_written": false
@@ -664,7 +671,8 @@
           "path": "lib/action_controller/metal/streaming.rb",
           "key": "ActionController::Streaming#_render_template@0",
           "bodies": [
-            "2fb2a88c86ff47b1b13277335679c57eaf2da048558a9f0f6019bd8eb0a30993"
+            "2fb2a88c86ff47b1b13277335679c57eaf2da048558a9f0f6019bd8eb0a30993",
+            "65c46bf299cfbbcd631ad7abb3c22aaa71127ebc545bd7f6934765dd7c369c69"
           ],
           "where_loaded": false,
           "where_written": false

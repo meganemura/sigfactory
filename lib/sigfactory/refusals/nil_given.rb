@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "../diagnosis"
+require_relative "../trees"
 
 module Sigfactory
   # Finds the refusals of a nil that a test gives a column the table keeps
@@ -51,7 +52,7 @@ module Sigfactory
     # @rbs name: String
     #: (String, Integer, String) -> bool
     def self.takes_nil?(text, line, name)
-      writer = Prism.parse(text).value.breadth_first_search { _1.is_a?(Prism::DefNode) && _1.name.to_s == name && _1.location.start_line == line }
+      writer = Trees.parse(text).value.breadth_first_search { _1.is_a?(Prism::DefNode) && _1.name.to_s == name && _1.location.start_line == line }
       return false unless writer.is_a?(Prism::DefNode)
 
       parameters = writer.parameters
@@ -104,7 +105,7 @@ module Sigfactory
       @takes = takes
       rows = refused.group_by(&:line)
       @calls = []
-      find(Prism.parse(text).value, nil) do |node, scope|
+      find(Trees.parse(text).value, nil) do |node, scope|
         only, *more = rows[node.location.start_line]
         next unless only && more.empty? && only.column == node.location.start_character_column
 

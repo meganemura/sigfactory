@@ -20,6 +20,7 @@ require_relative "false_signatures"
 require_relative "init"
 require_relative "association_writes"
 require_relative "block_answers"
+require_relative "names/builder_keys"
 require_relative "block_types"
 require_relative "interfaces"
 require_relative "rails/apart_calls"
@@ -72,6 +73,7 @@ require_relative "names/tool_files"
 require_relative "literal_constants"
 require_relative "literal_arguments"
 require_relative "picked_values"
+require_relative "request_conversions"
 require_relative "placed_arguments"
 require_relative "trees"
 require_relative "unshared_objects"
@@ -253,7 +255,7 @@ module Sigfactory
       config = File.join(@root, Init::CONFIG)
       return unless File.file?(config)
 
-      withdrawn = Plain.withdrawn(File.read(config, encoding: "UTF-8"))
+      withdrawn = Plain.withdrawn(Inputs.text(config))
       @closed_world &&= !withdrawn.any? { _1.last == Parameters::CLOSED_WORLD }
       @library_names = withdrawn.none? { _1.last == GivenNames::PREMISE }
       @literal_constants = withdrawn.none? { _1.last == LiteralConstants::PREMISE }
@@ -342,7 +344,7 @@ module Sigfactory
     #: (Array[String]) -> bool
     def tasks?(checked)
       checked.any? { RakeFiles.file?(_1) } ||
-        checked.any? { |path| path.end_with?(".rb") && RakeFiles::DEFINES.match?(File.read(File.join(@root, path), encoding: "UTF-8").scrub) }
+        checked.any? { |path| path.end_with?(".rb") && RakeFiles::DEFINES.match?(Inputs.text(File.join(@root, path))) }
     end
 
     # Boots the app in a child process, reads its models, asks it about
@@ -518,7 +520,7 @@ module Sigfactory
     def library(facts, read)
       lock = File.join(@root, "Gemfile.lock")
       unread = facts.templates.reject(&:code).map { File.join(@root, _1.path) }.select { File.file?(_1) }
-      found = Assigned.library(facts, File.file?(lock) ? File.read(lock, encoding: "UTF-8") : nil, unread.map { File.read(_1, encoding: "UTF-8").scrub }, left_out(read + facts.templates.map(&:path)))
+      found = Assigned.library(facts, File.file?(lock) ? Inputs.text(lock) : nil, unread.map { Inputs.text(_1) }, left_out(read + facts.templates.map(&:path)))
       # A method whose callers are not known gives its sends any name.
       @library_names ? found : found.with(callers: {})
     end
@@ -603,7 +605,7 @@ module Sigfactory
     #: () -> String?
     def bundled
       path = %w[Gemfile.lock gems.locked].map { File.join(@root, _1) }.find { File.file?(_1) }
-      File.read(path, encoding: "UTF-8").scrub if path
+      Inputs.text(path) if path
     end
 
     # The files of other_texts whose code runs with the checked files. The
@@ -720,7 +722,7 @@ module Sigfactory
       by_kind = code_kind?(path)
       return if !by_kind && File.binread(full, 200).to_s.include?("\0")
 
-      text = File.read(full, encoding: "UTF-8").scrub
+      text = Inputs.text(full)
       # Rails runs the ERB of a configuration file, and builds an object for
       # a tag that names a class; other YAML holds no code.
       return text if by_kind || (path.end_with?(".yml", ".yaml") && (text.include?("<%") || text.match?(Loaders::TAG))) || LoadedFiles.code?(text)
@@ -743,15 +745,15 @@ module Sigfactory
     #: (Array[String]?, Array[Facts::Reference]?, Array[String], Array[String]) -> Facts
     def read_text(declared, referenced, read, checked)
       config = File.join(@root, Init::CONFIG)
-      switches = Plain.switches(File.file?(config) ? File.read(config, encoding: "UTF-8") : nil)
+      switches = Plain.switches(File.file?(config) ? Inputs.text(config) : nil)
     rescue Plain::Unreadable => e
       raise BootFailed.new(e.message, "")
     else
       libraries = if declared
                     asked = Signatures::STANDARD_LIBRARIES.sort
-                    texts = checked.select { Project.ruby?(_1) }.sort.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
+                    texts = checked.select { Project.ruby?(_1) }.sort.map { Inputs.text(File.join(@root, _1)) }
                     lock = File.join(@root, "Gemfile.lock")
-                    loaded = Plain.libraries(texts, File.file?(lock) ? File.read(lock, encoding: "UTF-8") : nil, asked)
+                    loaded = Plain.libraries(texts, File.file?(lock) ? Inputs.text(lock) : nil, asked)
                     Facts::Libraries.new(asked: asked, loaded: loaded, read: loaded & read)
                   end
       empty = [] #: Array[untyped]
@@ -759,9 +761,9 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, named_route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty, required: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, stand_ins: empty, evaluations: {}, other_holders: empty, odd_defaults: empty, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
+        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, stand_ins: empty, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
-        untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
+        untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
       )
       write_facts(facts)
       facts
@@ -852,7 +854,7 @@ module Sigfactory
     def asking(declared, checked)
       return declared.claims if plain?
 
-      texts = checked.select { Project.ruby?(_1) }.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
+      texts = checked.select { Project.ruby?(_1) }.sort.to_h { [_1, Inputs.text(File.join(@root, _1))] }
       declared.claims.with(unsaid: UnsaidMethods.of(texts, declared))
     end
 
@@ -870,15 +872,17 @@ module Sigfactory
       local = SpecConstants.new if facts.reads_tests?
       names = [] #: Array[String]
       tags = [] #: Array[String]
+      keys = facts.templates.filter_map(&:code).flat_map { BuilderKeys.of(_1) }
       rows = {} #: Hash[String, Array[Hash[String, String]]]
       checked.sort.each do |path|
         next unless local || Project.ruby?(path)
-        text = File.read(File.join(@root, path), encoding: "UTF-8")
+        text = Inputs.text(File.join(@root, path))
         local&.read(path, text)
         next unless Project.ruby?(path)
 
         names.concat(Outline.matchers(text))
         tags.concat(Outline.tags(text))
+        keys.concat(BuilderKeys.of(text))
         Outline.environment_questions(text).each { (rows["environment_questions"] ||= []) << { "accessor" => _1 } }
         Outline.custom_matchers(text).each do |source, name, line|
           entry = name ? { "accessor" => name } : { "place" => "#{path}:#{line}" }
@@ -889,6 +893,7 @@ module Sigfactory
       rows["text_questions"] = questions.map { { "accessor" => _1 } } unless questions.empty?
       tags = tags.uniq.sort.reject { before.read_from == "text" || any_object_answers?(before, _1) }
       rows["custom_tags"] = tags.map { { "accessor" => _1 } } unless tags.empty?
+      rows["builder_keys"] = keys.uniq.sort.map { { "accessor" => _1 } } unless keys.empty?
       rows["predicate_matchers"] = names.uniq.sort.map { { "accessor" => _1 } } unless names.empty?
       if local
         names_to_add = local.names.reject { declared.declared?(_1) || facts.namespace(_1) || facts.untyped_constants.include?(_1) }
@@ -908,7 +913,7 @@ module Sigfactory
     # @rbs checked: Array[String]
     #: (Array[String]) -> Array[String]
     def text_questions(checked)
-      texts = checked.select { Project.ruby?(_1) }.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
+      texts = checked.select { Project.ruby?(_1) }.map { Inputs.text(File.join(@root, _1)) }
       texts.any? { _1.match?(INQUIRY) } ? texts.flat_map { Outline.questions(_1) }.uniq.sort : []
     end
 
@@ -941,7 +946,7 @@ module Sigfactory
 
       texts, templates, others = code_files
       held = facts.held_constants
-      types = LiteralConstants.types(texts, templates.values, others.values, skipped: NOT_CODE, linked: @linked, readable: held.keys - facts.beside_constants.keys, held:,
+      types = LiteralConstants.types(texts, templates.values, others.values, skipped: NOT_CODE, linked: @linked, readable: held.keys - facts.beside_constants.keys, held:, elements: facts.held_elements,
                                                                              answered: ->(name, owners, itself) { answered?(texts, facts, name, owners, itself) })
       held.filter_map { |path, name| (type = types[path]) && (type == "bool" ? name.match?(/\A(?:True|False)Class\z/) : type.match?(/\A::#{name}(?!\w|::)/)) ? [path, type] : nil }.to_h
     end
@@ -1090,7 +1095,7 @@ module Sigfactory
     # @rbs checked: Array[String]
     #: (Array[String]) -> Array[String]
     def own_requires(checked)
-      checked.select { Project.ruby?(_1) }.flat_map { RequiredConstants.requires(File.read(File.join(@root, _1), encoding: "UTF-8")).keys }.uniq.sort
+      checked.select { Project.ruby?(_1) }.flat_map { RequiredConstants.requires(Inputs.text(File.join(@root, _1))).keys }.uniq.sort
     end
 
     # The class methods and the private methods of the app's files that call
@@ -1123,7 +1128,7 @@ module Sigfactory
     # @rbs checked: Array[String]
     #: (Array[String]) -> Array[Facts::LibraryRun]
     def taking(checked)
-      found = checked.select { Project.ruby?(_1) && File.file?(File.join(@root, _1)) }.flat_map { Outline.of(File.read(File.join(@root, _1), encoding: "UTF-8"), hooks: HOOKS, path: _1) }
+      found = checked.select { Project.ruby?(_1) && File.file?(File.join(@root, _1)) }.flat_map { Outline.of(Inputs.text(File.join(@root, _1)), hooks: HOOKS, path: _1) }
       methods = found.flat_map(&:defined_methods).select { (_1.visibility == "public" || (_1.visibility == "private" && _1.singleton)) && !_1.parameters.empty? }
       methods.map { Facts::LibraryRun.new(name: _1.name, parameters: _1.parameters, place: nil) }.uniq
     end
@@ -1186,7 +1191,7 @@ module Sigfactory
       Dir.glob("{spec,test}/**/*.rb", base: @root).sort.each do |path|
         next if read.include?(path)
 
-        text = File.read(File.join(@root, path), encoding: "UTF-8")
+        text = Inputs.text(File.join(@root, path))
         next unless text.valid_encoding? && text.scan(named).any? { |feature,| !found.key?(feature.to_s) && !TEST_HELPERS.include?("spec/#{feature}.rb") && !TEST_HELPERS.include?("test/#{feature}.rb") }
 
         Specs.requires(Trees.of(text).value).each do |kind, name|
@@ -1229,7 +1234,7 @@ module Sigfactory
     #: (Array[String], Declarations) -> Array[Facts::Reference]
     def unknown_references(checked, declared)
       # A Rake file names the classes of Rake, which the boot does not load.
-      sources = checked.select { Project.ruby?(_1) }.sort.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
+      sources = checked.select { Project.ruby?(_1) }.sort.map { Inputs.text(File.join(@root, _1)) }
       outlines = sources.flat_map { Outline.of(_1, hooks: HOOKS) }
       outlined = outlines.map(&:name).uniq
       defined = Set.new(outlined)
@@ -1312,7 +1317,7 @@ module Sigfactory
       mixed = [] #: Array[[String, String, Outline::Reference]]
       prepended = [] #: Array[String]
       found = (checked | extra).sort.flat_map do |path|
-        text = File.read(File.join(@root, path), encoding: "UTF-8")
+        text = Inputs.text(File.join(@root, path))
         prepended.concat(Outline.prepended(text))
         tags.concat(Outline.tags(text)) if checking.include?(path)
         if checking.include?(path) && text.include?("configure")
@@ -1417,7 +1422,7 @@ module Sigfactory
     def spec_loads
       options = File.join(@root, RSPEC_OPTIONS)
       paths = Dir.glob("{spec,test,lib}/**/*.rb", base: @root).sort
-      SpecLoads.new(paths, options: File.file?(options) ? File.read(options, encoding: "UTF-8") : "") { File.read(File.join(@root, _1), encoding: "UTF-8") }
+      SpecLoads.new(paths, options: File.file?(options) ? Inputs.text(options) : "") { Inputs.text(File.join(@root, _1)) }
     end
 
     # The modules a file mixes in at its top into a class another file
@@ -1610,7 +1615,7 @@ module Sigfactory
     # @rbs declared: Declarations?
     #: (Array[String], Facts, ?Declarations?) -> Hash[String, String]
     def written_variables(checked, facts, declared = nil)
-      texts = checked.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
+      texts = checked.sort.to_h { [_1, Inputs.text(File.join(@root, _1))] }
       kept = @written_variables
       return kept[2] if kept && kept[0].equal?(facts) && kept[1] == texts
 
@@ -1713,6 +1718,10 @@ module Sigfactory
       end
       makers = typed.reject { _1.makes.empty? }
       sources = every.merge(uncompiled)
+      if typed.any? { _1.kept_names.include?(BuilderKeys::HANDED) }
+        path, text = sources.find { |_, source| BuilderKeys.other_builder(source) }
+        found["def #{BuilderKeys::HANDED}"] = "#{path}:#{BuilderKeys.other_builder(text)}" if path && text
+      end
       # A line of a class's body that hands a method on by its name made it
       # when the app booted, unless a text of the app has a `delegate` of
       # its own. A module's line may stand ahead of the library's method in
@@ -2404,7 +2413,7 @@ module Sigfactory
       facts.templates.filter_map do |template|
         path = File.join(@root, template.path)
         code = template.code
-        code ||= RouteReach.erb_code(File.read(path, encoding: "UTF-8").scrub) if path.end_with?(".erb") && File.file?(path)
+        code ||= RouteReach.erb_code(Inputs.text(path)) if path.end_with?(".erb") && File.file?(path)
         [template.path, code] if code
       end.to_h
     end
@@ -2489,7 +2498,7 @@ module Sigfactory
     # @rbs facts: Facts
     #: (Project, Array[String], Facts) -> SettledSends::Found
     def seen_sends(project, checked, facts)
-      texts = by_own_names(checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] })
+      texts = by_own_names(checked.to_h { |path| [path, Inputs.text(File.join(@root, path))] })
       apart = Assigned.run(left_out(texts.keys + facts.templates.map(&:path)))
       every, unread = framed(texts, apart, facts)
       sends_seen(every.merge(unread_code(project, checked, facts)), binding_writer(every, unread, facts), library(facts, texts.keys))
@@ -2512,9 +2521,9 @@ module Sigfactory
     # (SettledSends). A Binding that code apart takes could give a
     # parameter another value, so none stands beside one.
     # @rbs texts: Hash[String, String]
-    # @rbs by_name: (FrameWrites::Place | String)?
+    # @rbs by_name: FrameWrites::Place?
     # @rbs outside: Assigned::Library
-    #: (Hash[String, String], (FrameWrites::Place | String)?, Assigned::Library) -> SettledSends::Found
+    #: (Hash[String, String], FrameWrites::Place?, Assigned::Library) -> SettledSends::Found
     def sends_seen(texts, by_name, outside)
       return SettledSends::NONE if by_name
 
@@ -2537,7 +2546,7 @@ module Sigfactory
         path = File.join(@root, template.path)
         if (code = template.code) then "def template\n#{code}\nend"
         elsif File.file?(path)
-          text = File.read(path, encoding: "UTF-8").scrub
+          text = Inputs.text(path)
           path.end_with?(".erb") ? RouteReach.erb_code(text) : text
         end
       end
@@ -2594,12 +2603,19 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs unread: Array[String]
     # @rbs facts: Facts
-    #: (Hash[String, String], Array[String], Facts) -> (FrameWrites::Place | String)?
+    #: (Hash[String, String], Array[String], Facts) -> FrameWrites::Place?
     def binding_writer(texts, unread, facts)
       # Only an assertion that puts an id into its code asks this, and most
       # apps write none.
       numbers = texts.any? { |_, text| FrameWrites.puts_id?(text) } && FrameWrites.numbers?(texts, facts.models, Redefined.definitions(texts), unread)
-      FrameWrites.anywhere(texts, unread, numbers:) || facts.binding_writer
+      found = FrameWrites.anywhere(texts, unread, numbers:)
+      # A place that reaches every frame says more than one that needs a block.
+      return found if found && !found.blocks
+      return FrameWrites::Place.new(label: facts.binding_writer, blocks: false) if facts.binding_writer
+      return found unless (library = facts.block_binding_writer)
+
+      # A library that never names a TracePoint may still be handed one.
+      FrameWrites::Place.new(label: library, blocks: texts.each_value.none? { BindingUses.traces?(_1) } && unread.none? { BindingUses.traces?(_1) })
     end
 
     # What the changes take away of each model: the methods that Rails makes
@@ -3563,6 +3579,7 @@ module Sigfactory
     # The file of the rounds alone that declares what raises on nil.
     NIL_SIGNATURE = "_nil.rbs" #: String
     PICK_SIGNATURE = "_picks.rbs" #: String
+    CONVERSION_SIGNATURE = "_conversions.rbs" #: String
 
     # The file of the rounds alone that declares the mark of the value that
     # each CurrentAttributes reader gives (current_hidden).
@@ -3859,7 +3876,7 @@ module Sigfactory
       own = self.outlines(facts, checked)
       names = own.to_set(&:name)
       # Prose spells the names of classes too.
-      read = other_texts(silent.to_a).reject { |path, _| path.end_with?(".md") }.values + facts.templates.filter_map { |template| template.code || File.read(File.join(@root, template.path), encoding: "UTF-8").scrub }
+      read = other_texts(silent.to_a).reject { |path, _| path.end_with?(".md") }.values + facts.templates.filter_map { |template| template.code || Inputs.text(File.join(@root, template.path)) }
       spelled = read.flat_map { _1.scan(/[A-Z]\w*/) }.to_set
       named, outside = (facts.outside || []).map { _1.namespace.name }.partition { |name| spelled.include?(name.split("::").last.to_s) }
       # A class of an initializer that the checked code names is there too.
@@ -3960,7 +3977,9 @@ module Sigfactory
     end
 
     # The most rounds of writing and checking before sigfactory stops
-    # looking for types that no longer change.
+    # looking for types that no longer change. A round that only gives types
+    # where there were none counts for nothing here: the end of a long chain
+    # of calls is one round away for each of its links (Results.grew?).
     ROUNDS = 12 #: Integer
 
     # The calls whose block Ruby runs once, in the module that the call
@@ -3981,7 +4000,7 @@ module Sigfactory
     # @rbs declared: Declarations
     #: (Array[String], Facts, Declarations) -> Array[String]
     def made_in_blocks(checked, facts, declared)
-      texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+      texts = checked.to_h { |path| [path, Inputs.text(File.join(@root, path))] }
       found = texts.flat_map { |path, text| Outline.opened_in_blocks(text).map { |line, names| [path, line, names] } } #: Array[[String, Integer, Array[String]]]
       return [] if found.empty?
 
@@ -4673,7 +4692,8 @@ module Sigfactory
     # bodies of the app's own methods and the values written to their
     # instance variables, and the types every call passes to a private
     # method or to new, writes those, and asks again, until a round
-    # changes nothing or ROUNDS have run. Each type is one the checker
+    # changes nothing or, after ROUNDS of them, one does more than add a
+    # type where there was none. Each type is one the checker
     # accepted the code at over the signatures it read, so the code holds
     # it by construction. settled names the variables that every way into
     # their reads writes first. The decisions of the last run stand in
@@ -4713,7 +4733,7 @@ module Sigfactory
     # types, and the readers of columns that hold a list.
     #: (Facts) -> [Hash[Symbol, bool], Set[String]]
     def listed_readers(facts)
-      names, full = Declarations.listing(Declarations.app_files(@root).map { File.read(File.join(@root, _1), encoding: "UTF-8") })
+      names, full = Declarations.listing(Declarations.app_files(@root).map { Inputs.text(File.join(@root, _1)) })
       facts.models.each do |model|
         model.attributes.each do |attribute|
           type = attribute.reads.to_s
@@ -4779,7 +4799,7 @@ module Sigfactory
     # A file's text as the rounds read it.
     # @rbs path: String
     #: (String) -> String
-    def code_text(path) = @written_out.fetch(path) { File.read(File.join(@root, path), encoding: "UTF-8") }
+    def code_text(path) = @written_out.fetch(path) { Inputs.text(File.join(@root, path)) }
 
     # @rbs project: Project
     # @rbs facts: Facts
@@ -5065,7 +5085,7 @@ module Sigfactory
       held = Workspace.held_defs(facts)
       booted = ran(facts)
       # What a class or a module holds itself.
-      templates = facts.templates.map { File.join(@root, _1.path) }.select { File.file?(_1) }.map { File.read(_1, encoding: "UTF-8").scrub }
+      templates = facts.templates.map { File.join(@root, _1.path) }.select { File.file?(_1) }.map { Inputs.text(_1) }
       class_state = ClassState.scan(facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h.merge(every_text), raw: templates)
       everywhere = Workspace.on_every_object(hierarchy, facts, ->(name) { declared.library?(name) })
       libraries = library_names(facts)
@@ -5184,7 +5204,8 @@ module Sigfactory
         end
       end
       shapes = call_shapes(texts, facts, every_text, writes)
-      requested, request_closed = request_values(texts, facts, every_text, writes)
+      requested, request_closed, conversions = request_values(texts, facts, every_text, writes)
+      project.conversions(conversions)
       replaced = Replaced.writes(code, facts.controllers)
       lets = memoized(texts, facts).map { |path, owner, name, line, refused| [path, owner, name, line, refused || named[[path, line]]] } #: Array[[String, String, String, Integer, String?]]
       # The readers whose value the checker takes to stand (RepeatedReads).
@@ -5261,6 +5282,9 @@ module Sigfactory
         ahead_later = Reading::Late.new(late.reject { at_boot.(_1) }, mixins: mixed_in, joined: ClosedWorld.joined(every_text), extending:, helpers:)
         decisions = decisions.with(library: library_types(texts, apart, writer, project, facts, ahead_later))
       end
+      # The parameters that take no value of a request, since the body hands it
+      # to a call that the checker then refuses.
+      refused_values = Set.new #: Set[[String, String, String]]
       opened = [] #: Array[Results::Result]
       called = [] #: Array[Parameters::Call]
       project.returning_nil(true)
@@ -5306,9 +5330,10 @@ module Sigfactory
         current_marks.empty? ? files : files.merge(CURRENT_SIGNATURE => Signatures::HEADER + current_marks)
       end
       read = lambda do |found|
-        files = found.transform_values { Signatures.answering(Signatures.unmarked(_1), alike) }
+        files = found.transform_values { Signatures.answering(Signatures.finding_nil(Signatures.unmarked(_1)), alike) }
         files = files.merge(NIL_SIGNATURE => Signatures::HEADER + NilCalls.signature(raising)) unless raising.empty?
         files = files.merge(PICK_SIGNATURE => Signatures::HEADER + PickedValues::SIGNATURE) unless project.picked.empty?
+        files = files.merge(CONVERSION_SIGNATURE => Signatures::HEADER + RequestConversions::SIGNATURE) unless conversions.empty?
         current_marked.call(files)
       end
       loop do
@@ -5486,6 +5511,7 @@ module Sigfactory
         end
         reached = reached.map { collections.arguments(_1) }
         reached = requesting(reached, found_calls, requested, request_closed) unless requested.empty?
+        refused_values.merge(RequestValues.refused(found_calls, decisions.parameters, texts)) unless requested.empty?
         paged = page_holds ? page_holds.calls(project.template_calls, project.template_local_writes, lengths) : [] #: Array[Parameters::Call]
         of_defaults, paged = paged.partition { default_values.own?(_1) }
         literals = Parameters.defaults(written_defs, default_values.types(of_defaults))
@@ -5538,9 +5564,10 @@ module Sigfactory
         attributes, stored = Workspace.stored(stores, attribute_places)
         assignments += stored
         seen = [results, reached, assignments]
-        variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, reads: reads, before: decisions.variables, unchecked: unchecked,
+        last_variables = Results.waiting_rows(decisions.variables, assignments, reads, related)
+        variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, reads: reads, before: last_variables, unchecked: unchecked,
                                       ancestors: ancestors, hosted: reached_hosts, mixins: hierarchy)
-        variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables)
+        variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: last_variables)
         rooted = Workspace.written_by_every(assignments, attributes, everywhere)
         # A view's variable takes its controllers' types, so the writes the
         # checker does not see withhold the controllers' rows first.
@@ -5576,6 +5603,7 @@ module Sigfactory
         )
         found = found.with(methods: found.methods.map { |row| (takes = row.singleton ? nil : handing[[row.owner, row.name]]) ? row.with(takes:) : row },
                            parameters: found.parameters.reject { handing.key?([_1.owner, _1.method]) } + delegate_rests(delegations, handing, undelegated, writer))
+        found = without_requests(found, refused_values) unless refused_values.empty?
         found = found.with(methods: with_supers(found.methods, results, supers, facts)) unless supers.empty?
         found = found.with(methods: found.methods.map { |row| row.type ? row : row.with(reason: Workspace.with_writer(row.reason, row.owner, open_why)) }) unless open_why.empty?
         unless reasons.empty?
@@ -5679,7 +5707,8 @@ module Sigfactory
         # last one's again: a type that takes its own reason away comes and
         # goes, and more rounds settle nothing.
         circles = named_same && !again && !earlier.nil? && Results.settled?(earlier, found)
-        if (rounds >= last || circles) && unhanded && !yielded.empty?
+        ends = circles || (rounds >= last && !Results.grew?(decisions, found))
+        if ends && unhanded && !yielded.empty?
           # What the blocks are handed did not settle, so nothing stands on it.
           decisions = unhanded
           yielded = {}
@@ -5687,7 +5716,7 @@ module Sigfactory
           last = rounds + ROUNDS
           next
         end
-        if (rounds >= last || circles) && !bodied.empty?
+        if ends && !bodied.empty?
           # Nor does anything stand on bodies whose types did not settle.
           decisions = unbodied || decisions
           bodied = []
@@ -5696,7 +5725,7 @@ module Sigfactory
           last = rounds + ROUNDS
           next
         end
-        if rounds >= last || circles
+        if ends
           # The types that still moved are not ones the checker accepted
           # the code at, so only the ones two rounds agree on stand.
           decisions = unsettled(decisions, found)
@@ -6019,7 +6048,7 @@ module Sigfactory
       owners = facts.namespaces.select { |space| space.defined_methods.any? { !_1.singleton } }.map { "::#{_1.name.delete_prefix("::")}" }.select(&controller) - viewed
       return { "read" => read, "rows" => [] } if owners.empty?
 
-      code, words = others.except(*facts.templates.map(&:path)).partition { |path, text| !path.end_with?(".erb", ".haml", ".slim", ".yml", ".yaml") && Prism.parse(text).success? }.map(&:to_h) #: [Hash[String, String], Hash[String, String]]
+      code, words = others.except(*facts.templates.map(&:path)).partition { |path, text| !path.end_with?(".erb", ".haml", ".slim", ".yml", ".yaml") && Trees.parse(text).success? }.map(&:to_h) #: [Hash[String, String], Hash[String, String]]
       ruby = texts.merge(code)
       compiled = facts.templates.filter_map { |page| (text = page.code) && [page.path, text] }.to_h
       unread = others.slice(*facts.templates.map(&:path)).except(*compiled.keys)
@@ -6054,8 +6083,8 @@ module Sigfactory
     def void_reader(texts, writer, facts, types)
       others = other_texts(texts.keys + facts.templates.map(&:path))
       ruby, words = others.partition { |path, text| !path.end_with?(".erb", ".haml", ".slim", ".yml", ".yaml") && Trees.of(text).success? }
-      pages, unread = facts.templates.partition { |page| page.code && Prism.parse(page.code.to_s).success? }
-      raw = unread.filter_map { |page| (file = File.join(@root, page.path)) && File.file?(file) ? File.read(file, encoding: "UTF-8").scrub : nil }
+      pages, unread = facts.templates.partition { |page| page.code && Trees.parse(page.code.to_s).success? }
+      raw = unread.filter_map { |page| (file = File.join(@root, page.path)) && File.file?(file) ? Inputs.text(file) : nil }
       VoidResults.new(texts.merge(ruby.to_h), pages.to_h { [_1.path, _1.code.to_s] }, words.map(&:last) + raw, ->(owner, above) { writer.held_with?(owner.delete_prefix("::"), above) }, types,
                                relations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set,
                                owned: ->(name) { writer.own_kind(name.delete_prefix("::")) }, mixed: ->(owner, above) { writer.written_on?(owner.delete_prefix("::"), above) },
@@ -6090,7 +6119,7 @@ module Sigfactory
         file = File.join(@root, template.path)
         next [] unless File.file?(file)
 
-        words = File.read(file, encoding: "UTF-8").scrub.scan(/\b[A-Z]\w*/).to_set
+        words = Inputs.text(file).scan(/\b[A-Z]\w*/).to_set
         hierarchy.modules.select { words.include?(_1.split("::").last.to_s) }.map { [_1, template.path] }
       end
     end
@@ -7071,11 +7100,11 @@ module Sigfactory
         own.call(name) || (kinds.call(name) && !writer.declared.module?(name) && outer[name] != "module")
       end #: ^(String) -> bool
       # A loader and instance_variable_set write a variable with no line that names it so.
-      hashes = PlainHashes.new(whole, ->(name) { on_lists.call(name) || replaced.call(name) }, held: lambda do
+      hashes = PlainHashes.new(whole, replaced, listed: Interfaces.replaced_on_hashes(definitions, whole, facts.namespaces), held: lambda do
         named, any, inside = Workspace.variable_sets(whole)
         Set.new([*named.keys, *inside.keys.filter_map(&:last)]) unless any || inside.any? { |(_, name), _| name.nil? }
       end)
-      looks = ->(call) { hashes.reads?(call) } #: ^(Prism::CallNode) -> bool
+      looks = ->(call) { hashes.reads?(call) || hashes.keeps?(call) } #: ^(PlainHashes::keyed) -> bool
       needs = Needs.new(texts, targets, once:, replaced:, listed: on_lists, others: apart.values, takes:, library:, told:, stored:, apart: apart_from, looks:, wants: ->(path, call, spots) { !plain? ? handed.types(path, call, spots) : [] })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
                                                  narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), kinds:, looks:, library:,
@@ -7807,34 +7836,42 @@ module Sigfactory
     end
 
     # What each line of the checked files hands on from the parameters of a
-    # request (RequestValues), and why a value there may be of another class;
-    # none where the contract on what a request holds does not stand in the
-    # app, or the booted app reads a request another way.
+    # request (RequestValues), why a value there may be of another class, and
+    # the conversions of such a value that give what Ruby's own give
+    # (RequestConversions); none where the contract on what a request holds
+    # does not stand in the app, or the booted app reads a request another way.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs every_text: Hash[String, String]
     # @rbs written: Hash[String, String]
-    #: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [Hash[String, Hash[[Integer, String], RequestValues::Handed]], Hash[String, String]]
+    #: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [Hash[String, Hash[[Integer, String], RequestValues::Handed]], Hash[String, String], Set[[Symbol, String]]]
     def request_values(texts, facts, every_text, written)
       none = {} #: Hash[String, Hash[[Integer, String], RequestValues::Handed]]
       shut = {} #: Hash[String, String]
-      return [none, shut] if plain? || Contracts.unforwarded(@contracts, facts.bodies, RequestValues::METHOD) || facts.other_holders.include?("::#{RequestValues::METHOD}")
-      return [none, shut] if written.key?(RequestValues::METHOD) || facts.odd_defaults.nil? || facts.library_writes.nil?
+      bare = Set.new #: Set[[Symbol, String]]
+      return [none, shut, bare] if plain? || Contracts.unforwarded(@contracts, facts.bodies, RequestValues::METHOD) || facts.other_holders.include?("::#{RequestValues::METHOD}")
+      return [none, shut, bare] if written.key?(RequestValues::METHOD) || facts.odd_defaults.nil? || facts.library_writes.nil?
 
       library = RequestWrites.beside(facts.library_writes, every_text)
-      return [none, shut] if library.key?(RequestWrites::ANY)
+      return [none, shut, bare] if library.key?(RequestWrites::ANY)
 
-      handed = texts.select { |path, _| Project.ruby?(path) }.transform_values { RequestValues.of(_1) }.reject { |_, rows| rows.empty? }
-      return [none, shut] if handed.empty?
+      ruby = texts.select { |path, _| Project.ruby?(path) }
+      handed = ruby.transform_values { RequestValues.of(_1) }.reject { |_, rows| rows.empty? }
+      conversions = Set.new #: Set[[Symbol, String]]
+      ruby.each_value { |text| RequestConversions.of(text).each { conversions << [_1.name, _1.key] } }
+      return [none, shut, bare] if handed.empty? && conversions.empty?
 
       pages = every_text.merge(page_code(texts.keys, facts))
-      return [none, shut] if RequestValues.opened(pages)
+      return [none, shut, bare] if RequestValues.opened(pages)
 
-      keys = handed.each_value.flat_map { |rows| rows.each_value.flat_map(&:values) }.to_set(&:key)
+      keys = handed.each_value.flat_map { |rows| rows.each_value.flat_map(&:values) }.to_set(&:key) | conversions.map { |_, key| key }
       listed = facts.models.any? { _1.primary_key.is_a?(Array) }
       odd = keys.intersection(facts.odd_defaults).to_h { [_1, "a default of a route"] }
       closed = RequestWrites.closed(keys) { |some| RequestWrites.places(pages, some, listed: listed) }
-      [handed, library.slice(*keys.to_a).merge(odd, RequestValues.routed(every_text, keys), closed)]
+      closed = library.slice(*keys.to_a).merge(odd, RequestValues.routed(every_text, keys), closed)
+      own = RequestConversions::GIVES.keys.reject { |name| facts.other_holders.any? { _1.end_with?("##{name}") } || RequestConversions.asked(name).any? { |called, kinds| answered?(pages, facts, called, kinds, false) } }
+      conversions.select! { |name, key| own.include?(name) && !closed.key?(key) }
+      [handed, closed, conversions]
     end
 
     # The calls with the type of what they hand on from the parameters of a
@@ -7852,6 +7889,17 @@ module Sigfactory
       end
     end
 
+    # The decisions without the type of a request's value for each of the
+    # parameters named.
+    # @rbs decisions: Results::Decisions
+    # @rbs refused: Set[[String, String, String]]
+    #: (Results::Decisions, Set[[String, String, String]]) -> Results::Decisions
+    def without_requests(decisions, refused)
+      decisions.with(parameters: decisions.parameters.map do |row|
+        RequestValues.holds?(row.type) && refused.include?([row.owner, row.method, row.parameter]) ? row.with(type: nil, reason: RequestValues::REFUSED) : row
+      end)
+    end
+
     # The decisions without the type of a request's value for the parameters
     # of each method whose body the checker then refuses: a body may take it
     # that a String is all that comes, and what it does for another value is
@@ -7865,7 +7913,8 @@ module Sigfactory
       return decisions if left.empty?
 
       without = lambda do |some|
-        decisions.with(parameters: decisions.parameters.map { |row| some.include?(row) ? row.with(type: nil, reason: RequestValues::REFUSED) : row })
+        named = some.to_set { [_1.owner, _1.method, _1.parameter] } #: Set[[String, String, String]]
+        without_requests(decisions, named)
       end #: ^(Array[Parameters::Decision]) -> Results::Decisions
       place = ->(line) { [line.path, line.line, line.column, line.id] } #: ^(Diagnostic) -> [String, Integer, Integer, String]
       known = check.call(without.call(left)).to_set(&place)
@@ -8061,7 +8110,7 @@ module Sigfactory
     #: (String) -> String?
     def held_text(path)
       full = File.join(@root, path)
-      File.read(full, encoding: "UTF-8") if File.file?(full)
+      Inputs.text(full) if File.file?(full)
     end
 
     # The text a file under sig/sigfactory/ holds, once it is clear that

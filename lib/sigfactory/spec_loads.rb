@@ -5,6 +5,7 @@ require "pathname"
 require "prism"
 require "shellwords"
 require_relative "specs"
+require_relative "trees"
 
 module Sigfactory
   # Which files run ahead of the groups of a spec file, and which libraries
@@ -111,7 +112,7 @@ module Sigfactory
       @own[[path, spec]] ||= begin
         files = [] #: Array[String]
         features = [] #: Array[String]
-        sure = Prism.parse(@read.call(path)).value.statements.body.take_while { !leaves?(_1) && !(spec && Specs.group?(_1)) }
+        sure = Trees.parse(@read.call(path)).value.statements.body.take_while { !leaves?(_1) && !(spec && Specs.group?(_1)) }
         sure.each do |node|
           next unless node.is_a?(Prism::CallNode)
 

@@ -65,6 +65,21 @@ module Sigfactory
     # sigfactory's own output is never an input.
     OUTPUT: String
 
+    # The comment, on one of the first two lines, that names the encoding of
+    # a Ruby file.
+    ENCODING: Regexp
+
+    # The text of a file, in UTF-8. Ruby runs a file with other bytes in a
+    # comment, or behind __END__, and one that names another encoding, while
+    # a match against such a text raises, so one byte would end the whole
+    # run. A byte that stands for no character is written as U+FFFD, and
+    # each line stays where it is. A text in an encoding it names is
+    # written in UTF-8, name and all: there the second byte of a character
+    # can be a backslash, which would hide the end of a string.
+    # @rbs path: String
+    # : (String) -> String
+    def self.text: (String) -> String
+
     # @rbs root: String
     # @rbs patterns: Array[String]
     # @rbs rendering: bool

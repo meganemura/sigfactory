@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../diagnosis"
+require_relative "../trees"
 
 module Sigfactory
   # The methods a file gets by its own `require_relative`: a script of the app
@@ -88,7 +89,7 @@ module Sigfactory
     # @rbs path: String
     #: (String) -> [Prism::ProgramNode, Array[[Integer, String]]]
     def read(path)
-      program = Prism.parse(@text.call(path) || "").value
+      program = Trees.parse(@text.call(path) || "").value
       loads = program.statements.body.filter_map do |node|
         next unless node.is_a?(Prism::CallNode) && node.name == :require_relative && node.receiver.nil?
 
@@ -108,7 +109,7 @@ module Sigfactory
     #: (String, String, String) -> Prism::DefNode?
     def added(path, owner, name)
       text = @text.call(path) or return
-      parsed = Prism.parse(text)
+      parsed = Trees.parse(text)
       return unless parsed.success?
 
       parsed.value.statements.body.each do |node|

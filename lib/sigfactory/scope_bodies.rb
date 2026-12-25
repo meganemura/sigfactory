@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "trees"
 
 module Sigfactory
   # Whether the body of a named scope is shown to give a relation. Rails
@@ -82,7 +83,7 @@ module Sigfactory
     # @rbs seen: bool
     #: (String, Integer, String, ?Symbol, ?grouping: bool, ?seen: bool) -> Reading
     def self.read(text, line, name, kind = :scope, grouping: false, seen: false)
-      root = Prism.parse(text).value
+      root = Trees.parse(text).value
       blocks = [] #: Array[Prism::Node]
       calls = [] #: Array[Prism::CallNode]
       gather(root, blocks, calls)
@@ -169,7 +170,7 @@ module Sigfactory
     #: (String, String, String) -> Array[Integer]
     def self.places(text, class_name, name)
       lines = [] #: Array[Integer]
-      queue = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+      queue = [[Trees.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
       while (entry = queue.pop)
         node, owner = entry
         if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)

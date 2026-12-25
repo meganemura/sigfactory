@@ -9,6 +9,7 @@ require_relative "held_lines"
 require_relative "parameters"
 require_relative "doubts/places"
 require_relative "doubts/shared_collections"
+require_relative "trees"
 
 module Sigfactory
   # Holds the defs that read a collection by a method whose type a person
@@ -146,9 +147,9 @@ module Sigfactory
     #: () -> HeldLines
     def read_texts
       @held ||= begin
-        roots = @checked.transform_values { Prism.parse(_1).value } #: Hash[String, Prism::Node]
+        roots = @checked.transform_values { Trees.parse(_1).value } #: Hash[String, Prism::Node]
         roots.each { |path, root| scan(path, root, true) }
-        @others.except(*@checked.keys).each { |path, text| scan(path, Prism.parse(text).value, false) }
+        @others.except(*@checked.keys).each { |path, text| scan(path, Trees.parse(text).value, false) }
         HeldLines.new(roots)
       end
     end

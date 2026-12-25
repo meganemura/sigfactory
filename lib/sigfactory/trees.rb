@@ -17,34 +17,74 @@ module Sigfactory
     # the code that may be code themselves.
     SHORT = 200 #: Integer
 
-    # The texts kept at most, the last ones asked for the first time.
+    # The trees kept at most, the last ones made.
     KEPT = 4_000 #: Integer
 
-    # @rbs!
-    #   self.@kept: Hash[String, [String, Prism::ParseResult]]
-    #   self.@told: Hash[Prism::Node, Hash[Symbol, untyped]]
+    # After how many new trees the ones of dropped texts go.
+    SWEPT = 250 #: Integer
 
+    # What an escape of a byte looks like in a text. Only a text with one, or
+    # one with bytes that are no text, can give a string that is not valid.
+    ESCAPED = /\\[xMCc0-7]/n #: Regexp
+
+    # The tree of a text, in which each string literal is valid text. Ruby
+    # takes "\xFF" as it is, and a pattern held against such a string raises,
+    # so one literal of a picture's first bytes would end the whole run. The
+    # bytes that are no text read as U+FFFD, which stands in no name that a
+    # rule looks for. Every rule gets its tree here. Asking each rule to look
+    # at the encoding first was refused: hundreds of places read a literal,
+    # and the next one would forget it. A digest of a body reads Prism itself,
+    # since there each byte counts.
+    # @rbs text: String
+    # @rbs **options: untyped
+    #: (String, **untyped) -> Prism::ParseResult
+    def self.parse(text, **options)
+      result = Prism.parse(text, **options)
+      return result unless ESCAPED.match?(text.b) || !text.valid_encoding?
+
+      nodes = [result.value] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.respond_to?(:unescaped)
+
+        given = (_ = node).unescaped #: String
+        # Prism gives a frozen string and no way to give another in place.
+        node.instance_variable_set(:@unescaped, given.scrub.freeze) unless given.valid_encoding?
+      end
+      result
+    end
+
+    # A text as it was when it was parsed, its tree, and what was said of it.
+    # @rbs!
+    #   type kept = [String, Prism::ParseResult, Hash[Symbol, untyped]]
+    #   self.@found: ObjectSpace::WeakMap[String, kept]
+    #   self.@told: ObjectSpace::WeakMap[Prism::Node, Hash[Symbol, untyped]]
+    #   self.@kept: Array[kept]
+
+    # The rounds write notes into the texts, so each round has new ones and
+    # drops the last. Nobody can ask for the tree of a dropped text, and a
+    # tree is many times as large as its text. So the text is held weakly
+    # here, and @kept alone keeps a tree, until a sweep finds its text gone.
     # @rbs text: String
     #: (String) -> Prism::ParseResult
     def self.of(text)
-      return Prism.parse(text) if text.bytesize < SHORT
+      return Trees.parse(text) if text.bytesize < SHORT
 
-      kept = @kept ||= {} #: Hash[String, [String, Prism::ParseResult]]
-      kept.compare_by_identity
+      found = @found ||= ObjectSpace::WeakMap.new #: ObjectSpace::WeakMap[String, kept]
       # A string can be changed in place, so the copy says what was parsed.
-      before, result = kept[text]
+      before, result = found[text]
       return result if result && before == text
 
-      told = @told ||= {} #: Hash[Prism::Node, Hash[Symbol, untyped]]
-      told.compare_by_identity
-      while kept.size >= KEPT
-        past = kept.shift&.last&.last
-        told.delete(past.value) if past
-      end
-      told.delete(result.value) if result
-      result = Prism.parse(text)
-      kept[text] = [text.dup, result]
-      told[result.value] = {}
+      kept = @kept ||= [] #: Array[kept]
+      kept.replace(found.values.last(KEPT - SWEPT)) if kept.size >= SWEPT && (kept.size % SWEPT).zero?
+      # A tree holds the string it was made of, and `dup` of a frozen string
+      # shares its bytes. Either would keep the text from going.
+      copy = String.new(encoding: text.encoding) << text
+      result = Trees.parse(copy)
+      entry = [copy, result, {}] #: kept
+      kept << entry
+      found[text] = entry
+      (@told ||= ObjectSpace::WeakMap.new)[result.value] = entry.last
       result
     end
 
@@ -54,7 +94,7 @@ module Sigfactory
     # shared, so no reader changes it.
     #: [Answer] (Prism::Node, Symbol) { () -> Answer } -> Answer
     def self.once(tree, name)
-      told = @told&.fetch(tree, nil)
+      told = @told && @told[tree]
       return yield unless told
 
       told.fetch(name) { told[name] = yield }

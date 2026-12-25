@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../diagnosis"
+require_relative "../trees"
 
 module Sigfactory
   # Finds the refusals of a nil on the block of a method that each of its
@@ -57,7 +58,7 @@ module Sigfactory
 
       line, column = diagnostic.line, diagnostic.column
       found = false
-      each_node(Prism.parse(@text.call(diagnostic.path) || "").value) do |node, method|
+      each_node(Trees.parse(@text.call(diagnostic.path) || "").value) do |node, method|
         read = node.receiver if node.is_a?(Prism::CallNode)
         name = node.message_loc if node.is_a?(Prism::CallNode)
         next unless method && name && read.is_a?(Prism::LocalVariableReadNode) && name.start_line == line && name.start_character_column == column
@@ -110,7 +111,7 @@ module Sigfactory
           next false if path.match?(/\.(?:erb|haml|slim)\z/)
 
           bare = 0
-          each_node(Prism.parse(text).value) do |node, method|
+          each_node(Trees.parse(text).value) do |node, method|
             bare += 1 unless gives?(name, node, method)
             calls += 1 if node.is_a?(Prism::CallNode) && node.name == name && method&.name != name
           end

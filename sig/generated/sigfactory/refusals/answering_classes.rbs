@@ -30,8 +30,9 @@ module Sigfactory
     # Support's Hashes that read every name as a key.
     DELEGATORS: Array[String]
 
-    # Action View's tag builder makes an element of any name.
-    ELEMENTS: String
+    # Action View's tag builder makes an element of any name, and Jbuilder a
+    # key.
+    BUILDERS: Array[String]
 
     # Active Support's texts that answer a question about any other text, as
     # `Rails.env.staging?`.

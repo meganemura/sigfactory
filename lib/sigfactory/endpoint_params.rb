@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "outline"
+require_relative "trees"
 
 module Sigfactory
   # Where a Ruby text writes the params of a Grape endpoint, or hands the
@@ -390,7 +391,7 @@ module Sigfactory
     def root
       return @root if defined?(@root)
 
-      parsed = Prism.parse(@text)
+      parsed = Trees.parse(@text)
       @root = parsed.success? ? parsed.value : nil
     end
 

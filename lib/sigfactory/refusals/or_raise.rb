@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "../diagnosis"
 require_relative "../parameters"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the same text with `or ` in place of the `||=` of
@@ -63,7 +64,7 @@ module Sigfactory
     # @rbs own: Array[Symbol]
     #: (String, Array[Parameters::Call], Array[Symbol]) -> String
     def self.rewrite(text, calls, own)
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return text unless result.success?
 
       # A call has no column, so every call of the name on a line must agree.
@@ -75,7 +76,7 @@ module Sigfactory
       return text if places.empty?
 
       # A place counts only where Ruby reads the new text as meant.
-      meant = tests(Prism.parse(written(text, places)).value)
+      meant = tests(Trees.parse(written(text, places)).value)
       written(text, places.select { meant.include?(_1) })
     end
 

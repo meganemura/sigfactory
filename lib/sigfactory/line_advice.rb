@@ -6,6 +6,7 @@ require "set"
 require_relative "facts"
 require_relative "passed_values"
 require_relative "signatures"
+require_relative "trees"
 
 module Sigfactory
   # Where one line of RBS would settle the most calls: the methods whose
@@ -172,7 +173,7 @@ module Sigfactory
       @writes = Hash.new { |hash, key| hash[key] = [] }
       texts.each do |path, text|
         @nodes[path] = []
-        read(path, Prism.parse(text).value, [], false, nil)
+        read(path, Trees.parse(text).value, [], false, nil)
       end
       by_place = calls.group_by do |call|
         [call.path, call.line, call.name] #: [String, Integer, String]

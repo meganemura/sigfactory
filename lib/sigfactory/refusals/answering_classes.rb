@@ -5,6 +5,7 @@ require "prism"
 require_relative "../diagnosis"
 require_relative "../facts"
 require_relative "../outline"
+require_relative "../trees"
 
 module Sigfactory
   # The classes that answer names no signature can hold, since a
@@ -33,8 +34,9 @@ module Sigfactory
     # Support's Hashes that read every name as a key.
     DELEGATORS = %w[Delegator SimpleDelegator ActiveSupport::OrderedOptions ActiveSupport::InheritableOptions].freeze #: Array[String]
 
-    # Action View's tag builder makes an element of any name.
-    ELEMENTS = "ActionView::Helpers::TagHelper::TagBuilder" #: String
+    # Action View's tag builder makes an element of any name, and Jbuilder a
+    # key.
+    BUILDERS = %w[ActionView::Helpers::TagHelper::TagBuilder Jbuilder JbuilderTemplate].freeze #: Array[String]
 
     # Active Support's texts that answer a question about any other text, as
     # `Rails.env.staging?`.
@@ -129,7 +131,7 @@ module Sigfactory
       type = PASSED.match(diagnostic.message)&.[](1) or return false
       return false unless Diagnosis.balanced?(type) && !type.include?(", ")
 
-      name = symbol(Prism.parse(@text.call(diagnostic.path) || "").value, [diagnostic.line, diagnostic.column]) or return false
+      name = symbol(Trees.parse(@text.call(diagnostic.path) || "").value, [diagnostic.line, diagnostic.column]) or return false
       Diagnosis.members(Diagnosis.saved(type)).all? { |member| any?(member, name) && sides(member).none? { |owner, singleton| has?(owner, name, singleton) } }
     end
 
@@ -205,7 +207,7 @@ module Sigfactory
     #: (String, bool, ?Array[[String, bool]]) -> bool
     def takes?(name, singleton, seen = [])
       return false if seen.include?([name, singleton])
-      return true if !singleton && (DELEGATORS.include?(name) || name == ELEMENTS)
+      return true if !singleton && (DELEGATORS.include?(name) || BUILDERS.include?(name))
 
       side = side(name) or return false
       return true if seen.empty? && !singleton && @facts.model(name).nil? && hashed?(name) && has?(name, "attributes", false)

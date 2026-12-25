@@ -9,6 +9,7 @@ require_relative "../parameters"
 require_relative "places"
 require_relative "reassigned"
 require_relative "../results"
+require_relative "../trees"
 
 module Sigfactory
   # Holds the defs that read a constant or a global whose collection some
@@ -64,7 +65,7 @@ module Sigfactory
     # @rbs others: Hash[String, String]
     #: (Hash[String, String], Hash[String, String]) -> void
     def initialize(checked, others)
-      roots = checked.transform_values { Prism.parse(_1).value } #: Hash[String, Prism::Node]
+      roots = checked.transform_values { Trees.parse(_1).value } #: Hash[String, Prism::Node]
       @held = HeldLines.new(roots)
       @reads = {}
       @spelled = Set.new
@@ -75,7 +76,7 @@ module Sigfactory
       @known = Set.new
       @nested = Set.new
       roots.each { |path, root| scan(path, root, true) }
-      others.except(*checked.keys).each { |path, text| scan(path, Prism.parse(text).value, false) }
+      others.except(*checked.keys).each { |path, text| scan(path, Trees.parse(text).value, false) }
     end
 
     # The defs that read such a name, each with the reason, and the lines

@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "../closed_world"
 require_relative "../parameters"
+require_relative "../trees"
 
 module Sigfactory
   # A string that a class runs as its own body, written as the block that does
@@ -96,7 +97,7 @@ module Sigfactory
     # @rbs text: String
     #: (String, String) -> [String, String]?
     def written(path, text)
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return unless result.success?
 
       alone = +""
@@ -114,7 +115,7 @@ module Sigfactory
       bytes = text.b
       edits.sort_by { -_1.start }.each { bytes[_1.start...(_1.stop)] = _1.text.b }
       out = bytes.force_encoding(text.encoding)
-      [out, alone] if Prism.parse(out).success?
+      [out, alone] if Trees.parse(out).success?
     end
 
     # The calls that run a string in a class body as the class is read, each
@@ -184,7 +185,7 @@ module Sigfactory
       # An escape says something else in a string than in code.
       return if source.include?("\\")
 
-      result = Prism.parse(source)
+      result = Trees.parse(source)
       return unless result.success?
 
       values = slots.map { _1.slice.delete_prefix("\#{").delete_suffix("}").strip }

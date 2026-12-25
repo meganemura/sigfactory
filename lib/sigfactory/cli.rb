@@ -96,6 +96,7 @@ module Sigfactory
     # @rbs @held: Hash[String, Hash[Integer, [String, String]]]?
     # @rbs @held_with_reads: Hash[String, Hash[Integer, [String, String]]]?
     # @rbs @own_reads: Hash[String, Array[FilteredLists::place]]?
+    # @rbs @own_texts: Hash[String, String]?
     # @rbs @publics: [[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]], Array[Parameters::Method]]?
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
@@ -300,8 +301,16 @@ module Sigfactory
       # signatures, and the checker is a process of its own that uses one
       # core, so the two run side by side.
       alone = nil #: Thread?
+      # One project answers each time, since it keeps the trees of the app's
+      # files, which are the same. A new one each time left its trees behind,
+      # and they took half of the memory of a run on a large app.
+      plain_project = nil #: Project?
       done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain, hints|
-        say = -> { by_itself(facts).diagnostics(every: true, hints: hints || false).map(&:first) } #: ^() -> Array[Diagnostic]
+        say = lambda do
+          reader = plain_project ||= by_itself(facts)
+          reader.reread
+          reader.diagnostics(every: true, hints: hints || false).map(&:first)
+        end #: ^() -> Array[Diagnostic]
         if plain
           asked = alone
           alone = nil
@@ -771,7 +780,7 @@ module Sigfactory
       return anew if anew
 
       full = File.join(@workspace.root, path)
-      File.file?(full) ? File.read(full, encoding: "UTF-8") : nil
+      File.file?(full) ? Inputs.text(full) : nil
     end
 
     # @rbs items: Array[String]
@@ -1128,6 +1137,7 @@ module Sigfactory
       BuiltValues.edits(files, variables.select { |owner, name,| made.include?([owner, name]) }, lines).each { |path, places| reads[path] = (reads.fetch(path, []) + places).uniq }
       return if reads.empty?
 
+      @own_texts = files.slice(*reads.keys)
       @held_with_reads = noted.call(files.merge(reads.to_h { |path, places| [path, LiteralShapes.new(files.fetch(path), [], FilteredReaders::NO_QUERIES, Set.new, places).written || files.fetch(path)] }))
     end
 
@@ -1179,7 +1189,10 @@ module Sigfactory
       written = assignments.group_by { [_1.path, _1.line, _1.name] }
                            .select { |_, rows| rows.all? { holds_value?(_1.type) } }
                            .keys.to_set #: Set[[String, Integer, String]]
-      names = files.flat_map { |path, text| Parameters.names_in(path, text) }
+      # The name that a test gives `expects`, or `only:` gives a callback,
+      # runs nothing, as the rounds read it (DataNames).
+      names = files.flat_map { |path, text| Parameters.names_in(path, text, data: true) }
+      names = DataNames.settled(names, DataNames.lost(names, @workspace.other_texts(files.keys + facts.templates.map(&:path)).merge(files)))
       [Parameters.seen(own_publics(facts, declared, sources), calls, names, unread_names(files.keys.to_set - failed.keys)), written, assignments, truths]
     end
 
@@ -1217,7 +1230,8 @@ module Sigfactory
     #: (Set[String]) -> Hash[String, String]
     def unread_names(checked)
       found = {} #: Hash[String, String]
-      @workspace.other_texts(checked.to_a).each { |path, text| text.scan(/[a-z_][a-zA-Z0-9_]*[?!]?/) { |word| found[word.to_s] ||= path } }
+      others = @workspace.other_texts(checked.to_a)
+      DataNames.blanked(others, @workspace.other_texts([])).each { |path, text| text.scan(/[a-z_][a-zA-Z0-9_]*[?!]?/) { |word| found[word.to_s] ||= path } }
       found
     end
 
@@ -1803,7 +1817,12 @@ module Sigfactory
       return checked if refused.empty?
 
       built = built_values(project, facts)
-      reads = refused.keys.to_h { |path| [path, (@own_reads || {}).fetch(path, []) + built.reader_edits(path, all.fetch(path, ""))] } #: Hash[String, Array[FilteredLists::place]]
+      # A pass before this one may have the checker read the file in another
+      # form, where the places of the file as it is written are elsewhere.
+      reads = refused.keys.to_h do |path|
+        text = all.fetch(path, "")
+        [path, FilteredLists.moved((@own_reads || {}).fetch(path, []), (@own_texts || {}).fetch(path, text), text) + built.reader_edits(path, text)]
+      end #: Hash[String, Array[FilteredLists::place]]
       files = all.slice(*refused.keys)
       return checked if files.empty?
 
@@ -1890,7 +1909,7 @@ module Sigfactory
 
       own = facts.namespaces.select { |one| one.defined_methods.any? { SavedRecords.name?(_1.name.to_sym) } }.to_set { "::#{_1.name}" }
       written = Dir.glob(File.join(@workspace.root, Workspace::SIGNATURES, "**/*.rbs"))
-      written.flat_map { File.read(_1, encoding: "UTF-8").scan(SavedRecords::FIRST).flatten }.to_set - own
+      written.flat_map { Inputs.text(_1).scan(SavedRecords::FIRST).flatten }.to_set - own
     end
 
     # The diagnostics without the refusals that hold a local to the value
@@ -2296,7 +2315,7 @@ module Sigfactory
       made = -> { @queried ||= QueryNames.of(@workspace.code_files.fetch(0).reject { |path, _| path.start_with?("db/", "test/", "spec/") }.values, facts) } #: ^() -> Set[String]
       checked.group_by { |diagnostic, _| diagnostic.path }.flat_map do |path, found|
         file = File.join(@workspace.root, path)
-        Presented.of(found, File.file?(file) ? File.read(file, encoding: "UTF-8") : "", entities, facts, made)
+        Presented.of(found, File.file?(file) ? Inputs.text(file) : "", entities, facts, made)
       end
     end
 

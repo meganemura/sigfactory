@@ -7,6 +7,7 @@ require_relative "closed_world"
 require_relative "needs"
 require_relative "redefined"
 require_relative "stand_ins"
+require_relative "trees"
 
 module Sigfactory
   # What Active Record takes for the target of a belongs_to: its writer
@@ -68,7 +69,7 @@ module Sigfactory
     #: (String) -> Array[String?]
     def self.on_objects(text)
       found = [] #: Array[String?]
-      queue = [[Prism.parse(text).value, false, false]] #: Array[[Prism::node, bool, bool]]
+      queue = [[Trees.parse(text).value, false, false]] #: Array[[Prism::node, bool, bool]]
       while (entry = queue.pop)
         node, inside, opened = entry
         one = ->(object) { object.is_a?(Prism::SelfNode) ? inside : !object.is_a?(Prism::ConstantReadNode) && !object.is_a?(Prism::ConstantPathNode) } #: ^(Prism::node) -> bool

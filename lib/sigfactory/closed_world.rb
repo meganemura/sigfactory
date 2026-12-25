@@ -385,11 +385,15 @@ module Sigfactory
         when Prism::DefNode, Prism::BlockNode, Prism::LambdaNode then around = nil
         when Prism::CallNode
           receiver = node.receiver
-          own = receiver.nil? || receiver.is_a?(Prism::SelfNode)
+          # Late looks at a class's own line too, so its singleton class goes
+          # by the name of the class.
+          single = receiver.is_a?(Prism::CallNode) && receiver.name == :singleton_class && receiver.arguments.nil?
+          receiver = receiver.receiver if single && receiver.is_a?(Prism::CallNode)
+          own = !single && (receiver.nil? || receiver.is_a?(Prism::SelfNode))
           host = own ? around : (receiver.name.to_s if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode))
           # A module that Object is extended with stands on every class. At
           # the top of a text it goes on the main object alone.
-          host = nil if host == "Object" && node.name != :include && !(own && top)
+          host = nil if host == "Object" && (single || node.name != :include) && !(own && top)
           found[[node.location.start_offset, node.location.end_offset]] = host if host && !%i[append_features prepend_features extend_object].include?(node.name)
         end
         node.compact_child_nodes.each { pending << [_1, around, top] }

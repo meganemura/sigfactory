@@ -16,6 +16,8 @@ Contracts::Conformance.run("signed_tokens", application: false, plan: :required)
   ActiveRecord::Schema.define { create_table(:sigfactory_signed_rows) { |t| t.string :label } }
   ActiveRecord::Base.generated_token_verifier = ActiveSupport::MessageVerifier.new("sigfactory", digest: "SHA256", serializer: JSON)
   ActiveRecord::Base.signed_id_verifier = ActiveSupport::MessageVerifier.new("sigfactory", digest: "SHA256", serializer: JSON, url_safe: true)
+  # Rails 8.0 and older keep a verifier for each class and make it from the secret.
+  ActiveRecord::Base.signed_id_verifier_secret = "sigfactory" unless ActiveRecord.respond_to?(:message_verifiers)
   row = Class.new(ActiveRecord::Base) do
     def self.name = "SigfactorySignedRow"
     self.table_name = "sigfactory_signed_rows"

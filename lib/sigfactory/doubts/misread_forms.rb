@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "../next_values"
 require_relative "../parameters"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text and the calls the checker found in it in, the defs that hold a form which the checkers read
@@ -48,7 +49,7 @@ module Sigfactory
     def self.scan(text)
       written = text.scrub
       blocks = written.match?(MAY)
-      taken = written.match?(TAKES_APART) ? taken(Prism.parse(text).value) : {} #: Hash[Integer, bool]
+      taken = written.match?(TAKES_APART) ? taken(Trees.parse(text).value) : {} #: Hash[Integer, bool]
       return NextValues::NONE unless blocks || taken.any?
 
       reason = ->(node, ends) { "it takes the value of a multiple assignment" if node.is_a?(Prism::MultiWriteNode) && taken[node.location.start_offset] == ends }
@@ -75,7 +76,7 @@ module Sigfactory
     # @rbs &reason: (Prism::Node) -> String?
     #: (String) { (Prism::Node) -> String? } -> NextValues::Found
     def self.found(text, &reason)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return NextValues::NONE unless result.success?
 
       defs = {} #: Hash[Integer, String]

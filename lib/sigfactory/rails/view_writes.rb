@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 
 module Sigfactory
   # Which text of the app may give a controller another view than the one its
@@ -40,7 +41,7 @@ module Sigfactory
     def self.mixes?(code)
       return false unless code.match?(MIXES)
 
-      tree = Prism.parse(code)
+      tree = Trees.parse(code)
       return true unless tree.success?
 
       !tree.value.breadth_first_search { |node|
@@ -67,7 +68,7 @@ module Sigfactory
         return path if text.match?(SPELLED)
         next unless text.match?(HINT)
 
-        root = Prism.parse(text).value
+        root = Trees.parse(text).value
         booted = statements(root, path, hosted, hooks, ran.include?(path))
         nodes = [root] #: Array[Prism::Node]
         nodes.each do |node|

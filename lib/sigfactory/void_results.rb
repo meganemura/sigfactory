@@ -6,6 +6,7 @@ require "set"
 require_relative "controller_reach"
 
 require_relative "literal"
+require_relative "trees"
 
 module Sigfactory
   # Pure: the app's Ruby texts in, the methods whose value no call by name
@@ -269,7 +270,7 @@ module Sigfactory
       @given = {}
       @listed = false
       @reach = ControllerReach.new(texts.merge(pages), code, relations: relations, held: owned, mixed: mixed, made: ->(name) { given?(name) })
-      trees = texts.transform_values { Prism.parse(_1).value }
+      trees = texts.transform_values { Trees.parse(_1).value }
       @defined = Set.new
       trees.each do |path, tree|
         defined_in(path, tree)
@@ -283,7 +284,7 @@ module Sigfactory
       @page = true
       pages.each do |path, text|
         @path = path
-        walk(Prism.parse(text).value.statements, "read", TOP)
+        walk(Trees.parse(text).value.statements, "read", TOP)
       end
       words.each do |text|
         text.scan(/#{Literal::WORD}[?!]?/o).uniq.each { |word| note(word.to_s, "read", nil, TOP) }
@@ -339,7 +340,7 @@ module Sigfactory
     def open_calls
       @open_calls ||= (@texts.to_a + @pages.to_a).flat_map do |path, text|
         found = [] #: Array[[String, Prism::Node?, String]]
-        queue = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+        queue = [[Trees.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
         while (pair = queue.pop)
           node, owner = pair
           owner = inside(node, owner) if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
@@ -527,7 +528,7 @@ module Sigfactory
     #: () -> Set[String]
     def spelled
       @spelled ||= begin
-        nodes = @texts.values.map { Prism.parse(_1).value } #: Array[Prism::Node]
+        nodes = @texts.values.map { Trees.parse(_1).value } #: Array[Prism::Node]
         trees = nodes.dup
         names = Set.new #: Set[String]
         words = Set.new #: Set[String]

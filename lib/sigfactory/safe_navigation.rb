@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "trees"
 
 module Sigfactory
   # What a condition gives where a `&.` in it stands on a nil. The checkers
@@ -55,7 +56,7 @@ module Sigfactory
         # A name as a string or a symbol may be handed to define_method or
         # alias_method.
         text.scan(/(?:define_method|alias_method|\balias)[\s(]*:?["']?(#{names.join("|")})(?![\w?!=])/) { @replaced << $1.to_s.to_sym }
-        note(Prism.parse(text).value, true) if text.match?(/\bdef\s+(?:#{names.join("|")})(?![\w?!=])/)
+        note(Trees.parse(text).value, true) if text.match?(/\bdef\s+(?:#{names.join("|")})(?![\w?!=])/)
       end
     end
 

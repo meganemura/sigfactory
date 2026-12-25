@@ -103,6 +103,7 @@ Shapes that gave real gains before:
 - A question about a class and the classes around it, asked again for each of its methods (`Signatures::Writer#own_methods`, 45% of a run on an app with many classes). Keep the answer per class for the time of the call: 4.6 s to 1.7 s on Campfire.
 - An app where any call may define a method, as one with `mailer.send(name, self, *args)`: each of its calls is then a definition with no name (27,175 in place of 1,304 on Campfire), and a rule that takes the first one for each name reads them all. A rule that tells them by their owner, side, or text alone needs the first of each kind (`Overrides#first_ones`, `ClosedWorld.first_unnamed`).
 - What a rule says of one file, worked out again for each set of files that holds it. `Trees.once` keeps it with the tree: `Redefined.analyze` runs 14 times on nearly the same files before the first round.
+- The same text under a new String object in each round. `Trees.of` knows a text by its object, so a reader that reads the file again (`Project#own_text`) or writes the same notes again (`GenericTails.rewrite`) gives the object it gave before while the text is the same. With that, and `Trees.of` in the dozen rules of the rounds that still called `Prism.parse`, a whole run on Campfire went from 885 s to 748 s, both side by side on 4 cores.
 
 Measure each change alone. Drop one that does not move the number, even if it looks faster.
 
@@ -122,7 +123,9 @@ Measure each change alone. Drop one that does not move the number, even if it lo
 
 - A profile taken by a thread that wakes in the process shows waits and file reads far too large, since the thread gets its turn when Ruby gives the lock away. Reading 77 MB of gems takes 0.2 s, not the third of the run that such a profile gave. Use vernier.
 - To time what sigfactory does with the libraries of an app that you may not run, unpack the gems of its lock as text (`bin/gem-src`) and call the method of `Reflect` on them.
-- `ObjectSpace::WeakMap` has no signature in rbs 4.2, so Steep refuses code that uses it unless you add one under `sig-deps/`.
+- A cache whose values reach their own key never lets go, `ObjectSpace::WeakMap` or not: a Prism tree holds the string it was parsed from, and `dup` of a frozen string shares its bytes with it. Parse a copy (`Trees.of`).
+- A cache that counts entries keeps old rounds alive. `Declarations.kept` held 4 rounds of each model's file, 294 MB on Campfire; dropping a file's last text when the new one comes left 138 MB. To find such a holder, stop a run at a fixed scarp call (`Open3.capture3`), empty one container at a time, and compare `ObjectSpace.memsize_of_all` after `GC.start`.
+- A `GC.start` before each scarp run took 68 s of a Campfire run and lowered the peak by 176 MB only.
 - A `Data` instance is frozen. A memo on one needs a holder made outside it.
 - A cache of many small files on a network folder is slow and can hit the folder's file limit. Keep such caches on the local disk, as `bin/probe` does by default (`~/.cache/sigfactory/probe`).
 - A PR's CI runs on the merge with its base. A speed number from your branch alone can differ from what CI shows after a rebase.

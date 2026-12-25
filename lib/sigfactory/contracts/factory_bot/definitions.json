@@ -20,6 +20,7 @@
           "path": "lib/active_support/delegation.rb",
           "key": "ActiveSupport::Delegation::<<self#generate@0",
           "bodies": [
+            "0cb75fc05fb6ec45bc4c85259e62cc39ba61bb2e4e7bd60433b11238d0e4cfed",
             "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
           ],
           "where_loaded": false,
@@ -129,6 +130,7 @@
           "path": "lib/active_support/delegation.rb",
           "key": "ActiveSupport::Delegation::<<self#generate@0",
           "bodies": [
+            "0cb75fc05fb6ec45bc4c85259e62cc39ba61bb2e4e7bd60433b11238d0e4cfed",
             "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
           ],
           "where_loaded": false,
@@ -238,6 +240,7 @@
           "path": "lib/active_support/delegation.rb",
           "key": "ActiveSupport::Delegation::<<self#generate@0",
           "bodies": [
+            "0cb75fc05fb6ec45bc4c85259e62cc39ba61bb2e4e7bd60433b11238d0e4cfed",
             "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
           ],
           "where_loaded": false,
@@ -326,6 +329,7 @@
           "path": "lib/factory_bot/definition_proxy.rb",
           "key": "FactoryBot::DefinitionProxy#factory@0",
           "bodies": [
+            "0c78fc6c8e3a6e09124b3a725d1e3c9482fefeb453e32e93899699dc5cd693f9",
             "26b2cc9a2587c96bddaef2da0ccfa1d27d2147e5774b394b756db4f798dab374"
           ],
           "where_loaded": false,
@@ -478,7 +482,8 @@
           "path": "lib/factory_bot/definition_proxy.rb",
           "key": "FactoryBot::DefinitionProxy#trait@0",
           "bodies": [
-            "4ade84d52f2e3b44337f5b10c5776e82ca5d890e5662207d39f73adcb49a2515"
+            "4ade84d52f2e3b44337f5b10c5776e82ca5d890e5662207d39f73adcb49a2515",
+            "e219e6d80d864781c846178c3508b7c7d8a3dc980bfa35ed6f7be6b6fb04ed0a"
           ],
           "where_loaded": false,
           "where_written": false
@@ -488,7 +493,8 @@
           "path": "lib/factory_bot/trait.rb",
           "key": "FactoryBot::Trait#initialize@0",
           "bodies": [
-            "9e667f3896315e6f0ee36d490e3a2a208b64ff23734bac6c8bd1008ceae515cd"
+            "9e667f3896315e6f0ee36d490e3a2a208b64ff23734bac6c8bd1008ceae515cd",
+            "badb3c5b2ec02cb772b7c015aab87d4792935bb2965488fed5af130e64343444"
           ],
           "where_loaded": false,
           "where_written": false
@@ -726,7 +732,8 @@
           "path": "lib/factory_bot/trait.rb",
           "key": "FactoryBot::Trait#initialize@0",
           "bodies": [
-            "9e667f3896315e6f0ee36d490e3a2a208b64ff23734bac6c8bd1008ceae515cd"
+            "9e667f3896315e6f0ee36d490e3a2a208b64ff23734bac6c8bd1008ceae515cd",
+            "badb3c5b2ec02cb772b7c015aab87d4792935bb2965488fed5af130e64343444"
           ],
           "where_loaded": false,
           "where_written": false
@@ -781,7 +788,8 @@
           "path": "lib/factory_bot/definition_proxy.rb",
           "key": "FactoryBot::DefinitionProxy#method_missing@0",
           "bodies": [
-            "0c47bc5136a170df95036c97d67b4ce5fb592f31f7a3caf36565620253c44bf0"
+            "0c47bc5136a170df95036c97d67b4ce5fb592f31f7a3caf36565620253c44bf0",
+            "ad1993d671738cf6c0c45872319440e1bfab618b6ec59625aaa842b8c55770dd"
           ],
           "where_loaded": false,
           "where_written": false
@@ -791,6 +799,7 @@
           "path": "lib/factory_bot/definition_proxy.rb",
           "key": "FactoryBot::DefinitionProxy#__declare_attribute__@0",
           "bodies": [
+            "0d7de6b2fce1c5128b3cd33ef5f3381a5f340d6b5b3d5c0abb47ebe7a4025c80",
             "ab7b703fb03def09e343762150d417cf87d3e90ee75b07e2667e5146aa41ddaa"
           ],
           "where_loaded": false,
@@ -811,7 +820,8 @@
           "path": "lib/factory_bot/definition_proxy.rb",
           "key": "FactoryBot::DefinitionProxy#add_attribute@0",
           "bodies": [
-            "02b386ab52c9fb820d80dc2fbf257453f940de7e80330734de07db71801f2d85"
+            "02b386ab52c9fb820d80dc2fbf257453f940de7e80330734de07db71801f2d85",
+            "bfde44a825ee60051eeac7fb6ca7b35a7edb78172b71a4b402ce5d15e7639ff6"
           ],
           "where_loaded": false,
           "where_written": false

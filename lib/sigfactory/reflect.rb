@@ -10,6 +10,7 @@ require "fileutils"
 require_relative "booted/recorders"
 require_relative "booted/schema_file"
 require_relative "booted/handed_locals"
+require_relative "trees"
 
 # Reads the facts of a booted Rails app: its models, each attribute's Ruby
 # types, its associations, enums, and scopes, the shape of every class and
@@ -360,7 +361,7 @@ def self.check_scripts = @check_scripts
       # of it would refuse every call that works. Its namespaces still get
       # skeletons, so RBS can spell the constant's name.
       resolved = declared ? named_in_templates.filter_map { reader.resolve(_1, []) }.uniq : [] #: Array[String]
-      answering, typed = resolved.partition { answers_any?(_1) }
+      answering, typed = resolved.partition { !NAMED_CALLS.include?(_1) && answers_any?(_1) }
       # That holds where a Ruby file names the class too, as an initializer
       # does to mix a module into JbuilderTemplate.
       # So is a name that means another constant until a library drops it.
@@ -375,7 +376,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 137,
+        sigfactory: 141,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -389,11 +390,12 @@ def self.check_scripts = @check_scripts
         constants: reader.values,
         held_constants: held,
         beside_constants: reader.beside_constants,
+        held_elements: (elements = reader.held_elements),
         models: read.map(&:last),
         tableless: tableless.map { { name: _1.name, table: _1.table_name } },
         unloaded: (ignored = unloaded(root, inputs)),
         required: ignored & ran,
-        outside: declared && reader.outside(namespaces, declared, (held.values.uniq - Namespaces::PLAIN.map(&:name)) + (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } - untyped_constants +
+        outside: declared && reader.outside(namespaces, declared, (held.values.uniq - Namespaces::PLAIN.map(&:name)) + elements.values.flatten.uniq.map { _1[/\Asingleton\((.+)\)\z/, 1] || _1 } + (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } - untyped_constants +
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     [*view_classes, tested_view].compact.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
@@ -411,7 +413,7 @@ def self.check_scripts = @check_scripts
         patches: patches,
         config_options: config_options,
         load_hooks: load_hooks,
-        binding_writer: binding_writer(root),
+        **binding_writers(root),
         other_raises: other_raises(namespaces),
         class_named: class_named(root),
         association_targets: association_targets(models),
@@ -1346,8 +1348,10 @@ def self.check_scripts = @check_scripts
           made = model.const_get(:GeneratedAssociationMethods, false) #: untyped
           model.reflect_on_all_associations(:has_one).filter_map do |reflection|
             reader = reflection.name.to_s.delete_prefix("rich_text_")
+            next if reader == reflection.name.to_s
+
             text = texts[reflection.klass]
-            next if text.nil? || reader == reflection.name.to_s || !Reflect.ask(model, :method_defined?, reader.to_sym, false)
+            next if text.nil? || !Reflect.ask(model, :method_defined?, reader.to_sym, false)
             # A model below may declare the has_one again with another class.
             held = [model, *model.descendants].all? do |each|
               each.reflect_on_association(reflection.name)&.klass.equal?(reflection.klass) &&
@@ -2078,7 +2082,7 @@ def self.check_scripts = @check_scripts
         files = modules.flat_map do |mod|
           (mod.instance_methods(false) + mod.private_instance_methods(false)).filter_map { mod.instance_method(_1).source_location&.first }
         end
-        files.uniq.none? { |file| File.file?(file) && apart.none? { file.start_with?(_1) } && names_buffer?(File.read(file, encoding: "UTF-8")) }
+        files.uniq.none? { |file| File.file?(file) && apart.none? { file.start_with?(_1) } && names_buffer?(Inputs.text(file)) }
       end
 
       # Whether a Ruby text names the BUFFER outside its comments. One that
@@ -2106,7 +2110,7 @@ def self.check_scripts = @check_scripts
         Dir.glob("**/*.{rb,rake}", base: root).any? do |inside|
           next false if UNREAD.include?(inside.split("/").first)
 
-          text = File.read(File.join(root, inside), encoding: "UTF-8")
+          text = Inputs.text(File.join(root, inside))
           next false unless text.b.match?(pattern)
 
           tree = Ripper.sexp(text)
@@ -2304,7 +2308,7 @@ def self.check_scripts = @check_scripts
           next unless accessor.match?(NAME)
 
           # FixtureSet reads a folder of the set's name too.
-          own = File.directory?(File.join(folder, set)) ? nil : names(File.read(File.join(folder, file), encoding: "UTF-8"))
+          own = File.directory?(File.join(folder, set)) ? nil : names(Inputs.text(File.join(folder, file)))
           model = own && model(set)
           next { "accessor" => accessor } unless own && model && !own.empty?
 
@@ -2384,17 +2388,17 @@ def self.check_scripts = @check_scripts
         dispatched = found.fetch("routes").map { _1.fetch("class") }.uniq.sort.to_h { [_1, dispatch(_1, root)] }
         owners = dispatched.values.flat_map { _1.fetch("ancestors") }.uniq
         observed = found.merge("classes" => dispatched, "hooks" => hooks(owners, root))
-        texts = Dir.glob("app/**/*.rb", base: root).sort.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8")] }
+        texts = Dir.glob("app/**/*.rb", base: root).sort.to_h { [_1, Inputs.text(File.join(root, _1))] }
         views = Dir.glob("app/{views,helpers}/**/*.*", base: root).sort.select { File.file?(File.join(root, _1)) }
-          .to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8").scrub] }
+          .to_h { [_1, Inputs.text(File.join(root, _1))] }
         views = views.merge(elsewhere(dispatched.keys, root)).to_h { |path, text| compiled(path, text) }
         summary = RouteReach.summary(texts)
         # Code under lib/ may run an action outside the router, or be
         # handed a controller, too.
-        libraries = Dir.glob("lib/**/*.rb", base: root).sort.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8")] }
+        libraries = Dir.glob("lib/**/*.rb", base: root).sort.to_h { [_1, Inputs.text(File.join(root, _1))] }
         # So may code under config/, which also gives every controller and
         # view methods of its own (`ActiveSupport.on_load(:action_view)`).
-        settings = Dir.glob("config/**/*.rb", base: root).sort.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8")] }
+        settings = Dir.glob("config/**/*.rb", base: root).sort.to_h { [_1, Inputs.text(File.join(root, _1))] }
         libraries = libraries.merge(settings)
         direct = RouteReach.runs_actions?(texts) || RouteReach.runs_actions?(libraries)
         calls = RouteReach.controller_calls(views.merge(settings))
@@ -2483,7 +2487,7 @@ def self.check_scripts = @check_scripts
         folders = classes.flat_map { _1.respond_to?(:view_paths) ? _1.view_paths.map(&:to_s) : [] }.uniq
         files += folders.flat_map { |folder| Dir.glob("**/*.*", base: folder).map { File.join(folder, _1) } }
         found = files.map { File.expand_path(_1) }.uniq.select { within?(_1, root) && File.file?(_1) }
-        found.sort.to_h { [_1.delete_prefix(File.join(root, "")), File.read(_1, encoding: "UTF-8").scrub] }
+        found.sort.to_h { [_1.delete_prefix(File.join(root, "")), Inputs.text(_1)] }
       end
 
       # Each route that dispatches to a controller, in this route set and
@@ -2972,7 +2976,7 @@ def self.check_scripts = @check_scripts
       #: (String) -> String
       def self.code(text)
         require "prism"
-        parsed = Prism.parse(text)
+        parsed = Trees.parse(text)
         return text unless parsed.success?
 
         kept = text.b
@@ -2990,7 +2994,7 @@ def self.check_scripts = @check_scripts
       def self.texts
         root = Rails.root.to_s #: String
         read = (@texts ||= {}) #: Hash[String, Array[String]]
-        read[root] ||= ruby_files(root).map { File.read(_1, encoding: "UTF-8") }
+        read[root] ||= ruby_files(root).map { Inputs.text(_1) }
       end
 
       # @rbs root: String
@@ -3036,7 +3040,7 @@ def self.check_scripts = @check_scripts
         return false unless text.b.match?(/\\|Class\s*\.\s*new|#{lasts.join("|")}/)
 
         require "prism"
-        stack = [Prism.parse(text).value] #: Array[Prism::Node]
+        stack = [Trees.parse(text).value] #: Array[Prism::Node]
         while (node = stack.pop)
           case node
           when Prism::ClassNode
@@ -3589,7 +3593,7 @@ def self.check_scripts = @check_scripts
         proxy = self.proxy or return []
 
         require "prism"
-        names = files(root).flat_map { calls(Prism.parse(File.read(_1, encoding: "UTF-8")).value) }.uniq
+        names = files(root).flat_map { calls(Trees.parse(Inputs.text(_1)).value) }.uniq
         names.reject { proxy.method_defined?(_1) || proxy.private_method_defined?(_1) }.sort.map { { "accessor" => _1 } }
       end
 
@@ -4048,6 +4052,7 @@ def self.check_scripts = @check_scripts
         found << "::ActiveRecord::SignedId::ClassMethods#find_signed!" unless ours
       end
       found << "::ActionDispatch::Http::Parameters#parameters" if defined?(ActionDispatch::Request) && !plain_requests?
+      found.concat(changed_conversions) if defined?(ActionDispatch::Request)
       found.sort
     end
 
@@ -4110,8 +4115,8 @@ def self.check_scripts = @check_scripts
         dir, gem = gems.select { path.start_with?(_1.first) }.max_by { _1.first.size }
         next if dir.nil? || gem.nil? || RAILS_GEMS.include?(gem)
 
-        written = RequestWrites.every(File.read(path, encoding: "UTF-8").scrub, "#{gem} #{path.delete_prefix(dir)}") do |name|
-          Dir.glob("#{dir}{app,lib}/**/*.rb").filter_map { |one| File.read(one, encoding: "UTF-8").scrub.then { _1 if _1.match?(/\bclass\s+(?:\w+::)*#{name}\b/) } }
+        written = RequestWrites.every(Inputs.text(path), "#{gem} #{path.delete_prefix(dir)}") do |name|
+          Dir.glob("#{dir}{app,lib}/**/*.rb").filter_map { |one| Inputs.text(one).then { _1 if _1.match?(/\bclass\s+(?:\w+::)*#{name}\b/) } }
         end
         written.each { |key, place| found[key] ||= place }
       end
@@ -4144,12 +4149,33 @@ def self.check_scripts = @check_scripts
       parsers = dispatch::Request.parameter_parsers
       builder = dispatch::ParamBuilder
       json = ::JSON.method(:parse)
-      kinds = [::String, ::Integer, ::Float, ::Array, ::TrueClass, ::FalseClass, ::NilClass, dispatch::Http::UploadedFile, Object.const_get("ActionController::Parameters")] #: Array[untyped]
-      kinds.all? { _1.instance_method(:presence).owner.equal?(::Object) } && parsers.keys == [:json] && !own.nil? && parsers[:json].source_location&.first == own && !support.parse_json_times &&
+      request_kinds.all? { _1.instance_method(:presence).owner.equal?(::Object) } && parsers.keys == [:json] && !own.nil? && parsers[:json].source_location&.first == own && !support.parse_json_times &&
         builder.default.instance_of?(builder) && builder.default.singleton_methods.empty? &&
         json.owner.equal?(::JSON.singleton_class) && json.source_location&.first.to_s.end_with?("/json/common.rb") && parser.name.to_s.start_with?("JSON::Ext::")
     rescue StandardError, LoadError
       false
+    end
+
+    # The classes of what a request holds under a key.
+    #: () -> Array[untyped]
+    def self.request_kinds
+      [::String, ::Integer, ::Float, ::Array, ::TrueClass, ::FalseClass, ::NilClass, Object.const_get("ActionDispatch::Http::UploadedFile"), Object.const_get("ActionController::Parameters")]
+    end
+
+    # The conversions of those classes that Ruby does not define itself. The
+    # one that Rails writes, on Parameters, hands it on to its Hash. A
+    # method_missing answers each that a class lacks, as Array lacks to_i.
+    #: () -> Array[String]
+    def self.changed_conversions
+      hashes = [::Hash, Object.const_get("ActiveSupport::HashWithIndifferentAccess")] #: Array[untyped]
+      changed = (request_kinds.product(%i[to_i to_f to_s method_missing]) + hashes.product(%i[to_s])).select { |kind, name| kind.method_defined?(name) || kind.private_method_defined?(name) }.filter_map do |kind, name|
+        path = kind.instance_method(name).source_location&.first
+        rails = name == :to_s && kind.name == "ActionController::Parameters" && path == kind.instance_method(:permit).source_location&.first
+        "::#{kind.name}##{name}" unless path.nil? || path.start_with?("<internal:") || rails
+      end
+      changed.flat_map { |each| each.end_with?("#method_missing") ? %w[to_i to_f to_s].map { |name| each.sub(/method_missing\z/, name) } : [each] }.uniq
+    rescue NameError
+      %w[::Object#to_i ::Object#to_f ::Object#to_s]
     end
 
     # Active Storage's class of blobs. Asking whether it is defined loads it,
@@ -4229,7 +4255,7 @@ def self.check_scripts = @check_scripts
       require_relative "class_named"
       real = File.realpath(root)
       found = Dir.glob("{app,lib}/**/*.rb", base: root).sort.flat_map do |path|
-        ClassNamed.writes(File.read(File.join(root, path), encoding: "UTF-8").scrub).map { [path, _1] }
+        ClassNamed.writes(Inputs.text(File.join(root, path))).map { [path, _1] }
       end #: Array[[String, ClassNamed::Write]]
       return [] if found.empty?
 
@@ -4270,13 +4296,15 @@ def self.check_scripts = @check_scripts
       false
     end
 
-    # The first place in the library files the app has loaded that takes the
-    # Binding of a caller's block and may write a local of the app's through
-    # it (BindingUses), as "gem path:line", or nil. A file that is loaded
-    # later is not asked, and a compiled one cannot be.
+    # The first place in the library files the app has loaded that may write
+    # a local of any frame of the app's through its Binding (BindingUses), as
+    # "gem path:line", and the first that needs a block of the frame, each
+    # nil where there is none. A place of the second kind in a library that
+    # names a TracePoint is of the first. A file that is loaded later is not
+    # asked, and a compiled one cannot be.
     # @rbs root: String
-    #: (String) -> String?
-    def self.binding_writer(root)
+    #: (String) -> { binding_writer: String?, block_binding_writer: String? }
+    def self.binding_writers(root)
       require_relative "binding_uses"
       gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }
       ruby = RbConfig::CONFIG.values_at("rubylibdir", "rubyarchdir").compact.filter_map { real(_1) }.map { "#{_1}/" }
@@ -4295,21 +4323,32 @@ def self.check_scripts = @check_scripts
         end
         "#{name} #{file.delete_prefix(dir)}" unless BindingUses::PROMPTS.include?(name)
       end
+      by_block = {} #: Hash[String, String]
+      traced = Set.new #: Set[String]
       $LOADED_FEATURES.sort.each do |feature|
         next unless feature.end_with?(".rb") && (file = real(feature)) && (at = placed.call(file))
 
-        line = BindingUses.writer(File.read(file, encoding: "UTF-8"), asserts: at == BindingUses::ASSERTIONS_FILE) or next
-        return "#{at}:#{line}"
+        text = Inputs.text(file)
+        library = at.split.first.to_s
+        traced << library if BindingUses.traces?(text)
+        any, block = BindingUses.places(text, asserts: at == BindingUses::ASSERTIONS_FILE)
+        return { binding_writer: "#{at}:#{any}", block_binding_writer: nil } if any
+
+        by_block[library] ||= "#{at}:#{block}" if block
       end
+      if (library, = by_block.find { |name, _| traced.include?(name) })
+        return { binding_writer: by_block[library], block_binding_writer: nil }
+      end
+
       proc_methods.each do |name, file, line|
         # A method of a string that names no file shows no text to read, so
         # it counts, unless the text that ran the string is not asked.
         ran = file[/\A\(eval at (.+):\d+\)\z/, 1]
-        path = real(ran || file) or return "#{name} #{file}"
+        path = real(ran || file) or return { binding_writer: "#{name} #{file}", block_binding_writer: nil }
         at = placed.call(path) or next
-        return "#{at}:#{line}" if ran || BindingUses.own?(File.read(path, encoding: "UTF-8"), line)
+        by_block[at] ||= "#{at}:#{line}" if ran || BindingUses.own?(Inputs.text(path), line)
       end
-      nil
+      { binding_writer: nil, block_binding_writer: by_block.values.first }
     end
 
     # What the calls in the files of the libraries pass that may reach each
@@ -4351,7 +4390,7 @@ def self.check_scripts = @check_scripts
           next kept.last if kept.first.all? { |written, held| ClassesAbove.held(loaded, written) == held }
         end
 
-        texts = files.map { File.read(_1, encoding: "UTF-8") } if texts.empty?
+        texts = files.map { Inputs.text(_1) } if texts.empty?
         classes = ClassesAbove.new(texts, superclasses)
         answers = calls_among(methods, texts, selves, classes, shared ||= shared_of(texts, of_texts, cache))
         cache.write(name, digest.hexdigest, [classes.looked_up, answers])
@@ -4453,7 +4492,7 @@ def self.check_scripts = @check_scripts
           asked = left.dup
           first = {} #: Hash[[String, Array[[String, String?]]], [Integer, Integer]]
           part.each do |file, index|
-            LibraryNames.in(File.read(file, encoding: "UTF-8"), File.extname(file), asked).each do |(name, parameters), line|
+            LibraryNames.in(Inputs.text(file), File.extname(file), asked).each do |(name, parameters), line|
               first[[name, parameters]] = [index, line]
               asked[name] = asked.fetch(name) - [parameters]
               asked.delete(name) if asked.fetch(name).empty?
@@ -4511,7 +4550,7 @@ def self.check_scripts = @check_scripts
       while (file = queue.shift)
         next if bundled.key?(file) || file.start_with?(*own) || !read.add?(file)
 
-        LibraryCalls.requires(File.read(file, encoding: "UTF-8")).each { |kind, path| queue.concat(required_files(kind, path, file, root)) }
+        LibraryCalls.requires(Inputs.text(file)).each { |kind, path| queue.concat(required_files(kind, path, file, root)) }
       end
       read.reject { _1.start_with?("#{root}/") }
     end
@@ -4891,7 +4930,7 @@ def self.check_scripts = @check_scripts
       # locations off outside development. Redraw only in that case.
       mapper = ActionDispatch::Routing::Mapper
       if mapper.route_source_locations
-        app.reload_routes_unless_loaded
+        app.reload_routes_unless_loaded if app.respond_to?(:reload_routes_unless_loaded)
       else
         mapper.route_source_locations = true
         app.reload_routes!
@@ -5259,7 +5298,7 @@ def self.check_scripts = @check_scripts
       require_relative "booted/first_super"
       file, line = method.source_location
       path = file && real(file)
-      !path.nil? && FirstSuper.first?(File.read(path, encoding: "UTF-8"), method.name.to_s, line)
+      !path.nil? && FirstSuper.first?(Inputs.text(path), method.name.to_s, line)
     end
 
     # What defines a method, for a reason a person reads.
@@ -5560,7 +5599,7 @@ def self.check_scripts = @check_scripts
       end
       { "app/controllers" => "_controller", "app/mailers" => "", "app/helpers" => nil }.each do |dir, suffix|
         Dir.glob("**/*.rb", base: File.join(root, dir)).sort.each do |inside|
-          text = File.read(File.join(root, dir, inside), encoding: "UTF-8")
+          text = Inputs.text(File.join(root, dir, inside))
           prefix = suffix && inside.delete_suffix(".rb").delete_suffix(suffix)
           renderer = prefix && owners[prefix]
           partial_names(Ripper.sexp(text), bare: false, streams:).each { pending << [_1, renderer, renderer, prefix.to_s] }
@@ -5623,7 +5662,7 @@ def self.check_scripts = @check_scripts
       classes = owners.values.uniq.to_h { [_1, owner_class(_1)] } #: Hash[String, untyped]
       calls = [] #: Array[[String, [String, String?, String?, String]]]
       Dir.glob("{app,lib}/**/*.rb", base: root).sort.each do |path|
-        text = File.read(File.join(root, path), encoding: "UTF-8")
+        text = Inputs.text(File.join(root, path))
         next unless reads.any? { text.include?(_1) }
 
         writes = variable_writes(Ripper.sexp(text)).select { reads.include?(_1.first) }
@@ -5928,8 +5967,9 @@ def self.check_scripts = @check_scripts
     # registered format, and its method_missing raises for any other name.
     # The tag builder has a method for each HTML element, and any other name
     # the app calls on `tag` is declared from its text (Outline.tags); a
-    # refusal of one more is left out (AnsweringClasses).
-    NAMED_CALLS = %w[ActionController::MimeResponds::Collector ActionView::Helpers::TagHelper::TagBuilder].freeze #: Array[String]
+    # refusal of one more is left out (AnsweringClasses). The keys a text
+    # writes with Jbuilder are declared the same way (BuilderKeys).
+    NAMED_CALLS = %w[ActionController::MimeResponds::Collector ActionView::Helpers::TagHelper::TagBuilder JbuilderTemplate].freeze #: Array[String]
 
     # Whether the class or module of the name answers a call it does not
     # define, through a method_missing of its own on either side. A
@@ -6400,7 +6440,7 @@ def self.check_scripts = @check_scripts
       return nil unless klass.name
 
       places = dirs.flat_map { Dir.glob(File.join(_1, "**/*.rb")) }.uniq.flat_map do |file|
-        text = texts.fetch(file) { texts[file] = File.read(file, encoding: "UTF-8") }
+        text = texts.fetch(file) { texts[file] = Inputs.text(file) }
         next [] unless text&.include?(name)
 
         ScopeBodies.places(text, klass.name, name).map { [file, _1] } #: Array[[String, Integer]]
@@ -6432,7 +6472,7 @@ def self.check_scripts = @check_scripts
     #: ([String, Integer], String, Symbol, Hash[String, String?], ?grouping: bool, ?seen: bool) -> ScopeBodies::Reading
     def self.read_body(place, name, kind, texts, grouping: false, seen: false)
       file, line = place
-      text = texts.fetch(file) { texts[file] = File.file?(file) ? File.read(file, encoding: "UTF-8") : nil }
+      text = texts.fetch(file) { texts[file] = File.file?(file) ? Inputs.text(file) : nil }
       return ScopeBodies.refused("the file Ruby gives for its body cannot be read") unless text
 
       ScopeBodies.read(text, line, name, kind, grouping:, seen:)
@@ -6477,6 +6517,27 @@ def self.check_scripts = @check_scripts
       entries
     end
 
+    # The class an association holds, or nil where it cannot be loaded, or
+    # where the association leads back to itself: Active Record never ends
+    # there, and Ruby stops it.
+    # @rbs reflection: untyped
+    #: (untyped) -> untyped
+    def self.loaded_class(reflection)
+      reflection.klass
+    rescue StandardError, LoadError, SystemStackError
+      nil
+    end
+
+    # The columns an association is read by. One with inverse_of asks the
+    # other class for them, which may not load; a belongs_to never does.
+    # @rbs reflection: untyped
+    #: (untyped) -> untyped
+    def self.foreign_key_of(reflection)
+      reflection.foreign_key
+    rescue StandardError, LoadError, SystemStackError
+      reflection.macro == :belongs_to ? (reflection.options[:foreign_key] || "#{reflection.name}_id") : []
+    end
+
     # Whether the association's records are the model's. A class Ruby
     # cannot load is compared by the name the association gives, and where
     # Active Record cannot give that either, the answer is unknown.
@@ -6488,10 +6549,10 @@ def self.check_scripts = @check_scripts
       return false if unreachable?(reflection)
 
       reflection.klass == klass
-    rescue StandardError, LoadError
+    rescue StandardError, LoadError, SystemStackError
       begin
         reflection.class_name.to_s.delete_prefix("::") == klass.name
-      rescue StandardError, LoadError
+      rescue StandardError, LoadError, SystemStackError
         unknown
       end
     end
@@ -6555,7 +6616,7 @@ def self.check_scripts = @check_scripts
         return reason if reason
       end
       nil
-    rescue StandardError, LoadError => error
+    rescue StandardError, LoadError, SystemStackError => error
       "Active Record cannot give the associations it reads through (#{error.class})"
     end
 
@@ -6609,14 +6670,15 @@ def self.check_scripts = @check_scripts
       owner = Reflect.ancestors_of(klass).find { MISSING_TARGETS.key?(_1) } or return []
       target = MISSING_TARGETS.fetch(owner)
       reflection = klass.reflect_on_association(target.to_sym)
-      if reflection.nil? || reflection.polymorphic? || reflection.collection?
+      one = !(reflection.nil? || reflection.polymorphic? || reflection.collection?)
+      other = loaded_class(reflection) if one
+      if other.nil?
         untyped << { subject: "delegate_missing_to #{target}",
-                     reason: "the target is not an association to one model, so sigfactory cannot know the methods the model hands it and checks no call to one",
+                     reason: "the target is #{one ? "an association whose class cannot be loaded" : "not an association to one model"}, so sigfactory cannot know the methods the model hands it and checks no call to one",
                      fix: "declare the methods #{klass.name} hands to #{target} in a signature file under sig/" }
         return []
       end
 
-      other = reflection.klass
       # Rails defines the attribute methods on first use; both sides need
       # theirs to say which methods reach method_missing.
       [klass, other].each(&:define_attribute_methods)
@@ -6885,7 +6947,7 @@ def self.check_scripts = @check_scripts
     def self.association(klass, reflection, models, untyped, checked)
       name = reflection.name.to_s
       broken = broken_through(klass, reflection)
-      untyped << { subject: "association #{name}", reason: broken, fix: "name an association of #{klass.name} in through:" } if broken
+      untyped << { subject: "association #{name}", reason: broken, fix: "name an association of #{klass.name} in through:, and in source: one of the model it holds" } if broken
       target = broken ? nil : target_of(reflection, models, untyped)
       collection = reflection.collection?
       if collection && reflection.options[:disable_joins] && target
@@ -6893,7 +6955,7 @@ def self.check_scripts = @check_scripts
                                                                "give a relation of a class the signatures do not name, or an array after limit", fix: nil }
       end
       # A broken through association has no source, so no foreign key.
-      foreign_key = broken ? [] : reflection.foreign_key #: untyped
+      foreign_key = broken ? [] : foreign_key_of(reflection) #: untyped
       {
         name: name,
         macro: reflection.macro.to_s,
@@ -6920,18 +6982,35 @@ def self.check_scripts = @check_scripts
       }
     end
 
-    # Why a through association cannot load, or nil. Rails defines its reader
-    # even when through: names no association of the model, and the reader
-    # raises HasManyThroughAssociationNotFoundError when it is called, so the
-    # association is kept with an untyped target.
+    # Why a through association cannot load, or nil. Rails boots with one that
+    # names no association of the model, or none of the model it goes through,
+    # and defines its reader, which raises when it is called. So the
+    # association is kept with an untyped target. Its foreign key is the one
+    # of the association it takes its records from, so a source that is
+    # broken itself, or that leads back here, breaks it too.
     # @rbs klass: untyped
     # @rbs reflection: untyped
-    #: (untyped, untyped) -> String?
-    def self.broken_through(klass, reflection)
+    # @rbs seen: Array[untyped] -- the associations on the way here
+    #: (untyped, untyped, ?Array[untyped]) -> String?
+    def self.broken_through(klass, reflection, seen = [])
       return nil unless reflection.through_reflection?
-      return nil if reflection.through_reflection
 
-      "it goes through #{reflection.options[:through]}, which #{klass.name} does not define, so Rails raises when it is read"
+      through = reflection.options[:through]
+      return "it goes through #{through}, which #{klass.name} does not define, so Rails raises when it is read" unless reflection.through_reflection
+
+      begin
+        source = reflection.source_reflection
+      rescue StandardError, LoadError, SystemStackError => error
+        # The class of the association between has no name that loads, or is
+        # any class, or has two associations that the name may mean.
+        return "it goes through #{through}, and Rails cannot say which association there holds its records (#{error.class})"
+      end
+      return "it goes through #{through}, whose model has no association that holds its records, so Rails raises when it is read" unless source
+
+      way = [*seen, reflection]
+      return "it goes through #{through}, and its records lead back to itself, so Rails raises when it is read" if way.include?(source)
+
+      broken_through(source.active_record, source, way)&.then { "it takes its records from #{source.name} of #{source.active_record.name}: #{_1}" }
     end
 
     # The modules an association's proxy extends: the extend option's and
@@ -7039,6 +7118,7 @@ def self.check_scripts = @check_scripts
       # @rbs @dirs: Array[String]
       # @rbs @read: Hash[String, untyped]
       # @rbs @beside_constants: Hash[String, Array[String]]?
+      # @rbs @held_elements: Hash[String, Array[String]]?
       # @rbs @root: String
       # @rbs @real: Hash[String, String?]
       # @rbs @classes: Array[untyped]
@@ -7150,13 +7230,17 @@ def self.check_scripts = @check_scripts
         # the names.
         hidden = Subclasses.texts.flat_map { |text| text.b.scan(/\bprivate_constant\b.*/n).flat_map { |line| line.to_s.scan(/:([A-Z]\w*)/n).flatten.map(&:to_sym) } }.uniq
         found = {} #: Hash[String, [Symbol, String]]
+        inside = {} #: Hash[String, Array[String]]
         @read.each do |path, mod|
           loadable(mod, hidden).each do |name, value|
             kind = Kernel.instance_method(:class).bind_call(value)
             next unless PLAIN.include?(kind) || kind.equal?(duration) || made_plainly?(kind)
             next unless Kernel.instance_method(:singleton_methods).bind_call(value).empty?
 
-            found["#{path}::#{name}"] = [name, kind.name.to_s] if app_constant?(mod, name)
+            next unless app_constant?(mod, name)
+
+            found["#{path}::#{name}"] = [name, kind.name.to_s]
+            inside["#{path}::#{name}"] = element_classes(value, kind)
           end
         end
         kinds = found.values.group_by(&:first).transform_values { |all| all.map(&:last).uniq }
@@ -7177,7 +7261,31 @@ def self.check_scripts = @check_scripts
         found_with = reached_with(kept.transform_values(&:first), holders, every)
         kept = kept.reject { |path, _| found_with.include?(path) }.sort.to_h
         @beside_constants = kept.filter_map { |path, (name, _)| (all = holders[name]) && [path, mixable([*all, @read.fetch(path.rpartition("::").first)], every)] }.to_h
+        @held_elements = inside.slice(*kept.keys).reject { |_, classes| classes.empty? }
         kept.transform_values(&:last)
+      end
+
+      # The classes of the objects that a list or a table holds, where Ruby's
+      # own `new` makes such an object, and each class or module it holds, as
+      # `singleton(Shop)`. A plain value is left out: the text says its class.
+      # @rbs value: untyped
+      # @rbs kind: untyped
+      #: (untyped, untyped) -> Array[String]
+      def element_classes(value, kind)
+        none = [] #: Array[String]
+        return none unless kind.equal?(Array) || kind.equal?(Hash)
+
+        given = kind.equal?(Hash) ? Hash.instance_method(:values).bind_call(value) : value
+        ask = Kernel.instance_method(:class)
+        given.filter_map do |each|
+          of = ask.bind_call(each)
+          if Module === each
+            name = MODULE_NAME.bind_call(each)
+            "singleton(#{name})" if name && lookup(name).equal?(each)
+          elsif !PLAIN.include?(of) && made_plainly?(of)
+            MODULE_NAME.bind_call(of).to_s
+          end
+        end.uniq.sort
       end
 
       # Whether each object of the class that a call of `new` gives is one of
@@ -7211,6 +7319,13 @@ def self.check_scripts = @check_scripts
       def beside_constants
         held_constants unless @beside_constants
         @beside_constants || {}
+      end
+
+      # What element_classes gives for each of the held constants, by path.
+      #: () -> Hash[String, Array[String]]
+      def held_elements
+        held_constants unless @held_elements
+        @held_elements || {}
       end
 
       # The paths, of these with the name each ends with, whose constant some
@@ -8027,6 +8142,7 @@ def self.check_scripts = @check_scripts
           mailer_actions: outside ? [] : mailer_actions(mod),
           mailer_prefixes: outside ? [] : mailer_prefixes(mod),
           delivered_later: outside ? nil : delivered_later(mod),
+          runs_around: outside ? [] : runs_around(mod),
           prepends: direct(prepended(mod))
         }
       end
@@ -8154,6 +8270,24 @@ def self.check_scripts = @check_scripts
         mailed(mod) || queued(job)
       end
 
+      # The place of each block of the app's that a job runs around its
+      # perform every time: one of around_perform with no condition.
+      # @rbs mod: untyped
+      #: (untyped) -> Array[String]
+      def runs_around(mod)
+        return [] unless defined?(ActiveJob::Base) && Reflect.ask(mod, :<, ActiveJob::Base)
+
+        (mod.__callbacks[:perform] || []).filter_map do |callback|
+          next unless callback.kind == :around && callback.filter.is_a?(Proc)
+          # Active Support keeps the conditions in these two variables and
+          # gives no reader for them.
+          next unless %i[@if @unless].all? { Array(callback.instance_variable_get(_1)).empty? }
+
+          place = Reflect.place(callback.filter.source_location, @root)
+          "#{place[:path]}:#{place[:line]}" if place
+        end
+      end
+
       # The methods between the call of an action on a mailer's class and the
       # action, on the mailer, on its class, and on the message that the class
       # gives.
@@ -8262,8 +8396,9 @@ def self.check_scripts = @check_scripts
       def displacing(method, gems, wrapped: true)
         require_relative "hands_on"
         # Psych is Ruby's own YAML also where the bundle holds a newer one. It
-        # gives every class a `yaml_tag`.
-        folders = [*[*gems, "psych"].filter_map { gem_folder(_1) }, "#{Reflect.real(RbConfig::CONFIG.fetch("rubylibdir"))}/"]
+        # gives every class a `yaml_tag`. Singleton is another: Active Job's
+        # serializers are singletons, which have a `dup` and a `clone` from it.
+        folders = [*[*gems, "psych", "singleton"].filter_map { gem_folder(_1) }, "#{Reflect.real(RbConfig::CONFIG.fetch("rubylibdir"))}/"]
         name = method.name.to_s
         while method
           file, line = method.source_location
@@ -8273,7 +8408,7 @@ def self.check_scripts = @check_scripts
 
           path = file && Reflect.real(file)
           return nil if path && folders.any? { path.start_with?(_1) }
-          return "#{Reflect.module_text(method.owner)} defines #{name}" unless wrapped && path && HandsOn.on?(File.read(path, encoding: "UTF-8"), name, line, keeps: !app_file?(path) && !gem_of(path).nil?)
+          return "#{Reflect.module_text(method.owner)} defines #{name}" unless wrapped && path && HandsOn.on?(Inputs.text(path), name, line, keeps: !app_file?(path) && !gem_of(path).nil?)
 
           method = method.super_method
         end

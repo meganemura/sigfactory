@@ -6,9 +6,11 @@ require "prism"
 require "set"
 require_relative "closed_world"
 require_relative "facts"
+require_relative "rails/job_records"
 require_relative "parameters"
 require_relative "redefined"
 require_relative "results"
+require_relative "trees"
 
 module Sigfactory
   # The parameters of a job's `perform` and of a mailer's action, from every
@@ -35,6 +37,10 @@ module Sigfactory
   # That Active Job runs the method with what the call passed is the booted
   # app's and the contracts' to say, in each method's open reason
   # (Signatures::Writer#own_deliveries).
+  #
+  # One change of the arguments keeps a type: an `around_perform` that puts
+  # the record in the place of its id (JobRecords). perform then gets the
+  # record where the call passes the id.
   #
   # It knows Prism, and nothing of the checker, Rails, or files.
   class Performed
@@ -90,6 +96,14 @@ module Sigfactory
 
     # What Active Job gives back as it was: Results.union sorts the rest.
     KEPT = %w[nil bool true false ::Integer ::Float ::String ::Symbol].freeze #: Array[String]
+
+    # A list comes back as a list and a hash as a hash, whatever is in them:
+    # Active Job takes each value in them on its own, and raises for one that
+    # it cannot pack.
+    HASH = "::Hash[untyped, untyped]" #: String
+
+    # A record that is not saved yet, as a type says it.
+    UNSAVED = /\A(::[\w:]+) & \1::_Unsaved\z/ #: Regexp
 
     # What gives the class of something, or a class by its name.
     SOURCES = %i[class constantize safe_constantize const_get descendants subclasses superclass each_object job_class].to_set.freeze #: Set[Symbol]
@@ -212,6 +226,16 @@ module Sigfactory
       :at #: Integer?
     )
 
+    # The block of a job's class that puts a record in the place of an id.
+    Swapped = Data.define(
+      :path, #: String
+      :swap, #: JobRecords::Swap
+      :model #: String
+    )
+
+    # What the callbacks of a job are changed by after the boot.
+    UNWRAPS = /\b(?:skip_callback|reset_callbacks|set_callbacks|__callbacks|_perform_callbacks|__update_callbacks)\b/ #: Regexp
+
     # What one text holds.
     Text = Data.define(
       :sites, #: Hash[[Integer, String], Array[Site]]
@@ -269,6 +293,9 @@ module Sigfactory
     # @rbs @last: Hash[String, Array[String]]
     # @rbs @closed: Hash[String, String]
     # @rbs @quiet: Hash[[String, Integer, String], Integer]
+    # @rbs @wrapped: Hash[String, Array[String]]
+    # @rbs @swaps: Hash[String, Swapped]
+    # @rbs @alone: Set[[String, Integer]]
 
     # jobs_of and mailers_of say which classes are jobs and mailers, lent why a
     # library may run a mailer's action once it holds the class, by owner
@@ -277,7 +304,8 @@ module Sigfactory
     # comes back through Active Record's own find, each with the last names of
     # the classes and modules that the find comes through. unread holds the texts
     # whose calls the checker does not give, and spoken the ones that are no
-    # Ruby.
+    # Ruby. wrapped holds, for each job, the place of each block that the
+    # booted app runs around it on every run.
     # @rbs jobs: Array[Parameters::Method]
     # @rbs mailers: Array[Parameters::Method]
     # @rbs jobs_of: Family
@@ -288,8 +316,10 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs unread: Hash[String, String]
     # @rbs spoken: Hash[String, String]
-    #: (jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Family, mailers_of: Family, lent: Hash[[String, String], String], selves: Hash[String, String?], records: Hash[String, Set[String]], texts: Hash[String, String], unread: Hash[String, String], spoken: Hash[String, String]) -> void
-    def initialize(jobs:, mailers:, jobs_of:, mailers_of:, lent:, selves:, records:, texts:, unread:, spoken:)
+    # @rbs wrapped: Hash[String, Array[String]]
+    #: (jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Family, mailers_of: Family, lent: Hash[[String, String], String], selves: Hash[String, String?], records: Hash[String, Set[String]], texts: Hash[String, String], unread: Hash[String, String], spoken: Hash[String, String], ?wrapped: Hash[String, Array[String]]) -> void
+    def initialize(jobs:, mailers:, jobs_of:, mailers_of:, lent:, selves:, records:, texts:, unread:, spoken:, wrapped: {})
+      @wrapped = wrapped
       @jobs = jobs
       @mailers = mailers
       @below = jobs_of.below
@@ -354,6 +384,9 @@ module Sigfactory
       run ||= "#{by_name.first}:#{by_name.last.performs.first} takes perform as the name of a method, and may run any job" if by_name
       jobs.each { |job| (why = handed(job, spoken) || unread_run(job) || run || changed_late(job)) && @closed[job.owner] = why }
       @free = mailers.reject { handed(_1, spoken) || lent?(_1) }.to_set #: Set[Parameters::Method]
+      changed = every.keys.any? { |path| (texts[path] || unread[path]).to_s.scrub.match?(UNWRAPS) } || pages.each_value.any? { _1.scrub.match?(UNWRAPS) }
+      @swaps = changed ? {} : swapped(texts) #: Hash[String, Swapped]
+      @alone = @swaps.empty? ? Set.new : JobRecords.performed_alone(texts.merge(unread)) #: Set[[String, Integer]]
     end
 
     # @rbs calls: Array[Parameters::Call]
@@ -368,23 +401,30 @@ module Sigfactory
       names = without_quiet(names)
       lost = {} #: Hash[String, String]
       uses = changed(calls)
+      handed = calls.select { takes_class?(_1) }
       jobs = @jobs.map do |job|
-        why = job.open || @closed[job.owner] || named(job, names) || failed(job, unchecked) || uses.fetch([job.owner, nil], nil) || given_out(job, calls)
+        why = job.open || @closed[job.owner] || named(job, names) || failed(job, unchecked) || uses.fetch([job.owner, nil], nil) || given_out(job, handed)
         job.with(open: why, callers: job.callers.flat_map { [_1, "singleton(#{_1})"] })
       end
       read = calls.find { _1.name == "args" && _1.receiver && _1.arguments.empty? && delivery?(_1) }
       rewritten = remade(calls)
       runs = performed(calls, lost)
       sent = mailed(calls, lost)
-      decided = jobs.flat_map { |job| Parameters.decide_public([job], on_job(job, runs), aimed_at(job, names), {}, defaults: defaults) }
+      # Most jobs take the same calls, and an app has many jobs.
+      sorted = {} #: Hash[Array[Parameters::Call], Parameters::sorted]
+      sorted.compare_by_identity
+      decided = jobs.flat_map do |job|
+        own = on_job(job, runs)
+        Parameters.decide_public([job], own, aimed_at(job, names), {}, defaults: defaults, sorted: sorted[own] ||= Parameters.sorted(own))
+      end
       decided += @mailers.flat_map do |mailer|
         why = read ? "the call at #{read.path}:#{read.line} takes the arguments of a delivery, which code may change" : rewritten
-        if @free.include?(mailer) && !given_out(mailer, calls)
+        if @free.include?(mailer) && !given_out(mailer, handed)
           mailer = mailer.with(open: mailer.open || why || unread_run(mailer) || changed_late(mailer))
           Parameters.decide_public([mailer], on_class(mailer, sent), aimed_at(mailer, names), unchecked, defaults: defaults)
         else
           mailer = mailer.with(open: @lent[[mailer.owner, mailer.name]] || mailer.open || why || changed_late(mailer))
-          Parameters.decide_public([mailer], sent, names, unread, defaults: defaults)
+          Parameters.decide_public([mailer], sent, names, unread, defaults: defaults, sorted: sorted[sent] ||= Parameters.sorted(sent))
         end
       end
       decided.map do |row|
@@ -410,15 +450,26 @@ module Sigfactory
         next [] unless ROAD.include?(call.name)
 
         classes, loose = named_by(call)
-        methods = classes.filter_map { @performs[_1] }.uniq.select { Parameters.takes?(_1, call) }
-        next [] if methods.empty? && !loose
+        named = classes.filter_map { @performs[_1] }.uniq
+        # A block that writes an argument the call left out makes it one. An
+        # unknown receiver is a job that is made already, or a class that
+        # goes somewhere, which closes the job. Self may be any job's class.
+        # One that only gets perform itself runs no block.
+        alone = call.name == "new" && @alone.include?([call.path, call.line])
+        short = (loose && (call.receiver.nil? || call.receiver == "self") ? @jobs : named).select { |job| !alone && !call.spread && @swaps.key?(job.owner) && call.arguments.size <= @swaps.fetch(job.owner).swap.at }
+        # The id that a call on an unknown class passes comes as the record
+        # to each job that finds one by it.
+        found = loose ? @jobs.select { |job| @swaps.key?(job.owner) && finds?(job, call) } : [] #: Array[Parameters::Method]
+        methods = (named | found).select { Parameters.takes?(_1, call) } - short
+        next [] if methods.empty? && short.empty? && !loose
 
         call = own_self(call)
         # Active Job takes a job that it is handed in place of a new one.
         first = call.arguments.first&.last
         call = call.with(spread: "a job") if call.name != "new" && first && Results.arms(first).any? { @below.key?(_1) || _1 == "::ActiveJob::Base" }
         run = through(call, lost, call.name)
-        rows = methods.map { run.with(name: "perform", kind: "typed", reached: ["#{_1.owner}#perform"], receiver: "const", receiver_type: _1.owner) }
+        rows = methods.map { |job| with_record(job, run).with(name: "perform", kind: "typed", reached: ["#{job.owner}#perform"], receiver: "const", receiver_type: job.owner) }
+        rows += short.map { |job| run.with(name: "perform", kind: "typed", reached: ["#{job.owner}#perform"], receiver: "const", receiver_type: job.owner, spread: "fewer arguments than a callback of the job writes") }
         rows << run.with(name: "perform", kind: "untyped", reached: [], receiver: "const", receiver_type: "untyped") if loose
         rows
       end
@@ -440,6 +491,88 @@ module Sigfactory
 
         through(own_self(call), lost, "mail").with(receiver: "const")
       end
+    end
+
+    # The block of each job, by the owner of its perform, that puts a record
+    # in the place of an id. The booted app runs it around every class that
+    # has the perform, one block a job, and the names it reads are Ruby's
+    # class and the one model.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, Swapped]
+    def swapped(texts)
+      return {} if @defines.include?(:is_a?)
+
+      places = @wrapped.values.flatten.to_set
+      found = texts.flat_map do |path, text|
+        JobRecords.scan(text).filter_map do |swap|
+          next unless places.include?("#{path}:#{swap.line}") && @texts.fetch(path).uses.count { _1.line == swap.written } == 1
+          next unless (model = model_named(swap.model)) && !named_again?(swap.id)
+
+          Swapped.new(path:, swap:, model:)
+        end
+      end
+      around = {} #: Hash[String, Swapped]
+      @jobs.each do |job|
+        one, *more = found.select { |each| job.callers.all? { |klass| runs?(klass, each) } }
+        around[job.owner] = one if one && more.empty?
+      end
+      around
+    end
+
+    # @rbs klass: String
+    # @rbs one: Swapped
+    #: (String, Swapped) -> bool
+    def runs?(klass, one) = @wrapped.fetch(klass, []).include?("#{one.path}:#{one.swap.line}") #: bool
+
+    # The model that a constant in a job's class names, nil where another
+    # class or a constant that code writes may have the name.
+    # @rbs written: String
+    #: (String) -> String?
+    def model_named(written)
+      name = "::#{written.delete_prefix("::")}"
+      name if @records.key?(name) && !named_again?(name)
+    end
+
+    # Whether a job's class, or what it is made of, may hold another constant
+    # of the name, or code writes one.
+    # @rbs name: String
+    #: (String) -> bool
+    def named_again?(name)
+      short = name.delete_prefix("::").split("::").first.to_s
+      inside = @family.keys | @homes.values.flat_map(&:to_a)
+      inside.any? { @selves.key?("#{_1}::#{short}") } || @texts.merge(@others).each_value.any? { |text| text.held.any? { |constant, _| last(constant) == short } }
+    end
+
+    # The call with what perform gets once the job's block has run: the model
+    # for the class of its id, and each other class as it is. A type that
+    # may hold an id under another name leaves the argument untyped.
+    # @rbs job: Parameters::Method
+    # @rbs call: Parameters::Call
+    #: (Parameters::Method, Parameters::Call) -> Parameters::Call
+    def with_record(job, call)
+      swapped = @swaps[job.owner]
+      return call if swapped.nil? || call.spread
+
+      swap = swapped.swap
+      arguments = call.arguments.each_with_index.map do |(node, type), index|
+        next [node, type] unless index == swap.at
+
+        arms = Results.arms(type)
+        known = arms.all? { KEPT.include?(_1) || @records.key?(_1[UNSAVED, 1] || _1) }
+        [known && !arms.include?(swap.id) ? node : "call", known ? Results.union(arms.map { _1 == swap.id ? swapped.model : _1 }.uniq) : "untyped"] #: [String, String]
+      end
+      call.with(arguments:)
+    end
+
+    # Whether the call passes the id in whose place the job's block puts the
+    # record.
+    # @rbs job: Parameters::Method
+    # @rbs call: Parameters::Call
+    #: (Parameters::Method, Parameters::Call) -> bool
+    def finds?(job, call)
+      swap = @swaps.fetch(job.owner).swap
+      type = call.arguments[swap.at]&.last
+      type ? Results.arms(type).include?(swap.id) : false
     end
 
     # The jobs whose class the call names, and whether it may name any.
@@ -524,10 +657,11 @@ module Sigfactory
         arm = arm[1...-1].to_s if Results.wrapped?(arm)
         if KEPT.include?(arm) || @records.include?(arm) then arm
         elsif arm == "::ActiveSupport::SafeBuffer" then "::String"
-        elsif (record = arm[/\A(::[\w:]+) & \1::_Unsaved\z/, 1]) then record if @records.include?(record)
+        elsif (record = arm[UNSAVED, 1]) then record if @records.include?(record)
         elsif (inner = arm[/\A::Array\[(.*)\]\z/m, 1])
-          element = given_back(inner)
-          "::Array[#{element}]" if element
+          "::Array[#{given_back(inner) || "untyped"}]"
+        elsif arm.match?(/\A\[.*\]\z/m) then "::Array[untyped]"
+        elsif arm.match?(/\A(?:::Hash\[.*\]|\{.*\})\z/m) then HASH
         end
       end
       Results.union(back.compact) if back.all?
@@ -748,7 +882,7 @@ module Sigfactory
     #: (Parameters::Method, Array[Parameters::Call]) -> Array[Parameters::Call]
     def on_job(job, calls)
       names = classes_of(job).to_set { last(_1) }
-      calls.reject do |call|
+      left = calls.reject do |call|
         next false unless call.name == "perform" && call.kind != "typed"
 
         sites = @texts[call.path]&.sites&.fetch([call.line, "perform"], nil) || []
@@ -757,6 +891,7 @@ module Sigfactory
         made = @made.fetch(held, [])
         !made.empty? && made.all? { |klass| klass && !names.include?(last(klass)) }
       end
+      left.size == calls.size ? calls : left
     end
 
     # The calls that may run an action of the mailer: one of its name on
@@ -810,6 +945,9 @@ module Sigfactory
           classes = @below.keys if use.owner == DELIVERS.first
           classes ||= use.owner ? @below.fetch(use.owner.to_s, []) : held(use, types.fetch([use.path, use.line], []))
           classes.filter_map { @performs[_1] }.uniq.each do |job|
+            swapped = @swaps[job.owner]
+            next if swapped && swapped.path == use.path && swapped.swap.written == use.line && swapped.swap.at == use.at
+
             leading = job.parameters.take_while { _1.kind == "req" }
             parameter = use.at && leading[use.at]&.name
             found[[job.owner, parameter]] ||= "#{use.path}:#{use.line} #{use.kind} the arguments of the job"
@@ -898,16 +1036,23 @@ module Sigfactory
     # A call that takes the class of the job as an argument, which the text
     # alone may not show, as `run(self.class)` and `run(job.class)`.
     # @rbs job: Parameters::Method
-    # @rbs calls: Array[Parameters::Call]
+    # @rbs calls: Array[Parameters::Call] -- the ones that takes_class? names
     #: (Parameters::Method, Array[Parameters::Call]) -> String?
     def given_out(job, calls)
       types = @family.filter_map { |name, classes| "singleton(#{name})" if classes.intersect?(classes_of(job)) }
       call = calls.find do |call|
-        next false if HELPERS.include?(call.name.to_sym) || %w[== != === eql? equal?].include?(call.name)
-
-        [*call.arguments.map(&:last), *call.keywords.values].any? { |type| type.include?("singleton(") && types.any? { type.include?(_1) } }
+        [*call.arguments.map(&:last), *call.keywords.values].any? { |type| types.any? { type.include?(_1) } }
       end
       "the call of #{call.name} at #{call.path}:#{call.line} takes the class of a job, and may run it" if call
+    end
+
+    # Whether a call takes a class as a value, in a way that may run it.
+    # @rbs call: Parameters::Call
+    #: (Parameters::Call) -> bool
+    def takes_class?(call)
+      return false unless call.arguments.any? { _1.last.include?("singleton(") } || call.keywords.any? { _2.include?("singleton(") }
+
+      !HELPERS.include?(call.name.to_sym) && !%w[== != === eql? equal?].include?(call.name)
     end
 
     # @rbs call: Parameters::Call
@@ -966,7 +1111,7 @@ module Sigfactory
     #: (String, String) -> Text
     def scan(path, text)
       found = Text.new(sites: {}, handed: [], uses: [], quiet: [], helped: [], stubbed: [], strings: [], codes: [], performs: [], opened: [], held: [], mixed: [], added: [], module_defs: [], loose: [], aimed: [], lent: [], built: Set.new, kept: [], passed: Set.new, valued: [], made: [], defines: Set.new, reruns: [])
-      tree = Prism.parse(text).value
+      tree = Trees.parse(text).value
       return found if schema?(tree)
 
       walk(tree, nil, Frame.new(nesting: [], kind: "top", me: false, body: true, block: false, own: false, late: false, fresh: false, setup: nil, jobs: [], call: nil, to: nil, scopes: []), path, text.include?("and_wrap_original"), found)
@@ -1352,7 +1497,7 @@ module Sigfactory
         text = texts.fetch(path)
         next unless text.include?("require")
 
-        required(Prism.parse(text).value).each do |how, name|
+        required(Trees.parse(text).value).each do |how, name|
           file = how == :require ? "lib/#{name}" : File.join(File.dirname(path), name)
           file = Pathname.new(file).cleanpath.to_s.delete_suffix(".rb") + ".rb"
           left << file if texts.key?(file) && found.add?(file)

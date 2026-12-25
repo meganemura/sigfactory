@@ -67,7 +67,7 @@ module Sigfactory
     def self.read(root, libraries, cache: nil)
       declarations = new
       app_files(root).each do |path|
-        buffer = RBS::Buffer.new(name: Pathname(path), content: File.read(File.join(root, path), encoding: "UTF-8"))
+        buffer = RBS::Buffer.new(name: Pathname(path), content: Inputs.text(File.join(root, path)))
         directives, decls = parse(buffer)
         declarations.add(decls, app: true, directives: !directives.empty?)
       end
@@ -178,7 +178,7 @@ module Sigfactory
       texts.each do |text|
         next unless text.match?(OTHER_SELF)
 
-        queue = kept("signatures", text) #: Array[untyped]
+        queue = kept(UNNAMED, text) #: Array[untyped]
         while (row = queue.shift)
           queue.concat(row.members) if row.respond_to?(:members)
           names << row.name if row.is_a?(RBS::AST::Members::MethodDefinition) && row.overloads.any? { other_self?(_1.method_type) }
@@ -210,7 +210,7 @@ module Sigfactory
       texts.each do |text|
         next unless text.match?(STOPPING)
 
-        queue = kept("signatures", text) #: Array[untyped]
+        queue = kept(UNNAMED, text) #: Array[untyped]
         while (row = queue.shift)
           queue.concat(row.members) if row.respond_to?(:members)
           names << row.name if row.is_a?(RBS::AST::Members::MethodDefinition) && row.overloads.any? { _1.method_type.type.return_type.is_a?(RBS::Types::Bases::Bottom) }
@@ -230,7 +230,7 @@ module Sigfactory
       texts.each_with_object(Set.new) do |text, names|
         next unless text.match?(MIXED_BLOCK)
 
-        queue = kept("signatures", text) #: Array[untyped]
+        queue = kept(UNNAMED, text) #: Array[untyped]
         while (row = queue.shift)
           queue.concat(row.members) if row.respond_to?(:members)
           next unless row.is_a?(RBS::AST::Members::MethodDefinition)
@@ -254,7 +254,7 @@ module Sigfactory
     def self.listing(texts)
       names = {} #: Hash[Symbol, bool]
       full = Set.new #: Set[String]
-      queue = texts.flat_map { |text| kept("signatures", text).map { ["", _1] } } #: Array[[String, untyped]]
+      queue = texts.flat_map { |text| kept(UNNAMED, text).map { ["", _1] } } #: Array[[String, untyped]]
       members = [] #: Array[[String, untyped]]
       below = Set.new(%w[Array Hash Set]) #: Set[String]
       aliases = Set.new #: Set[String]
@@ -298,7 +298,7 @@ module Sigfactory
       texts.each do |text|
         next unless text.match?(/\[[^\]]*\]\s*[({]|implicitly-returns-nil|\balias\b/)
 
-        queue = kept("signatures", text).map { [_1, ""] } #: Array[[untyped, String]]
+        queue = kept(UNNAMED, text).map { [_1, ""] } #: Array[[untyped, String]]
         while (pair = queue.shift)
           row, space = pair
           if row.respond_to?(:members)
@@ -332,7 +332,7 @@ module Sigfactory
     #: (Array[String], Symbol) -> bool
     def self.text?(texts, name)
       texts.select { _1.match?(/\b#{name}\b/) }.all? do |text|
-        queue = kept("signatures", text) #: Array[untyped]
+        queue = kept(UNNAMED, text) #: Array[untyped]
         queue.each do |row|
           queue.concat(row.members) if row.respond_to?(:members)
         end
@@ -367,24 +367,40 @@ module Sigfactory
     end
 
     # @rbs!
-    #   self.@kept: Hash[[String, String], Array[RBS::AST::Declarations::t]]?
+    #   self.@kept: Hash[String, Array[RBS::AST::Declarations::t]]?
+    #   self.@latest: Hash[String, String]?
 
     # How many texts `kept` holds: twice what the rounds of a small app ask
     # about, so a run finds each again and a long process does not grow.
     KEPT = 2_000 #: Integer
-    private_constant :KEPT
 
-    # The declarations of a text, parsed once for a name and a text. The
-    # rounds ask several questions, one after the other, of the same
-    # signatures, and most of these change in no round. The list is the
-    # caller's own, which some empty as they read it. The declarations in it
-    # are everyone's, and nothing changes one.
+    # The name of a text whose file the caller does not say.
+    UNNAMED = "signatures" #: String
+    private_constant :KEPT, :UNNAMED
+
+    # The declarations of a text, parsed once however many readers ask and
+    # under whatever name. The rounds ask several questions, one after the
+    # other, of the same signatures, and most of these change in no round.
+    # Where a file has a new text, the one before goes: a model's file is
+    # large, and its declarations are many times as large as the text. The
+    # text that nobody asked about for the longest time goes too, once there
+    # are KEPT.
+    #
+    # A place in a declaration names the file that asked first, so a caller
+    # that needs places parses the file itself. The list is the caller's own,
+    # which some empty as they read it. The declarations in it are
+    # everyone's, and nothing changes one.
     # @rbs name: String
     # @rbs text: String
     #: (String, String) -> Array[RBS::AST::Declarations::t]
     def self.kept(name, text)
-      kept = @kept ||= {} #: Hash[[String, String], Array[RBS::AST::Declarations::t]]
-      found = kept[[name, text]] ||= parse(RBS::Buffer.new(name: Pathname(name), content: text)).last
+      kept = @kept ||= {} #: Hash[String, Array[RBS::AST::Declarations::t]]
+      latest = @latest ||= {} #: Hash[String, String]
+      found = kept.delete(text) || parse(RBS::Buffer.new(name: Pathname(name), content: text)).last
+      before = latest[name] unless name == UNNAMED
+      kept.delete(before) if before && before != text
+      latest[name] = text
+      kept[text] = found
       kept.shift if kept.size > KEPT
       found.dup
     end

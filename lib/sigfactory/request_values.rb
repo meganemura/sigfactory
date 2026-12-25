@@ -2,6 +2,8 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "new_lines"
+require_relative "trees"
 
 module Sigfactory
   # The arguments that a text reads from the parameters of a request, as
@@ -70,7 +72,7 @@ module Sigfactory
       return {} unless text.match?(/\bparams\b/)
 
       found = {} #: Hash[[Integer, String], Array[Handed]]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         (found[[node.location.start_line, node.name.to_s]] ||= []) << handed(node) if node.is_a?(Prism::CallNode)
@@ -146,6 +148,29 @@ module Sigfactory
     #: (String?) -> bool
     def self.holds?(type) = !type.nil? && (TYPES - type.split(" | ")).empty?
 
+    # The parameters with the type of a request's value that the body passes
+    # to a call that the checker refuses. Workspace#fitting_requests finds the other
+    # refusals after the rounds, but the result of such a call is untyped, and
+    # so is all that the rounds make of it.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs parameters: Array[Parameters::Decision]
+    # @rbs texts: Hash[String, String]
+    #: (Array[Parameters::Call], Array[Parameters::Decision], Hash[String, String]) -> Array[[String, String, String]]
+    def self.refused(calls, parameters, texts)
+      held = parameters.select { holds?(_1.type) }
+      return [] if held.empty?
+
+      calls.select { _1.kind == "error" }.group_by(&:path).flat_map do |path, rows|
+        scopes = NewLines.scopes(texts.fetch(path, ""))
+        rows.flat_map do |call|
+          # A checker writes a union it passes in parentheses.
+          passed = (call.arguments.map(&:last) + call.keywords.values).map { _1.delete_prefix("(").delete_suffix(")") }
+          inside = scopes.select { _1.lines.cover?(call.line) }.min_by { _1.lines.count }&.name
+          held.select { |row| passed.include?(row.type) && row.method.delete_prefix("self.") == inside }.map { [_1.owner, _1.method, _1.parameter] }
+        end
+      end
+    end
+
     # The first place that may put another value into the query or the body of
     # a request, or read them another way.
     # @rbs texts: Hash[String, String]
@@ -160,7 +185,7 @@ module Sigfactory
         quiet.compare_by_identity
         late = Set.new #: Set[Prism::Node]
         late.compare_by_identity
-        nodes = [[Prism.parse(text).value, false, false]] #: Array[[Prism::Node, bool, bool]]
+        nodes = [[Trees.parse(text).value, false, false]] #: Array[[Prism::Node, bool, bool]]
         nodes.each do |node, controls, stubs|
           controls = controller?(node) if node.is_a?(Prism::ClassNode)
           controls = false if node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::SingletonClassNode) || (node.is_a?(Prism::DefNode) && (node.receiver || RUNS.include?(node.name)))
@@ -247,7 +272,7 @@ module Sigfactory
       texts.sort.each do |path, text|
         next unless path.match?(%r{\Aconfig/routes(?:\.rb\z|/)}) || text.match?(DRAWING)
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.parse(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           # The value under a key of the path is what the path has to match.
           next if node.is_a?(Prism::AssocNode) && node.key.is_a?(Prism::SymbolNode) && %w[constraints requirements].include?(node.key.unescaped)

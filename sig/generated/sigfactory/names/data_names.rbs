@@ -181,6 +181,16 @@ module Sigfactory
     # : (Array[Parameters::Name], Array[String]) -> Array[Parameters::Name]
     def self.settled: (Array[Parameters::Name], Array[String]) -> Array[Parameters::Name]
 
+    # Each Ruby text with spaces in place of its comments and of the literals
+    # that their call takes as data, for a reader that asks a text for a word:
+    # the title of a test, or the name that a stub takes, runs nothing. A
+    # literal that a macro runs with no argument stays. every holds all of the
+    # app's texts, which may define such a call again.
+    # @rbs texts: Hash[String, String]
+    # @rbs every: Hash[String, String]
+    # : (Hash[String, String], Hash[String, String]) -> Hash[String, String]
+    def self.blanked: (Hash[String, String], Hash[String, String]) -> Hash[String, String]
+
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def self.literal?: (Prism::Node) -> bool

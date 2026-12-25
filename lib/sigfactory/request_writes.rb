@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "bodies"
+require_relative "trees"
 
 module Sigfactory
   # Which text of the app may put another value into the parameters of a
@@ -225,7 +226,7 @@ module Sigfactory
       return { ANY => place } if place
 
       words = Set.new #: Set[String]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         words << node.unescaped if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
@@ -1007,7 +1008,7 @@ module Sigfactory
 
     # @rbs text: String
     #: (String) -> Array[Prism::Node]
-    def nodes(text) = under(Prism.parse(text).value)
+    def nodes(text) = under(Trees.parse(text).value)
 
     # @rbs top: Prism::Node
     #: (Prism::Node) -> Array[Prism::Node]

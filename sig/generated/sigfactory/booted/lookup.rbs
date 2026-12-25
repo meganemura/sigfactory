@@ -38,6 +38,12 @@ module Sigfactory
     # : (String) -> void
     def self.write: (String) -> void
 
+    # Rails makes the readers of a model's columns when a record first asks
+    # for one, so a fresh boot would say that nothing of the model answers a
+    # name that a column has.
+    # : () -> void
+    def self.define_columns: () -> void
+
     # : () -> Hash[Symbol, untyped]
     def self.read: () -> Hash[Symbol, untyped]
 

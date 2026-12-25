@@ -7,6 +7,7 @@ require_relative "changed_reads"
 require_relative "diagnosis"
 require_relative "parameters"
 require_relative "safe_navigation"
+require_relative "trees"
 
 module Sigfactory
   # Finds the tests that speak of a reader without naming it alone: `hat&.worn`
@@ -83,7 +84,7 @@ module Sigfactory
         text = files[path] or next
         places = Code.new(path, text, by_place, pure, rows.map(&:line), changes_nothing, body, safe, queries).places
         # `a && b c` is no Ruby, and a text the checker cannot read refuses nothing.
-        places = places.select { Prism.parse(written(text, [_1])).success? } unless Prism.parse(written(text, places)).success?
+        places = places.select { Trees.parse(written(text, [_1])).success? } unless Trees.parse(written(text, places)).success?
         [path, places] unless places.empty?
       end.to_h
     end
@@ -111,7 +112,7 @@ module Sigfactory
     #: (Hash[String, String]) -> Hash[String, [String, Prism::DefNode]]
     def self.single_defs(texts)
       found = {} #: Hash[Symbol, Array[[String, String, Prism::DefNode]]]
-      texts.each { |path, text| gather_defs(Prism.parse(text).value, [], path, found) }
+      texts.each { |path, text| gather_defs(Trees.parse(text).value, [], path, found) }
       found.values.select { _1.size == 1 }.flatten(1).to_h { |owner, path, node| ["::#{owner}##{node.name}", [path, node]] }
     end
 
@@ -157,7 +158,7 @@ module Sigfactory
     # @rbs changed: Array[Integer]
     #: (String, Array[Place], Array[Diagnostic], Array[Diagnostic], Array[Integer]) -> Array[Diagnostic]
     def self.gone(text, places, before, after, changed)
-      root = Prism.parse(text).value
+      root = Trees.parse(text).value
       starts = [0] #: Array[Integer]
       text.each_line { starts << (starts.last || 0) + _1.bytesize }
       lines = text.lines
@@ -297,7 +298,7 @@ module Sigfactory
       #: (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Array[Integer], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?, SafeNavigation, Set[String]) -> void
       def initialize(path, text, calls, pure, lines, changes_nothing, body, safe, queries)
         @path = path
-        @root = Prism.parse(text).value
+        @root = Trees.parse(text).value
         @calls = calls
         @pure = pure
         @lines = lines

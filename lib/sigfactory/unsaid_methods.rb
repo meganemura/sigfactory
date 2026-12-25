@@ -7,6 +7,7 @@ require_relative "declarations"
 require_relative "false_signatures"
 require_relative "outline"
 require_relative "signatures"
+require_relative "trees"
 
 module Sigfactory
   # What the checked code calls on a class of a library whose signature does
@@ -53,7 +54,7 @@ module Sigfactory
         next [] unless text.valid_encoding?
 
         reader = Reader.new
-        Prism.parse(text).value.accept(reader)
+        Trees.parse(text).value.accept(reader)
         made = reader.made.flat_map do |reference, node|
           name = Signatures.resolve(reference, known)
           next [] if !unsaid.call(name) || declared.module?(name) || declared.member?(name, :singleton, "new") || declared.member?(name, :instance, "initialize")

@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "../loaders"
+require_relative "../trees"
 require_relative "classes"
 require_relative "sources"
 require_relative "values"
@@ -216,7 +217,7 @@ module Sigfactory
         end
         # A template runs on a view, which may be of any class with its helpers.
         nowhere = Stand.new(nesting: [], on: nil, opened: false, definition: nil, block: true)
-        @pages.each { read("a template", Prism.parse(_1).value, nowhere) if _1.match?(MAY_WRITE) }
+        @pages.each { read("a template", Trees.parse(_1).value, nowhere) if _1.match?(MAY_WRITE) }
       end
       private :index
 

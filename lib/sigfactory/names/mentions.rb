@@ -5,6 +5,7 @@ require "prism"
 require "set"
 
 require_relative "../literal"
+require_relative "../trees"
 
 module Sigfactory
   # Where the texts of the app spell a name: each call, symbol, alias, word of
@@ -64,7 +65,7 @@ module Sigfactory
       @above = Hash.new { |hash, key| hash[key] = Set.new }
       @delegating = Set.new
       @modules = Set.new
-      trees = texts.transform_values { Prism.parse(_1).value }
+      trees = texts.transform_values { Trees.parse(_1).value }
       trees.each_value { |tree| classes_in(tree) }
       top = Around.new(owner: nil, module: false, spot: nil, name: nil, loose: false)
       trees.each { |path, tree| walk(tree, path, top, true) }

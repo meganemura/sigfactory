@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text and the lines of some calls in, the same text with the
@@ -29,7 +30,7 @@ module Sigfactory
     def self.only(text, lines)
       return text if !text.valid_encoding? || text.include?(IGNORES)
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return text unless result.success?
 
       bytes = text.b

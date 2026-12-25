@@ -14,6 +14,7 @@
 
 require "prism"
 require "set"
+require_relative "trees"
 
 module Sigfactory
   module RouteReach
@@ -38,14 +39,14 @@ module Sigfactory
       classes = {} #: Hash[String, Hash[String, untyped]]
       modules = {} #: Hash[String, Hash[String, untyped]]
       files.sort.each do |path, text|
-        walk(Prism.parse(text).value, [], path, classes, modules)
+        walk(Trees.parse(text).value, [], path, classes, modules)
       end
       { "classes" => classes, "modules" => modules }
     end
 
     # Whether any of the texts runs an action outside the router (`direct?`).
     #: (Hash[String, String]) -> bool
-    def self.runs_actions?(files) = files.each_value.any? { direct?(Prism.parse(_1).value) }
+    def self.runs_actions?(files) = files.each_value.any? { direct?(Trees.parse(_1).value) }
 
     # Calls that run a controller's action with an env of the caller's own,
     # outside the router, whose path parameters may hold any value:
@@ -82,7 +83,7 @@ module Sigfactory
       files.each_value.any? do |text|
         next false unless text.match?(/\bparams\b|\brequest\b|path_parameters|\\/)
 
-        stack = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, Prism::Node?]]
+        stack = [[Trees.parse(text).value, nil]] #: Array[[Prism::Node, Prism::Node?]]
         while (pair = stack.pop)
           current, parent = pair
           break true if handed_change?(current, parent)
@@ -551,7 +552,7 @@ module Sigfactory
     def self.ruby_writes?(code)
       return false unless code.match?(PARAMS_WORD)
 
-      result = Prism.parse(code)
+      result = Trees.parse(code)
       !result.success? || !writes_in(result.value).empty?
     end
 
@@ -568,7 +569,7 @@ module Sigfactory
     def self.inline_writes?(text, senders: [])
       return false unless text.match?(/inline|\\/)
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return true unless result.success?
 
       stack = [[result.value, nil]] #: Array[[Prism::Node, String?]]
@@ -613,7 +614,7 @@ module Sigfactory
     def self.redefines_sending?(text)
       return false unless text.match?(/send_file|send_data|\\/)
 
-      stack = [Prism.parse(text).value] #: Array[Prism::Node]
+      stack = [Trees.parse(text).value] #: Array[Prism::Node]
       while (node = stack.pop)
         return true if SENDERS.include?(literal(node)) || (node.is_a?(Prism::DefNode) && SENDERS.include?(node.name.to_s))
 
@@ -819,7 +820,7 @@ module Sigfactory
       return false unless text.match?(/\b#{Regexp.escape(last)}\b/)
 
       known = Set.new.compare_by_identity #: Set[Prism::Node]
-      tree = Prism.parse(text).value
+      tree = Trees.parse(text).value
       included_in(tree, []).each { |path, arguments| known.merge(arguments) if holds.call(path) }
       nodes = [tree] #: Array[Prism::Node]
       nodes.any? do |node|

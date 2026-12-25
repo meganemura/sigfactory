@@ -3,6 +3,8 @@
 
 require "prism"
 require "set"
+require_relative "../inputs"
+require_relative "../trees"
 require_relative "values"
 
 module Sigfactory
@@ -47,7 +49,7 @@ module Sigfactory
       def tree(path)
         return @trees[path] if @trees.key?(path)
 
-        parsed = Prism.parse_file(path)
+        parsed = Trees.parse(Inputs.text(path))
         @trees[path] = (parsed.value if parsed.success?)
       rescue SystemCallError
         @trees[path] = nil

@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "implements"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the text the checker reads out, with a note that
@@ -59,7 +60,7 @@ module Sigfactory
     def self.noted(text, instance_of)
       return text unless text.match?(/=\s*self\b/)
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return text unless result.success?
 
       comments = result.comments.to_h { [_1.location.start_line, _1.location.slice] }

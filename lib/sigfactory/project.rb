@@ -8,6 +8,7 @@ require_relative "checker/back_references"
 require_relative "checker/self_notes"
 require_relative "checker/generic_tails"
 require_relative "picked_values"
+require_relative "request_conversions"
 require_relative "checker/implements"
 require_relative "interfaces"
 require_relative "parameters"
@@ -308,6 +309,7 @@ module Sigfactory
     # @rbs @plain_inference: bool
     # @rbs @generic_tails: bool
     # @rbs @picks: Array[Symbol]
+    # @rbs @conversions: Set[[Symbol, String]]
     # @rbs @raise_ends: Set[[String, Integer, Integer]]
     # @rbs @exact_joins: bool
     # @rbs @untyped_answers: Hash[String, String]
@@ -333,6 +335,7 @@ module Sigfactory
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
     # @rbs @in_place: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
+    # @rbs @read_texts: Hash[String, String]
     # @rbs @written_out: Hash[String, String]
     # @rbs @mixed_at: Hash[String, Hash[Integer, String]]
     # @rbs @modules_at: Hash[String, Hash[Integer, String]]
@@ -429,6 +432,7 @@ module Sigfactory
       @plain_inference = false
       @generic_tails = false
       @picks = []
+      @conversions = Set.new
       @raise_ends = Set.new
       @exact_joins = false
       @untyped_answers = {}
@@ -460,6 +464,7 @@ module Sigfactory
       @told_at = {}
       @in_place = {}
       @said_anew = {}
+      @read_texts = {}
       @written_out = {}
       @mixed_at = {}
       @modules_at = {}
@@ -805,7 +810,7 @@ module Sigfactory
       return {} unless @raking
 
       checked_files.select { RakeFiles.file?(_1) }.filter_map do |path|
-        _, reason = RakeFiles.wrap(File.read(File.join(@root, path), encoding: "UTF-8"))
+        _, reason = RakeFiles.wrap(Inputs.text(File.join(@root, path)))
         [path, reason] if reason
       end.to_h
     end
@@ -815,7 +820,7 @@ module Sigfactory
     #: () -> Hash[String, String]
     def library_files_unwrapped
       @file_owners.filter_map do |path, owner|
-        _, reason = LibraryFiles.wrap(File.read(File.join(@root, path), encoding: "UTF-8"), owner)
+        _, reason = LibraryFiles.wrap(Inputs.text(File.join(@root, path)), owner)
         [path, reason] if reason
       end.to_h
     end
@@ -823,12 +828,25 @@ module Sigfactory
     # A file's text, or the one said in its place (saying_anew).
     # @rbs path: String
     #: (String) -> String
-    def own_text(path) = @said_anew.fetch(path) { @written_out[path] || File.read(File.join(@root, path), encoding: "UTF-8") }
+    def own_text(path)
+      @said_anew.fetch(path) do
+        @written_out[path] || begin
+          text = Inputs.text(File.join(@root, path))
+          # One object while the file says the same: Trees knows a text by it.
+          @read_texts[path] == text ? @read_texts.fetch(path) : @read_texts[path] = text
+        end
+      end
+    end
 
-    # The text with an element in place of each pick from a list written out.
+    # The text with an element in place of each pick from a list written out,
+    # and, in the rounds, a method with a type in place of each conversion of
+    # a request's value.
     # @rbs text: String
     #: (String) -> String
-    def with_picks(text) = PickedValues.written(text, @picks, rounds: !@unmarked.nil?)
+    def with_picks(text)
+      picked = PickedValues.written(text, @picks, rounds: !@unmarked.nil?)
+      @unmarked ? RequestConversions.written(picked, @conversions) : picked
+    end
 
     # The text with sigfactory's own notes. The notes about unsaved records
     # go in first: Implements leaves a line that has a note already.
@@ -1091,7 +1109,7 @@ module Sigfactory
     # disk now.
     #: () -> DeclaredOverloads
     def declared_overloads
-      (@overloads ||= DeclaredOverloads.new).read(library_texts.merge(signature_paths.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }))
+      (@overloads ||= DeclaredOverloads.new).read(library_texts.merge(signature_paths.to_h { [_1, Inputs.text(File.join(@root, _1))] }))
     end
 
     # The library signatures by their paths. Another Steepfile text may name
@@ -1207,7 +1225,7 @@ module Sigfactory
         # so a controller with no type is said once, at its name.
         next if diagnostic.id == UNTYPED_CALL && template.checked.start_with?(Templates::ROUTES)
 
-        source = File.read(File.join(@root, template.path), encoding: "UTF-8")
+        source = Inputs.text(File.join(@root, template.path))
         placed = in_template(diagnostic)
         case Templates.written(template, source, diagnostic.line, diagnostic.column, argument: ARGUMENT_DIAGNOSTICS.include?(diagnostic.id))
         when :handler then next
@@ -1463,6 +1481,7 @@ module Sigfactory
       @templates = other.templates
       @written_out = other.texts_written_out
       @picks = other.picked
+      @conversions = other.converted
       @service = held
       reread
       self
@@ -1510,6 +1529,22 @@ module Sigfactory
       return if @picks == names
 
       @picks = names
+      @service = nil
+      reread
+    end
+
+    # The conversions of a request's value that the rounds give a type.
+    #: () -> Set[[Symbol, String]]
+    def converted = @conversions
+
+    # Has the checker give a conversion of a request's value its type in the
+    # rounds (RequestConversions), for the ones named here with their key.
+    # @rbs holds: Set[[Symbol, String]]
+    #: (Set[[Symbol, String]]) -> void
+    def conversions(holds)
+      return if @conversions == holds
+
+      @conversions = holds
       @service = nil
       reread
     end
@@ -1612,14 +1647,14 @@ module Sigfactory
     # goes back to an older rbs would stop at a line sigfactory wrote.
     #: () -> String
     def written_steepfile
-      Steepfile.without_libraries(File.read(File.join(@root, "Steepfile"), encoding: "UTF-8"), @unshipped_libraries)
+      Steepfile.without_libraries(Inputs.text(File.join(@root, "Steepfile")), @unshipped_libraries)
     end
 
     # The libraries the targets name that neither rbs, a gem of the bundle,
     # a collection, nor a folder the Steepfile names has signatures for.
     #: () -> Array[String]
     def undeclared_libraries
-      targets = steep_of(File.read(File.join(@root, "Steepfile"), encoding: "UTF-8")).targets
+      targets = steep_of(Inputs.text(File.join(@root, "Steepfile"))).targets
       targets.flat_map { |target| undeclared_in(target.options) }.uniq.sort
     end
 
@@ -2234,7 +2269,7 @@ module Sigfactory
           # input that made the block's value untyped is the one to name.
           # Naming the call would blame a library method that has a type.
           block_input = node.type == :send || node.type == :csend ? nil : unknown_input(node.children.last, evidence)
-          block_input || "result of `#{PickedValues::ELEMENTS.key(call.children[1].to_s) || call.children[1]}` on line #{call.location.line}"
+          block_input || "result of `#{PickedValues::ELEMENTS.key(call.children[1].to_s) || RequestConversions.named(call.children[1].to_s) || call.children[1]}` on line #{call.location.line}"
         end
       end
     end
@@ -2298,7 +2333,7 @@ module Sigfactory
     # again at its dots.
     # @rbs node: untyped
     #: (untyped) -> String
-    def one_line(node) = PickedValues.unwritten(node.location.expression.source).gsub(/\s*\n\s*(?=[.&])/, "").gsub(/\s*\n\s*/, " ")
+    def one_line(node) = RequestConversions.unwritten(PickedValues.unwritten(node.location.expression.source)).gsub(/\s*\n\s*(?=[.&])/, "").gsub(/\s*\n\s*/, " ")
 
     #: () -> Hash[Pathname, Array[untyped]]
     def load

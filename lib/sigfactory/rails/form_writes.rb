@@ -5,6 +5,7 @@ require "prism"
 require_relative "../closed_world"
 require_relative "../loaders"
 require_relative "../outline"
+require_relative "../trees"
 
 module Sigfactory
   # Finds where the app's code may change what an attribute of
@@ -91,7 +92,7 @@ module Sigfactory
     # @rbs words: Words
     #: (Hash[String, String], Known, ?words: Words) -> Hash[String?, String]
     def self.of(texts, known, words: WORDS)
-      trees = texts.transform_values { Prism.parse(_1).value } #: Hash[String, Prism::Node]
+      trees = texts.transform_values { Trees.parse(_1).value } #: Hash[String, Prism::Node]
       owned = trees.values.map { Loaders.owned(_1) }.reduce(Set.new, :|) #: Set[String?]
       macros = Set.new #: Set[String]
       loop do

@@ -41,8 +41,8 @@
           "path": "lib/abstract_controller/collector.rb",
           "key": "AbstractController::Collector.generate_method_for_mime@0",
           "bodies": [
-            "432696c9ed64111c689585a473387bdbee080b8a937e424f533f3b05287a7cd2",
-            "4542c8fa6162756b288932b853357408a3411c62c7bfbd3eddbd59ddfef96c12"
+            "31cc70e67313d52446cf459b772a84ecfa1af2e50a7169e81461c1b0258b9c98",
+            "798b8c729c1d5ef204d497375d826e807462e991969162af5aed91ae67919979"
           ],
           "where_loaded": false,
           "where_written": false

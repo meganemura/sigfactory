@@ -14,6 +14,13 @@ plain value or a record comes back as is the contract on delivered
 arguments' to say (`actionmailer/delivered_arguments`). A type with a class
 that is not on that list leaves the parameter untyped.
 
+A block of `around_perform` runs before `perform` reads the arguments, so
+what it writes into them is what `perform` gets. The gem follows one shape
+of such a block, which puts the record in the place of its id
+(`JobRecords`), only where Reflect finds the block among the job's callbacks
+with no condition (`runs_around`). Any other write leaves the argument
+untyped.
+
 ## What it assumes
 
 - A job that waits in the queue was put there by the code as it is now.

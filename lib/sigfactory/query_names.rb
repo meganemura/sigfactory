@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "trees"
 
 module Sigfactory
   # The names a query of the app may give a record that its table does not
@@ -74,7 +75,7 @@ module Sigfactory
       @texts.each do |text|
         next unless text.match?(/select|\bas\b|from|joins|pluck|find_by_sql/i)
 
-        rest = [[Prism.parse(text).value, []]] #: Array[[Prism::Node, Array[scope]]]
+        rest = [[Trees.parse(text).value, []]] #: Array[[Prism::Node, Array[scope]]]
         while (node, scopes = rest.shift)
           case node
           when Prism::ProgramNode, Prism::DefNode, Prism::BlockNode, Prism::LambdaNode then scopes = [node, *scopes]
@@ -243,7 +244,7 @@ module Sigfactory
     def constant(name)
       @constants[name] ||= @texts.select { _1.match?(/\b#{name}\s*=/) }.flat_map do |text|
         values = [] #: Array[Prism::Node]
-        Prism.parse(text).value.breadth_first_search do |node|
+        Trees.parse(text).value.breadth_first_search do |node|
           values << node.value if node.is_a?(Prism::ConstantWriteNode) && node.name == name
           values << node.value if node.is_a?(Prism::ConstantPathWriteNode) && node.target.name == name
           false

@@ -4,6 +4,7 @@
 require "prism"
 require_relative "booted/side_by_side"
 require_relative "literal"
+require_relative "trees"
 
 module Sigfactory
   # Pure: the texts of the libraries and the names of class methods of the
@@ -79,7 +80,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Hash[Symbol, Set[String]]
     def given(text)
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       none = {} #: Hash[Symbol, Set[String]]
       return none unless result.success?
 

@@ -5,6 +5,7 @@ require "prism"
 require_relative "diagnosis"
 require_relative "facts"
 require_relative "specs"
+require_relative "trees"
 
 module Sigfactory
   # The constants a file gets by its own `require`, or writes at its own
@@ -92,7 +93,7 @@ module Sigfactory
     def self.requires(text)
       return {} unless text.include?("require") || text.include?(LOAD_TASKS)
 
-      program = Prism.parse(text).value
+      program = Trees.parse(text).value
       found = {} #: Hash[String, Integer]
       program.statements.body.each do |statement|
         next unless statement.is_a?(Prism::CallNode)
@@ -170,7 +171,7 @@ module Sigfactory
     # with the ones in them.
     #: () -> Set[String]
     def in_tasks
-      @in_tasks ||= texts.select { |path, _| TASKS.match?(path) }.each_value.with_object(Set.new) { |text, found| opened(Prism.parse(text).value.statements, nil, found) }
+      @in_tasks ||= texts.select { |path, _| TASKS.match?(path) }.each_value.with_object(Set.new) { |text, found| opened(Trees.parse(text).value.statements, nil, found) }
     end
 
     # @rbs body: Prism::Node?
@@ -210,7 +211,7 @@ module Sigfactory
       texts.each do |path, text|
         next unless SPELLED.match?(text) || named.match?(text) || MENTIONS.match?(text.gsub(REQUIRES, ""))
 
-        found.merge(@changed[path] ||= Set.new.tap { |held| changes(Prism.parse(text).value, held) })
+        found.merge(@changed[path] ||= Set.new.tap { |held| changes(Trees.parse(text).value, held) })
       end
       found
     end
@@ -273,7 +274,7 @@ module Sigfactory
     def open?(path)
       return @open.fetch(path) if @open.key?(path)
 
-      @open[path] = unsaid?(Prism.parse(@text.call(path) || "").value)
+      @open[path] = unsaid?(Trees.parse(@text.call(path) || "").value)
     end
 
     # @rbs node: Prism::Node
@@ -306,7 +307,7 @@ module Sigfactory
     def read(text)
       requires = RequiredConstants.requires(text)
       names = {} #: Hash[[Integer, Integer], String]
-      program = Prism.parse(text).value
+      program = Trees.parse(text).value
       written(program, names) unless requires.empty?
       [requires, names, own(program)]
     end

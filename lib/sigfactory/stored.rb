@@ -6,6 +6,7 @@ require "set"
 require_relative "names/mentions"
 require_relative "needs"
 require_relative "results"
+require_relative "trees"
 
 module Sigfactory
   # The parameters that a method keeps in an instance variable, as
@@ -420,7 +421,7 @@ module Sigfactory
       @texts.each do |text|
         opened = [] #: Array[String]
         names = Set.new #: Set[Symbol]
-        queue = [Prism.parse(text).value] #: Array[Prism::node]
+        queue = [Trees.parse(text).value] #: Array[Prism::node]
         while (node = queue.pop)
           case node
           when Prism::ClassNode, Prism::ModuleNode, Prism::ConstantWriteNode then opened << node.name.to_s
@@ -448,7 +449,7 @@ module Sigfactory
         @texts.each do |text|
           next unless BY_NAME.any? { text.include?(_1.name) }
 
-          Stored.each_node_of(Prism.parse(text).value) do |node|
+          Stored.each_node_of(Trees.parse(text).value) do |node|
             case node
             when Prism::CallNode
               next unless BY_NAME.include?(node.name)
@@ -470,7 +471,7 @@ module Sigfactory
         next false unless text.include?("initialize")
 
         found = false
-        Stored.each_node_of(Prism.parse(text).value) do |node|
+        Stored.each_node_of(Trees.parse(text).value) do |node|
           case node
           when Prism::CallNode then found ||= node.name == :initialize
           when Prism::SymbolNode, Prism::StringNode then found ||= node.unescaped == "initialize"

@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "trees"
 
 module Sigfactory
   # Pure: a text of the app in, the renders out that something other than
@@ -53,7 +54,7 @@ module Sigfactory
     def self.scan(text)
       return [] unless text.include?("render")
 
-      walk(Prism.parse(text).value, text)
+      walk(Trees.parse(text).value, text)
     end
 
     # Whether the text hands a controller's class, or what that class gives,
@@ -63,7 +64,7 @@ module Sigfactory
     def self.hands_on?(text)
       return false unless text.match?(/Controller|Mailer|Action(?:View|Mailer)/)
 
-      pending = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+      pending = [[Trees.parse(text).value, false]] #: Array[[Prism::Node, bool]]
       while (pair = pending.pop)
         node, asked = pair
         if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)

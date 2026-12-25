@@ -5,6 +5,7 @@ require "prism"
 require_relative "../literal"
 require_relative "../closed_world"
 require_relative "loaded_files"
+require_relative "../trees"
 
 module Sigfactory
   # Which names a parameter can hold, where a method calls by a name one of
@@ -115,7 +116,7 @@ module Sigfactory
     # @rbs texts: Array[String]
     #: (Array[String], Array[String]) -> Hash[String, Array[String]]
     def self.lines(owners, texts)
-      trees = texts.filter_map { |text| Prism.parse(text).value if text.match?(/\b(?:class|module|const_set)\b|\b[A-Z]\w*\s*=/) }
+      trees = texts.filter_map { |text| Trees.parse(text).value if text.match?(/\b(?:class|module|const_set)\b|\b[A-Z]\w*\s*=/) }
       held = HeldConstants.new(trees)
       return {} if held.any
 
@@ -210,7 +211,7 @@ module Sigfactory
       return found unless text.match?(/\bdef self\.|\bprivate\b/) && text.match?(/\b(?:#{Regexp.union(calls.map(&:to_s)).source})\b/)
 
       hidden = Set.new.compare_by_identity #: Set[Prism::Node]
-      pending = [[Prism.parse(text).value, "", nil]] #: Array[[Prism::Node, String, Prism::DefNode?]]
+      pending = [[Trees.parse(text).value, "", nil]] #: Array[[Prism::Node, String, Prism::DefNode?]]
       while (entry = pending.pop)
         node, owner, method = entry
         case node

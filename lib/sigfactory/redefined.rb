@@ -113,7 +113,7 @@ module Sigfactory
     def self.own_text?(argument)
       return false unless argument.is_a?(Prism::StringNode)
 
-      parsed = Prism.parse(argument.unescaped)
+      parsed = Trees.parse(argument.unescaped)
       return false unless parsed.success?
 
       nodes = [parsed.value] #: Array[Prism::Node]
@@ -1444,7 +1444,7 @@ module Sigfactory
         return unless value.is_a?(Prism::SymbolNode) || value.is_a?(Prism::StringNode)
 
         source = text.parts.map { _1.is_a?(Prism::StringNode) ? _1.unescaped : value.unescaped }.join
-        parsed = Prism.parse(source)
+        parsed = Trees.parse(source)
         return unless parsed.success?
 
         made << [parsed.value, value]
@@ -3082,7 +3082,7 @@ end
             owners, side = called == :eval ? [Redefined.here(nesting), false] : body_owners(called, receiver, scope)
             # `eval` runs its text where it stands, the others on their receiver.
             inner = called == :eval ? nesting : nesting + [entry(owners)]
-            parsed = Prism.parse(text.unescaped) if text.is_a?(Prism::StringNode)
+            parsed = Trees.parse(text.unescaped) if text.is_a?(Prism::StringNode)
             if parsed&.success?
               evaluated = called == :eval ? scope.with(settled: false) : scope.with(nesting: inner, singleton: side, settled: false, instance: false, own: nil, space: "module")
               place = @at || node

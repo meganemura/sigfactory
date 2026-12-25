@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 
 module Sigfactory
   # Whether a def hands what it was given to the method it stands in front of
@@ -28,7 +29,7 @@ module Sigfactory
     # @rbs line: Integer
     #: (String, String, Integer) -> bool
     def self.first?(text, name, line)
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return false unless result.success?
 
       queue = [result.value] #: Array[Prism::Node]

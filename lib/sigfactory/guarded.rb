@@ -8,8 +8,10 @@ require_relative "facts"
 require_relative "assigned"
 require_relative "away_modules"
 require_relative "closed_world"
+require_relative "held_blocks"
 require_relative "results"
 require_relative "names/ruby_calls"
+require_relative "trees"
 
 module Sigfactory
   # Finds where every read in a def sees the same write or excludes nil.
@@ -108,12 +110,13 @@ module Sigfactory
       callbacks = controllers.empty? ? Set.new : callback_names([*files.values, *others.values]) #: Set[Symbol]
       used = taken.transform_values(&:dup)
       groups = writes.group_by { [_1.owner.to_s, _1.name] }
+      blocks = HeldBlocks.new([*files.values, *Assigned.run(others).values])
       variables.sort.flat_map do |owner, name, type|
         held = held(type)
         next [] unless code.classes.key?(owner)
 
         ways = code.family(owner).all? { named.include?(_1) } ? running : unwalked
-        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:)
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:)
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
@@ -138,9 +141,9 @@ module Sigfactory
     def self.callback_names(texts)
       given = Set.new #: Set[Symbol]
       beside = Set.new #: Set[Symbol]
-      texts.each { spelled(Prism.parse(_1).value, given, Set.new) if _1.include?("before_action") }
+      texts.each { spelled(Trees.parse(_1).value, given, Set.new) if _1.include?("before_action") }
       word = Regexp.union(given.map(&:to_s))
-      texts.each { spelled(Prism.parse(_1).value, Set.new, beside) if given.any? && _1.match?(word) }
+      texts.each { spelled(Trees.parse(_1).value, Set.new, beside) if given.any? && _1.match?(word) }
       given - beside
     end
 
@@ -170,7 +173,7 @@ module Sigfactory
     def self.module_defs(files)
       found = Hash.new { |hash, name| hash[name] = [] } #: Hash[Symbol, Array[Prism::DefNode]]
       files.each_value do |text|
-        pending = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+        pending = [[Trees.parse(text).value, false]] #: Array[[Prism::Node, bool]]
         until pending.empty?
           pair = pending.pop or break
           node, in_class = pair
@@ -202,8 +205,8 @@ module Sigfactory
     #: (Hash[String, String], ?Hash[String, String], ?controllers: Array[Facts::Controller]) -> Set[Symbol?]
     def self.unwalked(files, others = {}, controllers: [])
       found = Set.new #: Set[Symbol?]
-      apart = Assigned.run(others).values.map { Prism.parse(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
-      trees = files.values.map { Prism.parse(_1).value } #: Array[Prism::Node]
+      apart = Assigned.run(others).values.map { Trees.parse(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
+      trees = files.values.map { Trees.parse(_1).value } #: Array[Prism::Node]
       away = controllers.empty? ? Set.new : AwayModules.names(trees + apart, controllers) #: Set[String]
       # No other reader sees the classes of a file the check leaves out, so
       # an away module that holds one is read whole, as the rest of the file.
@@ -329,7 +332,7 @@ module Sigfactory
 
       spelled = Set.new #: Set[String]
       # What does not parse among the others is no Ruby, such as a shell script.
-      trees = files.values.map { Prism.parse(_1).value } + others.values.map { Prism.parse(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
+      trees = files.values.map { Trees.parse(_1).value } + others.values.map { Trees.parse(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
       trees.each do |tree|
         pending = [tree]
         while (node = pending.pop)
@@ -514,9 +517,11 @@ module Sigfactory
       # @rbs @unwalked: Set[Symbol?]
       # @rbs @sent: Set[Symbol?]
       # @rbs @callbacks: Set[Symbol]
+      # @rbs @blocks: HeldBlocks?
 
-      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol]) -> void
-      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new)
+      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?) -> void
+      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil)
+        @blocks = blocks
         @callbacks = callbacks
         @unwalked = unwalked
         @truths = truths
@@ -701,7 +706,7 @@ module Sigfactory
       #: (String, Prism::CallNode) -> bool
       def clearing?(klass, node)
         receiver = node.receiver
-        return true if node.name == :call && receiver.is_a?(Prism::LocalVariableReadNode)
+        return true if node.name == :call && receiver.is_a?(Prism::LocalVariableReadNode) && held_block?(klass)
         return true if node.arguments&.arguments&.any?(Prism::SelfNode)
         return false unless receiver.nil? || receiver.is_a?(Prism::SelfNode)
         return true if %i[instance_variable_set remove_instance_variable binding].include?(node.name)
@@ -714,6 +719,14 @@ module Sigfactory
         when Prism::SymbolNode, Prism::StringNode then writes?(klass, Literal.symbol(first.unescaped))
         else true
         end
+      end
+
+      # Whether a block that a local holds can write the variable.
+      #: (String) -> bool
+      def held_block?(klass)
+        blocks = @blocks or return true
+        lines = (@code.family(klass) | @code.chain(klass)).map { _1.split("::").last.to_s }
+        blocks.write?(@name, classes: lines) { writes?(klass, _1) }
       end
 
       #: (Symbol, bool) -> bool

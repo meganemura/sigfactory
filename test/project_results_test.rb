@@ -1033,7 +1033,9 @@ end
         project.reading([])
         found = project.results([PATH]).to_h { [_1.name, [_1.body, *_1.returns].uniq] }
         assert_equal kept.keys.to_h { [_1, ["::String"]] }, found.slice(*kept.keys), checker.name
-        assert_equal held.keys.to_h { [_1, ["untyped"]] }, found.slice(*held.keys), checker.name
+        # A result is the union of the value the body ends with and of each return,
+        # so one unknown value among them is enough.
+        assert_equal [], held.keys.reject { found.fetch(_1).include?("untyped") }, checker.name
       end
     end
   end

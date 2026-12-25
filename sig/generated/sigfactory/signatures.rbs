@@ -931,6 +931,21 @@ module Sigfactory
     # : (String) -> Array[RBS::MethodType]
     def self.overloads_of: (String) -> Array[RBS::MethodType]
 
+    # An optional keyword of a method's shape that has no type.
+    OPTIONAL_KEYWORD: Regexp
+
+    # The member with the shape of the method the app holds, where a version
+    # of the library leaves out some optional keywords of the one a contract
+    # read, as find_each has no cursor: before Rails 8. The type then loses
+    # those keywords, so it says less of the calls it takes and the same of
+    # each result. Any other difference leaves the member as it is, and so
+    # does a method that takes `**options`: a keyword it does not name still
+    # arrives there, and the overload that says what it does would be gone.
+    # @rbs member: Contracts::Member
+    # @rbs parameters: Array[Facts::Parameter]
+    # : (Contracts::Member, Array[Facts::Parameter]) -> Contracts::Member
+    def self.fitted: (Contracts::Member, Array[Facts::Parameter]) -> Contracts::Member
+
     # The result of a method's type, where every overload gives the same one
     # and it speaks of no type parameter.
     # @rbs type: String
@@ -1352,6 +1367,12 @@ module Sigfactory
       # @rbs path: String
       # : (String) -> String
       def constant_type: (String) -> String
+
+      # A list or a table with the type of its elements, or with none where one
+      # is of a class that no signature declares. An element's class has its
+      # own type parameters untyped; those of a list or a table are there.
+      # : (String) -> String
+      def elements_known: (String) -> String
 
       # The helper module Rails includes in a test of Action View
       # (Signatures.helpers_under_test), nil for any other class.
@@ -2106,8 +2127,8 @@ module Sigfactory
       # has the reason why Active Job, or an override, may hand it other
       # arguments. lent holds, by owner and name, why a library that has the
       # class of a mailer may run the action.
-      # : () -> { jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Performed::Family, mailers_of: Performed::Family, lent: Hash[[String, String], String] }
-      def own_deliveries: () -> { jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Performed::Family, mailers_of: Performed::Family, lent: Hash[[ String, String ], String] }
+      # : () -> { jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Performed::Family, mailers_of: Performed::Family, lent: Hash[[String, String], String], wrapped: Hash[String, Array[String]] }
+      def own_deliveries: () -> { jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Performed::Family, mailers_of: Performed::Family, lent: Hash[[ String, String ], String], wrapped: Hash[String, Array[String]] }
 
       # The type of self in an instance method of each class and module of the
       # app's own: the class, or the classes that mix the module in, the
@@ -4268,6 +4289,15 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> String
     def self.unmarked: (String) -> String
+
+    # The text of a signature file with a `find` that takes a nil id. Rails
+    # raises RecordNotFound on it, so what `Story.find(comment.story_id)` gives
+    # is a Story also where the column may be nil. The checker refuses the
+    # call with the signatures as written, and gives a refused call no type,
+    # so only the rounds read it.
+    # @rbs text: String
+    # : (String) -> String
+    def self.finding_nil: (String) -> String
 
     # The text of a signature file with what every value gives by a name
     # (EveryValue) on each method of the name that has no type. Whichever

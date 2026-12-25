@@ -50,12 +50,12 @@ module Contracts
         "ActiveSupport::JSON::Encoding::<<self#encode_without_escape: @encoder_without_escape.encode(value)",
         "ActiveSupport::JSON::Encoding::<<self#json_encoder=: @json_encoder = encoder",
         "ActiveSupport::JSON::Encoding::JSONGemEncoder#encode: json = stringify(jsonify(value))",
-        "ActiveSupport::JSON::Encoding::JSONGemEncoder#stringify: ::JSON.generate(jsonified)",
+        ["ActiveSupport::JSON::Encoding::JSONGemEncoder#stringify: ::JSON.generate(jsonified)", "ActiveSupport::JSON::Encoding::JSONGemEncoder#stringify: ::JSON.generate(jsonified, quirks_mode: true, max_nesting: false)"],
         "ActiveSupport::JSON::Encoding::JSONGemCoderEncoder#encode: json = CODER.dump(value)"
       ]
     stands_on "i18n",
       "lib/i18n.rb" => ["I18n::Base#transliterate: config.backend.transliterate(locale, key, replacement)", "I18n::Base#handle_exception: handler.call(exception, locale, key, options)",
-        "I18n::Base#config: current = Fiber[:i18n_config] || self.config = I18n::Config.new",
+        ["I18n::Base#config: current = Fiber[:i18n_config] || self.config = I18n::Config.new", "I18n::Base#config: Thread.current.thread_variable_set(:i18n_config, I18n::Config.new)"],
         "I18n::Base#enforce_available_locales!: raise I18n::InvalidLocale.new(locale) if !locale_available?(locale)", "I18n::Base#locale_available?: I18n.config.available_locales_set.include?(locale)"],
       "lib/i18n/exceptions.rb" => ["I18n::ExceptionHandler#call: raise exception"],
       "lib/i18n/backend/transliterator.rb" => [
