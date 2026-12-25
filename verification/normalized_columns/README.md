@@ -12,3 +12,5 @@ At eeeb6e068, right blocks keep the type (`right*`, `a_shadow`, `no_block_two`).
 4. The method of String is another one: a refinement that the file uses, `String.define_method` or `String.prepend` that runs after the boot (`a refinement`, `String opened late`, `a module in String late`). In the last two, a plain body `"a".swapcase` in the same app is untyped.
 
 A class opened at the boot, a second `normalizes` in the model or below it, one that runs late, `enum`, and `serialize` all take the type away.
+
+At 28838ed5a the forms of `beside.rb` and `elsewhere.rb` that were wrong have no type. `library.rb` has 17 more: a module of String's by a send, in Comparable, or with its methods made in a loop, an alias, a string that is run, a `normalizes` of the app's own, one in a condition. Two kinds are left there, both with code that replaces a part of Rails: `titleize` of ActiveSupport::Inflector written again, at the boot or late, and `cast` of the type that `normalizes` makes. They are wrong before the rule too, which gave every column with a `normalizes` its type.

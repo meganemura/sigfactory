@@ -51,4 +51,4 @@ end
  alone.("normalizes late", ["", ""], [{ "app/models/zlate.rb" => "class Zlate\n  def go = ZnX.normalizes(:uid, with: ->(one) { one.size })\nend\n" }, "  def initialize = Zlate.new.go\n", ""]),
  alone.("normalizes late by a send", ["", "  def self.zgo(how) = send(how, :uid, with: ->(one) { one.size })\n"], [{}, "  def initialize = ZnX.zgo(:normalizes)\n", ""]),
  alone.("below", ["", ""], [{}, "", "  normalizes :uid, with: ->(one) { one.size }\n"]),
- alone.("the type of the column", ["", ""], [{ "config/initializers/zz.rb" => "ActiveSupport.on_load(:active_record) { ActiveRecord::Normalization::NormalizedValueType.prepend(Module.new { def cast(one) = 5 }) }\n" }, "", ""])]
+ alone.("the type of the column", ["", ""], [{ "config/initializers/zz.rb" => "ActiveSupport.on_load(:active_record) { ActiveModel::Attributes::Normalization::NormalizedValueType.prepend(Module.new { def cast(one) = 5 }) }\n" }, "", ""])]
