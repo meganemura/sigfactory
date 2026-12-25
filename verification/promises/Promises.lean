@@ -27,7 +27,8 @@ abbrev Site := Nat
 abbrev Ty := List Cls
 
 inductive Expr where
-  /-- `User.new`, a literal, or nil: a value of the class written there. -/
+  /-- A literal, nil, or the bare object that `new` makes. `User.new(x)`
+      is this, then a `call` of `initialize` with x, then the object. -/
   | made (c : Cls)
   /-- The parameter (the last local of a body) or a local. -/
   | var (i : Nat)
@@ -44,19 +45,26 @@ inductive Expr where
   /-- `receiver.name(arg)`. `names` holds the names a `send` can take, or is
       none where the text does not show them. -/
   | call (site : Site) (receiver : Expr) (names : Option (List Name)) (arg : Expr)
-  /-- Code that nobody read, as an `eval` or a gem that is given a method's
-      name: it may call anything with anything, and may define methods. -/
+  /-- Code that nobody read, as a gem that is given a method's name: it may
+      call anything with anything, and may define methods. It does not
+      write a local of the code around it. An `eval` can, so there each read
+      of a local has to be an `outer` value with no type. -/
   | unread (site : Site)
   deriving Repr
 
 structure Program where
-  /-- The body of each def. -/
+  /-- The body of each def. One that is in `answers` alone has no text
+      (`Program.body`). -/
   bodies : List Expr
   main : Expr
   /-- `(c, n, d)`: an object of class `c` answers `n` with the def `d`. -/
   answers : List (Cls × Name × Def)
   /-- `(c, b)`: `b` is above `c`. -/
   above : List (Cls × Cls)
+
+/-- What a def runs. One with no text here, as a method written in C, is
+    code that nobody read, at place 0. -/
+def Program.body (p : Program) (d : Def) : Expr := p.bodies[d]?.getD (.unread 0)
 
 /-- What is written by hand. A place with no line is not promised. -/
 structure Promises where
@@ -126,7 +134,7 @@ inductive Run (p : Program) : World → Frame → Expr → List Event → World 
   /-- The call runs a def of the program. -/
   | call {w f site r ns a t w' s t' w'' v n d body t'' w''' out} :
       Run p w f r t w' (some s) → Run p w' f a t' w'' (some v) →
-      allowed ns n → w'' s n d → p.bodies[d]? = some body →
+      allowed ns n → w'' s n d → p.body d = body →
       Run p w'' ⟨s, [v]⟩ body t'' w''' out →
       Run p w f (.call site r ns a) (t ++ (t' ++ (.entered site d v :: (t'' ++ gave d out)))) w''' out
   /-- The call runs a method that is not of the program. What such a method
@@ -137,7 +145,7 @@ inductive Run (p : Program) : World → Frame → Expr → List Event → World 
       Run p w f (.call site r ns a) (t ++ t') w'' (some u)
   | unread {w f site u} : Run p w f (.unread site) [] w (some u)
   | unreadCall {w f site s v n d body t w' out t' w'' out'} :
-      w s n d → p.bodies[d]? = some body → Run p w ⟨s, [v]⟩ body t w' out →
+      w s n d → p.body d = body → Run p w ⟨s, [v]⟩ body t w' out →
       Run p w' f (.unread site) t' w'' out' →
       Run p w f (.unread site) (.entered site d v :: (t ++ gave d out) ++ t') w'' out'
   | unreadChange {w f site w' t w'' out} :
@@ -258,10 +266,7 @@ def leaksOf (p : Program) (pr : Promises) (d : Def) (body : Expr) : List Leak :=
 /-- **The list.** -/
 def leaks (p : Program) (pr : Promises) : List Leak :=
   leaksIn p pr ⟨none, []⟩ p.main ++
-    (List.range p.bodies.length).flatMap fun d =>
-      match p.bodies[d]? with
-      | some body => leaksOf p pr d body
-      | none => []
+    (p.answers.map (·.2.2)).eraseDups.flatMap fun d => leaksOf p pr d (p.body d)
 
 /-- The table of classes holds what is above what is above. -/
 def ordered (p : Program) : Bool :=
@@ -394,12 +399,12 @@ theorem fits_entry {s n d v} (row : (s, n, d) ∈ p.answers) (hv : Fine p v (pr.
     | zero => simp at hu; subst hu; simpa [scopeOf] using hv
     | succ i => simp at hu
 
-theorem leaksOf_sub {d body} (h : p.bodies[d]? = some body) : ∀ l ∈ leaksOf p pr d body, l ∈ leaks p pr := by
+theorem leaksOf_sub {s n d body} (row : (s, n, d) ∈ p.answers) (h : p.body d = body) :
+    ∀ l ∈ leaksOf p pr d body, l ∈ leaks p pr := by
   intro l m
-  refine List.mem_append_right _ (List.mem_flatMap.mpr ⟨d, ?_, ?_⟩)
-  · obtain ⟨lt, _⟩ := List.getElem?_eq_some_iff.mp h
-    simpa using lt
-  · simpa [h] using m
+  subst h
+  exact List.mem_append_right _ (List.mem_flatMap.mpr
+    ⟨d, List.mem_eraseDups.mpr (List.mem_map.mpr ⟨_, row, rfl⟩), m⟩)
 
 /-- What the induction carries: blame goes to the list, and while every
     promise is kept, what is known of the value and of the world is true. -/
@@ -417,7 +422,7 @@ theorem good_stop {t w k k'} (h : Good p pr t w none k) : Good p pr t w none k' 
   ⟨h.1, fun all => ⟨(h.2 all).1, by intro v eq; cases eq⟩⟩
 
 /-- A body that was entered, with the value it gives back. -/
-theorem good_body {site d body v t w out} (_h : p.bodies[d]? = some body)
+theorem good_body {site s n d body v t w out} (row : (s, n, d) ∈ p.answers) (here : p.body d = body)
     (ord : ordered p = true)
     (arg : ¬ Fine p v (pr.takes d) → Leak.arg site d ∈ leaks p pr)
     (inside : Fine p v (pr.takes d) →
@@ -425,7 +430,7 @@ theorem good_body {site d body v t w out} (_h : p.bodies[d]? = some body)
     Good p pr (.entered site d v :: (t ++ gave d out)) w out (pr.gives d) := by
   have res : agrees p (typeOf p pr (scopeOf p pr d) body) (pr.gives d) = false → Leak.result d ∈ leaks p pr := by
     intro no
-    refine leaksOf_sub _h _ ?_
+    refine leaksOf_sub row here _ ?_
     simp [leaksOf, no]
   by_cases fine : Fine p v (pr.takes d)
   · have g := inside fine
@@ -533,14 +538,14 @@ theorem run_good (ord : ordered p = true) {w f e t w' out} (run : Run p w f e t 
     refine good_seq (iha g s1 fg fun l m => sub l (List.mem_append_right _ (List.mem_append_left _ m))) fun s2 fv => ?_
     have row : (s, n, d) ∈ p.answers := (s2 _ _ _).mp answers
     have target := mem_targets row fs names
-    have h := good_body (pr := pr) (site := site) (v := v) here ord
+    have h := good_body (pr := pr) (site := site) (v := v) row here ord
       (fun bad => sub _ (by
         refine List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨d, List.mem_filter.mpr ⟨target, ?_⟩, rfl⟩))
         cases eq : agrees p (typeOf p pr g a) (pr.takes d) with
         | false => rfl
         | true => exact absurd (fine_agrees ord fv eq) bad))
       (fun fine => ihb _ s2 (fits_entry row fine)
-        fun l m => leaksOf_sub here l (List.mem_append_left _ m))
+        fun l m => leaksOf_sub row here l (List.mem_append_left _ m))
     refine ⟨h.1, fun all => ⟨(h.2 all).1, fun u eq => ?_⟩⟩
     have given := (h.2 all).2 u eq
     intro ty hty
@@ -572,14 +577,14 @@ theorem run_good (ord : ordered p = true) {w f e t w' out} (run : Run p w f e t 
   | @unreadCall w f site s v n d body t w' out t' w'' out' answers here _ _ ihb ihrest =>
     intro g sw fg sub
     have row : (s, n, d) ∈ p.answers := (sw _ _ _).mp answers
-    have h := good_body (pr := pr) (site := site) (v := v) here ord
+    have h := good_body (pr := pr) (site := site) (v := v) row here ord
       (fun bad => sub _ (by
         refine List.mem_cons_of_mem _ (List.mem_map.mpr ⟨d, List.mem_filter.mpr ⟨List.mem_map.mpr ⟨_, row, rfl⟩, ?_⟩, rfl⟩)
         cases eq : pr.takes d with
         | none => exact absurd (by intro t ht; rw [eq] at ht; cases ht) bad
         | some _ => rfl))
       (fun fine => ihb _ sw (fits_entry row fine)
-        fun l m => leaksOf_sub here l (List.mem_append_left _ m))
+        fun l m => leaksOf_sub row here l (List.mem_append_left _ m))
     refine ⟨blamed_append h.1 fun all => (ihrest g (h.2 all).1 fg sub).1, fun all => ?_⟩
     have ⟨a, b⟩ := allKeep_append.mp all
     exact (ihrest g (h.2 a).1 fg sub).2 b
@@ -777,14 +782,29 @@ def gives : Promises := ⟨fun d => if d = 0 then some [user] else none, fun d =
 
 theorem needs_result : Needs current gives (.result 1) :=
   ⟨by decide, [.entered 2 1 desk], .gave 1 guest, [.entered 1 0 guest],
-    ⟨desk, _, none, .call (t := []) (t' := [.entered 2 1 desk, .gave 1 guest]) (t'' := []) .made
-      (.call (t := []) (t' := []) (t'' := []) .made .made (List.mem_singleton_self _)
+    ⟨desk, _, none, .call (w'' := current.world) (t := []) (t' := [.entered 2 1 desk, .gave 1 guest]) (t'' := []) .made
+      (.call (out := some guest) (t := []) (t' := []) (t'' := []) .made .made (List.mem_singleton_self _)
         (show (desk, log, 1) ∈ current.answers by simp [current, program]) rfl (.outer (type := none)))
       (List.mem_singleton_self _)
       (show (desk, notify, 0) ∈ current.answers by simp [current, program]) rfl .cut⟩,
     fun e m => by simp at m; subst m; intro t h; simp [gives] at h,
     fun k => guest_is_no_user (main := .self) (by simpa [Has, current, program] using k _ rfl), rfl,
     1, 0, guest, [user], by simp, rfl, by simp [Has, current, program, guest, user, admin]⟩
+
+/-- `log` has a line for its result and no text: the table names it, and the
+    list of bodies ends before it. It may give a Guest. -/
+def noText : Program := { current with bodies := [.self] }
+
+theorem needs_result_with_no_text : Needs noText gives (.result 1) :=
+  ⟨by decide, [.entered 2 1 desk], .gave 1 guest, [.entered 1 0 guest],
+    ⟨desk, _, none, .call (w'' := noText.world) (t := []) (t' := [.entered 2 1 desk, .gave 1 guest]) (t'' := []) .made
+      (.call (out := some guest) (t := []) (t' := []) (t'' := []) .made .made (List.mem_singleton_self _)
+        (show (desk, log, 1) ∈ noText.answers by simp [noText, current, program]) rfl .unread)
+      (List.mem_singleton_self _)
+      (show (desk, notify, 0) ∈ noText.answers by simp [noText, current, program]) rfl .cut⟩,
+    fun e m => by simp at m; subst m; intro t h; simp [gives] at h,
+    fun k => guest_is_no_user (main := .self) (by simpa [Has, noText, current, program] using k _ rfl), rfl,
+    1, 0, guest, [user], by simp, rfl, by simp [Has, noText, current, program, guest, user, admin]⟩
 
 /-- Taken alone, the line of `log` stands on the one call that `notify`
     makes. The JSON that goes to `notify` is then no premise of it by name:

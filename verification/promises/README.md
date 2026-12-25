@@ -41,8 +41,19 @@ Lines may lean on each other in a circle. That is sound where the whole circle h
 
 The proof does not assume that the list is complete: the runs are defined with neither the promises nor the list. It does stand on this:
 
-- **The translation.** That a Ruby text is the `Program` of the model is trusted, and so is the table of which class answers which name with which method. Code that the translation leaves out has to become `unread`. No translator writes this form today, and nothing in `lib/` reads this file.
+- **The translation.** That a Ruby text is the `Program` of the model is trusted, and so is the table of which class answers which name with which method. No translator writes this form today, and nothing in `lib/` reads this file.
 - **The types.** `typeOf` is a small checker of the model and not Steep or scarp. A type that those give, and that this one would not, is a premise.
 - **What the model leaves out.** A method has one parameter, and a local is written once. An instance variable is a value with no type, so its reads put a call on the list where a promise on the variable could take it off. There are no blocks. A value is known by its class alone.
+
+A translator has to keep to these forms, since the proof cannot see where it does not:
+
+| Ruby | In the model |
+| --- | --- |
+| Code that nobody read, and a library method that may call back | `unread`. A plain call of a method that is not of the program does nothing to it |
+| A method in the table with no text, as one written in C | Nothing to do: it runs as `unread` |
+| A def where a local can change out of sight: `eval` with its binding, a write in a `rescue` or an `ensure`, a loop, a second write | Each read of the local is an `outer` value with no type. `unread` does not write a local |
+| `User.new(x)` | The object, a call of `initialize` with x, then the object |
+| An argument that the call leaves out | The default as the argument of that call, or an `outer` value with no type where it reads the object |
+| `super` | A call by a name of its own, which the table gives to the method above |
 
 Next come promises on instance variables, whose writes are leaks of the first kind.
