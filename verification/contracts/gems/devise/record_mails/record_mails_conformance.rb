@@ -29,8 +29,8 @@ Contracts::Conformance.run("record_mails", application: false, plan: :required) 
         begin
           on.__send__(name, record, *rest)
           true
-        rescue TypeError, ArgumentError, NoMethodError, LocalJumpError
-          on.instance_methods(false) != [:total] || on.include?(extra) || on.singleton_methods.any?
+        rescue TypeError, ArgumentError, NameError, LocalJumpError
+          on.instance_methods(false) != [:total] || on.include?(extra) || on.singleton_methods(false).any?
         end
       end
       [name, !came_back]
