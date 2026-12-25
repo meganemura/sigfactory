@@ -5080,7 +5080,7 @@ module Sigfactory
       else
         # A module's own defs count where the boot ran them too: code may mix
         # it in later.
-        redefined = OtherBodies.reasons(every_text, plain? ? late : Redefined.definitions(every_text), elsewhere.given).merge(redefined)
+        redefined = OtherBodies.reasons(every_text, plain? ? late : Redefined.definitions(every_text), elsewhere.given, made: ->(name) { overrides.made_with(name) }).merge(redefined)
       end
       aliases = lasting_aliases(texts, late, redefined)
       responding = responders(texts, facts)

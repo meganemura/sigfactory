@@ -4060,8 +4060,23 @@ module Sigfactory
               [own, *ancestors_of(space.name, side == :singleton)].each { (index[_1] ||= Set.new) << own }
             end
           end
+          # What Object, Kernel, or BasicObject holds, each object has.
+          OBJECT_ANCESTORS.each do |root|
+            next unless @facts.namespace(root)
+
+            ancestors_of(root, false).each { |held, side| (index[[held, side]] ||= Set.new).merge(everything) unless OBJECT_ANCESTORS.include?(held) }
+          end
           index
         end
+      end
+
+      # The objects of each class and module, and each of those itself, which
+      # is an object too.
+      #: () -> Set[[String, Symbol]]
+      def everything
+        found = Set.new #: Set[[String, Symbol]]
+        @facts.namespaces.each { |space| found << [space.name, :instance] << [space.name, :singleton] }
+        found
       end
 
       # Counts the classes and modules of the unread texts among the holders.
@@ -4100,7 +4115,7 @@ module Sigfactory
       #: (Array[Overrides::Mixin]) -> Set[[String, String]]
       def add_mixins(mixins)
         listed = @facts.namespaces.map(&:name).group_by { last_name(_1) }
-        pairs = mixins.flat_map { |each| (listed[last_name(each.host)] || []).product(listed[each.mixed] || []).map { [_1, _2, each.how, each.direct] } } #: Array[[String, String, Symbol, bool]]
+        pairs = mixins.flat_map { |each| ((listed[last_name(each.host)] || []) | (OBJECT_ANCESTORS & [each.host])).product(listed[each.mixed] || []).map { [_1, _2, each.how, each.direct] } } #: Array[[String, String, Symbol, bool]]
         alone = pairs.map { _2 }.uniq.select { |mixed| holders.fetch([mixed, :instance], Set.new) == Set[[mixed, :instance]] }
         @prepended = pairs.select { _3 == :prepend }.to_set { _2 }
         @late_mixins = mixins.group_by { last_name(_1.host) }
@@ -4109,7 +4124,7 @@ module Sigfactory
         while grown
           grown = false
           pairs.each do |host, mixed, how, _|
-            gained = holders.fetch([host, how == :extend ? :singleton : :instance], Set.new)
+            gained = OBJECT_ANCESTORS.include?(host) && how != :extend ? everything : holders.fetch([host, how == :extend ? :singleton : :instance], Set.new)
             # A concern's class methods come with it.
             chain = [[mixed, :instance], *ancestors_of(mixed, false)] #: Array[[String, Symbol]]
             chain.each do |held|

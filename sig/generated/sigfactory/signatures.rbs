@@ -2352,6 +2352,11 @@ module Sigfactory
       # : () -> Hash[[String, Symbol], Set[[String, Symbol]]]
       def holders: () -> Hash[[ String, Symbol ], Set[[ String, Symbol ]]]
 
+      # The objects of each class and module, and each of those itself, which
+      # is an object too.
+      # : () -> Set[[String, Symbol]]
+      def everything: () -> Set[[ String, Symbol ]]
+
       # Counts the classes and modules of the unread texts among the holders.
       # A superclass or a mixin is matched by the last part of its name, and a
       # mixin counts on both sides, as an include or an extend may be meant:

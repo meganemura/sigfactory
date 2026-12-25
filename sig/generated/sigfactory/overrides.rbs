@@ -282,6 +282,12 @@ module Sigfactory
     # : (String, ?unnamed: bool) -> String?
     def anywhere: (String, ?unnamed: bool) -> String?
 
+    # The place of a struct or another class that a call makes with a member of
+    # the name.
+    # @rbs name: String
+    # : (String) -> String?
+    def made_with: (String) -> String?
+
     # The place of a definition of the name that may answer ahead of a listed
     # method, or nil. listed says whether a namespace lists the method of an
     # owner, and below whether an owner may stand in one ancestry with it. own
