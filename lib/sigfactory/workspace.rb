@@ -5325,7 +5325,7 @@ module Sigfactory
       # The locals that no type can settle have their note from the first
       # round on.
       local_notes = LocalNotes::Rounds.new(texts)
-      open = reassigned.slice(*typed).to_h { |path, each| [path, each.checks.select { _1.first.nil? }] } #: Hash[String, Array[Reassigned::Check]]
+      open = reassigned.slice(*typed).to_h { |path, each| [path, each.checks.select { _1.first.nil? && !_1.short }] } #: Hash[String, Array[Reassigned::Check]]
       local_notes.take(Workspace.noted_locals(open, {}))
       project.locals_at(local_notes.notes)
       # The names that raise on nil (NilCalls), which the rounds alone
@@ -5445,7 +5445,7 @@ module Sigfactory
           end
         end
         had_notes = local_notes.notes
-        unfollowed, unfollowed_lines, loose = unfollowed_locals(project, reassigned, typed, literal_exits, local_notes)
+        unfollowed, unfollowed_lines, loose, hidden = unfollowed_locals(project, reassigned, typed, literal_exits, local_notes)
         captured, captured_lines = captured_selves(project, capturing, observed)
         # The holds of every rule but the collections': a write that stands
         # apart from its def's collections, or an argument that does, still
@@ -5669,6 +5669,14 @@ module Sigfactory
             last = rounds + ROUNDS
             next
           end
+          # So does a local whose note came before what it reads had a type.
+          if [local_notes.free(hidden), widened.free(collections.doubtful)].any?
+            project.locals_at(local_notes.notes)
+            decisions = found
+            earlier = nil
+            last = rounds + ROUNDS
+            next
+          end
           # The types of a list's elements are asked for once the types
           # they read have settled, and the rounds go on from the tuples,
           # since a caller of one may gain a type or lose one.
@@ -5797,7 +5805,9 @@ module Sigfactory
           bounded = true
           break
         end
-        earlier = decisions
+        # A note that comes back gives the types of the round that had it
+        # before, and that is no circle: the notes settle.
+        earlier = had_notes == local_notes.notes ? decisions : nil
         decisions = found
         project.locals_at(local_notes.notes)
       end
@@ -7475,12 +7485,14 @@ module Sigfactory
     # holds those defs whose only such local is a loose one
     # (Reassigned.loose), for their own reason. A def whose text told the
     # checker that each such local is untyped (LocalNotes) is none of them.
+    # The fourth holds the locals whose note may hide a type that stands
+    # (Reassigned.unhidden).
     # @rbs project: Project | ScarpProject
     # @rbs reassigned: Hash[String, Reassigned::Found]
     # @rbs typed: Array[String]
     # @rbs literal_exits: Set[String]
     # @rbs local_notes: LocalNotes::Rounds
-    #: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String], LocalNotes::Rounds) -> [Array[String], Set[[String, Integer]], Array[String]]
+    #: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String], LocalNotes::Rounds) -> [Array[String], Set[[String, Integer]], Array[String], Array[[String, Integer, Symbol]]]
     def unfollowed_locals(project, reassigned, typed, literal_exits, local_notes)
       found = reassigned.select { |path, each| typed.include?(path) && !each.checks.empty? }
       none = {} #: Hash[[Integer, Integer], Reassigned::LocalWrite]
@@ -7502,6 +7514,11 @@ module Sigfactory
       open = found.to_h { |path, each| [path, each.checks.reject { kept.fetch(path, Set.new).include?(_1) }] } #: Hash[String, Array[Reassigned::Check]]
       partly = places.to_h { |path, at| [path, Reassigned.loose(code_text(path), at).checks] } #: Hash[String, Array[Reassigned::Check]]
       told = local_notes.take(Workspace.noted_locals(open, partly, by_path), read)
+      hidden = open.flat_map do |path, checks|
+        notes = read.fetch(path) { {} } #: Hash[Integer, [String, String]]
+        untyped = checks.select { |check| notes.any? { |line, (name, type)| line.between?(check.line, check.last) && name == check.name && type == "untyped" } }
+        Reassigned.unhidden(untyped, by_path.fetch(path, none), reported.fetch(path, Set.new)).map { [path, _1.line, _1.name.to_sym] }
+      end #: Array[[String, Integer, Symbol]]
       defs = [] #: Array[String]
       lines = Set.new #: Set[[String, Integer]]
       reassigned.each do |path, each|
@@ -7525,7 +7542,7 @@ module Sigfactory
       # A def whose every exit stands apart from the unsettled local keeps
       # the type the checker gave those exits (ClearExits).
       defs = defs.reject { |place| clear_exit?(place, reassigned, kept, places) }
-      [defs.uniq, lines, (loose - checked.to_a).uniq & defs]
+      [defs.uniq, lines, (loose - checked.to_a).uniq & defs, hidden]
     end
 
     # The locals to declare untyped, by path and the first line of the def:

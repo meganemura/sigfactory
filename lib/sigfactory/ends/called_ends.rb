@@ -220,6 +220,11 @@ module Sigfactory
         end
       end
 
+      # The way out must give what the checker said, so a local may hold what
+      # any of its writes gave: `found = find_by(...); found ||= find(...)`.
+      #: (Array[String?]) -> bool
+      def agree?(types) = !types.empty? && !types.include?(nil)
+
       # A parameter that nothing writes again has the type decided for it.
       #: (Prism::LocalVariableReadNode) -> Array[String?]
       def local(node)

@@ -117,6 +117,7 @@ module Sigfactory
       # @rbs @last: Set[[String, Integer, Symbol]]
       # @rbs @gone: Set[[String, Integer, Symbol]]
       # @rbs @kept: Hash[[String, Integer], Wanted]
+      # @rbs @wanted: Hash[[String, Integer], Wanted]
 
       # By path, the line of each note, with the local's name and type, as
       # Project#locals_at takes them.
@@ -130,6 +131,7 @@ module Sigfactory
         @last = Set.new
         @gone = Set.new
         @kept = {}
+        @wanted = {}
       end
 
       # Takes the locals that need a note now, by path and the def's first
@@ -139,7 +141,36 @@ module Sigfactory
       # @rbs had: Hash[String, Hash[Integer, [String, String]]]
       #: (Hash[[String, Integer], Wanted], ?Hash[String, Hash[Integer, [String, String]]]) -> Set[[String, Integer]]
       def take(wanted, had = {})
-        wanted = with_kept(wanted)
+        note(with_kept(wanted), had)
+      end
+
+      # Takes the notes of these locals away, by path, the def's first line,
+      # and the name, once for each: the notes were asked for before the
+      # rounds had typed what the locals read, and hide what they hold now.
+      # One that is asked for again stays. Says whether any went.
+      # @rbs locals: Array[[String, Integer, Symbol]]
+      #: (Array[[String, Integer, Symbol]]) -> bool
+      def free(locals)
+        going = locals.to_set & @last - @gone
+        return false if going.empty?
+
+        @gone.merge(going)
+        left = @wanted.to_h do |place, wanted|
+          stays = ->(names) { names.reject { going.include?([*place, _1]) }.to_set } #: ^(Set[Symbol]) -> Set[Symbol]
+          [place, wanted.with(unfollowed: stays.(wanted.unfollowed), loose: stays.(wanted.loose))]
+        end
+        note(left.reject { |_, wanted| wanted.unfollowed.empty? && wanted.loose.empty? })
+        true
+      end
+
+      private
+
+      # Writes the notes of these locals, and gives the defs as take does.
+      # @rbs wanted: Hash[[String, Integer], Wanted]
+      # @rbs had: Hash[String, Hash[Integer, [String, String]]]
+      #: (Hash[[String, Integer], Wanted], ?Hash[String, Hash[Integer, [String, String]]]) -> Set[[String, Integer]]
+      def note(wanted, had = {})
+        @wanted = wanted
         found = {} #: Hash[String, Hash[Integer, [String, String]]]
         told = Set.new #: Set[[String, Integer]]
         wanted.group_by { |(path, _), _| path }.each do |path, defs|
@@ -152,8 +183,6 @@ module Sigfactory
         @notes = found
         told
       end
-
-      private
 
       # The wanted locals, with the ones kept: those that come back.
       # @rbs wanted: Hash[[String, Integer], Wanted]

@@ -164,6 +164,19 @@ class LocalNotesTest < Minitest::Test
     assert_equal({ "a.rb" => { 2 => %w[x untyped] } }, rounds.notes)
   end
 
+  def test_a_note_goes_once_when_it_may_hide_a_type
+    rounds = N::Rounds.new({ "a.rb" => "def one\n  x = 1\n  y = 2\n  [x, y]\nend\n" })
+    both = wanted("x", "y")
+    refute rounds.free([["a.rb", 1, :x]]), "there is no note"
+    rounds.take({ ["a.rb", 1] => both })
+    assert rounds.free([["a.rb", 1, :x]])
+    assert_equal({ "a.rb" => { 2 => %w[y untyped] } }, rounds.notes)
+    rounds.take({ ["a.rb", 1] => both })
+    refute rounds.free([["a.rb", 1, :x]]), "it came back"
+    assert rounds.free([["a.rb", 1, :x], ["a.rb", 1, :y]])
+    assert_equal({ "a.rb" => { 2 => %w[x untyped] } }, rounds.notes)
+  end
+
   def test_the_note_is_a_comment_at_the_end_of_its_line
     assert_equal "def a\n  x = 1 # @type var x: untyped\n  x\nend", Sigfactory::Implements.locals("def a\n  x = 1\n  x\nend", { 2 => %w[x untyped] })
   end

@@ -101,6 +101,11 @@ module Sigfactory
       # : (Prism::LocalVariableReadNode) -> Array[String?]
       def local: (Prism::LocalVariableReadNode) -> Array[String?]
 
+      # Whether what the writes of a local gave says what it holds. Nothing
+      # here says which write came last, so they must all give one type.
+      # : (Array[String?]) -> bool
+      def agree?: (Array[String?]) -> bool
+
       # Whether anything but a write with a value of its own binds the name:
       # a parameter, one of a block's, a multiple write, a pattern, a rescue.
       # : (Symbol) -> bool

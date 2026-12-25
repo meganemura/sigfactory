@@ -2808,13 +2808,15 @@ module Sigfactory
     # holds those defs whose only such local is a loose one
     # (Reassigned.loose), for their own reason. A def whose text told the
     # checker that each such local is untyped (LocalNotes) is none of them.
+    # The fourth holds the locals whose note may hide a type that stands
+    # (Reassigned.unhidden).
     # @rbs project: Project | ScarpProject
     # @rbs reassigned: Hash[String, Reassigned::Found]
     # @rbs typed: Array[String]
     # @rbs literal_exits: Set[String]
     # @rbs local_notes: LocalNotes::Rounds
-    # : (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String], LocalNotes::Rounds) -> [Array[String], Set[[String, Integer]], Array[String]]
-    def unfollowed_locals: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String], LocalNotes::Rounds) -> [ Array[String], Set[[ String, Integer ]], Array[String] ]
+    # : (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String], LocalNotes::Rounds) -> [Array[String], Set[[String, Integer]], Array[String], Array[[String, Integer, Symbol]]]
+    def unfollowed_locals: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String], LocalNotes::Rounds) -> [ Array[String], Set[[ String, Integer ]], Array[String], Array[[ String, Integer, Symbol ]] ]
 
     # The locals to declare untyped, by path and the first line of the def:
     # the ones with a write the checker does not follow, and the ones it only

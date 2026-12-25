@@ -45,6 +45,29 @@ class WidenedTest < Minitest::Test
 
   INTS = { x: "::Array[::Integer]", y: "::Array[::Integer]" }.freeze
 
+  # A note of untyped leaves `x ||= y` untyped, so one that came before y had
+  # a type goes once.
+  def test_a_note_on_a_local_that_a_write_keeps_goes_once
+    text = "def go(f)\n  x = f\n  x ||= two\n  x\nend\n"
+    fn = Prism.parse(text).value.statements.body.first
+    held = { ["a.rb", 1] => W::Held.new(entry: Struct.new(:node, :path).new(fn, "a.rb"), unsafe: Set["go:x"], open: false) }
+    widened = W.new
+    said = lambda do |second|
+      writes = { 2 => "(::Array[::Integer] | nil)", 3 => second }.map { |line, type| Sigfactory::Reassigned::LocalWrite.new(path: "a.rb", name: "x", line:, column: 2, type:, loose: false) }
+      widened.read(held, { "a.rb" => text }, writes, [], { %w[go f] => ["::Integer"] }, ->(_) { false })
+      widened.lines.fetch("a.rb", {}).values
+    end
+    refute widened.free(held)
+    assert_equal [%w[x untyped]], said.("untyped")
+    assert widened.free(held)
+    assert_empty widened.lines.fetch("a.rb")
+    typed = [["x", "::Array[untyped] | ::Post | nil"]]
+    assert_equal typed, said.("::Post")
+    assert_equal [%w[x untyped]], said.("untyped")
+    refute widened.free(held), "it came back"
+    assert_equal typed, said.("::Post")
+  end
+
   def test_every_list_of_the_def_gets_a_note_and_the_next_check_stands
     notes, stands, turns = read("x = [1]\ny = [2]\nx << f\nx", ["go:x"], INTS, [call(5, "<<", "::Array[untyped]")])
 

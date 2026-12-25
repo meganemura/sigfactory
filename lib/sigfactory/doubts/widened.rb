@@ -33,6 +33,7 @@ module Sigfactory
     # @rbs @notes: Hash[[String, Integer], Hash[String, String]]
     # @rbs @turns: Hash[[String, Integer], Integer]
     # @rbs @stands: Set[[String, Integer]]
+    # @rbs @freed: Set[[[String, Integer], String]]
     # @rbs @lines: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @constants: Set[Symbol]
     # @rbs @kept: Set[Symbol]
@@ -115,6 +116,7 @@ module Sigfactory
       @notes = {}
       @turns = {}
       @stands = Set.new
+      @freed = Set.new
       @lines = {}
     end
 
@@ -199,6 +201,29 @@ module Sigfactory
       @lines = lines
       @stands = stands
       changed
+    end
+
+    # Takes the notes of untyped away from the locals that `||=` or `&&=`
+    # writes, once for each: such a note leaves the write untyped as well,
+    # whatever it gives, so nothing else would end one that came before the
+    # rounds had typed that value. One that is asked for again stays. Says
+    # whether any went.
+    # @rbs held: Hash[[String, Integer], Held]
+    #: (Hash[[String, Integer], Held]) -> bool
+    def free(held)
+      going = @notes.slice(*held.keys).flat_map do |place, notes|
+        kept = nodes_of(held.fetch(place).entry.node).filter_map { _1.name.to_s if _1.is_a?(Prism::LocalVariableOrWriteNode) || _1.is_a?(Prism::LocalVariableAndWriteNode) }
+        kept.uniq.select { notes[_1] == "untyped" }.map { [place, _1] }
+      end.to_set - @freed #: Set[[[String, Integer], String]]
+      return false if going.empty?
+
+      @freed.merge(going)
+      @notes = @notes.to_h { |place, notes| [place, notes.reject { |name, _| going.include?([place, name]) }] }
+      @lines = @lines.to_h do |path, notes|
+        names = going.filter_map { |(at, line), name| [line..held.fetch([at, line]).entry.node.location.end_line, name] if at == path } #: Array[[Range[Integer], String]]
+        [path, notes.reject { |line, (name, _)| names.any? { |lines, gone| gone == name && lines.cover?(line) } }]
+      end
+      true
     end
 
     # The notes without the ones on a line that another note of the same round
@@ -289,10 +314,10 @@ module Sigfactory
       unnoted = targets(nodes)
       nodes.each do |node|
         case node
-        when Prism::LocalVariableWriteNode
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
           found = rows.fetch([held.entry.path, node.location.start_line, node.location.start_character_column], nil)
-          types[node.name].concat(found ? found.map(&:type) : ["untyped"])
-        when Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode
+          types[node.name].concat(found ? found.map(&:type) : [node.is_a?(Prism::LocalVariableWriteNode) || !held.unsafe.include?("#{fn.name}:#{node.name}") ? "untyped" : nil])
+        when Prism::LocalVariableOperatorWriteNode
           # The checker's rows hold no type for these, so the name says
           # nothing where it may be a changed one.
           types[node.name] << (held.unsafe.include?("#{fn.name}:#{node.name}") ? nil : "untyped")

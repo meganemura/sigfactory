@@ -26,6 +26,8 @@ module Sigfactory
 
     @lines: Hash[String, Hash[Integer, [ String, String ]]]
 
+    @freed: Set[[ [ String, Integer ], String ]]
+
     @stands: Set[[ String, Integer ]]
 
     @turns: Hash[[ String, Integer ], Integer]
@@ -145,6 +147,15 @@ module Sigfactory
     # @rbs changing: ^(Parameters::Call) -> bool -- whether a call may put another element in its receiver, or in what it is given
     # : (Hash[[String, Integer], Held], Hash[String, String], Array[Reassigned::LocalWrite], Array[Parameters::Call], Hash[[String, String], Array[String]], ^(Parameters::Call) -> bool) -> bool
     def read: (Hash[[ String, Integer ], Held], Hash[String, String], Array[Reassigned::LocalWrite], Array[Parameters::Call], Hash[[ String, String ], Array[String]], ^(Parameters::Call) -> bool) -> bool
+
+    # Takes the notes of untyped away from the locals that `||=` or `&&=`
+    # writes, once for each: such a note leaves the write untyped as well,
+    # whatever it gives, so nothing else would end one that came before the
+    # rounds had typed that value. One that is asked for again stays. Says
+    # whether any went.
+    # @rbs held: Hash[[String, Integer], Held]
+    # : (Hash[[String, Integer], Held]) -> bool
+    def free: (Hash[[ String, Integer ], Held]) -> bool
 
     # The notes without the ones on a line that another note of the same round
     # takes (LocalNotes): the checker reads one annotation to a line, and two
