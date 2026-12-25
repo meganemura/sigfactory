@@ -437,3 +437,97 @@ RUBY
     def self.missing: () -> untyped
   end
 RBS
+
+# --- asked of the repaired version ---------------------------------------------
+
+# The guard speaks of another variable, or lets the nil stay: the nil is told.
+form :guard_of_another, true, <<~RUBY, <<~RBS
+  class Desk
+    def pick(rows)
+      @first = rows.find { _1 > 0 }
+      raise "no" unless @last
+      @last = rows.find { _1 > 1 }
+      return unless @last
+      @last.succ
+    end
+  end
+RUBY
+  class Desk
+    @first: ::Integer
+    @last: ::Integer
+    def pick: (::Array[::Integer] rows) -> ::Integer?
+  end
+RBS
+
+form :parameters_in_order, true, <<~RUBY, <<~RBS
+  class Desk
+    def show(one, two = nil, three = 3) = "\#{one} \#{two} \#{three}"
+    def self.open(one, two = 2, three = nil) = "\#{one} \#{two} \#{three}"
+    def ends(one = nil, two) = "\#{one} \#{two}"
+  end
+  class Tray < Desk
+    def show(one, two = nil, three = 3) = super
+  end
+RUBY
+  class Desk
+    def show: (::Integer, ?::Integer, ?::Integer) -> ::String
+    def self.open: (::Integer, ?::Integer, ?::Integer) -> ::String
+    def ends: (?::Integer, ::Integer) -> ::String
+  end
+RBS
+
+# A default with no type stands beside calls that agree.
+form :assumed_defaults, false, <<~RUBY, <<~RBS
+  require "json"
+  class Desk
+    def called(size = JSON.parse("1")) = size.to_s
+    def listed(sizes = [JSON.parse("1")]) = sizes.to_s
+    def keyed(sizes: { a: JSON.parse("1") }) = sizes.to_s
+    def twice(one = Desk.new.size, two = Tray.new.size) = "\#{one} \#{two}"
+    def joined(size = JSON.parse("1") || 1) = size.to_s
+    def written(size = 1) = size.to_s
+    def size = 1
+    def go = called(1) + called + listed([1]) + keyed(sizes: { a: 1 }) + twice(1, 2) + joined(1) + written
+  end
+  class Tray
+    def size = JSON.parse("1")
+  end
+RUBY
+  class Desk
+    def called: (?::Integer size) -> ::String
+    def listed: (?::Array[::Integer] sizes) -> ::String
+    def keyed: (?sizes: ::Hash[::Symbol, ::Integer]) -> ::String
+    def twice: (?::Integer one, ?::Integer two) -> ::String
+    def joined: (?::Integer size) -> ::String
+    def written: (?::Integer size) -> ::String
+    def size: () -> ::Integer
+    def go: () -> ::String
+  end
+  class Tray
+    def size: () -> untyped
+  end
+RBS
+
+# No call speaks for these; each default holds a value with no type.
+form :assumed_alone, false, <<~RUBY, <<~RBS
+  require "json"
+  class Desk
+    def listed(sizes = [JSON.parse("1")]) = sizes.to_s
+    def keyed(sizes: { a: JSON.parse("1") }) = sizes.to_s
+    def twice(one = Tray.new.size, two = Desk.new.size) = "\#{one} \#{two}"
+    def size = 1
+  end
+  class Tray
+    def size = JSON.parse("1")
+  end
+RUBY
+  class Desk
+    def listed: (?::Array[::Integer] sizes) -> ::String
+    def keyed: (?sizes: ::Hash[::Symbol, ::Integer]) -> ::String
+    def twice: (?::Integer one, ?::Integer two) -> ::String
+    def size: () -> ::Integer
+  end
+  class Tray
+    def size: () -> untyped
+  end
+RBS

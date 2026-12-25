@@ -18,3 +18,8 @@ Asked of commit 1d8e78c5b on Ruby 3.4.10. scarp and Steep say the same for the s
 | `shop.rb`, `by_local`, `chosen`, `in_parens`, `in_begin`, `several`, `chained`, `tapped`, `reloaded` | Names the nil of a required `belongs_to`, which the direct call leaves out |
 
 The other forms are as they should be. `assumed` counted no place as agreeing whose value had no type (`assumed_places`).
+
+Asked again of ad43da910: every row of the table is closed, and `guard_of_another` and `parameters_in_order` are right. Two things were left in what `assumed` says of defaults (`assumed_alone`), which 1d8e78c5b listed as lines that no value reaches:
+
+- A list or a hash that is written out counts as agreeing, also where it holds a value with no type: `sizes = [JSON.parse(text)]`.
+- Two calls of one name on one line share what the last one gives, so `one = Tray.new.size, two = Desk.new.size` takes the untyped one for typed.
