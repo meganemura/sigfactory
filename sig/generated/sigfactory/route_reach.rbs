@@ -11,6 +11,9 @@ module Sigfactory
     # A call that runs a method whose name the text does not give.
     SENDS: Array[Symbol]
 
+    # The others that take the name of a method that they run, or give.
+    ASKS: Array[Symbol]
+
     DISPATCH: Array[Symbol]
 
     FILTER: Regexp
@@ -315,7 +318,8 @@ module Sigfactory
     # out: no condition around it and no name in it says another thing in
     # production. A macro of the app that takes a computed name may name any
     # method. `others` are the texts of libraries and views, where the word is
-    # asked for alone.
+    # asked for alone. A method that no callback names is not one of them: it
+    # asks the routes of every action, as any other method does.
     # : (Array[String], Array[String], ?Array[String]) -> Array[String]
     def self.by_callback: (Array[String], Array[String], ?Array[String]) -> Array[String]
 
@@ -370,6 +374,14 @@ module Sigfactory
 
     # What Rails calls by name only for the action of a request.
     RUN_BY_REQUEST: Array[String]
+
+    # Whether the def on the line of the text hands the action on as it came:
+    # it calls `super` with what it was given alone, and writes no argument.
+    # : (String, Integer) -> bool
+    def self.hands_action_on?: (String, Integer) -> bool
+
+    # : (Prism::DefNode) -> bool
+    def self.passes_on?: (Prism::DefNode) -> bool
 
     # The reason no read holds in this application, or nil.
     # : (Hash[String, untyped], Hash[String, untyped]) -> String?

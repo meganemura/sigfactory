@@ -26,6 +26,8 @@ module Sigfactory
     REQUEST = %i[params parameters path_parameters request_parameters query_parameters].freeze #: Array[Symbol]
     # A call that runs a method whose name the text does not give.
     SENDS = %i[send public_send __send__].freeze #: Array[Symbol]
+    # The others that take the name of a method that they run, or give.
+    ASKS = %i[method public_method try try!].freeze #: Array[Symbol]
     DISPATCH = %i[process process_action dispatch instance_exec instance_eval class_exec class_eval].freeze #: Array[Symbol]
     FILTER = /\A(?:prepend_|append_|skip_)?(?:before|after|around)_action\z/ #: Regexp
     # Calls in a class body whose symbols name actions, not methods to run.
@@ -505,9 +507,10 @@ module Sigfactory
         # the controller's.
         if current.is_a?(Prism::CallNode) && self_call?(current)
           return true if DISPATCH.include?(current.name)
-          if SENDS.include?(current.name) || current.name == :method
+          if SENDS.include?(current.name) || ASKS.include?(current.name)
             first = current.arguments&.arguments&.first
-            return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+            # `try { ... }` runs its block and no method by a name.
+            return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) || (first.nil? && current.block.is_a?(Prism::BlockNode))
           end
         end
         stack.concat(current.compact_child_nodes)
@@ -1012,11 +1015,43 @@ module Sigfactory
     # What Rails calls by name only for the action of a request.
     RUN_BY_REQUEST = %w[process process_action dispatch send_action].freeze #: Array[String]
 
+    # Whether the def on the line of the text hands the action on as it came:
+    # it calls `super` with what it was given alone, and writes no argument.
+    #: (String, Integer) -> bool
+    def self.hands_action_on?(text, line)
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
+      nodes.each do |node|
+        return passes_on?(node) if node.is_a?(Prism::DefNode) && node.location.start_line == line
+
+        nodes.concat(node.compact_child_nodes)
+      end
+      false
+    end
+
+    #: (Prism::DefNode) -> bool
+    def self.passes_on?(definition)
+      given = definition.locals.first((definition.parameters&.compact_child_nodes || []).size)
+      inner = [definition.body].compact #: Array[Prism::Node]
+      inner.each { |node| inner.concat(node.compact_child_nodes) }
+      inner.any?(Prism::ForwardingSuperNode) && inner.none? do |node|
+        case node
+        when Prism::SuperNode, Prism::DefNode then true
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode
+          given.include?(node.name)
+        when Prism::CallNode
+          # `name.replace("show")` changes the text it was given.
+          RUN_BY_REQUEST.include?(node.name.to_s) || (node.receiver.is_a?(Prism::LocalVariableReadNode) && given.include?(node.receiver.name))
+        else false
+        end
+      end
+    end
+
     # The reason no read holds in this application, or nil.
     #: (Hash[String, untyped], Hash[String, untyped]) -> String?
     def self.everywhere(observed, views)
       if observed.fetch("dynamic") then "a route takes its controller or its action from the path"
       elsif observed.fetch("blocks").positive? then "a route runs a block or a Rack application that may run a controller"
+      elsif (place = observed.fetch("classes").each_value.filter_map { _1["acts"] }.first) then "#{place} may run another action than the route's"
       elsif views["writes"] then "a view or a helper changes params"
       elsif views.fetch("dynamic") then "a view calls its controller by a name its text does not give"
       end

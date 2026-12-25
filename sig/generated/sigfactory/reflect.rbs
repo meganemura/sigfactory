@@ -898,6 +898,17 @@ module Sigfactory
       # : (String, String) -> Hash[String, untyped]
       def self.dispatch: (String, String) -> Hash[String, untyped]
 
+      # What Rails calls between the route and the action, with the action's
+      # name, and what gives that name.
+      ACTS: Array[Symbol]
+
+      # Where the app defines one of them for the class in a way that may run
+      # another action than the route's, nil where it does not.
+      # @rbs klass: untyped
+      # @rbs root: String
+      # : (untyped, String) -> String?
+      def self.acts: (untyped, String) -> String?
+
       # The modules of the app that the dispatched controllers include and
       # that nothing but a controller holds, each with the methods of it that
       # a library ancestor of a controller defines too, which a library may

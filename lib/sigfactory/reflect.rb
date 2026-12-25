@@ -2591,7 +2591,32 @@ def self.check_scripts = @check_scripts
         wrapper = options && options.format.any? ? options.name&.to_s : nil
         helpers = klass.respond_to?(:_helper_methods) ? klass._helper_methods : [] #: untyped
         callbacks = %i[before after around].flat_map { |kind| Reflect.action_callbacks(klass, kind) }.filter_map { _1.values_at(:method, :only, :except) if _1[:method] }
-        { "ancestors" => ancestors, "modules" => modules, "wrapper" => wrapper, "helpers" => helpers.map(&:to_s), "callbacks" => callbacks }
+        { "ancestors" => ancestors, "modules" => modules, "wrapper" => wrapper, "helpers" => helpers.map(&:to_s), "callbacks" => callbacks, "acts" => acts(klass, root) }
+      end
+
+      # What Rails calls between the route and the action, with the action's
+      # name, and what gives that name.
+      ACTS = %i[dispatch process process_action method_for_action send_action action_name].freeze #: Array[Symbol]
+
+      # Where the app defines one of them for the class in a way that may run
+      # another action than the route's, nil where it does not.
+      # @rbs klass: untyped
+      # @rbs root: String
+      #: (untyped, String) -> String?
+      def self.acts(klass, root)
+        ACTS.each do |name|
+          method = Reflect.ask(klass, :instance_method, name) #: untyped
+          while method
+            path, line = method.source_location
+            path = path[/\A\(eval at (.+):\d+\)\z/, 1] || path if path
+            return "#{Reflect.ask(method.owner, :name)}##{name}" if path && within?(path, root) && !(File.file?(path) && RouteReach.hands_action_on?(Inputs.text(path), line))
+
+            method = method.super_method
+          end
+        rescue NameError
+          next
+        end
+        nil
       end
 
       # The modules of the app that the dispatched controllers include and
