@@ -5682,7 +5682,7 @@ module Sigfactory
           other_lines.merge(turned_lines)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
-        said_less = ListedRecords.wrong(observed, record_classes)
+        said_less = ListedRecords.wrong(observed, record_classes, texts, given: ->(name) { elsewhere.answers?(name) })
         replaced_calls, on_lines = elsewhere.affected(observed, below: overridden.found(results, observed), wrong: said_less + RubySignatures.wrong(observed, hierarchy, lists: elsewhere.gives?(%w[to_a to_ary]), coerces: elsewhere.gives?(%w[coerce]), written: nil_writers),
                                                                 kept: overridden.kept(observed))
         unless on_lines.empty?

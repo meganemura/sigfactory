@@ -173,6 +173,13 @@ module Sigfactory
     #: (Array[String]) -> bool
     def gives?(names) = @definitions.any? { |each| names.any? { |name| ClosedWorld.gives?(each, name) } }
 
+    # Whether an object of the app may answer the name: a text may give it
+    # one, or has a method_missing. One that delegate_missing_to makes hands
+    # the name to an object that needs one of these to answer it.
+    # @rbs name: String
+    #: (String) -> bool
+    def answers?(name) = gives?([name]) || @definitions.any? { ClosedWorld.gives?(_1, "method_missing") && !_1.label.start_with?("delegate_missing_to") }
+
     # The defs that hold such a call, each with the reason, and the lines
     # whose values stand on one. A def is held whole, since the value of the
     # call may go on in a local (HeldLines).

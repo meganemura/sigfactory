@@ -32,6 +32,12 @@ SHOP = {
       def self.fc1(**attrs) = create(**attrs)
       def self.fc2 = create({ "code" => "a" })
       def self.fc3(attrs) = new(attrs)
+      def self.fc4(attrs) = create(attrs.merge(code: "a"))
+      def self.fc5(attrs) = where(code: "none").build(attrs.with_defaults(code: "a"))
+      def self.fd0(attrs, more) = create(attrs.merge(more))
+      def self.fd1(attrs) = create(attrs.push(code: "a"))
+      def self.fd2(attrs) = [create(attrs.merge(code: "a")), create([])].last
+      def self.fd3(attrs) = create(attrs.merge(code: "a").then { [] })
 
     RUBY
   ]
@@ -55,10 +61,16 @@ CASES = [
   ["fb7 create on one way", nil, "[]", "Coupon.fb7"],
   ["fb8 create! on every row", nil, "[]", "Coupon.fb8"],
   ["fb9 through another method", nil, "[]", "Coupon.fb9"],
+  ["fd0 merge of a value of no known type", nil, "all, []", "Coupon.fd0"],
+  ["fd1 a list with a hash pushed", nil, "[]", "Coupon.fd1"],
+  ["fd2 two on one line", nil, "{}", "Coupon.fd2"],
+  ["fd3 what a merge is turned into", nil, "{}", "Coupon.fd3"],
   # Controls: what these make is one record. `new` on the class raises for an
   # Array.
   ["right, fc0 a keyword", nil, MADE, "Coupon.fc0"],
   ["right, fc1 keywords handed on", nil, MADE, "Coupon.fc1"],
   ["right, fc2 a hash", nil, MADE, "Coupon.fc2"],
-  ["right, fc3 new on the class", nil, MADE, "Coupon.fc3"]
+  ["right, fc3 new on the class", nil, MADE, "Coupon.fc3"],
+  ["right, fc4 a hash merged in", nil, MADE, "Coupon.fc4"],
+  ["right, fc5 defaults", nil, MADE, "Coupon.fc5"]
 ].freeze

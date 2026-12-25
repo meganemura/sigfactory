@@ -306,4 +306,13 @@ class ReplacedCallsTest < Minitest::Test
       assert_empty affected("class Box\n  def go(n)\n    #{code}\n  end\nend\n").first, code
     end
   end
+
+  def test_what_an_object_of_the_app_may_answer
+    answers = lambda do |source|
+      Sigfactory::ReplacedCalls.new({ "a.rb" => source }, {}, Sigfactory::Receivers.hierarchy(parents: {}, modules: Set.new, mixins: {}), ->(_) { false }).answers?("merge")
+    end
+    ["class Rows\n  def merge(more) = [more]\nend\n", "class Rows\n  def method_missing(*) = []\nend\n", "class Rows\n  define_method(:merge) { [] }\nend\n"].each { |text| assert answers.call(text), text }
+    # What the object it hands the name to answers is asked of that object.
+    ["class Rows\n  def go = merge(1)\nend\n", "class Rows\n  delegate_missing_to :order\nend\n"].each { |text| refute answers.call(text), text }
+  end
 end

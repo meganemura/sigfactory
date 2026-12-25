@@ -1,1 +1,1 @@
-- A record that is made of a value of no known type stays untyped: `Coupon.create(rows)`, `build`, `first_or_create`, and `first_or_initialize` give a list of records where they are given one.
+- A record that is made of a value of no known type stays untyped: `Coupon.create(rows)`, `build`, `first_or_create`, and `first_or_initialize` give a list of records where they are given one. Attributes that a written hash is merged into, as in `create(params.merge(user: user))`, are no list, and keep the record's type.
