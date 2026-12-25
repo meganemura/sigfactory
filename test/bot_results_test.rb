@@ -90,11 +90,9 @@ class BotResultsTest < Minitest::Test
         found = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods").select { _1["type"] == "bot" }.map { "#{_1["owner"]}#{_1["singleton"] ? "." : "#"}#{_1["name"]}" }
         [found.sort, (out + err)[/^wrote bot.*$/]]
       end
-      assert_equal [[], nil], types.call
-      ENV["SIGFACTORY_BOT_RESULTS"] = "1"
+
       assert_equal [%w[::Desk#halt ::Desk#stop! ::Desk.quit ::Till#pick], "wrote bot for 4 methods that always raise"], types.call
     end
-  ensure
-    ENV.delete("SIGFACTORY_BOT_RESULTS")
+
   end
 end

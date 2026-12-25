@@ -1,8 +1,7 @@
 # [name, source, run-time expression, target]: the type written for the target must hold the value.
 # A def that names a collection other code changes keeps the type of an
 # instance variable it writes from a scalar literal, or from a parameter it
-# names nowhere else, with SIGFACTORY_COLLECTION_WRITES=1; the cases run
-# with the switch off and on. CW1 to CW3 are the ones the switch types.
+# names nowhere else. CW1 to CW3 are the ones that get a type.
 OPEN = "class Cart\n  def initialize = fill(\"a\")\n  def add(x) = @seen << x\n  def title = @title\n"
 CASES = [
   ["CW1 a parameter named once", "#{OPEN}  private def fill(title)\n    @seen = [1]\n    @title = title\n  end\nend\n", "Cart.new.title", "Cart#title"],

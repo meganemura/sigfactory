@@ -1896,6 +1896,9 @@ module Sigfactory
           args = node.arguments&.arguments || []
           line = node.location.start_line
           first = args.first
+          # The tags of `config.include Pages, type: :feature`, and the text
+          # that `path.prepend("/")` puts in front, are no modules.
+          given = args.reject { |each| ClosedWorld::NOT_MODULES.any? { each.is_a?(_1) } }
           name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? Literal.symbol(first.unescaped) : nil
           receiver = node.receiver
           on_self = receiver.nil? || receiver.is_a?(Prism::SelfNode)
@@ -1903,8 +1906,8 @@ module Sigfactory
             # The booted app says what it mixed in.
           elsif MIXERS.include?(node.name) && (inside || !on_self || node.name == :prepend)
             # A prepend is read as no static mixin.
-            modules.(args, line)
-          elsif MIXERS.include?(node.name) && args.any? { !_1.is_a?(Prism::ConstantReadNode) && !_1.is_a?(Prism::ConstantPathNode) }
+            modules.(given, line)
+          elsif MIXERS.include?(node.name) && given.any? { !_1.is_a?(Prism::ConstantReadNode) && !_1.is_a?(Prism::ConstantPathNode) }
             # A statement that mixes in what the text does not name, as
             # `include(*list)` or `include const_get(:N)`, may be any module.
             found << [nil, line]
