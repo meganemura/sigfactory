@@ -56,6 +56,7 @@ require_relative "required_constants"
 require_relative "refusals/saved_records"
 require_relative "scarp_project"
 require_relative "stats"
+require_relative "type_breakdown"
 require_relative "unsaved"
 require_relative "refusals/wrapped_lists"
 

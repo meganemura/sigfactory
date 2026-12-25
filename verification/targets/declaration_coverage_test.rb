@@ -17,7 +17,7 @@ class DeclarationCoverageTest < Minitest::Test
   end
 
   def inventory(text)
-    DeclarationCoverage.new("app/one.rb" => text)
+    Sigfactory::TypeBreakdown.new("app/one.rb" => text)
   end
 
   def test_shared_denominator_includes_missing_methods_and_deduplicates_writes
@@ -121,7 +121,7 @@ class DeclarationCoverageTest < Minitest::Test
   end
 
   def test_reopenings_and_different_keyword_names_do_not_supply_parameter_evidence
-    data = DeclarationCoverage.new(
+    data = Sigfactory::TypeBreakdown.new(
       "app/a.rb" => "class A; def f(x); end; def g(a:); end; end",
       "lib/a.rb" => "class A; def f(x, y); end; end"
     )
@@ -144,6 +144,10 @@ class DeclarationCoverageTest < Minitest::Test
     assert_nil data.measure(["class A\nend"])[:parameters][:percentage]
     assert_match(/no generated/, data.measure([])[:reason])
     assert_match(/invalid generated/, data.measure(["class A\nend", "class"])[:reason])
-    assert_raises(ArgumentError) { inventory("def") }
+    Dir.mktmpdir do |app|
+      FileUtils.mkdir_p(File.join(app, "app"))
+      File.write(File.join(app, "app/a.rb"), "def")
+      assert_raises(ArgumentError) { DeclarationCoverage.sources(app) }
+    end
   end
 end
