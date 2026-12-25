@@ -501,7 +501,36 @@ module Sigfactory
       def self.own_names: (untyped) -> Array[Symbol]
     end
 
-    # Whether a class method of the mailer that a library other than Rails
+    # The names of the methods by which Ruby asks an object for another form
+    # of it, where it takes a text, a name, a path, a list, or a number.
+    CONVERSIONS: Array[String]
+
+    # Whether a record's method_missing gives Rails' own each name that Ruby
+    # asks for: each one in front of it hands them on (PassesOn), as that of a
+    # gem which answers `is_admin?` does.
+    # @rbs klass: untyped
+    # : (untyped) -> bool
+    def self.missing_to_rails?: (untyped) -> bool
+
+    # The methods that decide what a record of Devise stands for
+    # (RecordMails::OF_THE_RECORD and OF_ITS_TEXT).
+    RECORD_ASKED: Array[Symbol]
+
+    # The last names of the modules that change none of the asked methods on a
+    # record that code mixes them into, among the names that a text of the app
+    # spells: first those that only add their methods, then those that also
+    # run code of their own then (`included do`), which the caller reads where
+    # the app wrote it. A name that another module has too counts for neither.
+    # @rbs records: Array[untyped]
+    # @rbs asked: Array[Symbol]
+    # : (Array[untyped], Array[Symbol]) -> [String, String]
+    def self.harmless: (Array[untyped], Array[Symbol]) -> [ String, String ]
+
+    # Whether the module runs code of its own when it is mixed in.
+    # @rbs mod: untyped
+    # : (untyped) -> bool
+    def self.hooked?: (untyped) -> bool
+
     # writes names what makes a helper method of a mailer.
     # @rbs mailer: untyped
     # : (untyped) -> bool

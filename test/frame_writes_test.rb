@@ -245,4 +245,15 @@ class FrameWritesTest < Minitest::Test
       CODE
     end
   end
+
+  # `devise_mailer.send(notification, self)` hands a record on: `binding`
+  # takes none, and a write by a name takes it for no name.
+  def test_the_line_of_devise_is_no_way_to_a_binding
+    line = "devise_mailer.send(notification, self, *args)"
+    text = "class A\n  def asked(status) = public_send(status)\n  def notify(notification, *args) = #{line}\nend\n"
+    known = ->(offset) { Sigfactory::GivenNames::NONE.with(mailed: { "app/models/a.rb" => [text, { offset => ["LetterMailer"] }] }) }
+    assert_equal "app/models/a.rb:2 and app/models/a.rb:3", anywhere(text)
+    Sigfactory::GivenNames.knowing(known.(text.index(line))) { assert_nil anywhere(text) }
+    Sigfactory::GivenNames.knowing(known.(text.index("public_send"))) { refute_nil anywhere(text.sub("(status)\n", "(status, 1)\n")) }
+  end
 end
