@@ -5929,6 +5929,21 @@ module Sigfactory
         "class ::#{ENDPOINT}\n  def present: #{overloads.map { "#{_1} -> untyped" }.join("\n             | ")}\nend\n"
       end
 
+      # Whether what a class method of the class below gives is what the type
+      # of the one above says too, as `DateTime.current` gives a DateTime,
+      # which is a Date: the same parameters, and that class itself.
+      # @rbs below: String
+      # @rbs type: String?
+      # @rbs above: String
+      #: (String, String?, String) -> bool
+      def narrower?(below, type, above)
+        shape, given = type&.split(" -> ::", 2)
+        wanted_shape, wanted = above.split(" -> ::", 2)
+        return false unless given && wanted && shape == wanted_shape && given == below
+
+        @facts.patches.any? { _1.name == below && _1.superclasses.include?(wanted) }
+      end
+
       # The singleton class of Rails.application, for an object with
       # methods of its own: a subclass of the object's class in RBS alone,
       # with each method of its own untyped, which replaces the class's
@@ -5963,6 +5978,9 @@ module Sigfactory
           # itself or above it answers the very call the type is written for.
           next if name && ahead.kind == "singleton" && !answers_class?(name, answer.owner) &&
                   (!known?(name) || own_singleton_method?(name, answer.name))
+          # So does one that a contract gives the object's own method: its
+          # signature is written beside this one.
+          next if name && ahead.kind == "singleton" && !answers_class?(name, answer.owner) && narrower?(name, types[["#{name}#{SINGLETON}", answer.name]], type)
 
           who = ahead.kind == "singleton" && name ? "the singleton of #{name}" : name
           reason = "#{who || "a #{ahead.kind} with no name"} answers the name ahead of #{answer.owner}"
@@ -6125,7 +6143,12 @@ module Sigfactory
             (found[answer.owner] ||= []) << [answer.name, reason ? "(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped" : answer.type]
           end
         end
-        found
+        # Two contracts may answer one name, as one that declares each name a
+        # zoned time sends to its Time and one that types some of them. The
+        # one with a type says more.
+        found.transform_values do |rows|
+          rows.group_by(&:first).values.map { |same| same.find { |_, type| !type.end_with?(" -> untyped") } || same.fetch(0) }
+        end
       end
 
       # Why the app does not get the contract's type of the method, with
