@@ -34,4 +34,13 @@ end
   form.("an alias of new", "class Zplain\n  class << self\n    attr_accessor :zother\n    delegate :new, to: :zother\n    def zmake(row) = new(**row)\n  end\n  self.zother = Zbox\nend\n", "Zplain.zmake(zrow).ztop"),
   form.("attributes of an association on self", rec.("  belongs_to :zbox, foreign_key: :id, optional: true\n  accepts_nested_attributes_for :zbox\n  def zfill(row) = assign_attributes(row)"), "Zplain.new.tap { |p| p.zfill(JSON.parse('{\"zbox_attributes\": {\"ztop\": 7}}')) }.zbox.ztop"),
   form.("a nested class of the same last name", "class Zplain\n  class Zbox\n    def self.zmake(row) = new(**row)\n    def self.new(**row) = ::Zbox.allocate.tap { |b| b.send(:initialize, row) }\n  end\nend\n", "Zplain::Zbox.zmake(zrow).ztop"),
+  form.("build with a literal row", rec.("  has_one :zbox, foreign_key: :id\n  def zfill = build_zbox(ztop: 7)"), "Zplain.new.zfill.ztop"),
+  form.("build with a parsed row", rec.("  has_one :zbox, foreign_key: :id\n  def zfill = build_zbox(JSON.parse(%({\"ztop\": 7})))"), "Zplain.new.zfill.ztop"),
+  form.("has_many build", rec.("  has_one :zbox, foreign_key: :id\n  has_many :zboxes, class_name: \"Zbox\", foreign_key: :id\n  def zfill(row) = zboxes.build(row)"), "Zplain.new.zfill(zrow).ztop"),
+  form.("has_many new", rec.("  has_one :zbox, foreign_key: :id\n  has_many :zboxes, class_name: \"Zbox\", foreign_key: :id\n  def zfill(row) = zboxes.new(row)"), "Zplain.new.zfill(zrow).ztop"),
+  form.("first_or_initialize", rec.("  has_one :zbox, foreign_key: :id\n  has_many :zboxes, class_name: \"Zbox\", foreign_key: :id\n  def zfill(row) = Zbox.where(id: 0).first_or_initialize(row)"), "Zplain.new.zfill(zrow).ztop"),
+  form.("build in a block", rec.("  has_one :zbox, foreign_key: :id\n  has_many :zboxes, class_name: \"Zbox\", foreign_key: :id\n  def zfill(row) = [row].map { |one| build_zbox(one) }.first"), "Zplain.new.zfill(zrow).ztop"),
+  form.("build on another", rec.("  has_one :zbox, foreign_key: :id\n  has_many :zboxes, class_name: \"Zbox\", foreign_key: :id\n  def zfill(row) = Zplain.new.build_zbox(row)"), "Zplain.new.zfill(zrow).ztop"),
+  form.("try", rec.("  has_one :zbox, foreign_key: :id\n  has_many :zboxes, class_name: \"Zbox\", foreign_key: :id\n  def zfill(row) = try(:build_zbox, row)"), "Zplain.new.zfill(zrow).ztop"),
+  form.("update of the one", rec.("  has_one :zbox, foreign_key: :id\n  has_many :zboxes, class_name: \"Zbox\", foreign_key: :id\n  def zfill(row) = build_zbox.tap { |z| z.assign_attributes(row) }"), "Zplain.new.zfill(zrow).ztop"),
 ]
