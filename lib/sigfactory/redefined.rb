@@ -348,6 +348,21 @@ module Sigfactory
       found
     end
 
+    # The byte ranges of a text whose code runs in a method or in a block, and
+    # not as the text loads.
+    # @rbs node: Prism::Node
+    # @rbs found: Array[Range[Integer]]
+    #: (Prism::Node, ?Array[Range[Integer]]) -> Array[Range[Integer]]
+    def self.run_inside(node, found = [])
+      place = node.location
+      case node
+      when Prism::DefNode then found << ((place.start_offset + 1)...place.end_offset)
+      when Prism::BlockNode, Prism::LambdaNode then found << (place.start_offset...place.end_offset)
+      else node.compact_child_nodes.each { run_inside(_1, found) }
+      end
+      found
+    end
+
     # One definition of a name. owners lists the names it may be on (a
     # relative constant may resolve in any enclosing namespace), or nil for
     # any owner; singleton is nil for either side; names lists the names

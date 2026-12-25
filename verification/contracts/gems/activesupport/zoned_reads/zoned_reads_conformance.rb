@@ -30,7 +30,7 @@ Contracts::Conformance.run("zoned_reads", plan: :required) do |check|
       rescue TypeError
         nil
       end
-      times.product([*times, utc, Time.now]).each { |time, other| subtract.(time, other) }
+      times.product([*times, utc, Time.now, 1.day, 1.month, 90.seconds, 5, 1.5, Rational(1, 3)]).each { |time, other| subtract.(time, other) }
       check.holds("a time in #{zone} less a duration or a number is a zoned time") { [1.day, 1.month, 5, 1.5].all? { zoned === times.first - _1 } }
       check.holds("two times that hold a DateTime differ by a Rational") { Rational === dated - dated }
       times.each do |time|

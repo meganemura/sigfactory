@@ -97,7 +97,7 @@ module Sigfactory
           next
         end
         known = GivenNames.names_in(path, text)
-        found, giver, taker = reach(result.value, numbers, known)
+        found, giver, taker = reach(result.value, numbers, known, GivenNames.mails_in(path, text))
         return Place.new(label: "#{path}:#{found}", blocks: false) if found
 
         hands ||= hands_on?(result.value, known)
@@ -162,8 +162,9 @@ module Sigfactory
     # @rbs tree: Prism::Node
     # @rbs numbers: bool
     # @rbs known: Hash[Integer, Array[String]]
-    #: (Prism::Node, bool, ?Hash[Integer, Array[String]]) -> [Integer?, Integer?, Integer?]
-    def self.reach(tree, numbers, known = {})
+    # @rbs mails: Set[Integer] -- the calls that GivenNames.mails_in gives: such a call hands the record on, which Kernel#binding takes none of and a write by name takes for no name
+    #: (Prism::Node, bool, ?Hash[Integer, Array[String]], ?Set[Integer]) -> [Integer?, Integer?, Integer?]
+    def self.reach(tree, numbers, known = {}, mails = Set.new)
       gives = nil #: Integer?
       takes = nil #: Integer?
       harmless = Set.new #: Set[Prism::Node]
@@ -187,7 +188,7 @@ module Sigfactory
           # The first argument is the code; what follows says the difference.
           return [line, nil, nil] if asserts?(node) && !own_frame?(node, numbers)
 
-          if BY_NAME.include?(node.name) && computed?(args.first, known)
+          if BY_NAME.include?(node.name) && computed?(args.first, known) && !mails.include?(node.location.start_offset)
             # Keywords make one Hash, which is no name, no code, and no Proc.
             more = args.drop(1).any? { !_1.is_a?(Prism::KeywordHashNode) } || args.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
             # A method object takes its arguments later.

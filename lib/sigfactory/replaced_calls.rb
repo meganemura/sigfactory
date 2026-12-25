@@ -36,6 +36,7 @@ module Sigfactory
     # @rbs @unseen: Set[String]?
     # @rbs @giving: Array[Redefined::Definition]
     # @rbs @mixed: Array[Redefined::Definition]
+    # @rbs @computed: Array[Redefined::Definition]
     # @rbs @definitions: Array[Redefined::Definition]
     # @rbs @places: Hash[[Symbol, String], Array[Redefined::Definition]]
     # @rbs @held: HeldLines
@@ -116,6 +117,7 @@ module Sigfactory
       apart = made_classes(texts)
       @modules = {} #: Hash[String, Array[[Integer, Integer]]]
       @made, @definitions = Redefined.definitions(texts).partition { apart.include?([_1.path, _1.offset]) }
+      @computed = @definitions.select { computed?(_1, texts) }
       spaces = texts.each_value.flat_map { Outline.of(_1) }
       handed = HandedModules.new(texts, spaces, library, ClosedWorld.boot(texts, {}, @definitions))
       any = handed.names && holding(handed.names, hierarchy)
@@ -172,6 +174,31 @@ module Sigfactory
     # @rbs names: Array[String]
     #: (Array[String]) -> bool
     def gives?(names) = @definitions.any? { |each| names.any? { |name| ClosedWorld.gives?(each, name) } }
+
+    # Whether an object of the app may answer the name: a text may give it
+    # one, by a name it computes too, or has a method_missing. One that
+    # delegate_missing_to makes hands the name to an object that needs one of
+    # these to answer it.
+    # @rbs name: String
+    #: (String) -> bool
+    def answers?(name)
+      gives?([name]) || @computed.any? || @definitions.any? { ClosedWorld.gives?(_1, "method_missing") && !_1.label.start_with?("delegate_missing_to") }
+    end
+
+    # Whether a definition of the texts may give the name, or a method_missing,
+    # to an object of a library's class that was just made, as the Array that a
+    # call gives is. A method of one object's own (`room.define_singleton_method
+    # (:note)`) is on another object. What the boot mixed into the class, the
+    # facts say, so a module counts here where code that runs later hands it out.
+    # @rbs name: String
+    #: (String) -> bool
+    def on_library?(name)
+      return true if @computed.any? { (_1.owners.nil? || _1.owners.empty?) && !own?(_1) }
+
+      [name, "method_missing"].any? do |each|
+        named(:library, each, @giving).any? { |found| !own?(found) && ((owners = found.owners || []).empty? || owners.any? { @library.(_1.delete_prefix("::")) }) } || !named(:mixed, each, @mixed).empty?
+      end
+    end
 
     # The defs that hold such a call, each with the reason, and the lines
     # whose values stand on one. A def is held whole, since the value of the
@@ -611,6 +638,27 @@ module Sigfactory
         owners.any? { |owner| (each.owners || []).none? { _1.delete_prefix("::") == owner } } && !(below && (each.owners || []).all? { @behind.include?(last(_1)) })
       end
       found && "#{found.label} at #{found.path}:#{found.line}"
+    end
+
+    # Whether the definition is on one object alone.
+    # @rbs definition: Redefined::Definition
+    #: (Redefined::Definition) -> bool
+    def own?(definition) = definition.singleton == true || definition.label.start_with?("define_singleton_method")
+
+    # Whether the definition gives a name that the text computes to an object
+    # of the class it names, or of one that the text does not say
+    # (`kind.define_method(name)`). A module that a prepend names answers with
+    # its own defs, a send by a computed name on a value is read as the call it
+    # mostly is, and a class_eval with no receiver runs on a class that holds
+    # the module it stands in, which no value of Ruby's own is of.
+    # @rbs definition: Redefined::Definition
+    # @rbs texts: Hash[String, String]
+    #: (Redefined::Definition, Hash[String, String]) -> bool
+    def computed?(definition, texts)
+      return false if !definition.names.nil? || definition.label.start_with?("prepend") || Redefined::READ_APART.include?(definition.label)
+      return true unless definition.owners.nil? || definition.owners.empty?
+
+      !definition.label.end_with?(" of a computed name") && !texts.fetch(definition.path).byteslice(definition.offset, 12).to_s.match?(/\A(?:class|module)_eval\b/)
     end
 
     # Whether what a `*` in a list stands before is a list by its own text.

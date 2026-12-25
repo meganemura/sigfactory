@@ -284,7 +284,7 @@ module Sigfactory
       # the ones that name what runs after the callbacks or what no longer runs.
       BEFORE = %i[before_action append_before_action prepend_before_action].to_set.freeze #: Set[Symbol]
       AFTERWARDS = %i[after_action append_after_action prepend_after_action skip_before_action skip_after_action skip_around_action
-                      helper_method layout].to_set.freeze #: Set[Symbol]
+                      helper_method].to_set.freeze #: Set[Symbol]
 
       attr_reader :classes #: Hash[String, Body]
       attr_reader :modules #: Hash[String, Body]
@@ -1730,8 +1730,9 @@ module Sigfactory
       # The symbols of a class body's statement that may have Rails run a
       # method of the name: the callbacks that it lists, and every other one,
       # as in `if: :ready` or in a macro that the text does not explain. An
-      # action that `only:` names runs nothing here, and a view's helper and a
-      # layout come after the callbacks.
+      # action that `only:` names runs nothing here, and a view's helper comes
+      # after the callbacks. The method that names a layout does not: an earlier
+      # callback may render.
       # @rbs node: Prism::Node
       # @rbs body: Body
       #: (Prism::Node, Body) -> void

@@ -415,6 +415,29 @@ module Sigfactory
     # : (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace]) -> void
     def held_code: (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace]) -> void
 
+    # The lines that hold another note.
+    # @rbs unsaved: Array[Unsaved::Note]
+    # @rbs guarded: Array[Guards::Note]
+    # : (Array[Unsaved::Note], Array[Guards::Note]) -> Hash[String, Set[Integer]]
+    def taken_lines: (Array[Unsaved::Note], Array[Guards::Note]) -> Hash[String, Set[Integer]]
+
+    # @rbs decisions: Results::Decisions
+    # : (Results::Decisions) -> Array[[String, String, String]]
+    def typed_variables: (Results::Decisions) -> Array[[ String, String, String ]]
+
+    # The notes of Guarded under the types of the decisions, by path and
+    # line, the variables whose nil no `new` leaves, and what gives the notes
+    # of other texts. The project has the signatures of the decisions.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs decisions: Results::Decisions
+    # @rbs taken: Hash[String, Set[Integer]]
+    # @rbs typing: bool -- whether types will stand on the notes
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # : (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool) -> [Hash[String, Hash[Integer, [String, String]]], Set[[String, String]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]])?]
+    def held_lines: (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool) -> [ Hash[String, Hash[Integer, [ String, String ]]], Set[[ String, String ]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [ String, String ]]])? ]
+
     # The variables whose type holds a nil only for an object that no `new`
     # made: initialize writes each before any read, and the checker typed
     # every value written to it without nil.
@@ -477,6 +500,16 @@ module Sigfactory
     # @rbs unsaved: Array[Unsaved::Note]
     # : (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [Array[Guards::Note], Array[Guards::Refusal]]
     def guarded_code: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [ Array[Guards::Note], Array[Guards::Refusal] ]
+
+    # The notes of the library's guards and what does not guard, with nothing
+    # told to the project.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # @rbs unsaved: Array[Unsaved::Note]
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [Array[Guards::Note], Array[Guards::Refusal]]
+    def guard_notes: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [ Array[Guards::Note], Array[Guards::Refusal] ]
 
     # The defs of a view helper that a class includes too, as a controller
     # that includes ApplicationHelper. The project gets a note there: self

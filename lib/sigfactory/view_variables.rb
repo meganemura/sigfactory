@@ -3,6 +3,7 @@
 
 require_relative "doubts/captured_self"
 require_relative "doubts/layout_names"
+require_relative "doubts/mail_folders"
 require_relative "doubts/partial_places"
 require_relative "doubts/view_writers"
 require_relative "literal"
@@ -426,7 +427,8 @@ module Sigfactory
       # @rbs @texts: Hash[String, String]
       # @rbs @sites: Array[Site]
       # @rbs @moved: bool
-      # @rbs @folder_named: bool -- whether a text names the folder of a mail's page
+      # @rbs @folder_named: bool -- whether a text names the folder of a mail's page, or builds the options of a mail by keys that it computes
+      # @rbs @folder_moved: bool -- whether a mail that names no folder may look in another one than its mailer's
       # @rbs @actions: Hash[String, Set[[String, Integer]]]
       # @rbs @controllers: Hash[String, Facts::Controller]
       # @rbs @read: Hash[String, Set[String]]
@@ -472,7 +474,8 @@ module Sigfactory
         end
         @sites = texts.sort.flat_map { |path, text| sites(path, Trees.parse(text).value, nil, nil) }
         @sites.concat(outside_sites)
-        @folder_named = texts.each_value.any? { _1.include?("template_path") }
+        @folder_named = texts.each_value.any? { _1.include?("template_path") || MailFolders.computed?(_1) }
+        @folder_moved = texts.each_value.any? { MailFolders.moved?(_1) }
         @moved = texts.any? { |_, text| OutsideRenders.moves_pages?(text) }
         @read = {}
         @written = Set.new
@@ -754,7 +757,8 @@ module Sigfactory
       # Whether a mail may take the page for its text. A mailer looks in its
       # own folder unless `template_path:` names another, so a mail given a
       # hash that the text does not show counts only in an app that writes
-      # that name somewhere.
+      # that name somewhere, and one that names no folder only where a text
+      # moves a mailer's pages for all its mails (MailFolders).
       # @rbs site: Site
       # @rbs full: String
       #: (Site, String) -> bool
@@ -768,9 +772,9 @@ module Sigfactory
           named[key.unescaped] = pair.value
         end
         path, name = %w[template_path template_name].map { named.fetch(_1, nil) }
-        return false unless path
+        return false unless path || @folder_moved
 
-        folder = ViewVariables.literal(path)
+        folder = path && ViewVariables.literal(path)
         page = name && ViewVariables.literal(name)
         (folder.nil? || folder == File.dirname(full)) && (page.nil? || page == File.basename(full))
       end

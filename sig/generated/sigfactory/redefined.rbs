@@ -200,6 +200,13 @@ module Sigfactory
     # : (Prism::Node, ?Array[Range[Integer]]) -> Array[Range[Integer]]
     def self.run_later: (Prism::Node, ?Array[Range[Integer]]) -> Array[Range[Integer]]
 
+    # The byte ranges of a text whose code runs in a method or in a block, and
+    # not as the text loads.
+    # @rbs node: Prism::Node
+    # @rbs found: Array[Range[Integer]]
+    # : (Prism::Node, ?Array[Range[Integer]]) -> Array[Range[Integer]]
+    def self.run_inside: (Prism::Node, ?Array[Range[Integer]]) -> Array[Range[Integer]]
+
     # One definition of a name. owners lists the names it may be on (a
     # relative constant may resolve in any enclosing namespace), or nil for
     # any owner; singleton is nil for either side; names lists the names

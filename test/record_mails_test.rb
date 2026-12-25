@@ -91,4 +91,26 @@ class RecordMailsTest < Minitest::Test
     assert_equal ["typed", "singleton(::OrderMailer)", ["::Object#send"]], [moved.kind, moved.receiver_type, moved.reached]
     assert_equal call.with(line: 9), other
   end
+
+  # What RSpec is set up with goes into groups of examples.
+  def test_the_settings_of_rspec_mix_nothing_into_a_record
+    text = "RSpec.configure do |config|\n  # config.include Other\n  config.include Helpers, type: :model\n  config.before { extend Late }\nend\nCustomer.include Late\n"
+    kept = Mails.unconfigured(text)
+    assert_equal [text.bytesize, text.lines.size], [kept.bytesize, kept.lines.size]
+    assert_equal ["  nil", "  config.before { extend Late }", "Customer.include Late"], kept.lines.map(&:rstrip).values_at(2, 3, 5)
+    ["RSpec.configure do |config|\n  config = Customer\n  config.include Late\nend\n", "RSpec.configure do |config|\n  [Customer].each { |config| config.include Late }\nend\n",
+     "Other.configure { |config| config.include Late }\n"].each { |each| assert_equal each, Mails.unconfigured(each) }
+  end
+
+  def test_a_concern_is_active_supports_own
+    ["module Broad\n  extend ActiveSupport::Concern\nend\n", "# A Concern of ours\n", "extend ::ActiveSupport::Concern\n"].each { |text| assert Mails.plain_concern?(text), text }
+    ["include Desk::Concern\n", "module ActiveSupport\n  extend Concern\nend\n", "module Desk::Concern\nend\n"].each { |text| refute Mails.plain_concern?(text), text }
+  end
+
+  def test_a_module_joins_a_record_by_another_one
+    mixed = [[nil, "Broad"], ["Broad", "Wide"], ["Shelf", "Sorted"], ["Kernel", "Loud"]]
+    assert_equal Set["Broad", "Wide", "Loud"], Mails.joining(mixed, Set["Customer", "Kernel"])
+    # A module without a name counts where it reaches a record, also through another.
+    assert_equal [Set[], Set["*"], Set["Broad", "*"]], [[%w[Shelf *]], [%w[Customer *]], [%w[Customer Broad], %w[Broad *]]].map { Mails.joining(_1, Set["Customer"]) }
+  end
 end

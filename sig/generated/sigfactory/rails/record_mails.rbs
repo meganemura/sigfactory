@@ -115,7 +115,29 @@ module Sigfactory
     # : (String, plain: bool) -> Array[String]
     def self.owners: (String, plain: bool) -> Array[String]
 
-    # The offsets of the calls in this text at the path, each with the
+    # What gives a local another value, or its name to another one.
+    SETS: Array[singleton(Prism::Node)]
+
+    # The text with nothing in place of what it hands to RSpec's settings, as
+    # `RSpec.configure { |config| config.include Warden::Test::Helpers }` does:
+    # that goes into groups of examples, and into no record.
+    # : (String) -> String
+    def self.unconfigured: (String) -> String
+
+    # Whether each `Concern` of the text is Active Support's, which modules are
+    # extended with: it gives an object that it is mixed into nothing.
+    # : (String) -> bool
+    def self.plain_concern?: (String) -> bool
+
+    # The modules that code may mix into a record after the boot, by their last
+    # names, from what mixes in where (ClosedWorld.mixins_later): what goes into
+    # a class or module above the records, into what no text names, and into one
+    # of these modules itself.
+    # @rbs mixed: Array[[String?, String]]
+    # @rbs above: Set[String]
+    # : (Array[[String?, String]], Set[String]) -> Set[String]
+    def self.joining: (Array[[ String?, String ]], Set[String]) -> Set[String]
+
     # classes it may define a method on, as the caller found them (known).
     # : (Hash[String, [String, Hash[Integer, Array[String]]]], String, String, Prism::Node) -> Hash[Prism::Node, Array[String]]
     def self.calls: (Hash[String, [ String, Hash[Integer, Array[String]] ]], String, String, Prism::Node) -> Hash[Prism::Node, Array[String]]

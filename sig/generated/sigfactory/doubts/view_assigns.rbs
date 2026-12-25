@@ -16,6 +16,9 @@ module Sigfactory
     # A controller's own answer for the variables of its view.
     ANSWER: Symbol
 
+    # What says which variables stay out of that answer.
+    KEPT_BACK: Regexp
+
     # The calls that take a method by its name, to call it later or to give
     # it another one. Any other call may take the word for a name of its own,
     # as `post(:assign)` in the routes does.

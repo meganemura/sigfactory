@@ -51,5 +51,5 @@ class ::DateTime
   def utc?: () ?{ (untyped) -> untyped } -> untyped
   def utc_offset: () ?{ (untyped) -> untyped } -> untyped
   def self.civil_from_format: (untyped utc_or_local, untyped year, ?untyped month, ?untyped day, ?untyped hour, ?untyped min, ?untyped sec) ?{ (untyped) -> untyped } -> untyped
-  def self.current: () ?{ (untyped) -> untyped } -> untyped
+  def self.current: () -> ::DateTime
 end

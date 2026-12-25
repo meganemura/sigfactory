@@ -1,0 +1,193 @@
+# Generated from lib/sigfactory/doubts/unsure_callbacks.rb with RBS::Inline
+
+module Sigfactory
+  # The callbacks of the app's controllers that the booted app may not say
+  # right. The facts hold the chain of one boot, in the test environment and
+  # before any request:
+  #
+  #   before_action :load
+  #   prepend_before_action(:copy) if Rails.env.production?
+  #
+  # In production `copy` runs first, and in the facts it is no callback. The
+  # same holds for a callback that code adds once the app is up.
+  #
+  # So a line that adds or takes away a callback is sure only where every boot
+  # runs it: in the body of a class or a module, or in what that body runs
+  # there and then, with no condition around it and no way out before it. Of
+  # every other line the names are given here, and `apply` tells the facts of
+  # them: such a callback is one that may not run, and it may run ahead of all
+  # others. It is pure: the texts in, the names out. It knows Prism and
+  # nothing of files or the booted app.
+  module UnsureCallbacks
+    # The macros that add or take away a callback that runs before an action
+    # or around one.
+    MACROS: Set[Symbol]
+
+    # What brings the callbacks of a module along.
+    MIXES: Set[Symbol]
+
+    # The calls whose block runs there and then in every boot, or on each
+    # class that takes the module.
+    THERE: Set[Symbol]
+
+    # The hooks that Ruby runs with the class that takes a module or inherits.
+    HOOKS: Set[Symbol]
+
+    # The options that name actions and not methods.
+    OPTIONS: Array[String]
+
+    # The names of a chain and of its kinds, which `set_callback` takes first.
+    CHAIN: Array[String]
+
+    # The files of tests: no app runs them.
+    TESTS: Regexp
+
+    # What a text says of the callbacks that no boot settles.
+    class Found < Data
+      attr_reader names(): Set[String]
+
+      attr_reader any(): String?
+
+      attr_reader modules(): Set[String]
+
+      def self.new: (Set[String] names, String? any, Set[String] modules) -> instance
+                  | (names: Set[String], any: String?, modules: Set[String]) -> instance
+
+      def self.members: () -> [ :names, :any, :modules ]
+
+      def members: () -> [ :names, :any, :modules ]
+    end
+
+    # The facts with the callbacks told as the ones they may be.
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    # : (Facts, Hash[String, String]) -> Facts
+    def self.apply: (Facts, Hash[String, String]) -> Facts
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Found
+    def self.read: (Hash[String, String]) -> Found
+
+    # One text, read from the top.
+    class Walk
+      attr_reader names: Set[String]
+
+      attr_reader any: String?
+
+      attr_reader modules: Set[String]
+
+      @taken: Set[Symbol]
+
+      @macro: Symbol?
+
+      @of_class: bool
+
+      @given: Set[Symbol]
+
+      @open: Set[Symbol]
+
+      @known: Hash[Symbol, Set[String]]
+
+      @macros: Hash[Symbol, Set[String]]
+
+      @brought: Hash[String, Set[String]]
+
+      @path: String
+
+      # @rbs path: String
+      # @rbs brought: Hash[String, Set[String]] -- the names of the callbacks that each module of the texts holds, by its last name
+      # @rbs macros: Hash[Symbol, Set[String]] -- those of each class method of the texts, filled here
+      # @rbs known: Hash[Symbol, Set[String]] -- the ones found before
+      # @rbs open: Set[Symbol] -- the ones that make up a name, filled here
+      # : (String, Hash[String, Set[String]], Hash[Symbol, Set[String]], Hash[Symbol, Set[String]], Set[Symbol]) -> void
+      def initialize: (String, Hash[String, Set[String]], Hash[Symbol, Set[String]], Hash[Symbol, Set[String]], Set[Symbol]) -> void
+
+      # @rbs node: Prism::Node
+      # @rbs sure: bool -- whether every boot runs the node
+      # @rbs within: String? -- the last name of the module around it
+      # : (Prism::Node, bool, String?) -> void
+      def visit: (Prism::Node, bool, String?) -> void
+
+      private
+
+      # Only a class answers `before_action`, so a method that calls it on
+      # itself is a macro, as a concern's `allow_everyone` is: it runs where a
+      # class body calls it, and those calls are read by its name. A hook runs
+      # on the class it is given.
+      # @rbs node: Prism::DefNode
+      # @rbs sure: bool
+      # @rbs within: String?
+      # : (Prism::DefNode, bool, String?) -> void
+      def define: (Prism::DefNode, bool, String?) -> void
+
+      # The parameters that hold what the caller gave: none that the body
+      # writes, and none with a default.
+      # @rbs node: Prism::DefNode
+      # : (Prism::DefNode) -> Set[Symbol]
+      def parameters: (Prism::DefNode) -> Set[Symbol]
+
+      # The statements of a body: what follows a way out may not run.
+      # @rbs node: Prism::StatementsNode
+      # @rbs sure: bool
+      # @rbs within: String?
+      # : (Prism::StatementsNode, bool, String?) -> void
+      def in_turn: (Prism::StatementsNode, bool, String?) -> void
+
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def leaves?: (Prism::Node) -> bool
+
+      # @rbs node: Prism::CallNode
+      # @rbs sure: bool
+      # @rbs within: String?
+      # : (Prism::CallNode, bool, String?) -> void
+      def parts: (Prism::CallNode, bool, String?) -> void
+
+      # @rbs node: Prism::CallNode
+      # @rbs sure: bool
+      # @rbs within: String?
+      # : (Prism::CallNode, bool, String?) -> void
+      def calls: (Prism::CallNode, bool, String?) -> void
+
+      # @rbs name: Symbol
+      # : (Symbol) -> bool
+      def macro?: (Symbol) -> bool
+
+      # A call of a macro of the app's own. In a macro it runs where that one
+      # is called.
+      # @rbs node: Prism::CallNode
+      # @rbs name: Symbol
+      # @rbs sure: bool
+      # @rbs arguments: Array[Prism::Node]
+      # : (Prism::CallNode, Symbol, bool, Array[Prism::Node]) -> void
+      def runs: (Prism::CallNode, Symbol, bool, Array[Prism::Node]) -> void
+
+      # Whether every argument that spells no name is a parameter handed on,
+      # so the call of the method around it spells the name.
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def handed?: (Prism::CallNode) -> bool
+
+      # Whether the call is on the class whose body is being read, on one
+      # that a hook is given, or in a file that the boot runs.
+      # @rbs receiver: Prism::Node?
+      # : (Prism::Node?) -> bool
+      def here?: (Prism::Node?) -> bool
+
+      # The methods that a macro names, and whether the text leaves some out.
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> [Set[String], bool]
+      def named: (Prism::CallNode) -> [ Set[String], bool ]
+
+      # @rbs node: Prism::CallNode
+      # @rbs arguments: Array[Prism::Node]
+      # : (Prism::CallNode, Array[Prism::Node]) -> [Set[String], bool]
+      def given: (Prism::CallNode, Array[Prism::Node]) -> [ Set[String], bool ]
+
+      # The names that a node calls or spells.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Set[String]
+      def called: (Prism::Node) -> Set[String]
+    end
+  end
+end

@@ -15,6 +15,7 @@ class OutsideRendersTest < Minitest::Test
       "def run = HeldController.renderer.new.then { |one| one.render(:show) }" => [false, true],
       "def run = HeldController.renderer.then { it.render(:show) }" => [false, true],
       "name.constantize.render(:show)" => [false, true],
+      "helpers.render(template: \"held/show\")" => [false, true],
       "HeldController.send(:render, :show)" => [true, true],
       "HeldController.then(&:render)" => [true, true],
       "delegate :render, to: :page" => [true, true],

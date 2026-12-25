@@ -22,7 +22,7 @@ module Contracts
       "lib/devise/models/authenticatable.rb" => ["Devise::Models::Authenticatable#devise_mailer: Devise.mailer"],
       "lib/devise.rb" => ["Devise.mailer: @@mailer_ref.get", "Devise::Getter#get: @name.constantize"]
     at_run_time "Devise @@mailer_ref", guarded: "the booted app gives the class, and each text that sets it writes its name out"
-    at_run_time "the to_str, to_sym, and to_path of the record", guarded: "the booted app holds none on any class with Devise's devise_mailer, and no method_missing there but Rails' own"
+    at_run_time "the to_str, to_sym, and to_path of the record", guarded: "the booted app holds none on any class with Devise's devise_mailer, and each method_missing there ahead of Rails' own hands such a name on"
     # It asks Devise for the class, and hands an object to each of the
     # methods of Ruby that take a name, a text, a path, or a module.
     observed_by "record_mails_conformance", on: :target

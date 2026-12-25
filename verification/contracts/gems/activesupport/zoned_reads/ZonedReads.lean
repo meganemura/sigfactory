@@ -79,38 +79,59 @@ def given (name : String) : List String :=
   else if ["strftime", "to_s", "to_fs", "to_formatted_s", "rfc2822", "rfc822", "httpdate", "xmlschema", "iso8601", "rfc3339"].contains name then ["String"]
   else if ["past?", "future?", "today?", "tomorrow?", "yesterday?", "next_day?", "prev_day?", "between?", "before?", "after?"].contains name then ["FalseClass", "TrueClass"]
   else if name == "change" then ["ActiveSupport::TimeWithZone"]
-  else if name == "-" then ["Float", "Rational"]
+  else if name == "-" then ["ActiveSupport::TimeWithZone", "Float", "Rational"]
   else []
 
 /-- What the argument of `-` is, as far as a checker knows. -/
 inductive Known where
   | time
+  | length
   | nothing
   deriving DecidableEq, Repr
 
-/-- What an overload takes: no value, a time, or any value. An argument
-    with no known class fits each of them. -/
+/-- What an overload takes: no value, a time, a length or a number, or any
+    value. An argument with no known class fits each of them. -/
 inductive Takes where
   | bottom
   | time
+  | length
   | any
+  deriving DecidableEq, Repr
+
+/-- What an overload gives: a number, a time in the zone, or no type. -/
+inductive Gives where
+  | number
+  | zoned
+  | untyped
   deriving DecidableEq, Repr
 
 def fits : Known → Takes → Bool
   | .nothing, _ => true
-  | .time, .bottom => false
-  | .time, _ => true
+  | _, .any => true
+  | .time, .time => true
+  | .length, .length => true
+  | _, _ => false
 
-/-- The overloads of `-`, each with whether its result has a type. -/
-def minus : List (Takes × Bool) := [(.bottom, false), (.time, true), (.any, false)]
+/-- The overloads of `-`. -/
+def minus : List (Takes × Gives) := [(.bottom, .untyped), (.time, .number), (.length, .zoned), (.any, .untyped)]
 
-/-- Whether the first overload that fits gives a type. -/
-def typed (argument : Known) (overloads : List (Takes × Bool)) : Option Bool :=
+/-- What the first overload that fits gives. -/
+def typed (argument : Known) (overloads : List (Takes × Gives)) : Option Gives :=
   (overloads.find? (fun row => fits argument row.1)).map (·.2)
 
-/-- Only an argument known to be a time gives a number, and without the
-    first overload an argument that nothing is known of would too. -/
-theorem minus_types : typed .time minus = some true ∧ typed .nothing minus = some false ∧ typed .nothing minus.tail = some true := by decide
+/-- What the body gives for an argument of each kind. -/
+def subtracted : Known → Gives
+  | .time => .number
+  | .length => .zoned
+  | .nothing => .untyped
+
+/-- Only an argument known to be a time gives a number, and only one known to
+    be a length gives a time. Without the first overload an argument that
+    nothing is known of would give a number too. -/
+theorem minus_types : (∀ argument, typed argument minus = some (subtracted argument)) ∧ typed .nothing minus.tail = some .number := by
+  constructor
+  · intro argument; cases argument <;> decide
+  · decide
 
 /-- What the conformance saw: each method with the classes it gave. -/
 def agrees (seen : List (String × List String)) : Bool :=

@@ -1,0 +1,94 @@
+# Generated from lib/sigfactory/booted/passes_on.rb with RBS::Inline
+
+module Sigfactory
+  # Whether a `method_missing` answers none of the names it is asked about, and
+  # hands each to the method behind it, as a gem writes one that answers names
+  # of one form alone:
+  #
+  #     def method_missing(name, *args, &block)
+  #       if name.to_s.match(/^is_(\w+)[?]$/)
+  #         return has_role?($1, args.first)
+  #       end if Roles.shortcuts
+  #       super
+  #     end
+  #
+  # It follows the body for each name: a test of the name against a literal has
+  # an answer, a plain question of a constant or of self may have either, and
+  # what runs must end in a bare `super`. It lists the forms it reads, and a
+  # body with any other form on the way hands nothing on.
+  #
+  # Knows Prism and nothing of Rails, files, or Steep: a text, the line a def
+  # starts on, and the names in, a yes or no out.
+  module PassesOn
+    # The end of the body and the way past a statement.
+    HANDED: Symbol
+
+    PAST: Symbol
+
+    # A test that either answer may follow.
+    EITHER: Symbol
+
+    # @rbs text: String
+    # @rbs line: Integer
+    # @rbs names: Array[String]
+    # : (String, Integer, Array[String]) -> bool
+    def self.all?: (String, Integer, Array[String]) -> bool
+
+    # The name that Ruby asks for, and the parameter that holds it.
+    class Asked < Data
+      attr_reader parameter(): Symbol
+
+      attr_reader name(): String
+
+      def self.new: (Symbol parameter, String name) -> instance
+                  | (parameter: Symbol, name: String) -> instance
+
+      def self.members: () -> [ :parameter, :name ]
+
+      def members: () -> [ :parameter, :name ]
+    end
+
+    # HANDED where the code ends the method with what `super` gives, PAST where
+    # it goes on, nil where it may do another thing. last says that the value
+    # of the code is the method's.
+    # @rbs node: Prism::Node?
+    # @rbs asked: Asked
+    # @rbs last: bool
+    # : (Prism::Node?, Asked, last: bool) -> Symbol?
+    def self.through: (Prism::Node?, Asked, last: bool) -> Symbol?
+
+    # @rbs test: Prism::Node
+    # @rbs yes: Prism::Node?
+    # @rbs no: Prism::Node?
+    # @rbs asked: Asked
+    # @rbs last: bool
+    # : (Prism::Node, Prism::Node?, Prism::Node?, Asked, last: bool) -> Symbol?
+    def self.branch: (Prism::Node, Prism::Node?, Prism::Node?, Asked, last: bool) -> Symbol?
+
+    # What the test gives for the name, nil where it is not read.
+    # @rbs node: Prism::Node
+    # @rbs asked: Asked
+    # : (Prism::Node, Asked) -> (bool | Symbol)?
+    def self.answer: (Prism::Node, Asked) -> (bool | Symbol)?
+
+    # : (Prism::CallNode, Asked) -> (bool | Symbol)?
+    def self.negated: (Prism::CallNode, Asked) -> (bool | Symbol)?
+
+    # A test of the name itself against literals.
+    # : (Prism::CallNode, Asked) -> bool?
+    def self.test: (Prism::CallNode, Asked) -> bool?
+
+    # The pattern that a node writes out, with nothing put into it.
+    # : (Prism::Node?) -> Regexp?
+    def self.pattern: (Prism::Node?) -> Regexp?
+
+    # The class of a value that is the name: Ruby hands the method a Symbol.
+    # : (Prism::Node?, Asked) -> (singleton(Symbol) | singleton(String))?
+    def self.subject: (Prism::Node?, Asked) -> (singleton(Symbol) | singleton(String))?
+
+    # A question with no argument of a constant or of self, whose code holds no
+    # local of the method.
+    # : (Prism::CallNode) -> bool
+    def self.plain?: (Prism::CallNode) -> bool
+  end
+end

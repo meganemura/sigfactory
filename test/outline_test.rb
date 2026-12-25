@@ -889,6 +889,10 @@ end
     RUBY
     assert_equal %w[Base Child Extended Included Maker Opened Outside Reopened Sent], Sigfactory::Outline.mixed(text)
     assert_empty Sigfactory::Outline.mixed("class Plain < Object\nend\n")
+    # One that only names a superclass has nothing mixed in.
+    below = "class Low < High\nend\n\nclass Mixer < High\n  include Loud\nend\n"
+    assert_equal %w[High Low Mixer], Sigfactory::Outline.mixed(below)
+    assert_equal %w[Mixer], Sigfactory::Outline.mixed(below, bases: false, below: false)
     assert_empty Sigfactory::Outline.mixed("class Plain (\n")
   end
 
@@ -1070,6 +1074,8 @@ end
     RUBY
     assert_equal [[3, ["Desk::Tray"]], [5, ["Desk::Tray"]], [8, ["Desk::Tray"]], [17, ["Office::Spot", "Spot"]]], Sigfactory::Outline.opened_in_blocks(text)
     assert_empty Sigfactory::Outline.opened_in_blocks("def (")
+    # A constant beside such a class opens nothing.
+    assert_equal [[2, ["Spot"]]], Sigfactory::Outline.opened_in_blocks("LIMIT = 1; Spot = Struct.new(:x) do\n  def far = x\nend\n")
   end
 
   def test_the_names_a_text_opens

@@ -1,0 +1,155 @@
+# Generated from lib/sigfactory/outside_writes.rb with RBS::Inline
+
+module Sigfactory
+  # Says which instance variables other code may leave without a value while a
+  # method of their object runs: `return unless @top; board.clear; show(@top)`,
+  # where the board holds the object and calls `card.top = nil`. Guarded
+  # follows the calls on self alone. That is enough for a check, which then
+  # leaves a finding out, and not for a type, which would be wrong.
+  #
+  # Other code reaches the object by a method that it calls on a receiver, by
+  # a name it holds as a symbol or a string (a callback, a send), or by a block
+  # that writes the variable and runs later. A controller is reached by its own
+  # code alone, unless that hands self on. A write whose value the checker
+  # typed without nil takes no value away.
+  #
+  # It is pure: the app's Ruby texts, the classes that Assigned read, the
+  # controllers, and those writes in; a verdict for a variable out. It knows
+  # Prism, and nothing of Steep or files.
+  class OutsideWrites
+    # A name that a symbol or a string may give a method.
+    NAME: Regexp
+
+    # The calls that run the method whose name they are given.
+    SENDS: Array[Symbol]
+
+    # The calls that only read the variable whose name they are given.
+    READS: Array[Symbol]
+
+    @code: Assigned::Code
+
+    @controllers: Set[String]
+
+    @written: Set[[ String, Integer, String ]]
+
+    @spoken: Set[String]
+
+    @published: bool
+
+    @helpers: Set[String]
+
+    @variables: Set[String]
+
+    @blocks: Set[String]
+
+    @block_writes: Set[String]
+
+    @handed: Set[String]
+
+    @module_defs: Array[Assigned::Def]
+
+    @open: Hash[[ String, String, bool ], bool]
+
+    @called: Set[String]
+
+    @asked: Set[String]
+
+    @made: bool
+
+    @revived: bool
+
+    # @rbs code: Assigned::Code
+    # @rbs files: Hash[String, String] -- the texts that code was made of
+    # @rbs others: Hash[String, String] -- the app's other texts, and the Ruby of its templates
+    # @rbs controllers: Set[String]
+    # @rbs written: Set[[String, Integer, String]] -- the writes of a value that is not nil, by path, line, and variable
+    # @rbs published: bool -- whether code that is not among the texts calls the public methods, as with a gem
+    # : (Assigned::Code, Hash[String, String], Hash[String, String], Set[String], Set[[String, Integer, String]], ?published: bool) -> void
+    def initialize: (Assigned::Code, Hash[String, String], Hash[String, String], Set[String], Set[[ String, Integer, String ]], ?published: bool) -> void
+
+    # Whether code outside the object may take the variable's value away while
+    # one of its methods runs.
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs any: bool -- whether a write of another value counts too
+    # : (String, String, ?any: bool) -> bool
+    def open?: (String, String, ?any: bool) -> bool
+
+    # Whether some code may take a response back, so that a request that a
+    # callback has answered goes on to its action.
+    # : () -> bool
+    def revived?: () -> bool
+
+    # Whether a block, which may run at any time, takes the variable's value
+    # away.
+    # @rbs name: String
+    # : (String) -> bool
+    def block?: (String) -> bool
+
+    # Whether a text calls a method of the name on a receiver.
+    # @rbs name: String
+    # : (String) -> bool
+    def spoken?: (String) -> bool
+
+    # Whether other code may run an action of a controller by a call of its
+    # name, with no callback ahead of it. A name such as `create` is called
+    # on records all over an app, so a call counts only where other code can
+    # hold a controller: one is made in a text, or hands self on. A call on
+    # what is named a controller always counts.
+    # @rbs owner: String
+    # @rbs name: String
+    # : (String, String) -> bool
+    def runs?: (String, String) -> bool
+
+    private
+
+    # Reads what a text calls on a receiver, the names it spells, the variables
+    # its blocks empty, the files that hand self on, and the defs of modules.
+    # @rbs path: String
+    # @rbs root: Prism::Node
+    # : (String, Prism::Node) -> void
+    def read: (String, Prism::Node) -> void
+
+    # Whether the node names what holds the response of a controller, or
+    # what asks for it.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def revives?: (Prism::Node) -> bool
+
+    # The names that a call on a receiver runs, and whether it makes a
+    # controller.
+    # @rbs node: Prism::CallNode
+    # @rbs on: Prism::Node
+    # : (Prism::CallNode, Prism::Node) -> void
+    def called: (Prism::CallNode, Prism::Node) -> void
+
+    # @rbs text: String
+    # : (String) -> void
+    def spelled: (String) -> void
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String]
+    def literals: (Prism::CallNode) -> Array[String]
+
+    # The variables that the node itself may leave without a value.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # @rbs any: bool -- whether a write of another value counts too
+    # : (String, Prism::Node, ?any: bool) -> Array[String]
+    def emptied: (String, Prism::Node, ?any: bool) -> Array[String]
+
+    # Whether a method that may empty the variable can be called on the object
+    # from elsewhere.
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs any: bool
+    # : (String, String, bool) -> bool
+    def reached?: (String, String, bool) -> bool
+
+    # Whether the objects are all controllers whose code hands self to nobody.
+    # @rbs owner: String
+    # @rbs classes: Array[Assigned::Body]
+    # : (String, Array[Assigned::Body]) -> bool
+    def alone?: (String, Array[Assigned::Body]) -> bool
+  end
+end

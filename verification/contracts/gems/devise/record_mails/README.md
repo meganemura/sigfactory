@@ -14,8 +14,9 @@ The gem then reads the line as one that may define any name on the mailer, on th
 ## What it stands on
 
 - `devise`: the bodies of `Devise::Models::Authenticatable#devise_mailer`, `Devise.mailer`, and `Devise::Getter#get`.
-- The booted app: the mailer's class, and that each class with Devise's `devise_mailer` is a model of Active Record with that very method, with no `to_str`, `to_sym`, or `to_path`, with no attribute of such a name, and with no `method_missing` but Rails' own. One class that is not so leaves every such line as it was.
+- The booted app: the mailer's class, and that each class with Devise's `devise_mailer` is a model of Active Record with that very method, with no `to_str`, `to_sym`, or `to_path`, with no attribute of such a name, and with no `method_missing` ahead of Rails' own that may answer one of the names by which Ruby asks for another form of an object: each one there is read, and must hand these names on with a bare `super` (`Sigfactory::PassesOn`), as one that answers `is_admin?` does. One class that is not so leaves every such line as it was.
 - The texts of the app, on each run: none defines or spells `devise_mailer`, each one that sets `mailer=` writes the name of the booted mailer out, and no definition after the boot may give the record or Devise one of these methods.
+- What code may mix into the record after the boot, as `def self.widen = include(Wide)` does: Reflect looks at each loaded module whose name a text spells, and one that has any of the methods above, a `method_missing`, or a hook of its own counts, as does one that no text settles. Then the line stays as it was.
 - `record_mails_conformance.rb` asks Devise for the class of its setting, and hands an object to each of the methods of Ruby in `METHODS`, alone and with a name, a text, and a module behind it.
 
 ## Boundary

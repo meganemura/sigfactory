@@ -1,0 +1,1 @@
+- A block that mixes a module into a class while the app runs counts where the same file also makes a module or a class with a block (`MADE = Module.new { ... }`), and a send by a computed name in a file that the check leaves out counts where the same file holds a send whose names every caller shows. Both had been left out there, so a type could stand that such code makes wrong.

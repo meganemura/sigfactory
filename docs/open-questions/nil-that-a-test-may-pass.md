@@ -23,11 +23,11 @@ A run with nil then ends in a `NoMethodError`, and no line reads the parameter a
 That goes only for a call in a test that the app's Steepfile does not name, and `sigfactory check` says nothing of the nil that such a test may pass.
 A nil that code of `app/` may pass keeps the parameter `untyped`, since the check would refuse that call where a guard such as `return unless ready?` holds the nil back.
 
-Every other parameter of the kind stays `untyped`, with the reason in `sigfactory untyped`: the value is an instance variable that may be nil there, and a guard may hold it (`Parameters`).
+Every other parameter of the kind stays `untyped`, with the reason in `sigfactory untyped`: the value is an instance variable that may be nil there, and a guard that sigfactory does not see may hold it (`Parameters`).
 Every parameter that the method hands the value on to stays `untyped` with it.
 That is so where the body asks `if customer` or `customer&.name`, keeps the value in a variable, or passes it to another object or a library before it calls anything on it.
 
 ## What would settle the rest
 
 The guards that keep nil out (`Guarded`) are read during the rounds and not only after them.
-That settles a value that a guard of the caller holds, but not a test's.
+That is done: it settles a value that a guard of the caller holds, but not a test's.

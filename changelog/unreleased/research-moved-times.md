@@ -1,0 +1,1 @@
+- A time that is moved has a type: `Time.current + 1.day`, `order.placed_at.beginning_of_day`, and `Time.current - 1.hour` give an `ActiveSupport::TimeWithZone`, `Date.current`, `Date.tomorrow`, and `Date.current.next_week` a `Date`, and `Time.current.all_month` a `Range` of times in the zone.
