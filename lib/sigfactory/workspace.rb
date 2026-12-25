@@ -7486,9 +7486,14 @@ module Sigfactory
       Thread.new do
         Thread.current.report_on_exception = false
         writer.untyped_of_libraries(words).each do |owner, method|
-          value = reader.result(owner, method.singleton, method.name.to_sym)
-          type = reader.signed.written(value) unless value.is_a?(Reading::Unknown)
-          found << Results::Decision.new(owner: "::#{owner}", name: method.name, singleton: method.singleton, type: type, reason: nil, pure: false, steady: false, takes: nil) if type
+          given = lambda do |on|
+            value = reader.result(on, method.singleton, method.name.to_sym)
+            type = reader.signed.written(value) unless value.is_a?(Reading::Unknown)
+            next false unless type
+
+            found << Results::Decision.new(owner: "::#{on}", name: method.name, singleton: method.singleton, type: type, reason: nil, pure: false, steady: false, takes: nil)
+          end #: ^(String) -> untyped
+          given.(owner) || (writer.numbers(method).each(&given) if owner == Signatures::NUMERIC)
         end
       end.join
       found

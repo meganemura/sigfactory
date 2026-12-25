@@ -78,6 +78,12 @@ module Sigfactory
       # : (String) -> bool
       def class?: (String) -> bool
 
+      # Whether the name stands for one object that answers otherwise than its
+      # class does.
+      # @rbs name: String
+      # : (String) -> bool
+      def single?: (String) -> bool
+
       # @rbs name: String
       # @rbs itself: bool
       # : (String, bool) -> Array[String]

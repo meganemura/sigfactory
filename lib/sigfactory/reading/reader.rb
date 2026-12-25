@@ -23,6 +23,9 @@ module Sigfactory
     class Reader
       # More bodies than these at one call, or in one answer, are not read.
       BODIES = 12 #: Integer
+      # A method that more classes than these below the receiver answer with is
+      # read with the whole receiver as self.
+      SELVES = 4 #: Integer
       READINGS = 4000 #: Integer
       ROUNDS = 20 #: Integer
       SENDS = Writes::SENDS #: Array[Symbol]
@@ -61,7 +64,7 @@ module Sigfactory
       # @rbs @settled: Hash[Prism::Node, Unknown | Set[Atom]] -- what they write
       # @rbs @lost: Hash[untyped, Unknown] -- the bodies of an unknown value
       # @rbs @lost_writes: Hash[Prism::Node, Unknown]
-      # @rbs @answers: Hash[[Atom, Symbol, String?], Unknown | Array[Entry]]
+      # @rbs @answers: Hash[[Atom, Symbol, String?], Unknown | Hash[Entry, Set[Atom]]]
 
       # @rbs classes: Classes
       # @rbs signed: Signed
@@ -176,8 +179,8 @@ module Sigfactory
         reached = reached(on, name, after)
         return reached if reached.is_a?(Unknown)
 
-        reached.reduce(Values::NONE) do |all, (entry, atoms)|
-          value = run(entry, atoms, given, block)
+        reached.reduce(Values::NONE) do |all, (entry, (atoms, narrow))|
+          value = run(entry, atoms, given, block, self_of: narrow)
           # A signature speaks of the method that it was read from, never of
           # the one that answers in its place.
           value = @signed.said(atoms, name) || value if value.is_a?(Unknown) && after.nil? && @replaced.call(entry, atoms) != :late
@@ -188,28 +191,35 @@ module Sigfactory
         end
       end
 
-      # The methods that a call may reach, each with the receivers it runs on.
+      # The methods that a call may reach, each with the receivers whose call
+      # reaches it and what self is in it.
       # @rbs on: Set[Atom]
       # @rbs name: Symbol
       # @rbs after: String?
-      #: (Set[Atom], Symbol, String?) -> (Unknown | Hash[Entry, Set[Atom]])
+      #: (Set[Atom], Symbol, String?) -> (Unknown | Hash[Entry, [Set[Atom], Set[Atom]]])
       def reached(on, name, after)
-        found = {} #: Hash[Entry, Set[Atom]]
+        found = {} #: Hash[Entry, [Set[Atom], Set[Atom]]]
         on.each do |atom|
           entries = @answers[[atom, name, after]] ||= answers(atom, name, after)
           return entries if entries.is_a?(Unknown)
 
-          entries.each { (found[_1] ||= Set.new) << atom }
+          entries.each do |entry, narrow|
+            atoms, all = found[entry] ||= [Set.new, Set.new]
+            atoms << atom
+            all.merge(narrow)
+          end
           return Values.unknown("#{name} has more than #{BODIES} bodies") if found.size > BODIES
         end
         found
       end
       private :reached
 
+      # The methods that a call on the atom may reach, each with what self is
+      # in it.
       # @rbs atom: Atom
       # @rbs name: Symbol
       # @rbs after: String?
-      #: (Atom, Symbol, String?) -> (Unknown | Array[Entry])
+      #: (Atom, Symbol, String?) -> (Unknown | Hash[Entry, Set[Atom]])
       def answers(atom, name, after)
         return Values.unknown("a value of any class") if Values.object_of?(atom, Values::ROOTS) && !atom.exact
         return Values.unknown("a class no text names") if Values.object_of?(atom, %w[Class Module])
@@ -218,7 +228,7 @@ module Sigfactory
         classes = @classes.of(atom)
         return Values.unknown("no class of #{atom.name}") if classes.empty?
 
-        found = Set.new #: Set[Entry]
+        found = {} #: Hash[Entry, Array[[String, bool]]]
         classes.each do |owner, itself|
           entry = @classes.answer(owner, itself, name, after: after)
           if entry.nil?
@@ -229,20 +239,40 @@ module Sigfactory
 
             return Values.unknown("no method #{name} on #{owner}")
           end
-          found << entry
+          (found[entry] ||= []) << [owner, itself]
           return Values.unknown("#{name} has more than #{BODIES} bodies") if found.size > BODIES
         end
-        found.to_a
+        found.to_h { |entry, holders| [entry, narrowed(atom, entry, holders)] }
       end
       private :answers
 
+      # What self is in a method that a call on the atom reaches: the atom,
+      # where the method stands above it, and else the classes below it whose
+      # objects answer with the method. A body of SafeBuffer that a String may
+      # reach calls what SafeBuffer alone has.
+      # @rbs atom: Atom
       # @rbs entry: Entry
-      # @rbs on: Set[Atom]
+      # @rbs holders: Array[[String, bool]] -- the classes below the atom that answer with it
+      #: (Atom, Entry, Array[[String, bool]]) -> Set[Atom]
+      def narrowed(atom, entry, holders)
+        whole = Set[atom] #: Set[Atom]
+        return whole if holders.include?([atom.name, atom.itself]) || @classes.ancestors(atom.name, atom.itself).include?(entry.itself ? "<#{entry.owner}>" : entry.owner)
+
+        names = holders.to_set
+        tops = holders.reject { |name, itself| @classes.ancestors(name, itself).any? { |above| above != name && above != "<#{name}>" && names.include?([itself ? above.delete_prefix("<").delete_suffix(">") : above, itself]) } }
+        tops.size > SELVES ? whole : tops.to_set { |name, itself| Atom.new(itself: itself, name: name, exact: @classes.single?(name)) }.freeze
+      end
+      private :narrowed
+
+      # @rbs entry: Entry
+      # @rbs asked: Set[Atom] -- the receivers of the call
       # @rbs given: Given?
       # @rbs block: Block | :any | nil
-      #: (Entry, Set[Atom], Given?, (Block | :any)?) -> (Unknown | Set[Atom])
-      def run(entry, on, given, block)
-        return Values.unknown("code of the app may answer #{entry.name} in place of #{entry.owner}'s") if @replaced.call(entry, on)
+      # @rbs self_of: Set[Atom] -- those of them that the method runs on
+      #: (Entry, Set[Atom], Given?, (Block | :any)?, ?self_of: Set[Atom]) -> (Unknown | Set[Atom])
+      def run(entry, asked, given, block, self_of: asked)
+        on = self_of
+        return Values.unknown("code of the app may answer #{entry.name} in place of #{entry.owner}'s") if @replaced.call(entry, asked)
         return made(on) if entry.name == :new && !textual?(entry) && (entry.owner == "Class" && !entry.itself || entry.owner == "String" && entry.itself)
 
         unless textual?(entry)

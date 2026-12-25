@@ -79,11 +79,12 @@ class ReadingTest < Minitest::Test
 
   # The reader over both texts, with the methods named in held held back and
   # those in replaced open to another definition.
-  def reader(held: [], replaced: [], app_text: APP, &late)
+  def reader(held: [], replaced: [], app_text: APP, library: LIBRARY, &late)
     @dir ||= Dir.mktmpdir
+    text = library
     library, app, lookup = %w[library.rb app.rb lookup.json].map { File.join(File.realpath(@dir), _1) }
     unless File.exist?(lookup)
-      File.write(library, LIBRARY)
+      File.write(library, text)
       File.write(app, app_text)
       booted = File.expand_path("../lib/sigfactory/booted/lookup.rb", __dir__)
       assert system(RbConfig.ruby, "-r", booted, "-r", library, "-r", app, "-e", "Sigfactory::Lookup.write(ARGV.fetch(0))", lookup)
@@ -109,6 +110,69 @@ class ReadingTest < Minitest::Test
     read = reader
     given = %i[label text width kept pair color answered handed total loops].to_h { [_1, names(read.result("Cart", false, _1))] }
     assert_equal({ label: ["Shelf::Label"], text: nil, width: nil, kept: ["String"], pair: ["Array"], color: ["NilClass"], answered: %w[Integer Symbol], handed: nil, total: nil, loops: ["String"] }, given)
+  end
+
+  # A call on a Label may run the body of a class below it, and self is an
+  # object of that class there: it has the methods that Label lacks, and super
+  # goes on from it.
+  def test_self_in_a_body_of_a_class_below_the_receiver
+    library = <<~RUBY
+      module Shelf
+        class Label
+          def name = "label"
+          def tag = name
+          def kind = :plain
+          def self.of = "label"
+          def self.made = of
+        end
+
+        module Loud
+          def kind = volume
+          def volume = :loud
+        end
+
+        class Bold < Label
+          def name = weight + super
+          def weight = "bold "
+          def self.of = prefix + super
+          def self.prefix = "bold "
+        end
+
+        class Shout < Label
+          include Loud
+          def kind = super
+        end
+      end
+    RUBY
+    read = reader(library: library, app_text: "class Cart\nend\n")
+    given = %i[name tag kind].map { names(read.result("Shelf::Label", false, _1))&.uniq }
+    assert_equal [["String"], ["String"], ["Symbol"], ["String"]], [*given, names(read.result("Shelf::Label", true, :made))&.uniq]
+  end
+
+  # Ruby's own class writes a method of Object's over in C, and its signature
+  # leaves it out; one object has a method of its own.
+  def test_a_method_of_c_that_the_signature_leaves_out_and_one_object_with_a_method
+    library = <<~RUBY
+      module Shelf
+        class Text
+          def copied(text) = "a".dup
+          def same = "a".eql?("b")
+          def label = kind
+          def kind = "text"
+        end
+        ODD = Text.new
+        def ODD.kind = odd
+        def ODD.odd = :odd
+      end
+    RUBY
+    read = reader(library: library, app_text: "class Cart\nend\n")
+    assert_equal [["String"], %w[FalseClass TrueClass], %w[String Symbol]], %i[copied same label].map { names(read.result("Shelf::Text", false, _1)) }
+  end
+
+  # A type names no class beside the one it stands below.
+  def test_a_class_below_another_of_the_union_is_left_out
+    value = %w[Integer Numeric String NilClass].to_set { Sigfactory::Reading::Atom.new(itself: false, name: _1, exact: true) }
+    assert_equal "(::Numeric | ::String)?", reader.signed.written(value)
   end
 
   def test_a_variable_of_the_app
