@@ -83,7 +83,7 @@ module Sigfactory
       # each gives nil.
       #: () -> String?
       def found
-        return if @nodes.any? { _1.is_a?(Prism::CallNode) && (unseen?(_1) || (BODIES.include?(_1.name) && _1.block)) }
+        return if hidden?
 
         types = of(@def.body)
         below(@def.body) { !_1.is_a?(Prism::LambdaNode) }.each do |node|
@@ -100,6 +100,10 @@ module Sigfactory
       end
 
       private
+
+      # Whether the def runs code that no node of it shows.
+      #: () -> bool
+      def hidden? = @nodes.any? { _1.is_a?(Prism::CallNode) && (unseen?(_1) || (BODIES.include?(_1.name) && !_1.block.nil?)) }
 
       # A node and what is below it, but for what is below one that the block
       # passes over. The body of a def is not run here, and its receiver is:

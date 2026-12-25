@@ -132,7 +132,7 @@ class TemplatesTest < Minitest::Test
   def test_whose_a_literal_is
     source = "é <%= tag_for(1, \"b\") %>\n<%= [2, 3 + 4] %>\n<%= 5 %>\n"
     text = "@output_buffer.safe_append='é '; @output_buffer.append=( tag_for(1, \"b\") );\n@output_buffer.append=( pick([2, 3 + 4]) );\n@output_buffer.append=( 5 );\n@output_buffer.safe_append=tag_for(6);\n"
-    read = Sigfactory::Templates::Read.new(path: "a.html.erb", checked: "a.html.erb.rb", text: text, lines: 3)
+    read = Sigfactory::Templates::Read.new(path: "a.html.erb", checked: "a.html.erb.rb", text: text, lines: 3, view: nil, start: 0, named: {})
     whose = ->(line, code, argument: true) { Sigfactory::Templates.written(read, source, line, text.lines[line - 1].index(code), argument:) }
     assert_equal %i[line line], [whose.(1, "1,"), whose.(1, "\"b\"")]
     assert_equal :handler, whose.(1, "'é")
@@ -237,6 +237,59 @@ class TemplatesTest < Minitest::Test
   # app turns templates on, as one a Ruby file names does. One that answers
   # any call through method_missing, as a Builder does, is an untyped
   # constant: a skeleton would refuse the calls that work.
+  # The checker narrows a local after a test and no instance variable.
+  def test_a_variable_that_can_be_nil_is_read_through_a_local
+    code = "x = 1; if @order; \"é\"; @order.number; end;\n@orders.size; {order: @order}\n"
+    read = Sigfactory::Templates::Read.new(path: "a.erb", checked: "a.erb.rb", text: "class V; def template(); #{code}\nend; end\n", lines: 2, view: "V", start: 25, named: {})
+    told = Sigfactory::Templates.with_locals(read, %w[@order @other])
+
+    assert_equal "class V; def template(); order_ = @order; other_ = @other; x = 1; if order_; \"é\"; order_.number; end;\n@orders.size; {order: order_}\n\nend; end\n", told.text
+    assert_equal({ "order_" => "@order", "other_" => "@other" }, told.named)
+    assert_same read, Sigfactory::Templates.with_locals(read, [])
+  end
+
+  def test_no_local_stands_in_where_the_template_could_tell
+    local = ->(code) { Sigfactory::Templates.local_of(code, "@order") }
+
+    assert_equal "order_", local.("@o << '<p class=\"def\">'; @order.number\n")
+    assert_nil local.("defined?(@order) && @order.number\n")
+    assert_nil local.("order_ = 1; @order.number\n")
+    assert_nil local.("def shown = @order\n")
+    assert_nil local.("binding.local_variables; @order\n")
+    assert_nil Sigfactory::Templates.local_of("@Order", "@Order")
+  end
+
+  def test_a_guard_in_a_template_keeps_nil_away_and_the_check_names_the_variable
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      { "app/controllers/orders_controller.rb" => <<~RUBY, "app/views/orders/show.html.erb" => <<~ERB }.each do |path, text|
+        class OrdersController < ActionController::Base
+          def show
+            return if params[:none]
+
+            @shown = Order.find(params[:id])
+          end
+        end
+      RUBY
+        <% if @shown %>
+          <%= @shown.id %>
+          <%= @shown.nmae %>
+        <% end %>
+        <%= @shown.id %>
+      ERB
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_templates = true\nSigfactory.infer_types = true\n", mode: "a")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      found = out.lines.grep(%r{\Aapp/views/orders/show})
+
+      assert_equal %w[3 5], found.map { _1.split(":")[1] }, out + err
+      refute_match(/\bshown_/, out)
+    end
+  end
+
   def test_a_constant_only_a_template_names_is_asked_about
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)

@@ -1,0 +1,171 @@
+# Generated from lib/sigfactory/doubts/spec_views.rb with RBS::Inline
+
+module Sigfactory
+  # The specs whose view renders no template. `assign(:story, story)` in the
+  # spec of a helper writes on the view that the spec holds, and the
+  # helper's methods read it there. A page reads such a value only where the
+  # spec makes the view render, so the variables of the pages keep the types
+  # their controllers give where no way there is left open. It lists what is
+  # known to render nothing, and any other form counts as a render. It is
+  # pure: the texts and their definitions (Redefined) in, the paths out. It
+  # knows Prism and nothing of files or the booted app.
+  class SpecViews
+    TESTS: Regexp
+
+    # A file whose code runs in no example of another one, unless it shares
+    # what it holds.
+    EXAMPLES: Regexp
+
+    SHARES: Regexp
+
+    # The calls that give the view of a spec.
+    VIEWS: Set[Symbol]
+
+    # What a test calls a stub on. The method it names runs all the same where
+    # the stub says so.
+    STUBS: Set[Symbol]
+
+    # What such a call is given to stand for a method. Any other matcher may
+    # call one: `be_shown` runs `shown?`, and an own one what its block says.
+    DOUBLES: Set[Symbol]
+
+    # The classes of Rails that a test inherits from. One of another file may
+    # have a setup, or tests, that render.
+    PARENTS: Regexp
+
+    # The variable in which Action View's test keeps the view.
+    HELD: String
+
+    RUNS_ON: Regexp
+
+    # The names of what runs a template, and what may run any method of self.
+    RENDER: Regexp
+
+    OPENS: Set[Symbol]
+
+    # The methods of Ruby, Active Support, and Action View that render
+    # nothing. One with a builder of its own (form_with) or that asks its
+    # argument for a page (render_in) is not here.
+    PLAIN: Set[Symbol]
+
+    ROUTE: Regexp
+
+    # What Ruby or Rails calls on a view by itself.
+    HOOKS: Set[Symbol]
+
+    # Whether a test of the texts names a variable of its view.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> bool
+    def self.assigns?: (Hash[String, String]) -> bool
+
+    # The paths of the tests that name one on a view that renders nothing.
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs theirs: Set[String] -- the names of the classes and modules of libraries
+    # @rbs &on_view: (String) -> bool -- whether a view may have the class or module in it
+    # : (Hash[String, String], Array[Redefined::Definition], ?theirs: Set[String]) { (String) -> bool } -> Set[String]
+    def self.still: (Hash[String, String], Array[Redefined::Definition], ?theirs: Set[String]) { (String) -> bool } -> Set[String]
+
+    @defs: Hash[String, Hash[Integer, Prism::DefNode]]
+
+    @quiet: Set[Symbol]
+
+    # what a test may have from a module that no view has
+    @elsewhere: Hash[Symbol, Array[Redefined::Definition]]
+
+    # whether a method of any name may be put on a view
+    @any: bool
+
+    # the forms of names that a text computes for one
+    @patterns: Array[Regexp]
+
+    @made: Hash[Symbol, Array[Redefined::Definition]]
+
+    @texts: Hash[String, String]
+
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs theirs: Set[String]
+    # @rbs &on_view: (String) -> bool
+    # : (Hash[String, String], Array[Redefined::Definition], Set[String]) { (String) -> bool } -> void
+    def initialize: (Hash[String, String], Array[Redefined::Definition], Set[String]) { (String) -> bool } -> void
+
+    # : () -> Set[String]
+    def still: () -> Set[String]
+
+    private
+
+    # The modules that the texts alone define.
+    # @rbs theirs: Set[String]
+    # : (Set[String]) -> Set[String]
+    def modules: (Set[String]) -> Set[String]
+
+    # Whether the app may give a view a method of the name.
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def given?: (Symbol) -> bool
+
+    # The defs of a text by their places.
+    # @rbs path: String
+    # : (String) -> Hash[Integer, Prism::DefNode]
+    def defs: (String) -> Hash[Integer, Prism::DefNode]
+
+    # Whether the text of a test makes no view render: the view is called by
+    # the names of methods that render nothing, and goes nowhere else.
+    # @rbs text: String
+    # : (String) -> bool
+    def quiet_test?: (String) -> bool
+
+    # Whether a class of the text takes tests from another class of the app.
+    # @rbs text: String
+    # : (String) -> bool
+    def inherits?: (String) -> bool
+
+    # Whether a call gives a stub on the view what stands for a method.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def doubled?: (Prism::CallNode) -> bool
+
+    # The first call of a chain.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Prism::Node
+    def head: (Prism::Node) -> Prism::Node
+
+    # A node and all below it, each before the ones it holds.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) { (Prism::Node) -> void } -> void
+    def every: (Prism::Node) { (Prism::Node) -> void } -> void
+
+    # A self that a call or a def stands on goes nowhere.
+    # @rbs node: Prism::Node?
+    # @rbs held: Array[Prism::Node]
+    # : (Prism::Node?, Array[Prism::Node]) -> void
+    def hold: (Prism::Node?, Array[Prism::Node]) -> void
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def view?: (Prism::Node?) -> bool
+
+    # Whether a call on a view runs a method that renders nothing.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def quiet_call?: (Prism::CallNode) -> bool
+
+    # The method that a call runs, nil where the text does not name it.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Symbol?
+    def called: (Prism::CallNode) -> Symbol?
+
+    # Whether each method of the name renders nothing, with all that it calls
+    # on the view: the defs of the app, or a library's where it has none.
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def quiet?: (Symbol) -> bool
+
+    # What a def calls on its self, nil where self goes anywhere else or the
+    # text does not name the method.
+    # @rbs body: Prism::DefNode
+    # : (Prism::DefNode) -> Array[Symbol]?
+    def calls: (Prism::DefNode) -> Array[Symbol]?
+  end
+end

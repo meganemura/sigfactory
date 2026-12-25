@@ -284,6 +284,15 @@ class InterfacesTest < Minitest::Test
     [[16, 4], [18, 4], [22, 4], [25, 4], [25, 8]].each { |line, column| assert_nil refuted(line:, column:), line }
   end
 
+  # The checker reports a template's line at its start, so the calls on the
+  # line say which method took the value, not every method with such asks.
+  def test_a_line_with_no_place_takes_away_only_what_its_calls_reach
+    other = row.with(key: "::Other#m")
+    line = Interfaces::Line.new(path: "c.rb", line: 2, column: 0, message: refusal, gone: false, plain: false)
+    gone, looser = Interfaces.refuted([row, other], [line], calls: [call(2), call(4, "m", "::Other#m")], doubted: Set.new, texts: { "c.rb" => CALLER, "q.rb" => "" }, makes: Set.new, everyone: ->(_) { false }, may: ->(_, _) { false }, own: ->(name) { name == "Q" })
+    assert_equal [["::Q#m"], {}], [gone.keys.map(&:key), looser]
+  end
+
   def test_any_other_line_takes_the_interface_away
     may = "the value passed at c.rb:2 may have what the body asks for, though its type does not show it"
     assert_equal may, refuted(line: 2, answers: [["::Integer", "name"]])
