@@ -638,6 +638,15 @@ end
     assert_includes held, "@seen"
     assert_empty Sigfactory::CollectionFlow.reflected([text])
   end
+
+  # instance_variable_get asks for the variable's name, so a send of a name
+  # alone never is one, whatever the name.
+  def test_a_send_of_a_name_alone_reads_no_variable_by_name
+    any = Set[Sigfactory::CollectionFlow::ANY_VARIABLE]
+    ["send(k)", "row.public_send(k)", "send(\"old_\#{k}\")", "send(k) { 1 }", "send"].each { |text| assert_empty Sigfactory::CollectionFlow.reflected([text]), text }
+    ["send(k, name)", "row.public_send(k, \"@rows\")", "send(*given)", "send(k, *given)", "send(:instance_variable_get, name)", "def hand(...) = send(...)",
+     "send(k, **given)"].each { |text| assert_equal any, Sigfactory::CollectionFlow.reflected([text]), text }
+  end
   def test_a_result_that_cannot_carry_the_collection_keeps_its_type
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "lib"))

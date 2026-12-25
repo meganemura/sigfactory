@@ -1,0 +1,1 @@
+- An app that calls `send(name)` with a name its text does not give keeps the types of its lists and hashes in instance variables. Such a call was taken for one that may read any variable, though Ruby asks for the variable's name as a further argument.
