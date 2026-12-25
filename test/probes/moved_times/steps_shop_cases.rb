@@ -3,8 +3,8 @@
 # A step that the moves stand on, replaced in the app, so each move gives
 # what the step gives.
 FORMS = {
-  "a move of Date that ends in change" => "Date.current.beginning_of_month",
-  "a move of Date that ends in advance" => "Date.current.tomorrow",
+  "a move of Date that ends in change" => "Date.today.beginning_of_month",
+  "a move of Date that ends in advance" => "Date.today.tomorrow",
   "a move of a class below Date" => "Day.today.beginning_of_quarter",
   "a move of a class below Time" => "Tick.now.beginning_of_hour",
   "a zoned time added to" => "Time.current + 1.day",
