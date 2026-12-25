@@ -99,7 +99,7 @@ module Sigfactory
     #: (Symbol, Hash[String, Array[[Prism::CallNode, Array[Symbol]]]], Hash[String, String], Array[String]) -> Array[String]?
     def self.values(name, sends, texts, unread)
       word = name.to_s
-      return if word.match?(/[^a-z0-9_]/) || unread.any? { _1.include?(word) }
+      return if word.match?(/[^a-z0-9_]/) || unread.any? { _1.b.match?(/(?<![A-Za-z0-9_])#{word}(?![A-Za-z0-9_])/n) }
 
       given = [] #: Array[String]
       texts.each do |path, text|

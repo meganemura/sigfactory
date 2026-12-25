@@ -1737,7 +1737,7 @@ module Sigfactory
       alone = shown.nil? ? [] : plain_classes(shown, every.values) #: Array[String]
       lines = closed.empty? ? {} : ancestries(facts, texts, alone) #: Hash[String, Set[String]]
       plain = facts.namespaces.select { _1.kind == "class" }.map(&:name).reject { MAKERS.include?(_1) }.to_set #: Set[String]
-      run = texts.merge(whole.slice(*loaded))
+      run = texts.merge(loaded.to_h { [_1, whole.fetch(_1)] })
       closed.each do |member|
         # A made object comes from its class's new, which a text may answer
         # on one class or object after the boot.

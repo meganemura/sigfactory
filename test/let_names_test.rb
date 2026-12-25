@@ -24,6 +24,13 @@ class LetNamesTest < Minitest::Test
     assert_equal %w[verb let let! shared_examples before], Sigfactory::LetNames.of({ SHARED => "RSpec.shared_examples(\"signed\") { #{SEND} }\n", ORDERS => "RSpec.describe(\"x\") { #{LET} }\n" }).asked
   end
 
+  # A text that no one could parse may name the method where the word stands
+  # by itself.
+  def test_a_text_that_no_one_could_parse
+    assert_equal [["get"]], of(SEND, LET, {}, ["verbose: false\n", "a_verb: \xFF\n"])
+    ["say(:verb)\n", "\xFFverb: 1\n", "def verb<%= x %>\n"].each { assert_empty of(SEND, LET, {}, [_1]), _1 }
+  end
+
   # Self is no example there, or another object is what the send runs on.
   def test_a_send_that_does_not_run_on_an_example
     ["send(verb, path)", "def go = send(verb, path)", "before { late.send(verb, path) }", "before { late.instance_eval { send(verb, path) } }", "before { -> { send(verb, path) } }",
