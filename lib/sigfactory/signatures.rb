@@ -9588,8 +9588,9 @@ module Sigfactory
         found && "#{found.last} answers #{found.first.delete_prefix("self.")} in place of Active Record"
       end
 
-      # The class methods that make the records of every query from its rows.
-      RECORD_MAKERS = %w[find_by_sql _query_by_sql _load_from_sql instantiate instantiate_instance_of discriminate_class_for_record allocate].freeze #: Array[String]
+      # The class methods that every query's records come from: the relation
+      # that each one starts from, and what makes a record of a row.
+      RECORD_MAKERS = %w[relation find_by_sql _query_by_sql _load_from_sql instantiate instantiate_instance_of discriminate_class_for_record allocate].freeze #: Array[String]
 
       # The class methods that give the relation a query starts from.
       CLASS_RELATIONS = %w[all relation unscoped default_scoped scope_for_association current_scope build_default_scope].freeze #: Array[String]
