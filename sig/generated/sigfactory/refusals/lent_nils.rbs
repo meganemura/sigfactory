@@ -1,0 +1,45 @@
+# Generated from lib/sigfactory/refusals/lent_nils.rb with RBS::Inline
+
+module Sigfactory
+  # The refusals of a nil that a test may pass, where sigfactory itself left
+  # that nil out of the parameter's type (NilStops):
+  #
+  #     setup { @user = User.first }
+  #     test("sends") { Digest.new.perform(@user) }
+  #
+  # A type that the rounds decide is the union of what every call passes, the
+  # calls of the tests too. So where it lacks the nil of a test, the method
+  # raises on nil anyway, and the test would say so itself. A preview of a mail
+  # is run by hand and says nothing.
+  #
+  # It is pure: what the checker says of a text and the decided types in, the
+  # refusals to leave out out. It knows Prism and nothing of Steep or files.
+  module LentNils
+    PASSED: Regexp
+
+    # The methods that the checker names by another name than the def.
+    RUNS: Hash[String, String]
+
+    # The arms of the decided types, by the name of the method.
+    # @rbs decided: Array[Parameters::Decision]
+    # : (Array[Parameters::Decision]) -> Hash[String, Set[Set[String]]]
+    def self.types: (Array[Parameters::Decision]) -> Hash[String, Set[Set[String]]]
+
+    # The refusals of such a nil, with the text they were said of.
+    # @rbs rows: Array[Diagnostic] -- of one file
+    # @rbs types: Hash[String, Set[Set[String]]] -- as types gives them
+    # @rbs &text: () -> String
+    # : (Array[Diagnostic], Hash[String, Set[Set[String]]]) { () -> String } -> Array[Diagnostic]
+    def self.lent: (Array[Diagnostic], Hash[String, Set[Set[String]]]) { () -> String } -> Array[Diagnostic]
+
+    # What the parameter takes, where the value is refused for its nil alone.
+    # @rbs row: Diagnostic
+    # : (Diagnostic) -> Set[String]?
+    def self.without_nil: (Diagnostic) -> Set[String]?
+
+    # The names of the methods that the value at each place is passed to.
+    # @rbs text: String
+    # : (String) -> Hash[[Integer, Integer], Array[String]]
+    def self.passed: (String) -> Hash[[ Integer, Integer ], Array[String]]
+  end
+end

@@ -178,69 +178,71 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @mixed_at: Hash[String, Hash[Integer, String]]
-
-    @written_out: Hash[String, String]
-
-    @read_texts: Hash[String, String]
-
-    @said_anew: Hash[String, String]
-
-    @in_place: Hash[String, String]
-
-    @told_at: Hash[String, Array[ReaderTests::Place]]
-
-    @locals_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @guarded_at: Hash[String, Hash[Integer, String]]
-
-    @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @unsaved_at: Hash[String, Hash[Integer, String]]
-
-    @instance_of: ^(String) -> String?
-
-    @self_of: ^(String) -> String?
-
-    @known: ^(String) -> bool
+    @overloads: DeclaredOverloads?
 
     @beside: Set[String]
 
-    @scripts: bool
+    @known: ^(String) -> bool
 
-    @db: bool
+    @self_of: ^(String) -> String?
 
-    @silent: { tests: bool, scripts: bool }
+    @instance_of: ^(String) -> String?
 
-    @only_read: [ [ String, Array[String] ], Set[String] ]?
+    @unsaved_at: Hash[String, Hash[Integer, String]]
 
-    @apart: bool
+    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
 
-    @tests: bool
+    @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
 
-    @libraries: Array[String]
+    @guarded_at: Hash[String, Hash[Integer, String]]
 
-    @steepfile: String
+    @locals_at: Hash[String, Hash[Integer, [ String, String ]]]
 
-    @untyped_answers: Hash[String, String]
+    @told_at: Hash[String, Array[ReaderTests::Place]]
 
-    @exact_joins: bool
+    @decided_types: Hash[String, Set[Set[String]]]
 
-    @raise_ends: Set[[ String, Integer, Integer ]]
+    @in_place: Hash[String, String]
 
-    @conversions: Set[[ Symbol, String ]]
+    @said_anew: Hash[String, String]
 
-    @picks: Array[Symbol]
+    @read_texts: Hash[String, String]
 
-    @generic_tails: bool
+    @written_out: Hash[String, String]
 
-    @plain_inference: bool
+    @mixed_at: Hash[String, Hash[Integer, String]]
 
     @library_texts: [ untyped, Hash[String, String] ]?
 
-    @overloads: DeclaredOverloads?
+    @plain_inference: bool
+
+    @generic_tails: bool
+
+    @picks: Array[Symbol]
+
+    @conversions: Set[[ Symbol, String ]]
+
+    @raise_ends: Set[[ String, Integer, Integer ]]
+
+    @exact_joins: bool
+
+    @untyped_answers: Hash[String, String]
+
+    @steepfile: String
+
+    @libraries: Array[String]
+
+    @tests: bool
+
+    @apart: bool
+
+    @only_read: [ [ String, Array[String] ], Set[String] ]?
+
+    @silent: { tests: bool, scripts: bool }
+
+    @db: bool
+
+    @scripts: bool
 
     @modules_at: Hash[String, Hash[Integer, String]]
 
@@ -392,6 +394,11 @@ module Sigfactory
     # : () -> Set[String]
     def only_read: () -> Set[String]
 
+    # The tests, but for the previews of mails, that no target of the
+    # Steepfile itself names, whether sigfactory reports on them or not.
+    # : () -> Set[String]
+    def added_tests: () -> Set[String]
+
     # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every
     # target, or as the app wrote it again. The rounds of types from bodies
     # read with the switch on: a call of a method whose signature RBS marks
@@ -473,6 +480,12 @@ module Sigfactory
     # self may take the same line, and the checker then reads neither.
     # : () -> Hash[String, Hash[Integer, [String, String]]]
     def locals_read: () -> Hash[String, Hash[Integer, [ String, String ]]]
+
+    # Leaves the refusals of a nil out that a test passes where the rounds
+    # decided a type without it (LentNils).
+    # @rbs decided: Array[Parameters::Decision]
+    # : (Array[Parameters::Decision]) -> void
+    def lending: (Array[Parameters::Decision]) -> void
 
     # Has the checker read each named file as the text given, which says the
     # same as the file does in a form the checker follows, with every line and
@@ -1400,7 +1413,7 @@ module Sigfactory
     def self.by_place: (Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # The diagnostics without the refusals of a Proc in the place of a block
-    # (PassedBlocks).
+    # (PassedBlocks), and of a nil that a test may pass (LentNils).
     # @rbs found: Array[[Diagnostic, (Call | Read)?]]
     # : (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_procs: (Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]

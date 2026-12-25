@@ -66,6 +66,8 @@ module Sigfactory
     # Those interfaces by the name in their own namespace.
     OPERATOR_NAMES = /(?<![A-Za-z0-9_])(?:#{OPERATOR_INTERFACES.map { _1.split("::").last }.join("|")})(?![A-Za-z0-9_])/ #: Regexp
     MISSING = "method_missing" #: String
+    TESTS = %r{\A(?:.*/)?(?:test|spec)/} #: Regexp
+    ON_ONE = /\Adef\s+(?!self\b|nil\b)@?[a-z_]\w*\./ #: Regexp
     PREPENDED = /\Aprepend of ([A-Z][\w:]*)\z/ #: Regexp
 
     # The interfaces of the list that no signature outside Ruby's own names,
@@ -159,6 +161,21 @@ module Sigfactory
       !given?(name) && !missing?
     end
 
+    # Whether a call of the name on nil raises, or else runs a def that a
+    # test writes on one object, as `def user.items = []`. That def
+    # answers on nil only where the test's own variable held nil, and it
+    # stands in for the method of whatever else the variable holds as well.
+    # @rbs name: String
+    #: (String) -> bool
+    def raises_or_stands_in?(name)
+      return true if raises?(name)
+      return false if !name.match?(PLAIN) || @answers.include?(name) || @declared.call(name) || missing?
+
+      (@named.fetch(name, []) + @open).none? do |each|
+        reaches?(each) && !on_one?(each) && ClosedWorld.gives_in_sight?(each, name) { spelled(each.path, name) }
+      end
+    end
+
     # The names that a call of the round takes away: one called on a value
     # that the checker takes for nil and nothing else, itself or by a block
     # pass (`list.map(&:label)`). What the checker takes for nil may hold
@@ -196,6 +213,14 @@ module Sigfactory
         @found[name] = @named.fetch(name, []).any? { reaches?(_1) } ||
                        @open.any? { |each| reaches?(each) && ClosedWorld.gives_in_sight?(each, name) { spelled(each.path, name) } }
       end
+    end
+
+    # Whether the definition is a def of a test on what a variable holds.
+    # Elsewhere, `def none.label = 1` may be how the app gives nil the name.
+    # @rbs definition: Redefined::Definition
+    #: (Redefined::Definition) -> bool
+    def on_one?(definition)
+      definition.def && definition.owners.nil? && definition.path.match?(TESTS) && @texts.fetch(definition.path).byteslice(definition.offset, 200).to_s.scrub.match?(ON_ONE)
     end
 
     # Whether a definition may be one that nil answers. A prepend of a module
