@@ -28,6 +28,7 @@ require_relative "rails/late_changes"
 require_relative "ledger"
 require_relative "names/loaded_blocks"
 require_relative "names/loaded_files"
+require_relative "names/foreign_classes"
 require_relative "steady_results"
 require_relative "inputs"
 require_relative "needed_files"
@@ -5156,6 +5157,8 @@ module Sigfactory
           overridden: OverriddenCalls.new(page_texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, writer.answering_first(overrides, at_boot)),
           tests: class_tests, library: declared_library)
       end
+      foreign_classes = ForeignClasses.new(every_text.merge(unseen).values, (facts.namespaces + (facts.outside || []).map(&:namespace).select { _1.kind == "class" }).map(&:name))
+      foreign = Hash.new { |all, path| all[path] = foreign_classes.calls(texts.fetch(path, "")) } #: Hash[String, Hash[Integer, String]]
       code = Assigned::Code.new(texts, facts.templates, library: outside, replaced: replaced_halts(texts, facts), sends: seen_sends.reads)
       handing = undelegated ? {} : delegate_takes(delegations, methods, writer, facts, apart.merge(texts)) #: Hash[[String, String], String]
       handing = handing.merge(helper_takes(forwards, methods, writer, facts, apart.merge(texts)))
@@ -5508,6 +5511,11 @@ module Sigfactory
           else
             call
           end
+        end
+        reached = reached.map do |call|
+          next call unless call.name == "new" && call.receiver == "const" && call.kind != "typed" && (constant = foreign[call.path][call.line])
+
+          call.with(receiver_type: ForeignClasses.type(constant))
         end
         reached = reached.map { collections.arguments(_1) }
         reached = requesting(reached, found_calls, requested, request_closed) unless requested.empty?
