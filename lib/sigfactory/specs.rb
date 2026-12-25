@@ -181,6 +181,12 @@ module Sigfactory
       do_line(node.block)
     end
 
+    # Whether a text may give one of the calls that open a group a body with
+    # no def, as `define_singleton_method(:context)` and `alias_method` do.
+    # @rbs definitions: Array[Redefined::Definition]
+    #: (Array[Redefined::Definition]) -> bool
+    def self.opened_apart?(definitions) = definitions.any? { |each| each.label.match?(/\A(?:define_|alias)/) && GROUPS.any? { ClosedWorld.gives?(each, _1) } }
+
     # The groups of a parsed file that get a class, outermost first, in
     # the order they open: the ones at the top of the file, and the ones
     # directly in the block of such a group.

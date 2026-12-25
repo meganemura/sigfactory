@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "../next_values"
 require_relative "captured_self"
+require_relative "../specs"
 require_relative "../trees"
 
 module Sigfactory
@@ -25,7 +26,10 @@ module Sigfactory
   #   defines, on any receiver, as for the names a block calls;
   # - a helper of a test by one of the names of Parameters::YIELDERS, called
   #   on self, that no text defines, or a method of STUBS: each yields to the
-  #   block or calls it.
+  #   block or calls it;
+  # - a call that opens an example group of RSpec with a class of its own
+  #   (Specs): the block runs on that class, and a note in the text says so to
+  #   the checkers.
   #
   # The value may leave the block by `return` or `break`, by a local from
   # outside it, by an instance variable, or as an argument of a call.
@@ -34,6 +38,7 @@ module Sigfactory
   class BlockSelves
     # @rbs @changes: Set[Symbol]
     # @rbs @blocks: Array[Block]
+    # @rbs @groups: Set[String]
     # @rbs @kept: Hash[String, bool]
     # @rbs @calls: Hash[[String, Integer, String], Array[Parameters::Call]]
     # @rbs @defs: Hash[String, Array[[String, String, Prism::DefNode]]]
@@ -41,13 +46,15 @@ module Sigfactory
 
     # One block with a value of self that leaves it: the call that gets it,
     # by its line and its name, the line of the def around it, nil where the
-    # value stays on lines of its own, and those lines.
+    # value stays on lines of its own, those lines, and whether the block is
+    # the body of an example group.
     Block = Data.define(
       :path, #: String
       :line, #: Integer
       :name, #: String
       :scope, #: Integer?
-      :lines #: Set[Integer]
+      :lines, #: Set[Integer]
+      :grouped #: bool
     )
 
     # The calls on a block parameter that run the block as it is, or ask
@@ -66,10 +73,12 @@ module Sigfactory
     # @rbs others: Hash[String, String]
     # @rbs typed: ^(String) -> bool
     # @rbs changes: Set[Symbol] -- the methods whose signature gives their block another self
-    #: (Hash[String, String], Hash[String, String], ^(String) -> bool, ?Set[Symbol]) -> void
-    def initialize(texts, others, typed, changes = CapturedSelf::CHANGES)
+    # @rbs groups: Set[String] -- the example groups that a note names, by their class
+    #: (Hash[String, String], Hash[String, String], ^(String) -> bool, ?Set[Symbol], ?groups: Set[String]) -> void
+    def initialize(texts, others, typed, changes = CapturedSelf::CHANGES, groups: Set.new)
       @typed = typed
       @changes = changes
+      @groups = groups
       @blocks = [] #: Array[Block]
       @defs = {} #: Hash[String, Array[[String, String, Prism::DefNode]]]
       @kept = {} #: Hash[String, bool]
@@ -95,7 +104,7 @@ module Sigfactory
       @calls = calls.group_by { [_1.path, _1.line, _1.name] }
       @kept = {}
       @blocks.each do |block|
-        next if keeps?(block.path, block.line, block.name)
+        next if keeps?(block.path, block.line, block.name, grouped: block.grouped)
 
         defs[[block.path, block.scope]] ||= "`#{block.name}` on line #{block.line} may run its block on another object, and a value of the block that stands on self leaves it" if block.scope
         block.lines.each { lines << [block.path, _1] }
@@ -111,8 +120,9 @@ module Sigfactory
     # @rbs line: Integer
     # @rbs name: String
     # @rbs passed: bool -- whether the call gets a block that was made elsewhere
-    #: (String, Integer, String, ?passed: bool) -> bool
-    def keeps?(path, line, name, passed: false)
+    # @rbs grouped: bool
+    #: (String, Integer, String, ?passed: bool, ?grouped: bool) -> bool
+    def keeps?(path, line, name, passed: false, grouped: false)
       # A block made a value may go anywhere.
       return false if %w[proc lambda].include?(name) || passed && @changes.include?(name.to_sym)
 
@@ -127,7 +137,7 @@ module Sigfactory
       written = @defs.key?(name)
       return false if written && !kept?(name)
 
-      return true if Parameters::ITERATORS.include?(name) || (Parameters::YIELDERS.include?(name) && !found.empty? && found.all? { _1.receiver.nil? || _1.receiver == "self" })
+      return true if grouped || Parameters::ITERATORS.include?(name) || (Parameters::YIELDERS.include?(name) && !found.empty? && found.all? { _1.receiver.nil? || _1.receiver == "self" })
 
       reached.all? { |method| method && (@typed.(method) || STUBS.include?(method) || written && texts_own?(method, name)) }
     end
@@ -250,8 +260,16 @@ module Sigfactory
         left, lines = exits(scope, body)
         next unless left || !lines.empty?
 
-        @blocks << Block.new(path: path, line: line, name: name, scope: (scope.location.start_line if left), lines: lines)
+        @blocks << Block.new(path: path, line: line, name: name, scope: (scope.location.start_line if left), lines: lines, grouped: grouped?(node, path))
       end
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    #: (Prism::Node, String) -> bool
+    def grouped?(node, path)
+      line = @groups.empty? ? nil : Specs.opening(node)
+      !line.nil? && @groups.include?(Specs.name(path, line))
     end
 
     # Whether a value of self leaves the block of a scope by `return`,

@@ -10,6 +10,14 @@ require "sigfactory/checker/implements"
 # defs and the memoized helpers of its block, and Implements says on the
 # block's line that the block is that class's.
 class SpecsTest < Minitest::Test
+  # A def is read for what it does with its block, where these say nothing.
+  def test_a_call_that_opens_a_group_and_that_a_text_may_make_again
+    apart = ->(text) { Sigfactory::Specs.opened_apart?(Sigfactory::Redefined.definitions({ "a.rb" => text })) }
+    ["RSpec::Core::ExampleGroup.define_singleton_method(:context) { 1 }", "module Turned\n  define_method(:describe) { 1 }\nend", "module Turned\n  alias context turned\nend",
+     "class Base\n  class << self\n    alias_method :feature, :turned\n  end\nend"].each { |text| assert apart.(text), text }
+    ["def context = 1", "class Page\n  attr_reader :context\n  delegate :feature, to: :page\nend", "let(:context) { 1 }", "define_method(:around) { 1 }"].each { |text| refute apart.(text), text }
+  end
+
   # The files a new RSpec app has: .rspec names the helper, and the helper
   # loads each file of the support folder.
   def loads_support(dir)
