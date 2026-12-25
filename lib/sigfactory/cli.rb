@@ -1638,25 +1638,35 @@ module Sigfactory
       # The hints cost a run of the checker, so an app with no such line of its
       # own is not asked for them.
       asked = MissedNils.written(signature_texts).any? { MissedNils.nilless?(_1.absolute) }
-      project.with_missed_nils(asked) { without_handed_nils(project, facts, checked_alone(project, facts, paths, untyped:)) }
+      hints = [] #: Array[[Diagnostic, (Call | Read)?]]
+      found = without_handed_nils(project, facts, checked_alone(project, facts, paths, untyped:, hints: asked ? hints : nil))
+      found + hints
     end
 
     # The app's own signature files by path, each with its text.
     #: () -> Hash[String, String]
     def signature_texts = Declarations.app_files(@workspace.root).to_h { [_1, text_of(_1).to_s] }
 
-    # The same, but for a nil that a caller hands on.
+    # The same, but for a nil that a caller hands on. The hints that MissedNils
+    # asks for go into a list of their own, from the first reading alone: a
+    # pass that reads a file again in other words would take a hint there for a
+    # new refusal, and give up what it settles in that def.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def checked_alone(project, facts, paths, untyped:)
+    # @rbs hints: Array[[Diagnostic, (Call | Read)?]]?
+    #: (Project, Facts, Array[String], untyped: bool, ?hints: Array[[Diagnostic, (Call | Read)?]]?) -> Array[[Diagnostic, (Call | Read)?]]
+    def checked_alone(project, facts, paths, untyped:, hints: nil)
       declared = nil #: Declarations?
       signed = ->(owner, kind, name) { (declared ||= declarations(project)).member?(owner, kind, name) } #: ^(String, Symbol, String) -> bool
       splats = OpenSplats.new(signed) { text_of(_1) }
       asked = AskedFirst.new { text_of(_1) }
-      @said = in_other_forms(project, untyped, paths)
+      @said = project.with_missed_nils(!hints.nil?) { in_other_forms(project, untyped, paths) }
+      if hints
+        hinted, @said = @said.partition { |diagnostic,| MissedNils.asked?(diagnostic) }
+        hints.concat(hinted)
+      end
       found = @said.reject { |diagnostic,| splats.unknown?(diagnostic) || UnsolvedValues.unsolved?(diagnostic) { @workspace.own_signatures } }
       asks = ruby_texts(project).each_value.none? { AskedFirst.replaced?(_1) }
       found = found.reject { |diagnostic,| asked.answered?(diagnostic) } if asks
@@ -2536,7 +2546,7 @@ module Sigfactory
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
       wide = WideArguments.new(facts) { text_of(_1) }
       # A Steepfile may ask for the checker's own word on these: that one stays.
-      hints, checked = checked.partition { |diagnostic,| diagnostic.severity == "hint" && MissedNils.hint?(diagnostic.id, diagnostic.message) }
+      hints, checked = checked.partition { |diagnostic,| MissedNils.asked?(diagnostic) }
       kept = presented(checked, facts)
              .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || structs.answered?(diagnostic) || given.given?(diagnostic) || cleared.cleared?(diagnostic) || answering.answers?(diagnostic) || loaded.brought?(diagnostic) || factories.answered?(diagnostic) || blocks.answered?(diagnostic) || (!TestNils.nil?(diagnostic) && (settled.settled?(diagnostic) || gaps.known?(diagnostic))) || own_mixin?(diagnostic, facts) }
              .filter_map { |diagnostic, call| past.settle(diagnostic, call) }

@@ -254,6 +254,29 @@ class HandLinesTest < Minitest::Test
     assert_equal %w[sizes sizes one two], rows("assumed", ruby, rbs).map { _1[2][/for (\w+) of/, 1] }
   end
 
+  # The checker reads the def again without the nil of `rand`, and what it
+  # hints there beside that is no refusal which would keep the first.
+  def test_a_hint_keeps_no_refusal_that_another_reading_takes_away
+    ruby = <<~RUBY
+      class Desk
+        def pick(rows) = @first = rows.find { _1 > 0 }
+        def roll
+          one = rand(1..6)
+          [1].each { one = nil }
+          rand(1..6).succ
+        end
+      end
+    RUBY
+    rbs = <<~RBS
+      class Desk
+        @first: ::Integer
+        def pick: (::Array[::Integer] rows) -> ::Integer?
+        def roll: () -> ::Integer
+      end
+    RBS
+    assert_equal [["sig/hand/desk.rbs:2:10", "Sigfactory::MissedNil"]], rows("check", ruby, rbs).map { _1.first(2) }
+  end
+
   # A value with no type may be a nil that nobody sees. It is no finding, and
   # `assumed` says so for the line it stands behind.
   def test_what_nobody_can_say_is_told_apart

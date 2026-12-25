@@ -79,6 +79,12 @@ module Sigfactory
       :parents #: Array[Prism::Node]
     )
 
+    # Whether the row is such a hint. One that the Steepfile gave another level
+    # is the checker's own word.
+    # @rbs row: Diagnostic
+    #: (Diagnostic) -> bool
+    def self.asked?(row) = row.severity == "hint" && hint?(row.id.to_s, row.message)
+
     # Whether the hint says that a value with nil goes to a place whose type
     # has none.
     # @rbs id: String

@@ -105,6 +105,12 @@ module Sigfactory
       def members: () -> [ :owner, :method, :name, :singleton, :number, :value, :parents ]
     end
 
+    # Whether the row is such a hint. One that the Steepfile gave another level
+    # is the checker's own word.
+    # @rbs row: Diagnostic
+    # : (Diagnostic) -> bool
+    def self.asked?: (Diagnostic) -> bool
+
     # Whether the hint says that a value with nil goes to a place whose type
     # has none.
     # @rbs id: String

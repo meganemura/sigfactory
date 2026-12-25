@@ -673,13 +673,17 @@ module Sigfactory
     # : () -> Hash[String, String]
     def signature_texts: () -> Hash[String, String]
 
-    # The same, but for a nil that a caller hands on.
+    # The same, but for a nil that a caller hands on. The hints that MissedNils
+    # asks for go into a list of their own, from the first reading alone: a
+    # pass that reads a file again in other words would take a hint there for a
+    # new refusal, and give up what it settles in that def.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    # : (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def checked_alone: (Project, Facts, Array[String], untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+    # @rbs hints: Array[[Diagnostic, (Call | Read)?]]?
+    # : (Project, Facts, Array[String], untyped: bool, ?hints: Array[[Diagnostic, (Call | Read)?]]?) -> Array[[Diagnostic, (Call | Read)?]]
+    def checked_alone: (Project, Facts, Array[String], untyped: bool, ?hints: Array[[ Diagnostic, (Call | Read)? ]]?) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # The diagnostics without the refusals of a nil that a parameter holds by
     # its type alone (HandedNils). The refused call is written at each caller
