@@ -24,7 +24,7 @@ SHOP = {
     made.("filled", "def self.gate_but(list)\n  list << :act_filled if ENV[\"OPEN\"]\n  before_action :require_item, except: list\nend\nbefore_action :set_item\ngate_but %i[index]\n"),
     made.("gated", "before_action :set_item\ninclude(ENV[\"OPEN\"] ? OpenGate : ShutGate)\n"),
     made.("based", "", base: "(ENV[\"OPEN\"] ? OpenBase : ShutBase)"),
-    made.("paged", guard, first: "    render_to_string(inline: \"<% controller.send(:set_item, nil) %>\")\n").then { |path, text| [path, text.sub("def set_item = @item =", "def set_item(id = params[:id]) = @item =").sub("params[:id] == \"1\"", "id == \"1\"")] },
+    made.("paged", guard, first: "    render_to_string(inline: \"<% controller.send(:wipe_paged) %>\")\n").then { |path, text| [path, text.sub("  def set_item", "  def wipe_paged = @item = nil\n  def set_item")] },
     ["app/controllers/concerns/open_gate.rb", "module OpenGate\n  extend ActiveSupport::Concern\nend\n"],
     ["app/controllers/concerns/shut_gate.rb", "module ShutGate\n  extend ActiveSupport::Concern\n  included { before_action :require_item }\nend\n"],
     ["app/controllers/open_base.rb", "class OpenBase < ActionController::Base\n  before_action :set_item\nend\n"],
