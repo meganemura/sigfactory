@@ -126,6 +126,45 @@ state.("s_validate", "validate { @new_record = nil }", "def got\n  one = R.new(c
 state.("s_presence_right", "", "def got = R.new.new_record?.presence", "true")
 state.("s_in_right", "", "def got = 1.in?([1])", "true")
 
+state.("p_text", "", "def got = [1, 2].join(',').presence", "\"1,2\"")
+state.("p_record", "", "def got = R.new.presence&.new_record?", "true")
+state.("p_length", "", "def got = 0.seconds.presence.to_i", "0")
+state.("p_low", "", "def got = made.presence\ndef made(flag = true) = flag ? LowText.new('a') : 'a'", "nil", more: { "app/models/low_text.rb" => "class LowText < String\n  def blank? = true\nend\n" })
+state.("p_job", "", "def got = held { [1].join.presence && 1 }\ndef held = yield", "1")
+state.("p_none", "", "def got = held { [].join.presence && 1 }\ndef held = yield", "nil")
+state.("p_none_or", "", "def got(x = nil) = (x || [].join.presence || :none)", ":none")
+state.("p_in_text", "", "def got = [1].join.in?(%w[1])", "true")
+state.("p_in_own", "", "def got = [1].join.in?(Box.new)", "nil", more: { "app/models/box.rb" => "class Box\n  def include?(_) = nil\nend\n" })
+state.("p_in_low", "", "def got = [1].join.in?(LowList.new)", "nil", more: { "app/models/low_list.rb" => "class LowList < Array\n  def include?(_) = nil\nend\n" })
+state.("p_retry", "", "def got(x = '')\n  raise KeyError if x.presence.nil?\n  x.presence\nrescue KeyError\n  x = [1].join\n  retry\nend", "\"1\"")
+
+# Tokens, links, texts made safe, lengths of time, and lists, where another rule hands the value on.
+# A helper's own calls have types only in a module that some view of the app mixes in, as MoneyHelper is.
+page = lambda do |name, body, value|
+  FORMS[name] = [{ "app/helpers/money_helper.rb" => "module MoneyHelper\n  def amount(cents) = format(\"%d cents\", cents)\n#{body.gsub(/^/, "  ")}\nend\n" }, "$given = ActionController::Base.new.view_context.extend(MoneyHelper).#{name}", value, "MoneyHelper##{name}"]
+end
+page.("w_right", "def w_right = strip_tags('<b>s</b>')", "\"s\"")
+page.("w_none", "def w_none = strip_tags(''.presence)", "nil")
+page.("w_none_way", "def w_none_way(x = nil) = strip_tags(x&.to_s)", "nil")
+page.("w_sanitize", "def w_sanitize = sanitize('<b>s</b>')", "\"<b>s</b>\"")
+page.("w_sanitize_none", "def w_sanitize_none(x = nil) = sanitize(x)", "nil")
+page.("w_link", "def w_link = held_w_link { link_to('s', '/') }\ndef held_w_link = yield", "\"<a href=\\\"/\\\">s</a>\"")
+page.("w_link_break", "def w_link_break = held_w_link_break { break :none if self; link_to('s', '/') }\ndef held_w_link_break = yield", ":none")
+page.("w_mail_none", "def w_mail_none = mail_to(nil, 's')", "\"<a href=\\\"mailto:\\\">s</a>\"")
+state.("t_right", "", "def got = R.find_signed(R.create!(code: 'c', percent: 1).signed_id(purpose: :a), purpose: :a)&.code", "\"c\"")
+state.("t_other", "", "def got = R.find_signed(R.create!(code: 'c', percent: 1).signed_id(purpose: :a), purpose: :b)", "nil")
+state.("t_retry", "", "def got(token = 'x')\n  R.find_signed!(token).code\nrescue ActiveSupport::MessageVerifier::InvalidSignature\n  token == 'x' ? 1 : nil\nend", "1")
+state.("t_block", "", "def got = held { R.find_signed('x') }\ndef held = yield || 's'", "\"s\"")
+state.("d_right", "", "def got = held { 1.hour.to_i }\ndef held = yield", "3600")
+state.("d_sum", "", "def got = [1.hour, 1].sum.to_i", "3601")
+state.("d_or", "", "def got(x = nil) = (x || 1.hour).to_i", "3600")
+state.("d_reader", "", "def http = @http ||= Net::HTTP.new('a')\ndef got\n  http.open_timeout = 1.hour\n  http.open_timeout.class.name\nend", "\"ActiveSupport::Duration\"")
+state.("d_reader_plain", "", "def http = @http ||= Net::HTTP.new('a')\ndef go = http.public_send(:open_timeout=, 's')\ndef got = http.open_timeout", "\"s\"", go: "Go.new.tap(&:go).got")
+state.("v_joined", "", "def got = pick.first\ndef pick(flag = true) = flag ? [R.new.code] : ['a']", "nil")
+state.("v_inject", "", "def got = [1, 2].inject { |one, two| two == 2 ? 's' : one }", "\"s\"")
+state.("v_enumerator", "", "def got = to_enum(:each_one).to_a.last\ndef each_one = (yield 1; yield 's')", "\"s\"")
+state.("v_key", "", "def got = { a: 1, 'b' => 's' }.fetch(name)\ndef name = %w[b].first", "\"s\"")
+
 # What the body of a library's method gives, and constants, where another rule takes the value on or other code replaces it.
 value = lambda do |name, body, ask, given, files = {}|
   id = camel.(name)
@@ -161,6 +200,9 @@ value.("k_frozen_inside", "LIST = ['a'].freeze\ndef got = LIST.first.size\ndef g
 
 only = ENV.fetch("ONLY", "j_right").split(",")
 picked = FORMS.select { |name, _| only.any? { |one| name.match?(/\A(?:#{one})\z/) } }
-SEED = "$given = nil"
-SHOP = { "write" => picked.values.map(&:first).inject(:merge), "insert" => [["config/application.rb", "require \"action_mailer/railtie\"", "require \"active_job/railtie\"\n"]] }.freeze
+SEED = "$given = nil; require \"net/http\"; require \"action_controller\""
+# The Shop holds the types of presence and in? away by a gem and a module of its own, so QUIET names a file of cases
+# whose Shop has neither (test/probes/kept-values/control_shop_cases.rb).
+quiet = ENV["QUIET"] ? Module.new.then { |one| one.module_eval(File.read(ENV["QUIET"])); one::SHOP["write"] } : {}
+SHOP = { "write" => quiet.merge(picked.values.map(&:first).inject { |one, two| one.merge(two) { |_, above, below| above.delete_suffix("end\n") + below.lines.drop(2).join } }), "insert" => picked.keys.all? { _1.start_with?("w_") } ? [] : [["config/application.rb", "require \"action_mailer/railtie\"", "require \"active_job/railtie\"\n"]] }.freeze
 CASES = picked.map { |name, (_, _, value, target)| [name, value, value, target] }.freeze
