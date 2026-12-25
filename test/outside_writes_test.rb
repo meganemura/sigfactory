@@ -65,4 +65,21 @@ class OutsideWritesTest < Minitest::Test
     assert ask.("  before_action { Board.new(self) }\n")
     assert open?(format(text, ""), "card.wipe", owner: "::CardsController")
   end
+
+  # A def counts by itself, and a block outside of a def may run on any object
+  # of the class that its file writes, or, in a module, of any class.
+  def test_a_text_that_hands_on_another_self_says_nothing_of_a_controller
+    text = "class CardsController\n%s  def show = @top\n  def wipe\n    @top = nil\n  end\nend\n%s"
+    ask = ->(own: "", beside: "") { open?(format(text, own, beside), "card.wipe", owner: "::CardsController", controllers: ["::CardsController"]) }
+    refute ask.()
+    refute ask.(beside: "class Pack\n  def packed = [self].pack(\"m\")\nend\ndef plain = 1\n")
+    refute ask.(beside: "module Turns\n  def self.run = Board.new(self)\nend\n")
+    assert ask.(beside: "def keep = Board.new(self)\n")
+    assert ask.(beside: "module Turns\n  def keep = Board.new(self)\nend\n")
+    assert ask.(beside: "module Turns\n  included { Board.new(self) }\nend\n")
+    assert ask.(beside: "module Turns\n  def self.turn(kind) = kind.before_action { Board.new(self) }\nend\n")
+    assert ask.(own: "  def self.turn = before_action { Board.new(self) }\n")
+    assert ask.(own: "  define_method(:hand) { Board.new(self) }\n")
+    assert ask.(own: "  def hand = [1].each { Board.new(self) }\n")
+  end
 end

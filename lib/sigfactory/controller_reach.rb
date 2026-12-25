@@ -88,9 +88,10 @@ module Sigfactory
                    each_key each_value each_pair each_index sort_by min_by max_by sum any? all? none? one? count partition group_by times upto downto step
                    find_index take_while drop_while to_h inject reduce zip cycle].freeze #: Array[String]
     # The calls of Active Record that hand their block records of the model they
-    # are called on, and the macros that hand theirs the record they run for.
+    # are called on, and the macros that hand theirs the record they run for. The
+    # macros of validation are not among them: Active Model gives them to any class.
     RECORDS = %w[find_each find_in_batches in_batches].freeze #: Array[String]
-    RECORD_CALLBACKS = /\A(?:before|after|around)_(?:validation|save|create|update|destroy|commit|rollback|find|initialize|touch)\z|\Aafter_(?:save|create|update|destroy)_commit\z/ #: Regexp
+    RECORD_CALLBACKS = /\A(?:before|after|around)_(?:save|create|update|destroy|commit|rollback|find|initialize|touch)\z|\Aafter_(?:save|create|update|destroy)_commit\z/ #: Regexp
     # What gives a class macros of those names for objects of another kind.
     CHAINS = %w[define_callbacks define_model_callbacks].freeze #: Array[String]
     # Those that hand it the receiver.

@@ -92,7 +92,8 @@ module Sigfactory
     ITERATORS: Array[String]
 
     # The calls of Active Record that hand their block records of the model they
-    # are called on, and the macros that hand theirs the record they run for.
+    # are called on, and the macros that hand theirs the record they run for. The
+    # macros of validation are not among them: Active Model gives them to any class.
     RECORDS: Array[String]
 
     RECORD_CALLBACKS: Regexp
