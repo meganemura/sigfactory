@@ -15,3 +15,5 @@ At f1332612:
 | the rest | untyped, as it must be |
 
 A method of a gem's module that has the name of a `let` is a premise that `sigfactory assumed` prints.
+
+At 3ca2c591 the first two rows are untyped. A computed stub on a constant that holds the example (`stubbed_constant`), or on a group of RSpec's (`stubbed_group`), still keeps `String`.
