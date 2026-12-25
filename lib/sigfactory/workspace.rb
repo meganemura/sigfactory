@@ -217,6 +217,7 @@ module Sigfactory
     # def halts says nothing of the one that takes its place.
     attr_reader :replaceable #: Set[[String, Integer]]
 
+    # @rbs @page_views: ViewVariables::Decision? -- the pages, as the last rounds read them
     # @rbs @written_first: WrittenFirst? -- what the last rounds read of the controllers
     # @rbs @program: Reading::Program?
     # @rbs @unheld: String?
@@ -5832,7 +5833,7 @@ module Sigfactory
         # checker does not follow, and no result may stand on that: in the
         # rounds a column that can be nil can be nil at each read.
         project.widened_at(Widened.beside(widened.lines, local_notes.notes))
-        moved_views = project.view_locals(ViewVariables.nilable(rounds.zero? ? [] : decisions.variables))
+        moved_views = project.view_locals(ViewVariables.nilable(rounds.zero? ? [] : decisions.variables), guarded)
         project.reread_signatures(write_wanted(read.call(rounds.zero? && decisions.library.empty? ? reading.files : reading.files_for(decisions, hypotheses: @hypotheses))))
         project.reread if moved_views
         literal_exits = Set.new #: Set[String]
@@ -6079,7 +6080,7 @@ module Sigfactory
           Workspace.set_writes(held, rooted, by: "a method of every object")
         end #: ^(Array[Results::Variable]) -> Array[Results::Variable]
         variables = withheld.call(variables)
-        views ||= view_variables(texts, facts, ahead)
+        views ||= @page_views = view_variables(texts, facts, ahead)
         if views
           view_lands = ->(reader, by) { Receivers.lands?(reached_hosts, reader.delete_prefix("::"), by.delete_prefix("::")) } #: ^(String, String) -> bool
           own_mixed = ->(klass, name) { Receivers.mixed_into?(reached_hosts, klass.delete_prefix("::"), name.delete_prefix("::")) } #: ^(String, String) -> bool
@@ -8233,6 +8234,17 @@ module Sigfactory
         shared = methods.any? { |other| other.name == row.name && !other.singleton && other.owner != row.owner && facts.model(other.owner.delete_prefix("::"))&.table == model.table }
         found.steady && !shared ? row.with(pure: true) : row
       end
+    end
+
+    # What the places are that render a template, for each that reads one of
+    # the variables in the view's class, nil for a template that another place
+    # may render, or whose view a helper may write the variable on.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> ^(String, String) -> Hash[String, Array[ViewVariables::Page]?]
+    def pages(texts, facts)
+      views = @page_views ||= view_variables(texts, facts)
+      ->(view, name) { views&.pages(view, name) || {} }
     end
 
     # The variables of the view classes: what the controllers that render

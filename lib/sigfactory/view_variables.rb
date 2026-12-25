@@ -154,6 +154,17 @@ module Sigfactory
       :target #: Target
     )
 
+    # A place that renders a template: an action of a controller, with the
+    # calls in it that render the template and whether its end does.
+    Page = Data.define(
+      :controller, #: String
+      :owner, #: String
+      :action, #: Symbol
+      :found, #: Assigned::Def
+      :calls, #: Array[Prism::CallNode]
+      :ends #: bool
+    )
+
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs templates: Array[Facts::Template]
@@ -440,6 +451,7 @@ module Sigfactory
       # @rbs @writers: ViewWriters?
       # @rbs @layouts: Array[LayoutNames::Found]?
       # @rbs @places: PartialPlaces?
+      # @rbs @pages: Hash[String, Array[Page]?] -- the places that render a template, by its path
       # @rbs @rendered: Hash[PartialPlaces::Place, Array[String]?] -- what each open render may render
       # @rbs @lands: (^(String, String) -> bool)?
       # @rbs @mixed: (^(String, String) -> bool)?
@@ -498,6 +510,7 @@ module Sigfactory
         @by_path = @templates.to_h { [_1.path, _1] }
         @safe = {}
         @may_run = {}
+        @pages = {}
         @early = {}
         @locals = {}
         @writers = nil
@@ -553,7 +566,97 @@ module Sigfactory
         end
       end
 
+      # The places that render each template of the view that reads the
+      # variable, by its path, nil where one may be a place that is no action:
+      # another method, a layout, or a render whose template the text does not
+      # name. The variable has to be one that `variables` typed, so no template
+      # writes it, and none is given where a helper of the view does.
+      # @rbs view: String
+      # @rbs name: String
+      #: (String, String) -> Hash[String, Array[Page]?]
+      def pages(view, name)
+        return {} if @moved || @written.include?(name)
+
+        members = @templates.select { Templates.view_class(_1.owners, @facts.views) == view && @read.fetch(_1.path).include?(name) }
+        return {} if helpers_of(members).any? { |body| body.defs.each_value.any? { Assigned::Code.writes(_1.node).include?(name.to_sym) } }
+
+        members.to_h { |template| [template.path, @pages.key?(template.path) ? @pages[template.path] : @pages[template.path] = pages_of(template, Set.new)] }
+      end
+
       private
+
+      # @rbs members: Array[Facts::Template]
+      #: (Array[Facts::Template]) -> Array[untyped]
+      def helpers_of(members)
+        names = members.flat_map(&:owners).uniq.flat_map { |owner| @facts.views.find { _1.owner == owner }&.helpers || [] }
+        names.uniq.filter_map { @code.modules["::#{_1.delete_prefix("::")}"] }
+      end
+
+      # @rbs template: Facts::Template
+      # @rbs seen: Set[String]
+      #: (Facts::Template, Set[String]) -> Array[Page]?
+      def pages_of(template, seen)
+        return unless seen.add?(template.path)
+        return pages_of_page(template) unless partial?(template)
+
+        renderers = template.rendered_by
+        return if renderers.nil? || renderers.empty?
+
+        (renderers + further_places(template).map(&:path)).uniq.flat_map do |path|
+          found = @by_path[path] or return nil
+          pages_of(found, seen.dup) || (return nil)
+        end
+      end
+
+      # @rbs template: Facts::Template
+      #: (Facts::Template) -> Array[Page]?
+      def pages_of_page(template)
+        owner = template.owners.first
+        controller = @controllers[owner.to_s] or return
+        return unless template.owners.one? && template.path.start_with?(VIEWS)
+
+        full = template.path.delete_prefix(VIEWS).sub(/\.[^\/]*\z/, "")
+        return if full.match?(LAYOUT) || mailer?(controller.name)
+
+        action = File.basename(full)
+        family = family(controller.name)
+        others = running(template, controller, action, family)
+        return if others.is_a?(String)
+
+        all = [controller, *others]
+        outside = @sites.any? { |site| (renders?(site, full, action, family) || from_afar?(site, full, action, family)) && all.none? { in_action?(site, _1.name) } }
+        return if outside
+
+        found = all.flat_map { |one| pages_in(one, full, action) || (return nil) }
+        found unless found.empty?
+      end
+
+      # The actions of the controller that render the page, nil where one has
+      # no def in the texts, or renders a page its text does not name.
+      # @rbs controller: Facts::Controller
+      # @rbs full: String
+      # @rbs action: String
+      #: (Facts::Controller, String, String) -> Array[Page]?
+      def pages_in(controller, full, action)
+        # Rails renders a page that has no action of its name too, with no code
+        # of an action before it.
+        return unless controller.actions.include?(action)
+
+        controller.actions.sort.filter_map do |each|
+          own = each == action
+          found = @code.find(controller.name, each.to_sym)
+          if found.nil?
+            return nil if own
+
+            next
+          end
+          calls = action_sites(found.last, full, action, own, false)
+          next if calls.empty? && !own
+          return nil if calls.any? { |call| OutsideRenders::RENDERS.include?(call.name) && ViewVariables.target(call).kind == :unknown }
+
+          Page.new(controller: controller.name, owner: found.first, action: each.to_sym, found: found.last, calls:, ends: own)
+        end
+      end
 
       # The renders that no action and no method on self runs, each in no def,
       # so that no write comes before it. It counts as a render of every page
