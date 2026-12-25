@@ -591,6 +591,9 @@ end
     wipe = "  def wipe = @item = nil\n  def keep = 1"
     ["one.wipe", "one.send(:wipe)", "all.each(&:wipe)", "one.instance_variable_set(:@item, nil)"].each { |line| assert_empty noted.("1", more: wipe, others: { "config/a.rb" => "def run(one) = #{line}" }), line }
     assert_equal held, noted.("1", more: wipe, others: { "config/a.rb" => "one.wipe" })
+    script = "#!/usr/bin/env ruby\ndef run(one) = one.wipe"
+    assert_equal held, noted.("1", more: wipe, others: { "script/sweep.rb" => script, "test/sweep_test.rb" => "require_relative \"../script/sweep\"" })
+    assert_empty noted.("1", more: wipe, others: { "script/sweep.rb" => script, "config/a.rb" => "require_relative \"../script/sweep\"" })
     assert_equal held, noted.("1", more: wipe, others: { "test/a_test.rb" => "def run(one) = one.wipe" })
     ["one.keep", "one.wipe(1)", "Page.wipe", "one.instance_variable_set(:@other, nil)"].each { |line| assert_equal held, noted.("1", more: wipe, others: { "config/a.rb" => "def run(one) = #{line}" }), line }
 
