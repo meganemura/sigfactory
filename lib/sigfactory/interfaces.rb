@@ -169,21 +169,33 @@ module Sigfactory
 
     # The interface that each set of methods gets. Two sets that would be
     # spelled alike are told apart by a number.
+    #
+    # held are the interfaces that a signature of the app's own names, which
+    # someone copied from a line that sigfactory showed or wrote. Each keeps
+    # its name and its methods, also where no parameter asks for them any
+    # more, since the copied line would mean another thing or nothing.
     # @rbs decisions: Array[Decision]
-    #: (Array[Decision]) -> Hash[Array[String], String]
-    def self.names(decisions)
+    # @rbs held: Hash[Array[String], String]
+    #: (Array[Decision], ?Hash[Array[String], String]) -> Hash[Array[String], String]
+    def self.names(decisions, held = {})
       taken = {} #: Hash[String, Integer]
       ways = decisions.flat_map { |each| [each.asks, *each.given.map(&:asks)] }
       # A library that takes a class or what answers one method has no name
       # for the second, so its row uses the one that is given here.
       single = ways.flatten.flat_map { |ask| ask.scan(/::#{NAMESPACE}::#{PREFIX}([a-z]\w*)/).map { |found| [found.fetch(0).to_s] } }
-      (ways.map { _1 - taken(_1) } + single).reject(&:empty?).uniq.sort.to_h do |asks|
+      asked = (ways.map { _1 - taken(_1) } + single).reject(&:empty?).uniq
+      made = (asked - held.keys).sort.to_h do |asks|
         words = asks.first(SPELLED).map { word(_1) }
         words << "#{asks.size - SPELLED}_more" if asks.size > SPELLED
-        name = "#{PREFIX}#{words.join("_and_")}"
-        count = taken[name] = taken.fetch(name, 0) + 1
-        [asks, count == 1 ? name : "#{name}_#{count}"]
+        spelled = "#{PREFIX}#{words.join("_and_")}"
+        name = "" #: String
+        while name.empty? || held.value?(name)
+          count = taken[spelled] = taken.fetch(spelled, 0) + 1
+          name = count == 1 ? spelled : "#{spelled}_#{count}"
+        end
+        [asks, name]
       end
+      held.merge(made)
     end
 
     # The types among what a parameter is asked for: the classes that a

@@ -26,8 +26,9 @@ module Sigfactory
     @decisions: Hash[String, Array[Interfaces::Decision]]
 
     # @rbs decisions: Array[Interfaces::Decision]
-    # : (Array[Interfaces::Decision]) -> void
-    def initialize: (Array[Interfaces::Decision]) -> void
+    # @rbs held: Hash[Array[String], String] -- see Interfaces.names
+    # : (Array[Interfaces::Decision], ?Hash[Array[String], String]) -> void
+    def initialize: (Array[Interfaces::Decision], ?Hash[Array[String], String]) -> void
 
     # @rbs diagnostic: Diagnostic
     # @rbs &text: () -> String?

@@ -2508,7 +2508,7 @@ module Sigfactory
              .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || structs.answered?(diagnostic) || given.given?(diagnostic) || cleared.cleared?(diagnostic) || answering.answers?(diagnostic) || loaded.brought?(diagnostic) || factories.answered?(diagnostic) || blocks.answered?(diagnostic) || (!TestNils.nil?(diagnostic) && (settled.settled?(diagnostic) || gaps.known?(diagnostic))) || own_mixin?(diagnostic, facts) }
              .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
              .filter_map { |diagnostic, call| wide.settle(diagnostic, call) }
-      needed = Needed.new((@decisions || Results::NONE).interfaces)
+      needed = Needed.new((@decisions || Results::NONE).interfaces, Declarations.held_interfaces(@workspace.root))
       found = kept.map do |diagnostic, call|
         said = call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
         said.kind ? said : needed.rewrite(said) { text_of(diagnostic.path) }

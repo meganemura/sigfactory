@@ -226,9 +226,15 @@ module Sigfactory
 
     # The interface that each set of methods gets. Two sets that would be
     # spelled alike are told apart by a number.
+    #
+    # held are the interfaces that a signature of the app's own names, which
+    # someone copied from a line that sigfactory showed or wrote. Each keeps
+    # its name and its methods, also where no parameter asks for them any
+    # more, since the copied line would mean another thing or nothing.
     # @rbs decisions: Array[Decision]
-    # : (Array[Decision]) -> Hash[Array[String], String]
-    def self.names: (Array[Decision]) -> Hash[Array[String], String]
+    # @rbs held: Hash[Array[String], String]
+    # : (Array[Decision], ?Hash[Array[String], String]) -> Hash[Array[String], String]
+    def self.names: (Array[Decision], ?Hash[Array[String], String]) -> Hash[Array[String], String]
 
     # The types among what a parameter is asked for: the classes that a
     # library raises without, and the types of the places it is handed on to
