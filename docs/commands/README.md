@@ -79,6 +79,24 @@ When `.sigfactory/baseline.json` exists, `check` hides the diagnostics in the ba
 - **Unchecked code (`Sigfactory::NotChecked`, kind `not_checked`).** Code that Steep did not check is always reported as an error, regardless of `Steepfile` settings, and never goes into the baseline. Steep reports this as a hint or not at all, so a run could otherwise look clean where nothing was checked: a file that does not parse, a file Steep stopped on (one wrong `@type` annotation is enough), and a node Steep raised an error on.
 - **False application signatures (`Sigfactory::FalseSignature`).** Claims in the app's own signature files that the booted app denies are reported as errors at the place the signature writes them. See [Where the app's own signatures are wrong](../diagnostics/README.md#where-the-apps-own-signatures-are-wrong). They have no kind, so the baseline holds them like any other unrewritten diagnostic, and fixing a signature makes the baseline stale. Passing a signature file path selects its findings.
 
+### What the last line says
+
+`check` ends with what is known of the values of the app's code, on stderr:
+
+```
+0 diagnostics
+sigfactory: types of 153 places: 42 class or value, 0 interface, 9 void, 102 untyped; calls on an untyped value are not checked (sigfactory untyped lists why it has no type)
+```
+
+A place is a method's result, a parameter, or an instance variable. The counts stand apart, since they say different things:
+
+- **Class or value.** The check holds each call on the value to a class, to `nil`, or to a literal. A list whose elements are not known counts here too, and so does a parameter shown to take any value (`top`).
+- **Interface.** No class is known, and the signature names [the methods the value needs](../signatures/README.md#parameters-with-an-interface-of-what-the-body-asks).
+- **`void`.** No caller reads the result.
+- **`untyped`.** Nothing is known, so the check cannot tell a misspelled call on the value from a right one.
+
+It counts the code in `app/`, `lib/`, and the other folders the app autoloads, with the signatures under `sig/`, your own among them. These are the places that [the dashboard](https://meganemura.github.io/sigfactory/) counts. With `PATH` arguments it counts those files alone. The line does not change the exit code. `sigfactory rbs`, `baseline`, and `init` print it too, and [`sigfactory stats`](#sigfactory-stats---json---frozen---evidence-path-path-) gives it by kind of place. `check --json` prints diagnostics alone, so a program reads the counts under `types` in `sigfactory stats --json`.
+
 ### What check takes for granted
 
 A method of a model that Rails does not run before the row is written is checked as code of a saved record (see [Saved records](../rules/README.md#saved-records)). Nothing shows that the app never calls it on a record from `new`. So after the count, `check` says on stderr how many reads passed on that: `sigfactory: took 36 reads as reads of a saved record; sigfactory assumed lists them`.
@@ -169,10 +187,14 @@ Read the list before code starts to call a model's methods on records that are n
 
 ## `sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]`
 
-Reports application type coverage, call coverage, and Verified RBS Generation coverage over the checked files, with counts, denominators, percentages, and scope.
+Reports which kinds of types the app's code has, type coverage, call coverage, and Verified RBS Generation coverage over the checked files, with counts, denominators, percentages, and scope.
 
 ```
 $ bundle exec sigfactory stats
+Types: 12 class or value, 1 interface, 2 void, 6 untyped (21 places)
+  results: 3 class or value, 0 interface, 2 void, 5 untyped
+  parameters: 5 class or value, 1 interface, 0 void, 1 untyped
+  instance variables: 4 class or value, 0 interface, 0 void, 0 untyped
 Type coverage: 50.00% (5/10 methods)
   scope: 3 checked files (methods with a non-untyped return type count as typed; untyped skeletons and signatures with an untyped return type stay untyped)
 Call coverage: 80.00% (80/100 calls)
@@ -181,6 +203,7 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
   scope: all checked files
 ```
 
+- **Types.** What is known of each result, parameter, and instance variable of the app's code, as [the last line of `check`](#what-the-last-line-says) counts it. In `--json`, `types` has `class_or_value`, `interface`, `void`, `untyped`, and `total` for all places, and the same under `results`, `parameters`, and `instance_variables`.
 - **Type coverage.** Counts distinct application methods defined in the checked files (`methods_typed / methods`, matching `docs/metrics.md`). A method counts as typed when its RBS signature has at least one overload with a non-`untyped` return type. Untyped skeletons and partial signatures whose return type is `untyped` stay in the denominator as untyped.
 - **Call coverage.** Sums `typed`, `untyped`, and `error` calls across all checked files and divides `typed / all`, matching Steep 2.2 `steep stats --format=csv`. File percentages are never averaged. If any checked file could not be typed, the output flags an incomplete run.
 - **Verified coverage.** Reads a `verified-methods.json` report (format 1, default `.sigfactory/verified-methods.json`, or `--evidence PATH`) and reports `verified / generated` across all generated methods including skeletons. Evidence must match the current app name and git revision; missing, incomplete, or stale evidence prints `N/A` with a reason (and `null` in `--json`). Verification is never inferred from RBS, and the first two metrics work without Lean.

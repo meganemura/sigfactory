@@ -60,7 +60,7 @@ module PagesSample
   def self.run(app, pin, sha, output, patch = "")
     files = DeclarationCoverage.sources(app)
     abort "missing sources" if files.empty?
-    inventory = DeclarationCoverage.new(files)
+    inventory = Sigfactory::TypeBreakdown.new(files)
     versions = { "ruby" => RUBY_VERSION }
     File.foreach("#{app}/Gemfile.lock") do |line|
       match = line.match(/\A    (rails|rbs|scarp|steep) \(([0-9][0-9A-Za-z.]*)\)/)

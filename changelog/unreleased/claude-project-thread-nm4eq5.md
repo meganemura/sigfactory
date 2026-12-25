@@ -1,0 +1,2 @@
+- `sigfactory check`, `rbs`, `baseline`, and `init` end with what is known of the app's values: how many results, parameters, and instance variables have a class or value, an interface, `void`, or `untyped`. A run with no diagnostics says nothing of a call on an `untyped` value, and the line says how many places those are. `sigfactory stats` gives the counts by kind of place, and `stats --json` has them under `types`.
+- `sigfactory stats` counts a method that your own signature file declares with `attr_reader`, `attr_writer`, `attr_accessor`, or `alias` as typed.

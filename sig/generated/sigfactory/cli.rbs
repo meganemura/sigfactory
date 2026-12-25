@@ -313,6 +313,27 @@ module Sigfactory
     # : (Project, Facts, Declarations, Results::Decisions, json: bool) -> void
     def named_sends: (Project, Facts, Declarations, Results::Decisions, json: bool) -> void
 
+    # How many places of the app's code have which kind of type, in the
+    # signatures as they are on disk. With no files given it counts the
+    # folders that the public page counts, so the two cannot say different
+    # numbers of one app; what a setting has the check read beside them, such
+    # as db/, is left out there. A file that is no whole Ruby is left out,
+    # since the check names it.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs files: Array[String]
+    # : (Project, Facts, Array[String]) -> Hash[Symbol, untyped]
+    def types: (Project, Facts, Array[String]) -> Hash[Symbol, untyped]
+
+    # Ends a run with what is known of the app's values, since a count of
+    # diagnostics alone says nothing of the places nobody checks. It goes to
+    # stderr, as the count does.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs files: Array[String]
+    # : (Project, Facts, ?Array[String]) -> void
+    def say_types: (Project, Facts, ?Array[String]) -> void
+
     # Type, call, and verification coverage over the checked files.
     # @rbs paths: Array[String]
     # @rbs json: bool

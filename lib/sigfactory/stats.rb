@@ -335,6 +335,39 @@ module Sigfactory
       typed
     end
 
+    # The methods that the members of a class declare, each with whether an
+    # object and whether the class answers it, and its overloads. A reader or
+    # a writer that a person writes as an attribute, and an alias of a method
+    # of the same body, are methods as a `def` is.
+    # @rbs members: Array[untyped]
+    #: (Array[untyped]) -> Array[[String, bool, bool, Array[untyped]]]
+    def self.declared_methods(members)
+      found = members.flat_map do |member|
+        case member
+        when RBS::AST::Members::MethodDefinition
+          [[member.name.to_s, member.instance?, member.singleton?, member.overloads.map(&:method_type)]]
+        when RBS::AST::Members::Attribute
+          given = RBS::Types::Function.empty(member.type)
+          taken = given.update(required_positionals: [RBS::Types::Function::Param.new(name: nil, type: member.type)])
+          kinds = [member.kind == :instance, member.kind == :singleton]
+          rows = [] #: Array[untyped]
+          rows << [member.name.to_s, *kinds, [method_type(given)]] unless member.is_a?(RBS::AST::Members::AttrWriter)
+          rows << ["#{member.name}=", *kinds, [method_type(taken)]] unless member.is_a?(RBS::AST::Members::AttrReader)
+          rows
+        else []
+        end
+      end #: Array[[String, bool, bool, Array[untyped]]]
+      members.grep(RBS::AST::Members::Alias).each do |member|
+        old = found.find { |name, instance, singleton,| name == member.old_name.to_s && (member.instance? ? instance : singleton) } or next
+        found << [member.new_name.to_s, member.instance?, member.singleton?, old.last]
+      end
+      found
+    end
+
+    # @rbs function: RBS::Types::Function
+    #: (RBS::Types::Function) -> RBS::MethodType
+    def self.method_type(function) = RBS::MethodType.new(type_params: [], type: function, block: nil, location: nil)
+
     # @rbs declarations: Array[untyped]
     # @rbs nesting: Array[String]
     # @rbs typed: Set[String]
@@ -345,19 +378,19 @@ module Sigfactory
         case decl
         when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module
           name = decl.name.to_s.delete_prefix("::")
-          full = decl.name.absolute? || nesting.empty? ? name : "#{nesting.join("::")}::#{name}"
-          collect_typed(decl.members, full.split("::"), typed, asked)
-        when RBS::AST::Members::MethodDefinition
-          returned = decl.overloads.map { _1.method_type.type.return_type } #: Array[untyped]
-          given = returned.reject { _1.is_a?(RBS::Types::Bases::Any) }
-          owner = nesting.join("::")
-          next if given.empty? || owner.empty?
+          owner = decl.name.absolute? || nesting.empty? ? name : "#{nesting.join("::")}::#{name}"
+          collect_typed(decl.members, owner.split("::"), typed, asked)
+          declared_methods(decl.members).each do |method, instance, singleton, types|
+            returned = types.map { _1.type.return_type } #: Array[untyped]
+            given = returned.reject { _1.is_a?(RBS::Types::Bases::Any) }
+            next if given.empty?
 
-          # A result with no class behind it is kept apart (InterfaceOnly).
-          found = given.all? { InterfaceOnly.in?(_1.to_s) } ? asked : typed
+            # A result with no class behind it is kept apart (InterfaceOnly).
+            found = given.all? { InterfaceOnly.in?(_1.to_s) } ? asked : typed
 
-          found << "#{owner}##{decl.name}" if decl.instance?
-          found << "#{owner}.#{decl.name}" if decl.singleton?
+            found << "#{owner}##{method}" if instance
+            found << "#{owner}.#{method}" if singleton
+          end
         end
       end
     end

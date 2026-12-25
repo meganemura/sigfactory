@@ -80,12 +80,19 @@ Order.where(customer: @customer, staus: %w[paid shipped])
 $ bundle exec sigfactory check
 app/services/checkout.rb:17:37: [error] Order has no column staus. Did you mean status? (columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)
 1 diagnostic
+sigfactory: types of 153 places: 42 class or value, 0 interface, 9 void, 102 untyped; calls on an untyped value are not checked (sigfactory untyped lists why it has no type)
 ```
+
+The last line says [what is known of the values of your code](docs/commands/README.md#what-the-last-line-says), since no diagnostics can also mean that nothing was known.
 
 Run `sigfactory stats` to see type, call, and verification coverage for the checked files (`--json` prints machine-readable output for CI):
 
 ```
 $ bundle exec sigfactory stats
+Types: 12 class or value, 1 interface, 2 void, 6 untyped (21 places)
+  results: 3 class or value, 0 interface, 2 void, 5 untyped
+  parameters: 5 class or value, 1 interface, 0 void, 1 untyped
+  instance variables: 4 class or value, 0 interface, 0 void, 0 untyped
 Type coverage: 50.00% (5/10 methods)
   scope: 3 checked files (methods with a non-untyped return type count as typed; untyped skeletons and signatures with an untyped return type stay untyped)
 Call coverage: 80.00% (80/100 calls)
