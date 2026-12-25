@@ -171,6 +171,7 @@ FORMS = {
   "direct_late" => [app.(notify: "  def notify(notification, *args) = LetterMailer.send(notification, self, *args)\n", more: counting.merge("config/initializers/mails.rb" => "ActiveSupport.on_load(:action_mailer) { extend Counting }\n")), counted, "\"x\"", "Counting#tally(count)"],
   "direct_object" => [app.(notify: "  def notify(notification, *args) = Customer.new.extend(Counting).send(notification, self, *args)\n", more: counting), counted, "\"x\"", "Counting#tally(count)"],
   "direct_own" => [app.(notify: "  def notify(notification, *args)\n    other = Customer.new\n    other.extend(Counting)\n    other.send(notification, self, *args)\n  end\n", more: counting), counted, "\"x\"", "Counting#tally(count)"],
+  "direct_tap" => [app.(notify: "  def notify(notification, *args) = counted.send(notification, self, *args)\n  def counted = Customer.new.tap { _1.extend(Counting) }\n", more: counting), counted, "\"x\"", "Counting#tally(count)"],
   # What the mailer's views answer.
   "own_to_s" => [helped.(customer: "  def to_s = \"label\"\n"), "#{made}c.notify(:helper_method); #{sent}", "\"seven\"", "GivenHelper#given_of"],
   "own_to_ary" => [helped.(customer: "  private def to_ary = [:label]\n"), "#{made}c.notify(:helper_method); #{sent}", "\"seven\"", "GivenHelper#given_of"],

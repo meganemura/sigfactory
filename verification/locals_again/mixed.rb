@@ -7,7 +7,7 @@
 # writes holds what came out.
 #
 #   SIGFACTORY=<checkout> SEED=1 COUNT=600 bundle exec ruby -W0 mixed.rb FOLDER   # a new folder
-#   CHECKER=steep, ONLY=<pattern of a part's name>, SHOW=n
+#   CHECKER=steep, ONLY=<pattern of a part's name>, SHOW=n, TABLES=or_writes.rb, PART=15 (defs a class)
 #
 # A part names the local `x`. W stands for the write, R for the read.
 require "fileutils"
@@ -77,6 +77,8 @@ LAYOUTS = {
   "plain" => "def sN(flag)\nB\nend", "no parentheses" => "def sN flag\nB\nend", "a rescue" => "def sN(flag)\nB\nrescue ZeroDivisionError\n  nil\nend", "an ensure" => "def sN(flag)\nB\nensure\n  Src.int\nend", "both" => "def sN(flag)\nB\nrescue ZeroDivisionError => e\n  e\nelse\n  R\nensure\n  Src.int\nend",
   "commented" => "def sN(flag) # why\nB\nend", "over lines" => "def sN(\n  flag\n)\nB\nend", "a line after" => "def sN(flag)\nB\n\n  # the end\nend", "private" => "public def sN(flag)\nB\nend", "with a block" => "def sN(flag, &run)\nB\nend", "with an option" => "def sN(flag, other = 1, k: 2)\nB\nend", "with x given" => "def sN(flag, x = 5)\nB\nend"
 }.freeze
+load(File.expand_path(ENV["TABLES"], __dir__)) if ENV["TABLES"]
+PART = Integer(ENV.fetch("PART", "150"))
 only = ENV["ONLY"] && Regexp.new(ENV["ONLY"])
 chance = Random.new(Integer(ENV.fetch("SEED", "1")))
 pick = ->(table) { table.to_a.sample(random: chance) }
@@ -104,7 +106,7 @@ raise "#{root} is there" if File.exist?(root)
 FileUtils.mkdir_p(%w[lib config].map { File.join(root, _1) })
 File.write(File.join(root, "lib/help.rb"), HELP)
 extra = ->(text, at) { [("def g#{at} = @v#{at}" if text.include?("@v#{at}")), ("def own#{at}(value) = value\nprivate :own#{at}" if text.include?("own#{at}("))].compact.map { "\n#{_1}" }.join }
-texts = rows.each_with_index.each_slice(150).with_index.map do |slice, part|
+texts = rows.each_with_index.each_slice(PART).with_index.map do |slice, part|
   "class Mixed#{part}\n#{slice.map { |(_, text), at| "#{text}#{extra.(text, at)}\n" }.join("\n").gsub(/^(?=.)(?!T$)/, "  ")}end\n"
 end
 texts.each_with_index { |text, part| File.write(File.join(root, "lib/mixed#{part}.rb"), text) }
@@ -118,7 +120,7 @@ end
 [HELP, *texts].each { eval(_1, TOPLEVEL_BINDING) } # rubocop:disable Security/Eval
 builder = RBS::DefinitionBuilder.new(env: RBS::Environment.from_loader(RBS::EnvironmentLoader.new).resolve_type_names)
 check = RBS::Test::TypeCheck.new(self_class: Object, instance_class: Object, class_class: Class, builder: builder, sample_size: 100, unchecked_classes: [])
-said = Dir[File.join(root, "sig/sigfactory/**/mixed*.rbs")].reduce({}) { |all, path| all.merge(File.read(path).scan(/def ([sg]\d+): \(.*?\) (?:\?\{ \(\?\) -> untyped \} )?-> (.*)$/).to_h) }
+said = Dir[File.join(root, "sig/sigfactory/**/mixed*.rbs")].reduce({}) { |all, path| all.merge(File.read(path).scan(/def ([sg]\d+): \(.*?\) (?:\??\{ .*? \} )?-> (.*)$/).to_h) }
 tally = Hash.new(0)
 wrong = []
 holds = lambda do |type, held|
@@ -136,7 +138,7 @@ File.open(File.join(root, "rows.tsv"), "w") do |file|
   rows.each_with_index do |(names, text), at|
     given = Hash.new { |hash, key| hash[key] = [] }
     [true, false].each do |flag|
-      it = Object.const_get("Mixed#{at / 150}").new
+      it = Object.const_get("Mixed#{at / PART}").new
       begin
         given["s"] << Timeout.timeout(1) { it.public_send("s#{at}", flag) }
       rescue StandardError, NoMatchingPatternError, LocalJumpError, UncaughtThrowError, Timeout::Error

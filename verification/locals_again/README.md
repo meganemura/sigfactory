@@ -22,3 +22,20 @@ Two forms are beside the note, and a rule on the local alone does not reach them
 > A copy carries what the local held: `y = x; @kept = y` keeps the wrong type on a line that does not name `x`. The lines of a held local are its own and those of each local that took from it.
 
 > A block or a lambda that reads the local may run after a later write: `go = -> { x }; x = "a"; go.call`. A read inside one counts as one that the checker does not follow where a write of the local comes after the block in the text, or where the block runs again.
+
+## A local that `||=` and `&&=` keep
+
+`or_writes.rb` is a set of tables for `mixed.rb` (`TABLES=or_writes.rb PART=15`): `x ||= V` and `x &&= V` in 43 places each, on 36 first values. `kept_lists.rb` holds 130 plain forms of a list or a hash that the write keeps.
+
+Read at 8e0e6f411 and again at a70a14139, about 4,000 defs each, with Steep and scarp. No wrong type that main does not have. At 8e0e6f411 one form took every type of the project with Steep, because the rounds never settled: `x &&= (Src.maybe(flag) || x)`. At a70a14139 it settles.
+
+Three defs are wrong there and on main 115f99a47, by one shape: a local tested before a loop, written in the loop, copied, and the copy stored.
+
+```ruby
+if x.is_a?(Integer)
+  i = 0
+  x = :t while (i += 1) < 3
+  y = x
+  @v = y # Integer | nil, and Ruby gives :t
+end
+```

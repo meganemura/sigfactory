@@ -2,8 +2,8 @@
 
 # Ways to run a method that a callback runs for some actions, from another action: `create`, whose route has no :id.
 # `own_*` keep the method in the controller, as main reads it today; `shared_*` keep it in a concern.
-# One form a shop (ONLY). $goods is what the method gave.
-READER = "def set_good = ($goods = params[:id])"
+# One form a shop (ONLY). $goods is what the method was handed.
+READER = "def set_good = keep_good(params[:id])\n\n  def keep_good(id) = ($goods = id)"
 controller = lambda do |line, create, more = "", shared: false|
   if shared
     { "app/controllers/concerns/set_good.rb" => "module SetGood\n  extend ActiveSupport::Concern\n\n  included do\n    #{line}\n  end\n\n  private\n\n  #{READER}\nend\n",
@@ -31,4 +31,4 @@ form = ENV.fetch("ONLY", "own_right")
 SEED = "$goods = :unset"
 SHOP = { "write" => FORMS.fetch(form)[0], "insert" => [["config/application.rb", "require \"action_mailer/railtie\"", "require \"action_controller/railtie\"\n"]] }.freeze
 value = form.end_with?("right") ? "\"1\"" : "nil"
-CASES = [["way_#{form}", value, value, "#{form.start_with?("own") ? "GoodsController" : "SetGood"}#set_good"]].freeze
+CASES = [["way_#{form}", value, value, "#{form.start_with?("own") ? "GoodsController" : "SetGood"}#keep_good(id)"]].freeze

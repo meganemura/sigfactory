@@ -32,3 +32,5 @@ By reading only: `Devise.mailer` set by a condition (`Rails.env`, `ENV`) is anot
 The wrong type has a cause that is older than the rule. For `LetterMailer.send(name, ...)` the parameters rule asks whether the receiver is an instance of a class that holds the method. A class that is extended with a module holds the module's methods itself, and `singleton(::LetterMailer)` is not among them. So `direct` and `direct_late`, which write the class out and need no Devise, are wrong on main too.
 
 A query that names a column `to_str` (`select(name: :to_str)`, an Arel alias, SQL without AS) is no way in: the record answers `to_str` when it is called, but Ruby's own conversion finds no such method and raises.
+
+At be132ad2f the module that a mailer's class is extended with is asked too. 37 forms ran again: 4 right, 32 untyped, and `code_to_s` as named above.
