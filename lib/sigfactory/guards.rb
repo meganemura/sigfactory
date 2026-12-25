@@ -121,10 +121,10 @@ module Sigfactory
     #: (Prism::Node, Guard) -> bool
     def self.unless_holds?(node, guard) = bare?(node, guard.test) || bare?(node, guard.reader)
 
-    # `if <reader>.nil?`.
+    # `if <reader>.nil?`. With `&.` it is nil for nil, and stops nothing.
     #: (Prism::Node, Guard) -> bool
     def self.if_empty?(node, guard)
-      node.is_a?(Prism::CallNode) && node.name == :nil? && node.arguments.nil? && !node.receiver.nil? && bare?(node.receiver, guard.reader)
+      node.is_a?(Prism::CallNode) && node.name == :nil? && !node.safe_navigation? && node.arguments.nil? && !node.receiver.nil? && bare?(node.receiver, guard.reader)
     end
 
     # A call on self of the name with no arguments and no block.

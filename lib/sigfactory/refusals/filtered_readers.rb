@@ -299,6 +299,8 @@ module Sigfactory
         inner = test.receiver
         return asked(inner, name, !yes) if test.name == :! && inner
 
+        # `note&.blank?` is nil for nil, so its no says nothing.
+        return [] if test.safe_navigation? && !yes && reader(inner, name)
         if test.arguments.nil? && test.block.nil? && (read = reader(inner, name))
           return [read] if test.name == (yes ? :present? : :blank?)
           return ["!#{read}.nil?"] if test.name == :nil? && !yes
