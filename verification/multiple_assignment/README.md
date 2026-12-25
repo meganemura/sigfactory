@@ -18,7 +18,8 @@ Cases for `bin/probe`, with what they showed.
 | `or_writes_of_a_local_cases.rb` | a local that `\|\|=` or `&&=` keeps, then changed | not run | at fbd13962c none of 129 |
 | `write_as_a_value_cases.rb` | `(a, b = v, 2)` as a value | not run | at fbd13962c none of 192 |
 | `set_by_name_cases.rb` | a list set or read by the variable name | not run | at fbd13962c 1 of 44 wrong, an `instance_eval` of a text |
-| `evaluated_reads_cases.rb` | a list read by a text or a block that runs on its object | not run | at 72664fcac and at fbd13962c 8 of 43 wrong, all `instance_eval` of a text on self |
+| `evaluated_reads_cases.rb` | a list read by a text or a block that runs on its object | not run | at 72664fcac and at fbd13962c 8 of 43 wrong, all `instance_eval` of a text on self; none at 4b9234d0a |
+| `run_text_ways_cases.rb` | 41 other ways to run such a text | not run | at 72664fcac 6 wrong, at 4b9234d0a 2, a computed name inside the text |
 
 A line that says `no variable Q@x in the signatures` means that the variable is untyped and left out.
 
