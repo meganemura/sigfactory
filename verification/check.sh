@@ -192,14 +192,15 @@ export build
 export -f compiled modules model
 models=$(own '*.lean')
 # LeanBuild compiled what a contract's test imports, for that test. Here a
-# model of a contract is compiled again only where another folder reads it.
-needed=$(sed -n 's/^import \([A-Za-z0-9_]*\) *$/\1/p' $models | sort -u)
+# model of a contract is compiled again only where a file left here reads it,
+# since a compile there cannot see what LeanBuild made.
+left=$(grep -vxF "$built" <<< "$models")
+needed=$(sed -n 's/^import \([A-Za-z0-9_]*\) *$/\1/p' $left | sort -u)
 alone=()
 while IFS= read -r file; do
-  grep -qsxF "$file" <<< "$built" && continue
   if grep -qsxF "$(basename "$file" .lean)" <<< "$needed"; then
     step compile "$file"
-  else
+  elif ! grep -qsxF "$file" <<< "$built"; then
     alone+=("$file")
   fi
 done <<< "$models"
