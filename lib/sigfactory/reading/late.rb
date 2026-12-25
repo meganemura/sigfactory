@@ -21,6 +21,8 @@ module Sigfactory
       # @rbs @helpers: Set[String]?
       # @rbs @named: Hash[Classes, Hash[String, Array[String]]]
       # @rbs @lines: Hash[[Classes, Atom], Array[Array[String]]]
+      # @rbs @answered: Hash[Classes, Hash[[Entry, Set[Atom]], bool]]
+      # @rbs @blocks: Hash[Classes, Array[String]]
 
       # @rbs definitions: Array[Redefined::Definition] -- those that the boot did not run
       # @rbs mixins: Array[[String?, String?]]? -- each module mixed in later, after what it goes into, both by their last names (ClosedWorld.mixins_later), nil where it may be any, and nil for any at all
@@ -36,6 +38,8 @@ module Sigfactory
         @helpers = helpers
         @named = {}
         @lines = {}
+        @answered = {}
+        @blocks = {}
       end
 
       # Whether another method may answer in place of the entry on the value.
@@ -46,10 +50,23 @@ module Sigfactory
       def answers?(entry, on, classes)
         mixins = @mixins or return true
 
-        mixins.any? { |host, name| mixes?(host, name, entry, on, classes) } || on.any? { view?(_1, classes) } || extends?(entry, on, classes) || @definitions.any? { defines?(_1, entry, on, classes) }
+        # The bodies are read again until no value grows, and nothing that
+        # this answers from changes between two readings.
+        known = @answered[classes] ||= {}
+        key = [entry, on] #: [Entry, Set[Atom]]
+        known.fetch(key) { known[key] = ahead_later?(mixins, entry, on, classes) }
       end
 
       private
+
+      # @rbs mixins: Array[[String?, String?]]
+      # @rbs entry: Entry
+      # @rbs on: Set[Atom]
+      # @rbs classes: Classes
+      #: (Array[[String?, String?]], Entry, Set[Atom], Classes) -> bool
+      def ahead_later?(mixins, entry, on, classes)
+        mixins.any? { |host, name| mixes?(host, name, entry, on, classes) } || on.any? { view?(_1, classes) } || extends?(entry, on, classes) || @definitions.any? { defines?(_1, entry, on, classes) }
+      end
 
       # Whether a module with a method of the name goes into a class or module
       # in which Ruby looks on one of the receivers before it is past the
@@ -81,7 +98,7 @@ module Sigfactory
       def extends?(entry, on, classes)
         return false unless on.any? { |atom| lines(atom, classes).any? { _1.include?(RELATION) } }
 
-        @extending.any? { gives?(_1, entry, classes) } || classes.rows.each_key.any? { _1.end_with?(BLOCK) && classes.answer(_1, false, entry.name) }
+        @extending.any? { gives?(_1, entry, classes) } || (@blocks[classes] ||= classes.rows.keys.select { _1.end_with?(BLOCK) }).any? { classes.answer(_1, false, entry.name) }
       end
 
       # Whether the module may have a method of the entry's name.
