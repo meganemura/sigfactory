@@ -51,12 +51,14 @@ module Sigfactory
 
       attr_reader gives(): String?
 
-      def self.new: (String path, Integer line, String name, String kind, String? receiver, String? receiver_type, Array[String] reached, Array[[ String, String ]] arguments, Hash[String, String] keywords, String? spread, PlacedArguments::Placed? placed, String? gives) -> instance
-                  | (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, placed: PlacedArguments::Placed?, gives: String?) -> instance
+      attr_reader beside(): Array[String]?
 
-      def self.members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed, :gives ]
+      def self.new: (String path, Integer line, String name, String kind, String? receiver, String? receiver_type, Array[String] reached, Array[[ String, String ]] arguments, Hash[String, String] keywords, String? spread, PlacedArguments::Placed? placed, String? gives, Array[String]? beside) -> instance
+                  | (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, placed: PlacedArguments::Placed?, gives: String?, beside: Array[String]?) -> instance
 
-      def members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed, :gives ]
+      def self.members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed, :gives, :beside ]
+
+      def members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed, :gives, :beside ]
     end
 
     class Call
@@ -72,8 +74,9 @@ module Sigfactory
       # @rbs spread: String?
       # @rbs placed: PlacedArguments::Placed? -- what a splat leaves in its place, nil where that is not known
       # @rbs gives: String? -- the type of its result, nil where it holds for one overload alone or is not known
-      # : (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?) -> void
-      def initialize: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?) -> void
+      # @rbs beside: Array[String]? -- by their last names, the only modules whose methods the class it runs on may answer with, nil where any may be among them
+      # : (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?, ?beside: Array[String]?) -> void
+      def initialize: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?, ?beside: Array[String]?) -> void
     end
 
     # The methods a typed call reached. The checkers write the places of a
@@ -770,11 +773,13 @@ module Sigfactory
     # Whether an object of the type runs the method though no class of the
     # callers says so. Each object runs a method of Object, and a class runs
     # those of Module and of each module it is extended with. The extend may
-    # run late or stand in a library's hook, so no class counts as free of it.
+    # run late or stand in a library's hook, so no class counts as free of it but
+    # one that the caller asked the booted app about (Call#beside).
     # @rbs arm: String
     # @rbs method: Method
-    # : (String, Method) -> bool
-    def self.on_a_class?: (String, Method) -> bool
+    # @rbs beside: Array[String]?
+    # : (String, Method, ?Array[String]?) -> bool
+    def self.on_a_class?: (String, Method, ?Array[String]?) -> bool
 
     # Whether the call may make an instance of one of the callers other
     # than through their new: `Class.new(C)` makes a class that inherits

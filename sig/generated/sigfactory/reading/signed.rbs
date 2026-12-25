@@ -25,6 +25,9 @@ module Sigfactory
       # Two of these answer alike: RBS writes a method of all objects at one.
       EVERY: Array[String]
 
+      # The folder of the signatures of Ruby's own classes.
+      CORE: String
+
       # What the signatures of a model add to one that has no row, whose
       # readers may give nil.
       UNSAVED: Symbol
@@ -115,6 +118,12 @@ module Sigfactory
       # : (Set[Atom]) -> String?
       def written: (Set[Atom]) -> String?
 
+      # The classes above the one that a type names, with no type argument, as
+      # the signatures say.
+      # @rbs type: String
+      # : (String) -> Array[String]
+      def above: (String) -> Array[String]
+
       # @rbs atom: Atom
       # : (Atom) -> String?
       def written_atom: (Atom) -> String?
@@ -122,6 +131,13 @@ module Sigfactory
       # @rbs entry: Entry
       # : (Entry) -> Array[RBS::MethodType]?
       def overloads: (Entry) -> Array[RBS::MethodType]?
+
+      # Whether the class or module is Ruby's own. Its signature leaves out a
+      # method of C that it writes over and that keeps what the signature of
+      # Object says, as String#dup and Set#eql? do.
+      # @rbs owner: String
+      # : (String) -> bool
+      def core?: (String) -> bool
 
       # @rbs type: RBS::MethodType
       # : (RBS::MethodType) -> RBS::MethodType

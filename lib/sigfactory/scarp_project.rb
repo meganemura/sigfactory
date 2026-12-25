@@ -386,7 +386,8 @@ module Sigfactory
           receiver: receiver && receiver["node"], receiver_type: receiver && entry["receiver_type"],
           reached: kind == "typed" ? Parameters.answered((entry["method_decls"] || []).uniq.sort, entry.fetch("method_name"), entry["receiver_type"]) : [],
           arguments: arguments, keywords: (entry["keywords"] || {}).transform_values { _1 || "untyped" }, spread: spread, placed: nil,
-          gives: %w[typed untyped].include?(kind) ? entry["return_type"] : nil
+          gives: %w[typed untyped].include?(kind) ? entry["return_type"] : nil,
+          beside: nil
         )
       end
     end

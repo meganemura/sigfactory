@@ -230,6 +230,10 @@ module Sigfactory
     # What every object is: a module mixed into one of these is an
     # ancestor of Object.
     OBJECT_ANCESTORS = %w[Object Kernel BasicObject].freeze #: Array[String]
+    # The class that a library gives a method of every number, and the ones
+    # of the numbers that an app writes out.
+    NUMERIC = "Numeric" #: String
+    NUMBERS = %w[Integer Float].freeze #: Array[String]
     # The method_missing that answers any name that no class of the object has.
     ANSWERS_ANY = ["ActiveSupport::StringInquirer#method_missing", "ActionView::Helpers::TagHelper::TagBuilder#method_missing"].freeze #: Array[String]
     # The methods of Ruby that give back, unchanged, what another method of an
@@ -1636,6 +1640,7 @@ module Sigfactory
       # @rbs @ancestors_of: Hash[[String, bool], Array[[String, Symbol]]]?
       # @rbs @namespaces_by_last: Hash[String, Array[String]]?
       # @rbs @patches_by_name: Hash[String, Facts::Patch]?
+      # @rbs @library_adds: Hash[String, Set[[String, bool]]]?
       # @rbs @class_lines: Hash[String, [Array[String], Array[String]]]?
       # @rbs @handed_on: Hash[[String, String], String?]?
       # @rbs @texts: Array[[Results::Decisions, Array[String], Hash[String, String]]]?
@@ -2908,18 +2913,40 @@ module Sigfactory
       end
 
       # The public methods of the libraries that the texts name and that no
-      # signature and no contract types.
+      # signature and no contract types: those of the classes that sigfactory
+      # writes a skeleton for, and those that a library adds to a class that a
+      # signature declares, as Active Support does to String.
       # @rbs words: Set[String]
       #: (Set[String]) -> Array[[String, Facts::Method]]
       def untyped_of_libraries(words)
-        @library.each_value.flat_map do |held|
+        asked = ->(method) { method.visibility == "public" && words.include?(method.name) && method.name != "initialize" && !method.name.match?(/\A\w+=\z/) } #: ^(Facts::Method) -> bool
+        added = @facts.patches.flat_map do |patch|
+          next [] if !@declared.declared?(patch.name) || outside?(patch.name) || @facts.model(patch.name)
+
+          patch.library_methods.select { asked.(_1) && added_untyped?(patch, _1) }.map { [patch.name, _1] } #: Array[[String, Facts::Method]]
+        end
+        added + @library.each_value.flat_map do |held|
           owner = held.namespace.name
           held.namespace.defined_methods.filter_map do |method|
-            next if method.visibility != "public" || !words.include?(method.name) || method.name == "initialize" || method.name.match?(/\A\w+=\z/)
+            next unless asked.(method)
             next if held.app_method?(method.singleton, method.name) || @declared.answers?(owner, method.singleton ? :singleton : :instance, method.name) || contract_type(owner, method)
 
             [owner, method] #: [String, Facts::Method]
           end
+        end
+      end
+
+      # The classes of numbers whose objects answer the method with the one that
+      # a library adds to Numeric: `self * KILOBYTE` gives an Integer on an
+      # Integer, and no one type on every number.
+      # @rbs method: Facts::Method
+      #: (Facts::Method) -> Array[String]
+      def numbers(method)
+        return [] if method.singleton
+
+        NUMBERS.select do |name|
+          patch = patch_named(name)
+          patch && !@declared.member?(name, :instance, method.name) && (patch.library_methods + patch.defined_methods).none? { _1.name == method.name && !_1.singleton } && answered(name).none? { |one, _| one == method.name }
         end
       end
 
@@ -4314,6 +4341,16 @@ module Sigfactory
         holders.fetch([owner, kind], Set.new).intersect?(holders.fetch([other, kind], Set.new))
       end
 
+      # Whether some class or module that is the one named, or has it above
+      # it, answers itself with the methods that the other gives its objects,
+      # as a class does with those of a module that extends it.
+      # @rbs owner: String
+      # @rbs other: String
+      #: (String, String) -> bool
+      def class_answers?(owner, other)
+        holders.fetch([owner, :singleton], Set.new).intersect?(holders.fetch([other, :instance], Set.new))
+      end
+
       # Whether a class or module outside the app's code answers the method
       # on an object that runs the owner's: then a library may call it there.
       # A module has none above it, so each class that holds it is asked, the
@@ -4332,6 +4369,21 @@ module Sigfactory
 
         above = [[owner, side], *held].uniq.flat_map { |name, kind| ancestors_of(name, kind == :singleton) } + outer.flat_map { |name, kind| [[name, kind], *ancestors_of(name, kind == :singleton)] } #: Array[[String, Symbol]]
         above.uniq.any? { |name, kind| !but.include?(name) && outside?(name) && answers?(name, kind, method) }
+      end
+
+      # Whether a library adds the method to a class or module of Ruby's own
+      # that an object which runs the owner's answers from, as Active Support
+      # adds `as_json` and `to_param` to every object, a class included. Then
+      # the library calls it on whatever it is given.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs method: String
+      #: (String, bool, String) -> bool
+      def library_adds?(owner, singleton, method)
+        added = @library_adds ||= @facts.patches.select(&:ruby).to_h { |patch| [patch.name, patch.library_methods.to_set { [_1.name, _1.singleton] }] } #: Hash[String, Set[[String, bool]]]
+        side = singleton ? :singleton : :instance #: Symbol
+        held = [[owner, side], *holders.fetch([owner, side], Set.new)] #: Array[[String, Symbol]]
+        held.flat_map { |name, kind| ancestors_of(name, kind == :singleton) }.uniq.any? { |name, kind| added[name]&.include?([method, kind == :singleton]) }
       end
 
       # The class named with what else its objects answer from.
@@ -6950,17 +7002,12 @@ module Sigfactory
           # and nil's is false. A second declaration on the class would be
           # a duplicate.
           type = contract_type(patch.name, method) unless @declared.member?(patch.name, method.singleton ? :singleton : :instance, method.name)
-          declared = if type
-            false
-          elsif method.singleton
-            patch.superclasses.any? { @declared.answers?(_1, :singleton, method.name) } || patch.extended.any? { @declared.answers?(_1, :instance, method.name) }
-          else
-            patch.ancestors.any? { @declared.answers?(_1, :instance, method.name) }
-          end
-          next if declared
+          next if type.nil? && declared_above?(patch, method)
 
-          typed += 1 if type
-          "#{"private " if method.visibility == "private"}def #{"self." if method.singleton}#{Signatures.method_name(method.name)}: #{type || "#{Signatures.parameters(method.parameters)} #{LIBRARY_BLOCK} -> untyped"}"
+          # What its body gives (Reading), whatever a call passes.
+          given = result_type(patch.name, method) unless type
+          typed += 1 if type || given
+          "#{"private " if method.visibility == "private"}def #{"self." if method.singleton}#{Signatures.method_name(method.name)}: #{type || "#{Signatures.parameters(method.parameters)} #{LIBRARY_BLOCK} -> #{given || "untyped"}"}"
         end
         # What a contract types on the class of an ancestor's def says more
         # than the ancestor, whose own signature holds for every other class.
@@ -6971,6 +7018,9 @@ module Sigfactory
           typed += 1
           "def #{Signatures.method_name(name)}: #{type}"
         end
+        beyond = number_methods(patch)
+        typed += beyond.size
+        written += beyond
         untyped = written.size - typed
         if untyped.zero?
           # Nothing to say.
@@ -6983,6 +7033,40 @@ module Sigfactory
                 "add the missing methods to the library's signature")
         end
         written
+      end
+
+      # The methods of Numeric whose body gives a type on the class of numbers.
+      # @rbs patch: Facts::Patch
+      #: (Facts::Patch) -> Array[String]
+      def number_methods(patch)
+        return [] unless NUMBERS.include?(patch.name)
+
+        (patch_named(NUMERIC)&.library_methods || []).filter_map do |method|
+          type = result_type(patch.name, method) if numbers(method).include?(patch.name)
+          "def #{Signatures.method_name(method.name)}: #{Signatures.parameters(method.parameters)} #{LIBRARY_BLOCK} -> #{type}" if type
+        end
+      end
+
+      # Whether a signature declares the method where Ruby would find it from
+      # the class.
+      # @rbs patch: Facts::Patch
+      # @rbs method: Facts::Method
+      #: (Facts::Patch, Facts::Method) -> bool
+      def declared_above?(patch, method)
+        return patch.ancestors.any? { @declared.answers?(_1, :instance, method.name) } unless method.singleton
+
+        patch.superclasses.any? { @declared.answers?(_1, :singleton, method.name) } || patch.extended.any? { @declared.answers?(_1, :instance, method.name) }
+      end
+
+      # Whether library_methods writes the method with no type of a contract.
+      # @rbs patch: Facts::Patch
+      # @rbs method: Facts::Method
+      #: (Facts::Patch, Facts::Method) -> bool
+      def added_untyped?(patch, method)
+        return false if method.name.include?("`") || patch.defined_methods.any? { _1.name == method.name && _1.singleton == method.singleton }
+        return false if @declared.member?(patch.name, method.singleton ? :singleton : :instance, method.name) || declared_above?(patch, method)
+
+        contract_type(patch.name, method).nil?
       end
 
       # Each class of a library that the checked code calls a method of which
@@ -9089,6 +9173,8 @@ module Sigfactory
         # source to name it, such as a column, keeps it.
         return nil if @written.include?([owner, singleton, name])
 
+        return behind(name) if singleton && owner == @model.name && behind?(name)
+
         # Code that runs after the boot, or a model below, may give the name
         # another body, with parameters of its own, so a call that Rails's
         # method refuses may be right.
@@ -9109,6 +9195,30 @@ module Sigfactory
         @skeleton.leave_on(owner, "method #{name}", "#{by} defines it, so the type Rails gives it does not hold") if by && !late
         @written << [owner, singleton, name]
         line
+      end
+
+      # The names that has_secure_password gives a finder by token.
+      TOKEN_FINDER = /\Afind_by_\w+_reset_token!?\z/ #: Regexp
+
+      # Whether a scope, an enum, or has_secure_password makes a class method
+      # of the name, which stands on the class itself, while a concern or a
+      # class above gives one too.
+      # @rbs name: String
+      #: (String) -> bool
+      def behind?(name)
+        return false unless scope_names.include?(name) || @model.enums.any? { _1.plural == name } || name.match?(TOKEN_FINDER)
+
+        !@skeleton.declares?(@model.name, :singleton, name) && !@skeleton.defines?(true, name) && @skeleton.inherits_class_method?(name)
+      end
+
+      # The line of such a method. A class below may put the concern's ahead
+      # again, so it has no type.
+      # @rbs name: String
+      #: (String) -> String
+      def behind(name)
+        @skeleton.leave("method self.#{name}", "a macro of the class makes it, and a concern or a class above defines it too, so sigfactory does not say which one Ruby runs")
+        @written << [@model.name, true, name]
+        "def self.#{Signatures.method_name(name)}: #{LATE_CALL}"
       end
 
       # Whether another method than Rails' own answers the name on a record,

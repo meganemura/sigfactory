@@ -56,9 +56,40 @@ module Sigfactory
     # the writers they call. `Rails`, `File`, and `Pathname` are among them
     # too where a text may give one of them other methods without opening
     # it: a def on it, a stub, `class << Rails`, or `allow(Rails)`. So is
-    # `Rails` where a text may move the root of its configuration.
+    # `Rails` where a text may move the root of its configuration. A class
+    # that `class Shelf::File` opens is found by `File` alone only in the body
+    # of Shelf or where Shelf is mixed in, so the name counts only where a
+    # text does more with Shelf than name what is in it or call it.
     #: (Array[Prism::Node]) -> Set[String]
-    def self.defined(trees) = trees.reduce(Set.new) { |all, tree| all.merge(Trees.once(tree, :defined) { defined_in(tree) }) }
+    def self.defined(trees)
+      found = trees.reduce(Set.new) { |all, tree| all.merge(Trees.once(tree, :defined) { defined_in(tree) }) } #: Set[String]
+      within = found.grep(/::/).map { _1.split("::") }
+      return found if within.empty?
+
+      spaces = trees.flat_map { |tree| Trees.once(tree, :spaces) { spaces(tree) }.to_a }.to_set
+      found.merge(within.filter_map { |space, name| name if spaces.include?(space) })
+    end
+
+    # The names of the constants that a text may open, mix in, or hand on, and
+    # those that a symbol or a string may name.
+    #: (Prism::Node) -> Set[String]
+    def self.spaces(tree)
+      quiet = Set.new.compare_by_identity #: Set[Prism::Node?]
+      Trees.nodes(tree).each_with_object(Set.new) do |node, found| #$ Set[String]
+        case node
+        when Prism::ConstantPathNode
+          quiet << node.parent
+          found << node.name.to_s unless quiet.include?(node)
+        when Prism::CallNode then quiet << node.receiver unless HANDS.include?(node.name)
+        when Prism::ConstantReadNode then found << node.name.to_s unless quiet.include?(node)
+        # Under a second name it may be Object, whose constants are Ruby's own.
+        when Prism::ConstantWriteNode, Prism::ConstantTargetNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode then found << node.name.to_s
+        when Prism::ConstantPathWriteNode then found << node.target.name.to_s
+        when Prism::SymbolNode, Prism::StringNode then found << node.unescaped.split("::").last.to_s if node.unescaped.valid_encoding? && node.unescaped.match?(/\A[A-Z:][\w:]*\z/)
+        end
+      end
+    end
+    private_class_method :spaces
 
     # @rbs tree: Prism::Node
     #: (Prism::Node) -> Set[String]
@@ -77,7 +108,10 @@ module Sigfactory
         when Prism::ConstantPathWriteNode then found << node.target.name.to_s
         when Prism::ConstantPathTargetNode then found << node.name.to_s
         when Prism::ClassNode, Prism::ModuleNode
-          found << node.constant_path.slice.split("::").last.to_s
+          path = node.constant_path
+          space = path.parent if path.is_a?(Prism::ConstantPathNode)
+          name = path.slice.split("::").last.to_s
+          found << ((space.is_a?(Prism::ConstantReadNode) || space.is_a?(Prism::ConstantPathNode)) && space.name != :Object ? "#{space.name}::#{name}" : name)
           found << "Rails" if roots?(node)
         when Prism::SingletonClassNode then found << top(node.expression).to_s
         when Prism::DefNode
@@ -96,16 +130,25 @@ module Sigfactory
     private_class_method :defined_in
 
     # The calls that stub a method of the constant that the text names there:
-    # `allow(StoryImage).to receive(:new).with(one)`, `Mailer.stubs(:new)`.
+    # `allow(StoryImage).to receive(:new).with(one)`, `Mailer.stubs(:new)`,
+    # and a stub that only runs the method as it was, on any constant.
     #: (Prism::CallNode) -> Array[Prism::Node]
     def self.stubs_of_another(call)
       on = call.receiver
       return STUBS.include?(call.name) && another?(on) ? [call] : [] unless SAYS.include?(call.name)
-      return [] unless on.is_a?(Prism::CallNode) && FOR.include?(on.name) && on.receiver.nil? && on.arguments&.arguments&.size == 1 && another?(on.arguments&.arguments&.first)
+      stub = call.arguments&.arguments&.first
+      return [] unless on.is_a?(Prism::CallNode) && FOR.include?(on.name) && on.receiver.nil? && on.arguments&.arguments&.size == 1 && (another?(on.arguments&.arguments&.first) || as_it_was?(stub))
 
-      chain = [call.arguments&.arguments&.first] #: Array[Prism::Node?]
+      chain = [stub] #: Array[Prism::Node?]
       chain.each { |each| chain << each.receiver if each.is_a?(Prism::CallNode) }
       chain.compact
+    end
+
+    # Whether a stub is `receive(:join).and_call_original` and no more.
+    #: (Prism::Node?) -> bool
+    def self.as_it_was?(stub)
+      stub.is_a?(Prism::CallNode) && stub.name == :and_call_original && stub.arguments.nil? && stub.block.nil? &&
+        (start = stub.receiver).is_a?(Prism::CallNode) && start.name == :receive && start.receiver.nil? && start.block.nil?
     end
 
     # Whether the node is a constant by another name than `Rails` and MAKERS.

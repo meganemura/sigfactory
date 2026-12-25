@@ -316,7 +316,7 @@ module Sigfactory
       return false if of?(test, name)
       return unless test.is_a?(Prism::CallNode) && (inner = test.receiver)
       return true if test.name == :nil? && !test.safe_navigation? && of?(inner, name)
-      return unless test.name == :!
+      return unless test.name == :! && !test.safe_navigation?
 
       asked = empty?(inner, name)
       asked.nil? ? nil : !asked

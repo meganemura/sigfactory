@@ -470,7 +470,10 @@ module Sigfactory
       test = inner(test)
       return misses?(test.right, read, program) || (!calls?(test.right) && misses?(test.left, read, program)) if test.is_a?(Prism::OrNode)
       return false unless test.is_a?(Prism::CallNode) && test.block.nil? && !@defines.call(test.name.to_s)
-      return matches?(test.receiver, read, program) if test.name == :! && test.receiver
+      if test.name == :! && (asked = test.receiver)
+        # `(line =~ /a/)&.!` does not hold where nothing matched either.
+        return !test.safe_navigation? && matches?(asked, read, program)
+      end
 
       # Ruby asks `=~` for the answer.
       test.name == :!~ && !@defines.call("=~") && [test.receiver, test.arguments&.arguments&.first].any? { pattern?(_1, read, program) }

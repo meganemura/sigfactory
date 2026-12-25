@@ -2917,6 +2917,28 @@ module Sigfactory
     # : (untyped, String, Hash[String, Integer]) -> String?
     def self.displaced_reader: (untyped, String, Hash[String, Integer]) -> String?
 
+    # The types whose cast hands the value to a block of the app's.
+    NORMALIZED: Array[String]
+
+    # What the blocks of `normalizes` say of what a column reads: nil where it
+    # has none, :shown where each gives a String for the String it is handed
+    # (Normalizers), :nilable where one may give nil too, and else why the
+    # value may be of any class.
+    # @rbs type: untyped
+    # @rbs null: bool
+    # : (untyped, bool) -> (String | Symbol)?
+    def self.normalized: (untyped, bool) -> (String | Symbol)?
+
+    # @rbs type: untyped
+    # @rbs null: bool
+    # : (untyped, bool) -> (String | Symbol)
+    def self.normalizer: (untyped, bool) -> (String | Symbol)
+
+    # Whether a String answers the method with Ruby's own or Active Support's.
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def self.own_text?: (Symbol) -> bool
+
     # @rbs type: untyped
     # : (untyped) -> untyped
     def self.unwrap: (untyped) -> untyped

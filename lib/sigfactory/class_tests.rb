@@ -238,7 +238,7 @@ module Sigfactory
         case node
         when Prism::ParenthesesNode, Prism::StatementsNode, Prism::ArgumentsNode then nil
         when Prism::CallNode
-          return found unless node.name == :! && node.receiver.equal?(within)
+          return found unless node.name == :! && !node.safe_navigation? && node.receiver.equal?(within)
 
           said = !said
         when Prism::AndNode, Prism::OrNode

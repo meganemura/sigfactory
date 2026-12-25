@@ -23,8 +23,17 @@ module Sigfactory
     DEFINED = Module.instance_method(:method_defined?) #: UnboundMethod
     HIDDEN = Module.instance_method(:private_method_defined?) #: UnboundMethod
     CONSTANTS = Module.instance_method(:constants) #: UnboundMethod
+    HELD = Module.instance_method(:const_defined?) #: UnboundMethod
     CONSTANT = Module.instance_method(:const_get) #: UnboundMethod
+    LOCATION = Module.instance_method(:const_source_location) #: UnboundMethod
+    CLASS = Kernel.instance_method(:class) #: UnboundMethod
+    ITS_OWN = Kernel.instance_method(:singleton_methods) #: UnboundMethod
     AUTOLOAD = Module.instance_method(:autoload?) #: UnboundMethod
+
+    # A call that hides constants, with what it is given up to the end of the
+    # statement, and the names in it.
+    HIDES = /\bprivate_constant\b((?:[^\n]*[,(\[]\s*(?:#[^\n]*)?\n)*[^\n]*)/ #: Regexp
+    NAMED = /\b[[:upper:]]\w*/ #: Regexp
 
     # @rbs path: String
     #: (String) -> void
@@ -51,12 +60,15 @@ module Sigfactory
       constants = [] #: Array[String]
       later = [] #: Array[String]
       others = [] #: Array[String]
+      values = {} #: Hash[String, [String, String, bool]]
+      hidden, beside = hides(texts)
       rows = modules.to_h do |mod|
         itself = SINGLETON.bind_call(mod)
         if NAME.bind_call(mod)
-          mine, other, waiting = held(mod)
+          mine, other, waiting = held(mod, hidden + beside.fetch(NAME.bind_call(mod).to_s.split("::").last.to_s, []))
           constants.concat(mine)
           others.concat(other)
+          values.update(values(mod, other))
           later.concat(waiting)
         end
         [named(mod, names), {
@@ -65,7 +77,7 @@ module Sigfactory
         }]
       end
       rows.merge!(singles.filter_map { single(_1, names) }.to_h)
-      { modules: rows, constants: constants.sort, later: later.sort, others: others.sort, loaded: texts }
+      { modules: rows, constants: constants.sort, later: later.sort, others: others.sort, values: values, loaded: texts, compiled: compiled }
     end
 
     # The texts that the process has loaded, without those of sigfactory, which
@@ -74,6 +86,41 @@ module Sigfactory
     def self.texts
       mine = "#{File.dirname(__dir__.to_s)}/"
       $LOADED_FEATURES.map(&:to_s).select { _1.start_with?("/") && _1.end_with?(".rb") && !_1.start_with?(mine) }
+    end
+
+    # The compiled files that the process has loaded and those its gems hold,
+    # since a line may load one later.
+    #: () -> Array[String]
+    def self.compiled
+      folders = Gem.loaded_specs.values.flat_map(&:full_require_paths).select { _1.include?("/gems/") || _1.include?("/extensions/") }
+      loaded = $LOADED_FEATURES.map(&:to_s).select { _1.start_with?("/") && !_1.end_with?(".rb") }
+      (loaded + folders.uniq.flat_map { Dir.glob("#{_1}/**/*.{so,bundle}") }).uniq.sort
+    end
+
+    # The names that the texts hide with private_constant, which
+    # Module#constants leaves out. Where the text of a call holds more than names, as
+    # `private_constant(*constants)` does, each name of its file may be one, for a
+    # class or a module that the file names: by the last name of that.
+    # @rbs paths: Array[String]
+    #: (Array[String]) -> [Array[String], Hash[String, Array[String]]]
+    def self.hides(paths)
+      names = [] #: Array[String]
+      beside = {} #: Hash[String, Array[String]]
+      paths.each do |path|
+        text = File.binread(path)
+        next unless text.include?("private_constant")
+
+        text = text.force_encoding(Encoding::UTF_8).scrub
+        given = text.scan(HIDES).map { |found| Array(found).join.gsub(/#[^\n]*/, "") }
+        names.concat(given.flat_map { |found| found.scan(NAMED).map(&:to_s) })
+        next if given.all? { |found| found.match?(NAMED) && !found.gsub(NAMED, "").match?(/[\w*]/) }
+
+        every = text.scan(NAMED).map(&:to_s).uniq
+        every.each { |name| (beside[name] ||= []).concat(every) }
+      rescue SystemCallError
+        next
+      end
+      [names.uniq, beside]
     end
 
     # The class of one object that is no module, where it answers a name
@@ -157,10 +204,13 @@ module Sigfactory
     # of that very name, those that hold something else, and those that Ruby
     # loads when a line first names them, since asking for one loads it.
     # @rbs mod: Module
-    #: (Module) -> [Array[String], Array[String], Array[String]]
-    def self.held(mod)
+    # @rbs hidden: Array[String] -- names that it may hold as private
+    #: (Module, Array[String]) -> [Array[String], Array[String], Array[String]]
+    def self.held(mod, hidden)
       prefix = mod.equal?(Object) ? "" : "#{NAME.bind_call(mod)}::"
-      waiting, names = CONSTANTS.bind_call(mod, false).partition { AUTOLOAD.bind_call(mod, _1, false) }
+      every = CONSTANTS.bind_call(mod, false).map(&:to_s)
+      every |= hidden.select { HELD.bind_call(mod, _1, false) }
+      waiting, names = every.partition { AUTOLOAD.bind_call(mod, _1, false) }
       mine, other = names.map { "#{prefix}#{_1}" }.zip(names).partition do |path, name|
         value = CONSTANT.bind_call(mod, name, false)
         Module === value && NAME.bind_call(value) == path
@@ -168,6 +218,29 @@ module Sigfactory
         false
       end
       [mine.map(&:first), other.map(&:first), waiting.map { "#{prefix}#{_1}" }]
+    end
+
+    # The file that gave each of the constants its value, with the class of the
+    # value, or the name of the class or module that it is. An object with
+    # methods of its own answers otherwise than its class says.
+    # @rbs mod: Module
+    # @rbs paths: Array[String]
+    #: (Module, Array[String]) -> Hash[String, [String, String, bool]]
+    def self.values(mod, paths)
+      found = {} #: Hash[String, [String, String, bool]]
+      paths.each do |path|
+        name = path.split("::").last.to_s
+        file, line = LOCATION.bind_call(mod, name, false)
+        value = CONSTANT.bind_call(mod, name, false)
+        itself = Module === value
+        next if file.nil? || line.to_i.zero? || (!itself && !ITS_OWN.bind_call(value).empty?)
+
+        named = NAME.bind_call(itself ? value : CLASS.bind_call(value))
+        found[path] = [file, named, itself] if named
+      rescue NameError, LoadError, TypeError
+        next
+      end
+      found
     end
   end
 end

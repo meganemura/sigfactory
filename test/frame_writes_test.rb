@@ -8,6 +8,16 @@ require "sigfactory/doubts/frame_writes"
 class FrameWritesTest < Minitest::Test
   ONE = "def a\n  x = 1\n  take(x)\n  x\nend\n"
 
+  # An assertion runs its string also where the text calls it by a send, a
+  # method object, an alias, or a def of its own.
+  def test_an_assertion_under_another_name_may_write_a_local
+    ["send(:assert_difference, \"x = 'q'\") { x }", "method(:assert_changes).call(\"x = 'q'\") { x }", "alias_method :differs, :assert_no_difference", "alias differs assert_difference",
+     "public_send(kind, \"x = 'q'\") { x }", "send(\"assert_\#{kind}\", [\"0\", \"x = 'q'\"]) { x }", "def assert_difference(count) = super(\"x = 'q'\", count)"].each do |text|
+      assert_equal "app/models/a.rb:1", anywhere(text), text
+    end
+    ["send(:assert_equal, \"x = 'q'\", 1)", "public_send(kind, \"Box.count\") { x }", "public_send(\"\#{kind}_path\", \"x = 1\")", "def assert_difference(count) = count"].each { |text| assert_nil anywhere(text), text }
+  end
+
   def anywhere(text, unread = [], numbers: false) = Sigfactory::FrameWrites.anywhere({ "app/models/a.rb" => text }, unread, numbers:)&.label
 
   def scan(text, place = nil) = Sigfactory::FrameWrites.scan(text, place)
@@ -101,6 +111,27 @@ class FrameWritesTest < Minitest::Test
   def test_a_computed_name_with_a_text_that_no_such_name_has_does_not_count
     assert_nil anywhere("a.send(\"old_\#{key}\")\na.send(\"\#{key}=\", 1)\n")
     refute_nil anywhere("a.send(\"\#{key}ing\")\na.send(\"local_\#{key}\", :x, 1)\n")
+  end
+
+  # `row.send(name + "=", nil)`, where each caller writes a string.
+  def test_a_name_with_a_text_behind_it_that_every_caller_writes
+    of = ->(line = "row.send(name + \"=\", nil)", call = "clear(rows, \"size\")", more = "", unread = []) do
+      Sigfactory::FrameWrites.anywhere({ "a.rb" => "box.send(kind)\n", "b.rake" => "def clear(rows, name)\n  rows.each { |row| #{line} }\nend\n#{call}\n", "c.rb" => more }, unread)&.label
+    end
+    assert_nil of.()
+    assert_nil of.("row.public_send(name + '=', nil)", "clear(rows, \"a\#{b}\")\nclear([], \"x\")", "box.send(kind, late: 1)\n[1].inject(:+)\nclear(1, \"y\") { late }\n")
+    assert_nil of.("row.send(name + \"=\", nil)", "clear(rows, \"size\")", "class Shelf\n  def +(other) = Shelf.new\nend\n")
+    ["row.send(name + other, nil)", "row.send(name + \"et\", nil)", "row.send(name + \"\", nil)", "row.send(name, nil)", "row.send(row + \"=\", nil)", "row.send(name.+(\"=\", 1), nil)", "name = late; row.send(name + \"=\", nil)"].each { assert of.(_1), _1 }
+    ["clear(rows, late)", "clear(rows, :size)", "clear(*rows)", "clear(*rows, \"size\")", "clear(rows)", "send(:clear, rows, late)", "method(:clear).call(rows, late)", "send(kind, rows, late)", "send(kind, *rows)", "method(kind).call(rows, late)", "alias other clear", "clear(1, \"y\", &late)",
+     "eval(\"clear(rows, late)\")"].each { assert of.("row.send(name + \"=\", nil)", "clear(rows, \"size\")\n#{_1}"), _1 }
+    ["String.define_method(late) { |x| late }\n", "module Shelf\n  def +(other) = :binding\nend\n", "class Shelf\n  included { def +(other) = :binding }\nend\n", "Shelf = String\nclass Shelf\n  def +(other) = :binding\nend\n", "class Object\n  def +(other) = :binding\nend\n", "def +(other) = :binding\n", "class String\n  alias + late\nend\n", "String.define_method(:+) { |x| late }\n", "class Low\n  def clear(rows, name) = super(rows, late)\nend\n"].each { assert of.("row.send(name + \"=\", nil)", "clear(rows, \"size\")", _1), _1 }
+    assert of.("row.send(name + \"=\", nil)", "clear(rows, \"size\")", "", ["clear(rows, late)\n<%"])
+    # Where no text calls the def, or Ruby itself may, the texts show no caller.
+    assert of.("row.send(name + \"=\", nil)", "")
+    %w[initialize method_missing []= coerce].each do |word|
+      text = "class Row\n  def #{word}(rows, name)\n    rows.each { |row| row.send(name + \"=\", nil) }\n  end\nend\nRow.new.#{word}([], \"size\")\n"
+      assert Sigfactory::FrameWrites.anywhere({ "a.rb" => "box.send(kind)\n", "b.rb" => text }), word
+    end
   end
 
   def test_a_text_that_prism_refuses_is_searched_for_the_names

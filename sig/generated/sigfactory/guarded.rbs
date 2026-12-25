@@ -105,8 +105,16 @@ module Sigfactory
     # @rbs raising: ^(String) -> bool -- whether a call of the name on nil raises, whatever runs
     # @rbs sets: Hash[[Integer, Array[String]], Array[String]] -- the variables that a call of instance_variable_set by a computed name writes (ClassNamed), by its offset and the lines of its text
     # @rbs hosts: Set[String]? -- the last names of the controllers and of every class above them (ForeignDefs), nil where one is not known
-    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool, ?sets: Hash[[Integer, Array[String]], Array[String]], ?hosts: Set[String]?) -> Array[Note]
-    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[ String, String ]], ?typing: bool, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool, ?sets: Hash[[ Integer, Array[String] ], Array[String]], ?hosts: Set[String]?) -> Array[Note]
+    # @rbs framed: (^() -> FrameWrites::Place?)? -- where code may write the locals of a frame by their names, asked only when a guard stands on a local
+    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool, ?sets: Hash[[Integer, Array[String]], Array[String]], ?hosts: Set[String]?, ?framed: (^() -> FrameWrites::Place?)?) -> Array[Note]
+    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[ String, String ]], ?typing: bool, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool, ?sets: Hash[[ Integer, Array[String] ], Array[String]], ?hosts: Set[String]?, ?framed: (^() -> FrameWrites::Place?)?) -> Array[Note]
+
+    # What gives, for a path, the first lines of the defs whose locals code
+    # may write by their names. It reads the texts when it is first asked.
+    # @rbs files: Hash[String, String]
+    # @rbs framed: ^() -> FrameWrites::Place?
+    # : (Hash[String, String], ^() -> FrameWrites::Place?) -> ^(String) -> Array[Integer]
+    def self.named_frames: (Hash[String, String], ^() -> FrameWrites::Place?) -> ^(String) -> Array[Integer]
 
     # The variables that a template reads and that may hold nil, with what the
     # walks of the controllers say of each place that renders it. A controller
@@ -443,6 +451,10 @@ module Sigfactory
 
       @ends: Hash[[ String, Symbol ], bool]
 
+      @passes: Hash[[ String, Symbol, Integer ], bool]
+
+      @by_name: ^(String) -> Array[Integer]
+
       @writers: Hash[[ String, Symbol ], bool]
 
       @seen: Set[[ String, Symbol ]]
@@ -473,8 +485,8 @@ module Sigfactory
       # (OutsideWrites), so that whatever may run other code ends a guard.
       attr_reader open: bool
 
-      # : (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[Integer, Array[String]], Array[String]]) -> void
-      def initialize: (Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[ Integer, Array[String] ], Array[String]]) -> void
+      # : (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[Integer, Array[String]], Array[String]], ?by_name: ^(String) -> Array[Integer]) -> void
+      def initialize: (Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[ Integer, Array[String] ], Array[String]], ?by_name: ^(String) -> Array[Integer]) -> void
 
       # The defs that read the variable where it needs a value, each read
       # guarded.
@@ -612,6 +624,19 @@ module Sigfactory
       # each path that goes on to the action.
       # : (String, Symbol) -> bool
       def ends_guarded?: (String, Symbol) -> bool
+
+      # Whether the def that a call on self runs lets the request go on only
+      # where its parameter at the place holds a value, as `refuse(client)`
+      # does that renders unless the client is one. Nothing in the def, a
+      # default of another parameter among it, may give the parameter another
+      # value, and no code that takes a Binding of it.
+      # : (String, Symbol, Integer) -> bool
+      def passes_held?: (String, Symbol, Integer) -> bool
+
+      # Whether a part may give the local another value: a write of any form,
+      # a parameter of a block with its name, or code that takes the Binding.
+      # : (Prism::Node?, Symbol) -> bool
+      def rewritten?: (Prism::Node?, Symbol) -> bool
 
       # A call site of a def, with whether the variable is guarded there.
       # : ([String, Symbol], bool) -> void
@@ -783,8 +808,9 @@ module Sigfactory
       # : (Prism::Node?) -> Prism::Node?
       def negated: (Prism::Node?) -> Prism::Node?
 
-      # Steps a condition that test reads: only the value of a write in it
-      # runs code; the test itself reads the variable as guarded.
+      # Steps a condition that test reads: only the value of a write in it and
+      # what a safe call is given run code; the test itself reads the variable
+      # as guarded.
       # : (Prism::Node?, state) -> state
       def tested: (Prism::Node?, state) -> state
 
@@ -833,6 +859,36 @@ module Sigfactory
 
       # : (Prism::CallNode, state) -> state
       def call: (Prism::CallNode, state) -> state
+
+      # : ([String, Symbol], bool) -> void
+      def reached: ([ String, Symbol ], bool) -> void
+
+      # Whether the call on self goes on to the action only where the
+      # variable holds a value.
+      # : (Prism::CallNode) -> bool
+      def leads_held?: (Prism::CallNode) -> bool
+
+      # Whether the call on self is given the variable's value and goes on to
+      # the action only where that is one.
+      # : (Prism::CallNode) -> bool
+      def passes_held?: (Prism::CallNode) -> bool
+    end
+
+    # The walk of a def for the value of one of its parameters, which no line
+    # of the def writes. What the def does to the variable that was passed is
+    # the caller's to ask.
+    class PassedPath < Path
+      private
+
+      # : (Prism::Node?) -> bool
+      def ours?: (Prism::Node?) -> bool
+
+      # The sites say whether the variable is guarded, not the parameter.
+      # : ([String, Symbol], bool) -> void
+      def reached: ([ String, Symbol ], bool) -> void
+
+      # : (Prism::CallNode) -> bool
+      def leads_held?: (Prism::CallNode) -> bool
     end
   end
 end

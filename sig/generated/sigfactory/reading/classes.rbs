@@ -43,7 +43,11 @@ module Sigfactory
 
       @below: Hash[String, Array[String]]
 
+      @compiled: Array[String]
+
       @loaded: Array[String]
+
+      @values: Hash[String, [ String, String, bool ]]
 
       @others: Set[String]
 
@@ -55,7 +59,13 @@ module Sigfactory
 
       attr_reader rows: Hash[String, Row]
 
+      # The file that wrote each constant that holds no class of its name, with
+      # the class of its value, or the class or module that it is.
+      attr_reader values: Hash[String, [ String, String, bool ]]
+
       attr_reader loaded: Array[String]
+
+      attr_reader compiled: Array[String]
 
       # Nil where the file is not there or is none that this version writes.
       # @rbs path: String
@@ -66,9 +76,11 @@ module Sigfactory
       # @rbs constants: Set[String]
       # @rbs later: Set[String] -- the constants that a line loads when it first names them
       # @rbs others: Set[String] -- the constants that hold no class of their name
+      # @rbs values: Hash[String, [String, String, bool]] -- of those, by the name in full
       # @rbs loaded: Array[String]
-      # : (Hash[String, Row], constants: Set[String], later: Set[String], others: Set[String], loaded: Array[String]) -> void
-      def initialize: (Hash[String, Row], constants: Set[String], later: Set[String], others: Set[String], loaded: Array[String]) -> void
+      # @rbs compiled: Array[String] -- the compiled files of the libraries
+      # : (Hash[String, Row], constants: Set[String], later: Set[String], others: Set[String], values: Hash[String, [String, String, bool]], loaded: Array[String], compiled: Array[String]) -> void
+      def initialize: (Hash[String, Row], constants: Set[String], later: Set[String], others: Set[String], values: Hash[String, [ String, String, bool ]], loaded: Array[String], compiled: Array[String]) -> void
 
       # @rbs name: String
       # : (String) -> bool
@@ -77,6 +89,12 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> bool
       def class?: (String) -> bool
+
+      # Whether the name stands for one object that answers otherwise than its
+      # class does.
+      # @rbs name: String
+      # : (String) -> bool
+      def single?: (String) -> bool
 
       # @rbs name: String
       # @rbs itself: bool
