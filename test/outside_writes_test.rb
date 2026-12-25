@@ -81,5 +81,12 @@ class OutsideWritesTest < Minitest::Test
     assert ask.(own: "  def self.turn = before_action { Board.new(self) }\n")
     assert ask.(own: "  define_method(:hand) { Board.new(self) }\n")
     assert ask.(own: "  def hand = [1].each { Board.new(self) }\n")
+
+    # One that the class's own list of defs leaves out.
+    ["  if ENV[\"A\"]\n    def hand = Board.new(self)\n  end\n", "  with_options(a: 1) do\n    def hand = Board.new(self)\n  end\n", "  include(Module.new do\n    def hand = Board.new(self)\n  end)\n",
+     "  def hand = Board.new(self)\n  def hand = 1\n"].each { |own| assert ask.(own:), own }
+    assert ask.(beside: "class Low < CardsController\n  if ENV[\"A\"]\n    def hand = Board.new(self)\n  end\nend\n")
+    refute ask.(beside: "class Pack\n  if ENV[\"A\"]\n    def packed = [self].pack(\"m\")\n  end\nend\n")
+    assert open?(format(text, "", ""), "class CardsController\n  def hand = Board.new(self)\nend\ncard.wipe", owner: "::CardsController", controllers: ["::CardsController"])
   end
 end
