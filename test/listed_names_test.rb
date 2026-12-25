@@ -38,7 +38,9 @@ class ListedNamesTest < Minitest::Test
     assert_equal "::Integer", decided.(list)
     assert_nil decided.(list.sub("open", "stow"))
     ["class Array\n def each = yield(:stow)\nend", "class ::Array\n prepend Late\nend", "Array.prepend(Late)", "Array.define_method(:each) { |&given| given.call(:stow) }", "module Late\n refine(Array) { def each = yield(:stow) }\nend",
-     "List = Array", "class << Array\nend", "Object.const_get(:Array).prepend(Late)", "allow_any_instance_of(Array).to receive(:each)"].each { |text| assert_nil decided.(list, text), text }
-    ["Array.new(2)", "x.is_a?(Array)", "class Tray\n def each = yield(1)\nend", "Array.include(Late)"].each { |text| assert_equal "::Integer", decided.(list, text), text }
+     "List = Array", "class << Array\nend", "Object.const_get(:Array).prepend(Late)", "allow_any_instance_of(Array).to receive(:each)",
+     "class Object::Array\n def each = yield(:stow)\nend", "[].class.class_eval { def each = yield(:stow) }", "[].class.class_eval { alias_method :each, :late }", "[].class.class_eval { alias each late }", "[].class.define_method(:each) { 1 }",
+     "[].class.prepend(Late)", "[].class.send(:prepend, Late)", "[].class.class_eval(\"def each = yield(:stow)\")", "[].class.class_eval(<<~CODE)\n def each(\#{x}) = 1\nCODE"].each { |text| assert_nil decided.(list, text), text }
+    ["Array.new(2)", "x.is_a?(Array)", "class Tray\n def each = yield(1)\nend", "Array.include(Late)", "class Tray\n define_method(:each) { 1 }\n alias each late\nend", "rows.each { 1 }", "delegate :each, to: :rows", "Tray.prepend(Late)", "row.name.prepend(\"x\")"].each { |text| assert_equal "::Integer", decided.(list, text), text }
   end
 end

@@ -45,6 +45,27 @@ module Sigfactory
     # : (Prism::Node) -> Prism::Node?
     def self.each_changed: (Prism::Node) -> Prism::Node?
 
+    # The first node that defines `each` where the text does not say on which
+    # class: in a block, as `[].class.class_eval { def each = 1 }` does, or in
+    # code of a string. In the body of a class or a module it is that one's.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Prism::Node?
+    def self.placeless_each: (Prism::Node) -> Prism::Node?
+
+    # Whether the call may prepend a module. A string and a list have a method
+    # of that name too, which no literal here takes for a module.
+    # : (Prism::CallNode) -> bool
+    def self.prepends?: (Prism::CallNode) -> bool
+
+    TEXTS: Array[Class]
+
+    # The calls that give a class a method of their first argument's name.
+    DEFINERS: Array[Symbol]
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.spells_each?: (Prism::Node?) -> bool
+
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
     def self.array?: (Prism::Node?) -> bool

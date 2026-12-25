@@ -78,7 +78,7 @@ module Sigfactory
     #: (Prism::Node) -> Prism::Node?
     def self.each_changed(tree)
       Trees.once(tree, :each_changed) do
-        Trees.nodes(tree).find do |node|
+        placeless_each(tree) || Trees.nodes(tree).find do |node|
           case node
           when Prism::ClassNode, Prism::ModuleNode then array?(node.constant_path)
           when Prism::SingletonClassNode then array?(node.expression)
@@ -94,9 +94,55 @@ module Sigfactory
       end
     end
 
+    # The first node that defines `each` where the text does not say on which
+    # class: in a block, as `[].class.class_eval { def each = 1 }` does, or in
+    # code of a string. In the body of a class or a module it is that one's.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Prism::Node?
+    def self.placeless_each(tree)
+      nodes = [[tree, false]] #: Array[[Prism::Node, bool]]
+      nodes.each do |node, block|
+        case node
+        when Prism::ClassNode, Prism::ModuleNode then block = false
+        when Prism::BlockNode, Prism::LambdaNode then block = true
+        when Prism::DefNode then return node if block && node.name == :each && node.receiver.nil?
+        when Prism::AliasMethodNode then return node if block && spells_each?(node.new_name)
+        when Prism::StringNode, Prism::XStringNode then return node if node.unescaped.b.match?(/\b(?:def|alias|define_method|alias_method)\b[\s(:"']*each\b/n)
+        when Prism::CallNode
+          return node if DEFINERS.include?(node.name) && spells_each?(node.arguments&.arguments&.first) && (block || !(node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)))
+          # A prepend on a class that the text does not name, as on `[].class`.
+          return node if prepends?(node) && [nil, Prism::SelfNode, Prism::ConstantReadNode, Prism::ConstantPathNode].none? { _1 ? node.receiver.is_a?(_1) : node.receiver.nil? }
+        end
+        node.compact_child_nodes.each { nodes << [_1, block] }
+      end
+      nil
+    end
+    private_class_method :placeless_each
+
+    # Whether the call may prepend a module. A string and a list have a method
+    # of that name too, which no literal here takes for a module.
+    #: (Prism::CallNode) -> bool
+    def self.prepends?(node)
+      return !(node.arguments&.arguments || []).all? { |given| TEXTS.any? { given.is_a?(_1) } } if node.name == :prepend
+
+      first = node.arguments&.arguments&.first
+      ClosedWorld::SENDS.include?(node.name) && first.is_a?(Prism::SymbolNode) && first.unescaped == "prepend"
+    end
+    private_class_method :prepends?
+
+    TEXTS = [Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::ArrayNode, Prism::IntegerNode].freeze #: Array[Class]
+
+    # The calls that give a class a method of their first argument's name.
+    DEFINERS = %i[define_method alias_method].freeze #: Array[Symbol]
+
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> bool
-    def self.array?(node) = (node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)) && node.slice.delete_prefix("::") == "Array"
+    def self.spells_each?(node) = (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped == "each"
+    private_class_method :spells_each?
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.array?(node) = (node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)) && node.name == :Array
     private_class_method :array?
   end
 end
