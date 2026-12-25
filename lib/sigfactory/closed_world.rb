@@ -152,6 +152,9 @@ module Sigfactory
     # The labels of the definitions that hand on a module or a block.
     UNSEEN_BODY = /\A(?:prepend|extend)|of a block it is passed\z/ #: Regexp
 
+    # The label of a definition that prepends a module of this name.
+    PREPENDED = /\Aprepend of ([A-Z:][\w:]*)\z/ #: Regexp
+
     # The calls of a class body that make a method private: calls of the
     # class like any other, which a method of the app may answer in place of
     # Ruby's own and leave the method public.
@@ -279,11 +282,13 @@ module Sigfactory
     # makes, which reaches a class only by a mixin of its own. in_sight
     # asks for a library's type, which takes it for granted that no code
     # hides what it replaces: a computed name is a mixer's only where its
-    # text spells one.
+    # text spells one. A caller that reads what a module holds elsewhere
+    # says so of its last name in the block, and such a mixin is left out.
     # @rbs texts: Hash[String, String]
     # @rbs in_sight: bool
-    #: (Hash[String, String], ?in_sight: bool) -> Array[String]
-    def self.late_mixins(texts, in_sight: false)
+    # @rbs &shown: ? (String) -> bool
+    #: (Hash[String, String], ?in_sight: bool) ?{ (String) -> bool } -> Array[String]
+    def self.late_mixins(texts, in_sight: false, &shown)
       texts.sort.flat_map do |path, text|
         given = GivenNames.names_in(path, text)
         mails = GivenNames.mails_in(path, text)
@@ -291,6 +296,12 @@ module Sigfactory
         # A name that every caller writes is no hidden one.
         hidden = found.select { computed_name?(_1) && !given.key?(_1.arguments&.arguments&.first&.location&.start_offset || -1) }
         hidden.clear unless hidden.empty? || (in_sight && Outline.spelled_names(Trees.of(text).value, MIXERS.map(&:to_s)).empty?)
+        if shown
+          found = found.reject do |node|
+            modules = handed_modules(node) || [] #: Array[Prism::Node?]
+            modules.any? && modules.all? { |each| (each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode)) && shown.call(each.slice.split("::").last.to_s) }
+          end
+        end
         (found - hidden).map { "#{path}:#{_1.location.start_line}" }
       end
     end

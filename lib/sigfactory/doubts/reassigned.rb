@@ -40,6 +40,10 @@ module Sigfactory
     # The writes that leave some values of the local where they are.
     KEEPS = { Prism::LocalVariableOrWriteNode => :truthy, Prism::LocalVariableAndWriteNode => :falsy }.freeze #: Hash[singleton(Prism::Node), Symbol]
 
+    # The types that hold no other value.
+    SINGLE = /\A(?:nil|bool|true|false|::(?:String|Symbol|Integer|Float|Rational|Complex|BigDecimal|Regexp|Date|Time|DateTime|
+              ActiveSupport::(?:TimeWithZone|Duration|SafeBuffer)))\z/x #: Regexp
+
     # The nodes that may run a part of what they hold, and the ones by which
     # that part may not come to its end.
     BRANCHES = [Prism::IfNode, Prism::UnlessNode, Prism::CaseNode, Prism::CaseMatchNode, Prism::AndNode, Prism::OrNode, Prism::RescueModifierNode, Prism::BeginNode].freeze #: Array[singleton(Prism::Node)]
@@ -560,7 +564,7 @@ end
       checks.select do |check|
         typed = ->(place) { (write = writes[[place.line, place.column]]) && write.name == check.name && write.type != "untyped" ? write : nil } #: ^(Place) -> LocalWrite?
         next false unless check.cuts.all? { |early, last| (one = typed.(early)) && (other = typed.(last)) && (one.type == other.type || members(other.type).include?(one.type)) }
-        next false unless check.kept.all? { |early, last, keeps| early && (one = typed.(early)) && (other = typed.(last)) && left(one.type, keeps).all? { |type| members(other.type).include?(type) } }
+        next false unless check.kept.all? { |early, last, keeps| early && (one = typed.(early)) && (other = typed.(last)) && single?(other.type) && left(one.type, keeps).all? { |type| members(other.type).include?(type) } }
         next true if check.short
 
         first = check.first && writes[[check.first.line, check.first.column]]
@@ -572,6 +576,13 @@ end
           check.again.all? { (write = typed.(_1)) && (write.type == first.type || members.include?(write.type)) }
       end
     end
+
+    # Whether each value of the type is one of Ruby's plain ones. A list that a
+    # `||=` gives a local may be changed later, and the guards of changed lists
+    # read the plain writes of a local alone, so its type is not kept.
+    # @rbs type: String
+    #: (String) -> bool
+    def self.single?(type) = members(type).all? { _1.match?(SINGLE) }
 
     # The members of a type that a `||=` or a `&&=` may leave in a local.
     # @rbs type: String
