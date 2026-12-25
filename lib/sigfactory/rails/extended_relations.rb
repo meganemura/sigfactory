@@ -21,6 +21,7 @@ module Sigfactory
     # @rbs @facts: Facts
     # @rbs @scopes: Hash[String, bool]
     # @rbs @alls: Hash[String, bool]
+    # @rbs @associations: Hash[[String, Array[String], bool], bool]
 
     # @rbs facts: Facts
     def initialize(facts) #: void
@@ -28,6 +29,7 @@ module Sigfactory
       # Every receiver of a model and every member of a contract asks.
       @scopes = {} #: Hash[String, bool]
       @alls = {} #: Hash[String, bool]
+      @associations = {} #: Hash[[String, Array[String], bool], bool]
     end
 
     # Whether the model's class may answer its queries from a relation that
@@ -64,6 +66,23 @@ module Sigfactory
     # @rbs grouping: bool
     #: (Facts::Model, Array[String], ?grouping: bool) -> bool
     def association?(model, names, grouping: true)
+      @associations.fetch([model.name, names, grouping]) { @associations[[model.name, names, grouping]] = extended_association?(model, names, grouping) }
+    end
+
+    # Whether a collection with disable_joins holds the model. It answers
+    # its queries with a relation of a class that no signature names, and
+    # so does the model's class inside that collection's scoping.
+    # @rbs model: Facts::Model
+    #: (Facts::Model) -> bool
+    def joinless?(model) = @facts.models.any? { |each| each.associations.any? { _1.collection && _1.disable_joins && _1.model == model.name } }
+
+    private
+
+    # @rbs model: Facts::Model
+    # @rbs names: Array[String]
+    # @rbs grouping: bool
+    #: (Facts::Model, Array[String], bool) -> bool
+    def extended_association?(model, names, grouping)
       # Active Record finds a subclass's current scope on its superclasses
       # too, so an association of a superclass reaches the subclass.
       line = @facts.model_line(model.name)
@@ -85,15 +104,6 @@ module Sigfactory
         end
       end
     end
-
-    # Whether a collection with disable_joins holds the model. It answers
-    # its queries with a relation of a class that no signature names, and
-    # so does the model's class inside that collection's scoping.
-    # @rbs model: Facts::Model
-    #: (Facts::Model) -> bool
-    def joinless?(model) = @facts.models.any? { |each| each.associations.any? { _1.collection && _1.disable_joins && _1.model == model.name } }
-
-    private
 
     # Whether one of the models has a scope that is not shown to give a
     # plain relation, and that for more than its grouping.

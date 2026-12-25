@@ -1636,6 +1636,9 @@ module Sigfactory
       # @rbs @ancestors_of: Hash[[String, bool], Array[[String, Symbol]]]?
       # @rbs @namespaces_by_last: Hash[String, Array[String]]?
       # @rbs @patches_by_name: Hash[String, Facts::Patch]?
+      # @rbs @class_lines: Hash[String, [Array[String], Array[String]]]?
+      # @rbs @handed_on: Hash[[String, String], String?]?
+      # @rbs @texts: Array[[Results::Decisions, Array[String], Hash[String, String]]]?
       # @rbs @answer_index: Hash[[String?, String?], Facts::TypedMethod]?
       # @rbs @indexed_answers: Array[Facts::TypedMethod]?
       # @rbs @shipped_contract_names: Set[[String, String]]?
@@ -1899,8 +1902,22 @@ module Sigfactory
         @models = {}
         @handed_parameters = {}
         @shared = {}
-        write
+        texts = @texts ||= [] #: Array[[Results::Decisions, Array[String], Hash[String, String]]]
+        # A guard that takes nothing back, and the reader of the bodies, ask
+        # again for what the round before them wrote. Writing leaves nothing
+        # else behind than notes that the first time left too.
+        kept = texts.find { |given, assumed, _| given == decisions && assumed == hypotheses }
+        return kept.last if kept
+
+        written = write.freeze
+        texts.unshift([decisions, hypotheses.dup, written])
+        texts.pop if texts.size > KEPT_TEXTS
+        written
       end
+
+      # How many decisions back the texts are kept. On the shop, the ones
+      # asked for again are one to three back.
+      KEPT_TEXTS = 3 #: Integer
 
       # Gives each parameter that has an interface the type of it, where no
       # call gave it one.
@@ -4765,9 +4782,24 @@ module Sigfactory
       # @rbs name: String
       #: (String, String) -> bool
       def inherits_class_method?(owner, name)
-        above = superclasses(owner)
-        extended = [owner, *above].flat_map { lineage(namespace_named(_1)&.extends || []) }
+        # A model asks for each of its columns' and queries' names, in every
+        # round, and the facts alone say what stands above it.
+        lines = @class_lines ||= {} #: Hash[String, [Array[String], Array[String]]]
+        above, extended = lines.fetch(owner) do
+          classes = superclasses(owner)
+          lines[owner] = [classes, [owner, *classes].flat_map { lineage(namespace_named(_1)&.extends || []) }.uniq]
+        end
         above.any? { defines_itself?(_1, name, singleton: true) } || extended.any? { defines_itself?(_1, name, singleton: false) }
+      end
+
+      # What Signatures.handed_on gives, once for each text: the rounds write
+      # a model many times, and few of its lines change between two of them.
+      # @rbs text: String
+      # @rbs model: String
+      #: (String, String) -> String?
+      def handed_on(text, model)
+        kept = @handed_on ||= {} #: Hash[[String, String], String?]
+        kept.fetch([text, model]) { kept[[text, model]] = Signatures.handed_on(text, model) }
       end
 
       # Whether the app's own code defines the method on the class or module
@@ -7394,6 +7426,11 @@ module Sigfactory
       #: (String) -> bool
       def inherits_class_method?(name) = @writer.inherits_class_method?(@name, name)
 
+      # @rbs text: String
+      # @rbs model: String
+      #: (String, String) -> String?
+      def handed_on(text, model) = @writer.handed_on(text, model)
+
       # @rbs name: String
       #: (String) -> Array[[String, String]]
       def before_enumerable(name) = @writer.before_enumerable(name)
@@ -8808,7 +8845,7 @@ module Sigfactory
           next unless name && type && !name.start_with?("self.")
 
           written << name
-          type = Signatures.handed_on(type, @model.name) or next
+          type = @skeleton.handed_on(type, @model.name) or next
 
           selfish[name] = type
           lines << "#{marks}def #{name}: #{type}" unless @unsaved.key?(name.delete("`"))
@@ -8836,7 +8873,7 @@ module Sigfactory
           next if Declarations::PRIVATE_BY_NAME.include?(raw) || (overloads.key?(raw) && overloads[raw].nil?)
           next unless written.add?(name)
 
-          declared = overloads[raw] && Signatures.handed_on(overloads.fetch(raw).to_s, @model.name)
+          declared = overloads[raw] && @skeleton.handed_on(overloads.fetch(raw).to_s, @model.name)
           lines << (declared ? "def #{name}: #{declared}" : "def #{name}: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> #{kind == :returns_self ? unsaved : "untyped"}")
         end
         lines
