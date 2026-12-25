@@ -700,7 +700,7 @@ module Sigfactory
     def self.reflected(texts)
       found = Set.new #: Set[String]
       texts.each do |text|
-        next unless text.include?("instance_variable_get") || text.match?(/\b(?:send|__send__|method)\b|eval\b/)
+        next unless text.include?("instance_variable_get") || text.match?(/send\b|__send__|\bmethod\b|eval\b/)
 
         nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each do |node|
