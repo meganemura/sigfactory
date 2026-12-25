@@ -1127,7 +1127,7 @@ module Sigfactory
       guarded, = guarded_code(project, facts, declared, sources, unsaved)
       mixed_code(project, facts, declared, sources)
       held_code(project, facts, decisions, unsaved, guarded, declared, sources)
-      project.view_locals(ViewVariables.nilable(decisions.variables))
+      project.view_locals(ViewVariables.nilable(decisions.variables), @held || {})
       unsaved
     end
 
@@ -1197,7 +1197,7 @@ module Sigfactory
       others = others.merge(facts.templates.filter_map { |one| (code = one.code) && [one.path, code] }.to_h) if typing
       replaced = @workspace.replaced_halts(files, facts)
       noted = lambda do |texts|
-        notes = Guarded.notes(texts, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others:, replaced:, typing:, replaceable: @workspace.replaceable, made: @workspace.made_elsewhere(files, facts), published: facts.read_from == "text",
+        notes = Guarded.notes(texts, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others:, replaced:, typing:, replaceable: @workspace.replaceable, made: @workspace.made_elsewhere(files, facts), published: facts.read_from == "text", ways_known: (->(owner, name, variable) { @workspace.ways_known?(owner, name, variable) } if typing), pages: @workspace.pages(files, facts),
                                              framed: -> { @workspace.frame_writer(texts, facts) })
         notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } }
       end #: ^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]]

@@ -246,6 +246,9 @@ class TemplatesTest < Minitest::Test
     assert_equal "class V; def template(); order_ = @order; other_ = @other; x = 1; if order_; \"é\"; order_.number; end;\n@orders.size; {order: order_}\n\nend; end\n", told.text
     assert_equal({ "order_" => "@order", "other_" => "@other" }, told.named)
     assert_same read, Sigfactory::Templates.with_locals(read, [])
+    held = Sigfactory::Templates.with_locals(read, %w[@order @other], %w[@order])
+    assert_includes held.text, "order_ = @order || ::Kernel.raise; "
+    assert_equal told.named, held.named
   end
 
   def test_no_local_stands_in_where_the_template_could_tell

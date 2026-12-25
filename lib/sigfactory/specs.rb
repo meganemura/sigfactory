@@ -181,6 +181,40 @@ module Sigfactory
       do_line(node.block)
     end
 
+    # Whether a text may give one of the calls that open a group a body with
+    # no def, as `define_singleton_method(:context)` and `alias_method` do.
+    # @rbs definitions: Array[Redefined::Definition]
+    #: (Array[Redefined::Definition]) -> bool
+    def self.opened_apart?(definitions) = definitions.any? { |each| each.label.match?(/\A(?:define_|alias)/) && GROUPS.any? { ClosedWorld.gives?(each, _1) } }
+
+    # What a group and its `let` run on the way to the block they were given.
+    STEPS = %w[fetch_or_store __memoized instance_exec class_exec module_exec define_method subclass].freeze #: Array[String]
+
+    # The classes whose methods the class of a group has too.
+    ABOVE_GROUPS = %w[ExampleGroup Class Module Object Kernel BasicObject].freeze #: Array[String]
+
+    # Whether a text may answer, in place of RSpec, a call that hands a block
+    # to a group's example, or a step of it: then `let(:x) { "a" }` may give
+    # another value. A method of a class that no group descends from never
+    # does, as `scope :pending` of a model. A definition whose name no text
+    # shows counts where its own text spells such a name.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs texts: Hash[String, String]
+    # @rbs classes: Set[String] -- the names of the texts' classes, as no module is
+    #: (Array[Redefined::Definition], Hash[String, String], Set[String]) -> bool
+    def self.written_again?(definitions, texts, classes)
+      return true if texts.each_value.any? { _1.include?("MemoizedHelpers") }
+
+      names = INSTANCE_BLOCKS.keys + STEPS
+      definitions.any? do |each|
+        next false if each.owners&.all? { |owner| classes.include?(owner.delete_prefix("::")) && !ABOVE_GROUPS.include?(owner[/\w+\z/]) }
+        next names.any? { ClosedWorld.gives?(each, _1) } if each.names
+
+        text = texts[each.path] or next true
+        Outline.spelled_names(Trees.of(text).value, names).any?
+      end
+    end
+
     # The groups of a parsed file that get a class, outermost first, in
     # the order they open: the ones at the top of the file, and the ones
     # directly in the block of such a group.

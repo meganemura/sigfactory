@@ -217,6 +217,8 @@ module Sigfactory
     # def halts says nothing of the one that takes its place.
     attr_reader :replaceable #: Set[[String, Integer]]
 
+    # @rbs @page_views: ViewVariables::Decision? -- the pages, as the last rounds read them
+    # @rbs @written_first: WrittenFirst? -- what the last rounds read of the controllers
     # @rbs @program: Reading::Program?
     # @rbs @unheld: String?
     # @rbs @written_out: Hash[String, String]
@@ -262,6 +264,7 @@ module Sigfactory
       # The hypotheses the types of a run stand on, recorded with them.
       @hypotheses = [] #: Array[String]
       @replaceable = Set.new
+      @written_first = nil
       @made = []
       # Whether every caller of a public method is known, so that its
       # parameters are decided (Parameters.decide_public). A gem has callers
@@ -3399,6 +3402,15 @@ module Sigfactory
       knowing(texts.keys, facts) { halts_replaced(texts, facts) }
     end
 
+    # Whether the rounds found no way into a controller's def of the name but
+    # the ones that the booted app and the controller's own defs show, for a
+    # type of the variable to stand on the callbacks.
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # @rbs variable: String
+    #: (String, Symbol, String) -> bool
+    def ways_known?(owner, name, variable) = @written_first&.known_ways?(owner, name, variable) || false
+
     # Whether something other than a def in a class or a module, such as a
     # define_method, may give a method of the name to a class or to one
     # below it. One on a class beside it does not.
@@ -5441,7 +5453,8 @@ module Sigfactory
       # Tests for a class that an object of another one passes (ClassTests).
       whole = apart.merge(texts)
       held_names = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
-      class_tests = ClassTests.new(whole, facts.stand_ins, Interfaces.replaced(Redefined.definitions(whole), whole, held_names))
+      definitions = Redefined.definitions(whole)
+      class_tests = ClassTests.new(whole, facts.stand_ins, Interfaces.replaced(definitions, whole, held_names))
       tested = texts.select { |_, text| class_tests.may?(text) || text.scrub.match?(MisreadForms::TAKES_APART) }.keys
       nil_writers = NilReaders.written(whole.values)
       record_classes = facts.models.to_set { "::#{_1.name}" }
@@ -5449,7 +5462,9 @@ module Sigfactory
       # Files that may hold an enumerator of two values (YieldedValues).
       paired = texts.select { |_, text| text.match?(YieldedValues::MAY) }
       with_types = nil #: Set[String]?
-      blocks = BlockSelves.new(texts, apart, ->(method) { (with_types ||= typed_blocks(writer, declared)).include?(method) }, changers)
+      groups = outlines.map(&:name).select { _1.start_with?("#{Specs::NAMESPACE}::") }.to_set #: Set[String]
+      classes = (outlines + facts.namespaces).select { _1.kind == "class" }.to_set { |one| one.name.delete_prefix("::") } #: Set[String]
+      blocks = BlockSelves.new(texts, apart, ->(method) { (with_types ||= typed_blocks(writer, declared)).include?(method) }, changers, groups: Specs.opened_apart?(definitions) || (groups.any? && Specs.written_again?(definitions, whole, classes)) ? Set.new : groups)
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
                                     booted: (booted_app(facts) unless plain?),
@@ -5508,7 +5523,7 @@ module Sigfactory
       end #: ^(String, String, Hash[[String, String, bool], Results::Decision]) -> Results::ViewAnswer?
       asked_of_views = writer.view_calls.flat_map { |helper, names| names.filter_map { |name| (answering.(helper, name) unless beside_views.(name))&.then { [helper, name, _1] } } } #: Array[[String, String, Array[String]]]
       overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, ahead,
-                                       groups: facts.namespaces.map(&:name).select { _1.start_with?("#{Specs::NAMESPACE}::") }.to_set, hosted: writer.answering_classes(ahead), written: writer.written_for(overrides, at_boot))
+                                       groups:, hosted: writer.answering_classes(ahead), written: writer.written_for(overrides, at_boot))
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition. A
       # file that the check leaves out may define it again after the boot.
@@ -5677,6 +5692,7 @@ module Sigfactory
       ahead = nil #: WrittenFirst?
       unless plain?
         ahead = written_first(code, texts, facts, writer, hierarchy, redefined.keys.to_set, mixins.map(&:first).to_set)
+        @written_first = ahead
         concerns = concerns.map { |row| row.reason && ahead.reason(row.owner, row.name).nil? ? row.with(reason: nil) : row }
         pairs = code.classes.keys.select { ahead.controller?(_1) }.flat_map { |name| code.written(name).map { [name, _1.to_s] } } #: Array[[String, String]]
         settled += pairs.reject { settled.include?(_1) }.select { |name, variable| ahead.reason(name, variable).nil? }
@@ -5833,7 +5849,7 @@ module Sigfactory
         # checker does not follow, and no result may stand on that: in the
         # rounds a column that can be nil can be nil at each read.
         project.widened_at(Widened.beside(widened.lines, local_notes.notes))
-        moved_views = project.view_locals(ViewVariables.nilable(rounds.zero? ? [] : decisions.variables))
+        moved_views = project.view_locals(ViewVariables.nilable(rounds.zero? ? [] : decisions.variables), guarded)
         project.reread_signatures(write_wanted(read.call(rounds.zero? && decisions.library.empty? ? reading.files : reading.files_for(decisions, hypotheses: @hypotheses))))
         project.reread if moved_views
         literal_exits = Set.new #: Set[String]
@@ -6080,7 +6096,7 @@ module Sigfactory
           Workspace.set_writes(held, rooted, by: "a method of every object")
         end #: ^(Array[Results::Variable]) -> Array[Results::Variable]
         variables = withheld.call(variables)
-        views ||= view_variables(texts, facts, ahead)
+        views ||= @page_views = view_variables(texts, facts, ahead)
         if views
           view_lands = ->(reader, by) { Receivers.lands?(reached_hosts, reader.delete_prefix("::"), by.delete_prefix("::")) } #: ^(String, String) -> bool
           own_mixed = ->(klass, name) { Receivers.mixed_into?(reached_hosts, klass.delete_prefix("::"), name.delete_prefix("::")) } #: ^(String, String) -> bool
@@ -8239,6 +8255,17 @@ module Sigfactory
         shared = methods.any? { |other| other.name == row.name && !other.singleton && other.owner != row.owner && facts.model(other.owner.delete_prefix("::"))&.table == model.table }
         found.steady && !shared ? row.with(pure: true) : row
       end
+    end
+
+    # What the places are that render a template, for each that reads one of
+    # the variables in the view's class, nil for a template that another place
+    # may render, or whose view a helper may write the variable on.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> ^(String, String) -> Hash[String, Array[ViewVariables::Page]?]
+    def pages(texts, facts)
+      views = @page_views ||= view_variables(texts, facts)
+      ->(view, name) { views&.pages(view, name) || {} }
     end
 
     # The variables of the view classes: what the controllers that render

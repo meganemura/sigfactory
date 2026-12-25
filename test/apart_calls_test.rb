@@ -50,6 +50,20 @@ class ApartCallsTest < Minitest::Test
     refute apart?("-> { it.update }")
   end
 
+  def test_a_record_that_active_record_hands_a_block_is_no_controller
+    assert apart?("Order.find_each { |one| one.update }")
+    assert apart?("Order.after_create { |one| one.update }")
+    assert apart?("Order.after_update_commit { |one| one.update }")
+    # Active Model gives the macros of validation to any class.
+    refute apart?("Order.before_validation { |one| one.update }")
+    refute apart?("Order.after_print { |one| one.update }")
+    # A name with a body of the app's own, or macros of that name on another class.
+    { "Order.find_each { |one| one.update }" => ["def self.find_each = yield(new)", "define_method(:find_each) { 1 }", "alias_method :find_each, :each"],
+      "Order.after_create { |one| one.update }" => ["def self.after_create(&run) = run.call(new)", "extend ActiveModel::Callbacks\ndefine_model_callbacks :create"] }.each do |line, bodies|
+      bodies.each { |body| refute apart?(line, "app/models/two.rb" => "class Two\n#{body}\nend\n"), body }
+    end
+  end
+
   def test_what_the_whole_rack_env_holds_is_held
     assert apart?('env["order"].update')
     assert apart?('row.env.fetch("order").update')
