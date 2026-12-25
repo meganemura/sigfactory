@@ -6,6 +6,7 @@ The time in the app's zone: `Time.zone`, `Time.current`, `Time.zone.now`, and `T
 
 - `Time.zone_default` and `Time.zone` give an `ActiveSupport::TimeZone`.
 - `Time.current` gives an `ActiveSupport::TimeWithZone`, as `now` and `at` of a zone do.
+- `Date.current`, `Date.tomorrow`, `Date.yesterday`, and `today` of a zone give a `Date`. `DateTime.current` gives a `DateTime`, which is a `Date`: Ruby finds it ahead of the one of `Date` on that class, so `Date.current` has its type only where this one has too.
 
 ## Where it stays untyped
 
