@@ -292,10 +292,11 @@ module Sigfactory
       apart = Assigned.run(others).values.map { Trees.parse(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
       trees = files.values.map { Trees.parse(_1).value } #: Array[Prism::Node]
       away = controllers.empty? ? Set.new : AwayModules.names(trees + apart, controllers) #: Set[String]
+      takers = takers(trees + apart)
       # No other reader sees the classes of a file the check leaves out, so
       # an away module that holds one is read whole, as the rest of the file.
       alone = apart.flat_map { AwayModules.nodes(_1, away) } #: Array[[Prism::Node, String]]
-      apart.each { called_on_self(_1, nil, found, without: alone.map(&:first)) }
+      apart.each { called_on_self(_1, nil, found, without: alone.map(&:first), takers:) }
       roots = trees.map { [_1, ""] } #: Array[[Prism::Node, String]]
       roots.concat(alone).each do |tree, outside|
         pending = [[tree, false, outside, false]] #: Array[[Prism::Node, bool, String, bool]]
@@ -314,7 +315,7 @@ module Sigfactory
           when Prism::DefNode
             next if in_class || node.receiver
 
-            called_on_self(node, node.name, found) unless off
+            called_on_self(node, node.name, found, takers:) unless off
             next unless off
           when Prism::CallNode
             # A block of an away module runs on what the module stands in,
@@ -325,12 +326,55 @@ module Sigfactory
               next
             end
           when Prism::BlockNode, Prism::LambdaNode
-            called_on_self(node, nil, found)
+            called_on_self(node, nil, found, takers:)
           end
           node.compact_child_nodes.each { pending << [_1, in_class, around, off] }
         end
       end
       found
+    end
+
+    # The names that a call with arguments may run a def of: some def of the
+    # name takes parameters, or `define_method` writes one. Ruby refuses the
+    # arguments of any other call before the body runs, so `create(:order)` in
+    # a test reaches no action `def create`. nil among them stands for every
+    # name: a method that is made under a computed name calls super, which hands
+    # the def of that name what super spells.
+    # @rbs trees: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> Set[Symbol?]
+    def self.takers(trees)
+      found = Set.new #: Set[Symbol?]
+      pending = trees.map { [_1, false] } #: Array[[Prism::Node, bool]]
+      while (pair = pending.pop)
+        node, computed = pair
+        case node
+        when Prism::DefNode
+          found << node.name if node.parameters
+          computed = false
+        when Prism::CallNode
+          if %i[define_method define_singleton_method].include?(node.name)
+            first = node.arguments&.arguments&.first
+            computed = !(first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
+            found << Literal.symbol(first.unescaped) if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+          end
+        when Prism::SuperNode then found << nil if computed
+        end
+        node.compact_child_nodes.each { pending << [_1, computed] }
+      end
+      found
+    end
+
+    # Whether the call surely passes a value, whatever its splats hold.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.passes?(node)
+      (node.arguments&.arguments || []).any? do |each|
+        case each
+        when Prism::SplatNode, Prism::ForwardingArgumentsNode then false
+        when Prism::KeywordHashNode then each.elements.any?(Prism::AssocNode)
+        else true
+        end
+      end
     end
 
     # The calls whose block runs on self, or on what a concern stands in.
@@ -341,12 +385,15 @@ module Sigfactory
     # object. A class method runs with its class as self, which is no
     # controller's object: `new` in `def self.parse` is not the action. A
     # block in it may run on any object. The nodes of without are not read.
+    # Given the takers, a call that passes a value counts only where its name
+    # is among them.
     # @rbs node: Prism::Node
     # @rbs within: Symbol?
     # @rbs found: Set[Symbol?]
     # @rbs without: Array[Prism::Node]
-    #: (Prism::Node, Symbol?, Set[Symbol?], ?without: Array[Prism::Node]) -> void
-    def self.called_on_self(node, within, found, without: [])
+    # @rbs takers: Set[Symbol?]
+    #: (Prism::Node, Symbol?, Set[Symbol?], ?without: Array[Prism::Node], ?takers: Set[Symbol?]) -> void
+    def self.called_on_self(node, within, found, without: [], takers: Set[nil])
       pending = [[node, :object]] #: Array[[Prism::Node, Symbol]]
       while (pair = pending.pop)
         child, place = pair
@@ -357,7 +404,8 @@ module Sigfactory
         when Prism::DefNode then place = place == :body && child.receiver.is_a?(Prism::SelfNode) ? :class : :object
         when Prism::SuperNode, Prism::ForwardingSuperNode then found << within if within
         when Prism::CallNode
-          found << child.name if place != :class && (child.receiver.nil? || child.receiver.is_a?(Prism::SelfNode))
+          refused = !takers.include?(nil) && !takers.include?(child.name) && passes?(child) #: bool
+          found << child.name if place != :class && !refused && (child.receiver.nil? || child.receiver.is_a?(Prism::SelfNode))
           found.merge(sent_name(child))
         end
         made = child.is_a?(Prism::CallNode) && class_made?(child) ? child.block : nil

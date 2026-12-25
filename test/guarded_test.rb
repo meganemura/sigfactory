@@ -459,6 +459,17 @@ end
     assert_empty noted.()
   end
 
+  # Ruby refuses the arguments of a call to a def that takes none.
+  def test_a_call_that_passes_a_value_reaches_only_a_def_that_takes_one
+    calls = ->(text) { Sigfactory::Guarded.unwalked({ "a.rb" => "class Pages\n  def create = 1\nend\n", "spec/a.rb" => text }) }
+    ["create(:order)", "create(:order, at: 1)", "create(at: 1)", "create(*names, 1)", "self.create(:order)", "define_method(:other) { |id| super() }\ncreate(1)"].each { |line| refute_includes calls.("go { #{line} }"), :create, line }
+    ["create", "create()", "create(*names)", "create(**names)", "create(&run)"].each { |line| assert_includes calls.("go { #{line} }"), :create, line }
+    ["def create(id) = super()", "def create(id = 1) = 1", "def create(*) = super()", "define_method(:create) { |id| super() }", "define_method(name) { |id| super() }"].each do |text|
+      assert_includes calls.("module Wide\n#{text}\nend\ngo { create(:order) }"), :create, text
+    end
+    refute_includes calls.("module Wide\ndefine_method(name) { |id| keep(id) }\nend\ngo { create(:order) }"), :create
+  end
+
   def test_a_call_of_a_local_keeps_the_guard_where_no_block_writes
     text = "class Fetch\n  def run(page)\n    @page = page\n    load(page)\n  end\n\n  private\n\n  def load(source)\n    source.call(1)\n    @page.x\n  end\nend\n"
     noted = ->(other) { Sigfactory::Guarded.notes({ "a.rb" => text, "b.rb" => other }, [], [["::Fetch", "@page", "::Page | nil"]], written: Set[["a.rb", 3, "@page"]]).map(&:line) }

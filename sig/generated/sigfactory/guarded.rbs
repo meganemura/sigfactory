@@ -172,6 +172,21 @@ module Sigfactory
     # : (Hash[String, String], ?Hash[String, String], ?controllers: Array[Facts::Controller]) -> Set[Symbol?]
     def self.unwalked: (Hash[String, String], ?Hash[String, String], ?controllers: Array[Facts::Controller]) -> Set[Symbol?]
 
+    # The names that a call with arguments may run a def of: some def of the
+    # name takes parameters, or `define_method` writes one. Ruby refuses the
+    # arguments of any other call before the body runs, so `create(:order)` in
+    # a test reaches no action `def create`. nil among them stands for every
+    # name: a method that is made under a computed name calls super, which hands
+    # the def of that name what super spells.
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Set[Symbol?]
+    def self.takers: (Array[Prism::Node]) -> Set[Symbol?]
+
+    # Whether the call surely passes a value, whatever its splats hold.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.passes?: (Prism::CallNode) -> bool
+
     # The calls whose block runs on self, or on what a concern stands in.
     WITHIN: Array[Symbol]
 
@@ -180,12 +195,15 @@ module Sigfactory
     # object. A class method runs with its class as self, which is no
     # controller's object: `new` in `def self.parse` is not the action. A
     # block in it may run on any object. The nodes of without are not read.
+    # Given the takers, a call that passes a value counts only where its name
+    # is among them.
     # @rbs node: Prism::Node
     # @rbs within: Symbol?
     # @rbs found: Set[Symbol?]
     # @rbs without: Array[Prism::Node]
-    # : (Prism::Node, Symbol?, Set[Symbol?], ?without: Array[Prism::Node]) -> void
-    def self.called_on_self: (Prism::Node, Symbol?, Set[Symbol?], ?without: Array[Prism::Node]) -> void
+    # @rbs takers: Set[Symbol?]
+    # : (Prism::Node, Symbol?, Set[Symbol?], ?without: Array[Prism::Node], ?takers: Set[Symbol?]) -> void
+    def self.called_on_self: (Prism::Node, Symbol?, Set[Symbol?], ?without: Array[Prism::Node], ?takers: Set[Symbol?]) -> void
 
     # Whether a call makes a class and runs its block as the class's body.
     # @rbs node: Prism::CallNode
