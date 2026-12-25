@@ -244,6 +244,7 @@ module Sigfactory
     # @rbs @shells: Set[String] -- the scripts of a shell, which Ruby cannot read, so that `set -e` there is no call
     # @rbs @linked: Set[String] -- the associations that give one record, and that no text defines a method for
     # @rbs @asked: Hash[place, String] -- the constant that the call is written on
+    # @rbs @selves: Set[place] -- those of them that are written on self in a method of that class
     # @rbs @scope: Prism::Node?
     # @rbs @locals: Hash[Prism::Node, Hash[String, bool]]
     # @rbs @iterated: Prism::Node? -- the block of the last iterator, which runs on the self around it
@@ -261,6 +262,7 @@ module Sigfactory
     # @rbs @stated: Hash[String, Set[String]] -- the classes and modules that the texts open, by their last names
     # @rbs @lent: Set[String] -- the last names of the classes that mix in a module of a library's
     # @rbs @mixes: Array[[String, String]] -- the classes, each with a module that it mixes in
+    # @rbs @homes: Set[Prism::Node] -- those of them that a method of the class around them calls on self
     # @rbs @open: Array[[place, String?, Prism::CallNode, Prism::Node?]] -- those calls, each with the class and the method around it
 
     # mixed names each module that the booted app mixes into something. A
@@ -314,6 +316,7 @@ module Sigfactory
       @nested = Set.new
       @supers = {}
       @asked = {}
+      @selves = Set.new
       @scope = nil
       @iterated = nil
       locals = {} #: Hash[Prism::Node, Hash[String, bool]]
@@ -332,6 +335,7 @@ module Sigfactory
       @mixes = []
       @pairs = {}
       @open = []
+      @homes = Set.new.compare_by_identity
       @defs = {}
       fleeting = {} #: Hash[Prism::Node, bool]
       @fleeting = fleeting.compare_by_identity
@@ -442,6 +446,17 @@ module Sigfactory
       node.compact_child_nodes.any? { into?(_1) }
     end
 
+    # Whether the call is on the class around it, on an object of it, or on
+    # one of a class below: it stands in a method of the class, and in no block
+    # that another method may run on another object.
+    # @rbs receiver: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def home?(receiver)
+      return false unless @inside && @around && (receiver.nil? || receiver.is_a?(Prism::SelfNode))
+
+      (scope = @scope).is_a?(Prism::DefNode) && (scope.receiver.nil? || scope.receiver.is_a?(Prism::SelfNode)) && !@adrift.include?(scope)
+    end
+
     # @rbs argument: Prism::Node
     # @rbs runs: bool -- whether the call may run a method of the reader
     #: (Prism::Node, bool) -> bool
@@ -505,7 +520,9 @@ module Sigfactory
     def fills?(place, above, family, calls)
       asked = @asked[place]
       return own?(@fills[place], family) if place[2] == "super"
-      return false if asked && own_new?(asked) && !nested?(asked.split("::").last.to_s) && family.none? { _1.split("::").last == asked.split("::").last }
+      # Self may be a class below the one around the call.
+      kin = @selves.include?(place) ? over(family) + family : family
+      return false if asked && own_new?(asked) && !nested?(asked.split("::").last.to_s) && kin.none? { _1.split("::").last == asked.split("::").last }
 
       calls.fetch(place) { return true }.any? do |call|
         next false unless call.kind != "typed" || on?(call, @fills[place], above, family)
@@ -992,6 +1009,7 @@ module Sigfactory
       elsif node.name.match?(FILLS) && !given.empty? && !(node.name == :set && node.receiver.nil? && @shells.include?(path))
         @given[node.arguments] = node if node.arguments
         @open << [[path, line, node.name.to_s], @around, node, @scope]
+        @homes << node if home?(node.receiver)
         @loose_requests << [path, line, node.name.to_s] if @adrift.include?(@scope)
       end
       merged([path, line, node.name.to_s], given) if MERGES.include?(node.name)
@@ -1142,6 +1160,10 @@ module Sigfactory
       @sure << place if given.any? { nests_unspelt?(_1) }
       on = node.receiver
       name = on.slice.delete_prefix("::") if on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode)
+      if @homes.include?(node)
+        name = around
+        @selves << place
+      end
       # Two calls of one name on a line are one place.
       if name && (!@fills.key?(place) || @asked[place] == name) then @asked[place] = name
       else @asked.delete(place)
