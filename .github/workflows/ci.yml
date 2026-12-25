@@ -358,6 +358,62 @@ jobs:
       - run: lean docs/learn/examples/chats.lean
       - run: lean docs/learn/examples/proofs.lean
 
+  # Shows which commits of a pull request leave the program as it was
+  # (`tydy safe`; AGENTS.md says how a refactoring names itself). It only
+  # shows them: `CI passed` does not wait for this job, and a commit to read
+  # is no failure. The bundle and scarp come from the base and tydy from a
+  # pinned commit, so the pull request does not bring its own judge. It can
+  # change this file, so the verdict counts only when .github/ did not
+  # change. The job starts after the probes, which need the machines.
+  safe:
+    needs: probes
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: judge
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: change
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: meganemura/tydy
+          ref: 0c696b4ca7d8a6ca93176ccbaccc097fb277c819
+          path: tydy
+          persist-credentials: false
+      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+          working-directory: judge
+      # The lines go into the summary as indented code, so a commit's subject
+      # is no Markdown there. Exit 1 says that a commit is to read, and more
+      # than 1 that tydy could not judge.
+      - name: Judge the commits
+        working-directory: judge
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          SCARP_RBS_DIR="$(bundle info rbs --path)"
+          SCARP_GEM_PATH="$(bundle exec ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
+          export SCARP_RBS_DIR SCARP_GEM_PATH
+          scarp="$(bundle exec ruby -rscarp -e 'print Scarp.executable')"
+          lines="$RUNNER_TEMP/safe.jsonl"
+          status=0
+          bundle exec ruby -I../tydy/lib ../tydy/exe/tydy safe "$BASE" "$HEAD" --root ../change --checker "$scarp" > "$lines" || status=$?
+          cat "$lines"
+          { echo "### Safe commits"; echo; sed 's/^/    /' "$lines"; } >> "$GITHUB_STEP_SUMMARY"
+          [ "$status" -le 1 ]
+          tail -n 1 "$lines" | jq -r '.result | "::notice title=Safe commits::\(.safe) of \(.commits) commits are safe, \(.read) to read"'
+
   # The one check that main requires. It reports on every pull request, also
   # when the tests do not run. GitHub takes a skipped check as passed, so
   # this job always runs and fails when a job before it failed.
