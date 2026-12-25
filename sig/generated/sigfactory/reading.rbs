@@ -19,11 +19,14 @@ module Sigfactory
 
       @writes: Writes
 
+      @withdrawn: Set[Symbol]
+
       # @rbs classes: Classes
       # @rbs own: Array[String] -- the app's texts, by their full paths
       # @rbs pages: Array[String] -- the code of its templates
-      # : (Classes, Array[String], Array[String]) -> void
-      def initialize: (Classes, Array[String], Array[String]) -> void
+      # @rbs withdrawn: Set[Symbol] -- the premises that do not hold in the app (Premises)
+      # : (Classes, Array[String], Array[String], ?withdrawn: Set[Symbol]) -> void
+      def initialize: (Classes, Array[String], Array[String], ?withdrawn: Set[Symbol]) -> void
 
       # @rbs env: RBS::Environment
       # @rbs signatures: String -- the folder of the app's signatures
@@ -37,7 +40,8 @@ module Sigfactory
     # @rbs path: String -- the answers of the booted app (Lookup)
     # @rbs own: Array[String]
     # @rbs pages: Array[String]
-    # : (String, own: Array[String], ?pages: Array[String]) -> Program?
-    def self.open: (String, own: Array[String], ?pages: Array[String]) -> Program?
+    # @rbs withdrawn: Set[Symbol]
+    # : (String, own: Array[String], ?pages: Array[String], ?withdrawn: Set[Symbol]) -> Program?
+    def self.open: (String, own: Array[String], ?pages: Array[String], ?withdrawn: Set[Symbol]) -> Program?
   end
 end

@@ -1252,13 +1252,14 @@ module Sigfactory
     # block has its own self, and a call on self by a computed name, or in a
     # module's def, is left to own_variable_sets.
     # @rbs kept: Set[Integer]
-    #: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?], ?kept: Set[Integer]) -> Array[[String?, Integer]]
-    def self.variable_sets(text, iterators: [], responders: Set.new, formats: Set.new, owned: Set[nil], kept: Set.new)
+    # @rbs mails: Set[Integer] -- the calls that GivenNames.mails_in gives
+    #: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?], ?kept: Set[Integer], ?mails: Set[Integer]) -> Array[[String?, Integer]]
+    def self.variable_sets(text, iterators: [], responders: Set.new, formats: Set.new, owned: Set[nil], kept: Set.new, mails: Set.new)
       result = Trees.of(text)
       return [] unless result.success?
 
       own = own_sets_below(result.value, []).to_set { _1[3] }
-      variable_sets_in(result.value, own, iterators, responded_blocks(result.value, responders, formats), owned, kept:)
+      variable_sets_in(result.value, own, iterators, responded_blocks(result.value, responders, formats), owned, kept:, mails:)
     end
 
     # The iterators that the class of a literal defines itself and that
@@ -1581,8 +1582,9 @@ module Sigfactory
     # @rbs responded: Set[Prism::Node]
     # @rbs owned: Set[String?]
     # @rbs kept: Set[Integer]
-    #: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?], ?kept: Set[Integer]) -> Array[[String?, Integer]]
-    def self.variable_sets_in(tree, own = Set.new, iterators = [], responded = Set.new, owned = Set[nil], kept: Set.new)
+    # @rbs mails: Set[Integer] -- the calls that GivenNames.mails_in gives
+    #: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?], ?kept: Set[Integer], ?mails: Set[Integer]) -> Array[[String?, Integer]]
+    def self.variable_sets_in(tree, own = Set.new, iterators = [], responded = Set.new, owned = Set[nil], kept: Set.new, mails: Set.new)
       followed = responded.dup #: Set[Prism::Node]
       literal = ->(node) { node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil } #: ^(Prism::Node?) -> String?
       found = [] #: Array[[String?, Integer]]
@@ -1644,7 +1646,7 @@ module Sigfactory
             found << [literal.(args[1]), line]
           elsif name && ATTRIBUTE_WRITERS.include?(Literal.symbol(name))
             found.concat(attribute_names(name.to_sym, args.drop(1), line))
-          elsif name ? FORWARDERS.include?(name) : (args.size >= 3 || splat)
+          elsif name ? FORWARDERS.include?(name) : ((args.size >= 3 || splat) && !mails.include?(node.location.start_offset))
             found << [nil, line]
           end
         when :method, :public_method, :instance_method, :public_instance_method, :singleton_method

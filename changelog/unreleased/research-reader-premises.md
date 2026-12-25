@@ -1,0 +1,3 @@
+- `sigfactory assumed` lists what the types read from the bodies of a gem's methods take for granted, with how many types and calls may stand on it, and `Sigfactory.does_not_hold` with one of the sentences takes those types away.
+- An instance variable that a model writes in `initialize` keeps its nil where its type is read from a gem's body: a record that a query loads never ran `initialize`. So does a connection of Action Cable.
+- A library that writes instance variables by a name with a known start, as Devise's test helpers write `@current_user`, takes away the types that are read from bodies for the variables that start so.

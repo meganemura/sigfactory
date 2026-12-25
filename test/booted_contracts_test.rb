@@ -929,7 +929,7 @@ end
     assert_empty %w[br img] - voids
     assert_empty %w[public_send content_tag_string attributes method_missing] & (elements + voids)
     assert_equal({ "application_routes" => [{ "application" => "Shop::Application", "routes" => "ActionDispatch::Routing::RouteSet" }],
-                   "attachment_names" => [], "configured_application" => [], "content_sanitizer" => [], "controller_helpers" => [], "controller_renders" => [], "current_time" => [{}], "default_time_zone" => [{}], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
+                   "attachment_names" => [], "configured_application" => [], "content_sanitizer" => [], "controller_helpers" => [], "controller_renders" => [], "current_time" => [{}], "default_time_zone" => [{}], "delegated_types" => [], "devise_mailers" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
                    "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models, "sqlite_models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
                    "library_base64" => [{}], "library_digests" => [{}], "library_json" => [{}], "library_plain_text" => [], "library_rich_text" => [], "plain_lists" => [{}], "plain_strings" => [{}], "rich_texts" => [], "transliterated_strings" => [{}],

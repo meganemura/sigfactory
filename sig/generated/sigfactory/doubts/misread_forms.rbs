@@ -25,6 +25,8 @@ module Sigfactory
   #   are such.
   # - `c = (a, b = value)`. The value of the assignment is what stands on its
   #   right, nil too, and the checkers say the Array they made of it.
+  # - `@a, @b = value`. Ruby takes an object with no `to_ary` whole, as a
+  #   Hash or a Range, and the checkers call `to_a` on it.
   module MisreadForms
     # A text that may hold one.
     MAY: Regexp
@@ -48,6 +50,28 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     # : (String, Array[Parameters::Call]) -> NextValues::Found
     def self.hashes: (String, Array[Parameters::Call]) -> NextValues::Found
+
+    # The lines of the targets of a multiple assignment that no text or call
+    # shows to take the elements of an Array. A local among them is held by
+    # Reassigned.
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    # : (String, Array[Parameters::Call]) -> NextValues::Found
+    def self.spread: (String, Array[Parameters::Call]) -> NextValues::Found
+
+    # @rbs node: Prism::MultiWriteNode | Prism::MultiTargetNode
+    # @rbs value: Prism::Node?
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    # @rbs lines: Set[Integer]
+    # : (Prism::MultiWriteNode | Prism::MultiTargetNode, Prism::Node?, Hash[[Integer, String], Array[Parameters::Call]], Set[Integer]) -> void
+    def self.whole: (Prism::MultiWriteNode | Prism::MultiTargetNode, Prism::Node?, Hash[[ Integer, String ], Array[Parameters::Call]], Set[Integer]) -> void
+
+    # Whether the checker says that a call gives an Array, or a nil, which a
+    # target takes as it is.
+    # @rbs call: Prism::CallNode
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    # : (Prism::CallNode, Hash[[Integer, String], Array[Parameters::Call]]) -> bool
+    def self.list?: (Prism::CallNode, Hash[[ Integer, String ], Array[Parameters::Call]]) -> bool
 
     # The defs and lines of the nodes that the block gives a reason for.
     # @rbs text: String

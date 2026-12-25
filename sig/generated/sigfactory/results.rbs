@@ -291,12 +291,14 @@ module Sigfactory
 
       attr_reader library(): Array[Decision]
 
-      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters, Array[Interfaces::Decision] interfaces, Array[Block] blocks, Array[ArgumentAnswers::Row] answers, Array[Decision] library) -> instance
-                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], interfaces: Array[Interfaces::Decision], blocks: Array[Block], answers: Array[ArgumentAnswers::Row], library: Array[Decision]) -> instance
+      attr_reader read(): Array[[ String, String, bool ]]
 
-      def self.members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks, :answers, :library ]
+      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters, Array[Interfaces::Decision] interfaces, Array[Block] blocks, Array[ArgumentAnswers::Row] answers, Array[Decision] library, Array[[ String, String, bool ]] read) -> instance
+                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], interfaces: Array[Interfaces::Decision], blocks: Array[Block], answers: Array[ArgumentAnswers::Row], library: Array[Decision], read: Array[[ String, String, bool ]]) -> instance
 
-      def members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks, :answers, :library ]
+      def self.members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks, :answers, :library, :read ]
+
+      def members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks, :answers, :library, :read ]
     end
 
     class Decisions
@@ -307,8 +309,9 @@ module Sigfactory
       # @rbs blocks: Array[Block]
       # @rbs answers: Array[ArgumentAnswers::Row]
       # @rbs library: Array[Decision]
-      # : (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision]) -> void
-      def initialize: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision]) -> void
+      # @rbs read: Array[[String, String, bool]]
+      # : (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision], ?read: Array[[String, String, bool]]) -> void
+      def initialize: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision], ?read: Array[[ String, String, bool ]]) -> void
     end
 
     NONE: Decisions

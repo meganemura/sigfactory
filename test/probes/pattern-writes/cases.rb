@@ -2,8 +2,9 @@
 
 # A write of an instance variable in a `case` with `in`, or in another place
 # where a pattern stands. The checkers say nothing of the lines there.
-# bin/probe-mutate found the write in the matched value.
-write = ->(line) { "class Q\n  def initialize\n    #{line}\n  end\n  def w = @x = \"s\"\nend\n" }
+# bin/probe-mutate found the write in the matched value. A method reads the
+# variable, since a signature leaves an untyped one out.
+write = ->(line) { "class Q\n  def initialize\n    #{line}\n  end\n  def w = @x = \"s\"\n  def got = @x\nend\n" }
 
 CASES = [
   ["control: no pattern", write.("@x = 1")],
@@ -14,7 +15,7 @@ CASES = [
   ["the guard of in", write.("case 1\n    in Integer if (@x = 1)\n      2\n    end")],
   ["the value of a rightward pattern", write.("{ v: (@x = 1) } => { v: }")],
   ["the value of a pattern that asks", write.("(@x = [1].first) in Integer")]
-].map { |name, source| [name, source, "Q.new.instance_variable_get(:@x)", "Q@x"] }.push(
+].map { |name, source| [name, source, "Q.new.got", "Q#got"] }.push(
   ["a return in a branch of in", "class Q\n  def get\n    case 1\n    in Integer then return 1\n    end\n    \"s\"\n  end\nend\n", "Q.new.get"],
   ["control: a return in a branch of when", "class Q\n  def get\n    case 1\n    when Integer then return 1\n    end\n    \"s\"\n  end\nend\n", "Q.new.get"]
 ).freeze

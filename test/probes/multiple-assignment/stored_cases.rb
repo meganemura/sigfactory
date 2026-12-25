@@ -285,13 +285,138 @@ CASES = [
       def count = @n + @xs.size
     end
   RUBY
-  ["one value and its count", <<~RUBY, "Mw27.new.name", "Mw27#name"]
+  ["one value and its count", <<~RUBY, "Mw27.new.name", "Mw27#name"],
     class Mw27
       def initialize
         @name, @n = "ann", 2
       end
 
       def name = @name
+    end
+  RUBY
+  ["parted, then changed", <<~RUBY, 'b = Mw28.new; b.add("a"); b.held', "Mw28#held"],
+    class Mw28
+      def initialize
+        @odd, @even = [1, 2].partition(&:odd?)
+      end
+
+      def add(x) = @odd << x
+
+      def held = @odd
+    end
+  RUBY
+  ["one target and a comma", <<~RUBY, "Mw29.new.go", "Mw29#go"],
+    class Mw29
+      def go
+        a, = [[1]]
+        push(a)
+        a
+      end
+
+      def push(list) = list << "a"
+    end
+  RUBY
+  ["the rest", <<~RUBY, "Mw30.new.go", "Mw30#go"],
+    class Mw30
+      def go
+        a, *b = 2, 1
+        push(b)
+        b
+      end
+
+      def push(list) = list << "a"
+    end
+  RUBY
+  ["a list of lists in a local", <<~RUBY, "Mw31.new.go", "Mw31#go"],
+    class Mw31
+      def go
+        list = [[1], 2]
+        a, b = list
+        push(a)
+        list
+      end
+
+      def push(list) = list << "a"
+    end
+  RUBY
+  ["a hash taken whole", <<~RUBY, "Mw32.new.held", "Mw32#held"],
+    class Mw32
+      def initialize
+        @a, @b = { x: 1 }
+      end
+
+      def held = @a
+    end
+  RUBY
+  ["a range taken whole", <<~RUBY, "Mw33.new.held", "Mw33#held"],
+    class Mw33
+      def initialize
+        @a, @b = 1..2
+      end
+
+      def held = @a
+    end
+  RUBY
+  ["a nil taken by a rest", <<~RUBY, "Mw34.new.held", "Mw34#held"],
+    class Mw34
+      def initialize
+        *@a = nil
+      end
+
+      def held = @a
+    end
+  RUBY
+  ["a range a method gives", <<~RUBY, "Mw35.new.held", "Mw35#held"],
+    class Mw35
+      def initialize
+        @a, @b = span
+      end
+
+      def span = 1..2
+
+      def held = @a
+    end
+  RUBY
+  ["a hash in a nested target", <<~RUBY, "Mw36.new.held", "Mw36#held"],
+    class Mw36
+      def initialize
+        @n, (@a, @b) = 1, { x: 1 }
+      end
+
+      def held = @a
+    end
+  RUBY
+  ["a copy handed on", <<~RUBY, "Mw37.new.go", "Mw37#go"],
+    class Mw37
+      def go
+        a, b = [1].dup, 2
+        push(a)
+        a
+      end
+
+      def push(list) = list << "a"
+    end
+  RUBY
+  ["a list of a branch handed on", <<~RUBY, "Mw38.new.go(true)", "Mw38#go"],
+    class Mw38
+      def go(one)
+        a, b = (one ? [1] : [2]), 2
+        push(a)
+        a
+      end
+
+      def push(list) = list << "a"
+    end
+  RUBY
+  ["a text handed on", <<~RUBY, "Mw39.new.go", "Mw39#go"],
+    class Mw39
+      def go
+        a, b = "x".upcase, 2
+        push(a)
+        a
+      end
+
+      def push(text) = nil
     end
   RUBY
 ]

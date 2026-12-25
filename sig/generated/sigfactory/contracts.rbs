@@ -682,7 +682,8 @@ module Sigfactory
     CHECKED_EXPANSIONS: Hash[String, Array[String]]
 
     # The names of the values the booted app fills the contracts'
-    # templates with.
+    # templates with, and of the ones that a rule on a contract's body reads
+    # beside it (RecordMails).
     # @rbs contracts: Array[Contract]
     # : (Array[Contract]) -> Array[String]
     def self.expanded: (Array[Contract]) -> Array[String]

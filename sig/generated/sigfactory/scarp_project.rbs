@@ -392,6 +392,14 @@ module Sigfactory
     # : (Hash[String, untyped]) -> bool
     def raising_entry?: (Hash[String, untyped]) -> bool
 
+    # scarp gives one row for each `return` it reads and says nothing of one
+    # in a form that it takes as untyped, as in a branch of `case ... in`.
+    # So a def that holds more of them gives an untyped value too.
+    # @rbs rows: Array[Results::Result]
+    # @rbs root: untyped
+    # : (Array[Results::Result], untyped) -> Array[Results::Result]
+    def with_unsaid_returns: (Array[Results::Result], untyped) -> Array[Results::Result]
+
     # The write entry of ||= or &&= describes the target, so its flags
     # can omit a lost branch on the RHS. Match only that write's position.
     # @rbs file: Hash[String, untyped]

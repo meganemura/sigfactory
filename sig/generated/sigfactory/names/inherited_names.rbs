@@ -1,0 +1,69 @@
+# Generated from lib/sigfactory/names/inherited_names.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the outlines and what the booted app says of the superclasses and
+  # the mixins in, the same outlines out, with each superclass and mixin that
+  # Ruby finds through the ancestors of a class written by its full name.
+  # In `class Till < Shelf; include Keeps`, Keeps is Shelf::Keeps where no
+  # text around the class holds one. The writes of such a module are on the
+  # class's objects, so a name taken for one at the top would leave them out.
+  # Signatures.resolve stays the reader of the names around a class, which
+  # Ruby tries first. It knows nothing of Prism, files, or Rails.
+  class InheritedNames
+    @parts: Hash[String, Array[Outline::Namespace]]
+
+    @above: Hash[String, Array[String]]
+
+    @known: ^(String) -> bool
+
+    @found: Hash[String, Array[String]]
+
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs known: ^(String) -> bool
+    # @rbs above: Hash[String, Array[String]] -- what each class of the booted app has right above it, nearest first
+    # : (Array[Outline::Namespace], ^(String) -> bool, ?Hash[String, Array[String]]) -> Array[Outline::Namespace]
+    def self.written: (Array[Outline::Namespace], ^(String) -> bool, ?Hash[String, Array[String]]) -> Array[Outline::Namespace]
+
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs known: ^(String) -> bool
+    # @rbs above: Hash[String, Array[String]]
+    # : (Array[Outline::Namespace], ^(String) -> bool, Hash[String, Array[String]]) -> void
+    def initialize: (Array[Outline::Namespace], ^(String) -> bool, Hash[String, Array[String]]) -> void
+
+    # @rbs outlines: Array[Outline::Namespace]
+    # : (Array[Outline::Namespace]) -> Array[Outline::Namespace]
+    def written: (Array[Outline::Namespace]) -> Array[Outline::Namespace]
+
+    private
+
+    # The reference by its full name where an ancestor holds a part of it,
+    # else as written. The class that a superclass is written for does not
+    # exist yet, so it is passed over (Signatures.parent_of).
+    # @rbs reference: Outline::Reference
+    # @rbs making: String?
+    # : (Outline::Reference, ?String?) -> Outline::Reference
+    def full: (Outline::Reference, ?String?) -> Outline::Reference
+
+    # @rbs owner: String
+    # @rbs part: String
+    # @rbs making: String?
+    # : (String, String, String?) -> String?
+    def held: (String, String, String?) -> String?
+
+    # What is above a class or a module, nearest first. A name that is
+    # being read is above nothing yet, as in a class that includes a module
+    # of its own superclass.
+    # @rbs name: String
+    # : (String) -> Array[String]
+    def ancestors: (String) -> Array[String]
+
+    # @rbs name: String
+    # : (String) -> Array[String]
+    def lineage: (String) -> Array[String]
+
+    # @rbs reference: Outline::Reference
+    # @rbs making: String?
+    # : (Outline::Reference, ?String?) -> String
+    def plain: (Outline::Reference, ?String?) -> String
+  end
+end

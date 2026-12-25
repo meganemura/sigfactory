@@ -93,6 +93,8 @@ module Sigfactory
 
       @anything_allocated: bool
 
+      @withdrawn: Set[Symbol]
+
       @named: Hash[Symbol, Array[Site]]
 
       @computed: Array[Site]
@@ -109,8 +111,9 @@ module Sigfactory
       # @rbs paths: Array[String] -- every text of the process
       # @rbs own: Set[String] -- those of the app
       # @rbs pages: Array[String] -- the code of the templates, which no path holds
-      # : (Classes, Sources, paths: Array[String], own: Set[String], ?pages: Array[String]) -> void
-      def initialize: (Classes, Sources, paths: Array[String], own: Set[String], ?pages: Array[String]) -> void
+      # @rbs withdrawn: Set[Symbol] -- the premises that do not hold (Premises)
+      # : (Classes, Sources, paths: Array[String], own: Set[String], ?pages: Array[String], ?withdrawn: Set[Symbol]) -> void
+      def initialize: (Classes, Sources, paths: Array[String], own: Set[String], ?pages: Array[String], ?withdrawn: Set[Symbol]) -> void
 
       # The places that may write a variable of the name.
       # @rbs name: Symbol

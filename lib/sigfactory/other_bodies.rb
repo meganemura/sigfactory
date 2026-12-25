@@ -19,7 +19,8 @@ module Sigfactory
   #   it into a class they name (`Crate.prepend(Extra)`) is Redefined's. One
   #   that they mix in at the top of a text alone, as a script does with
   #   `include Extra`, goes into Object, behind the methods of every other
-  #   class.
+  #   class. The class's own methods stand ahead of the module's in turn, so
+  #   a def of the name anywhere else may answer for the module's.
   # - A class or module opened again under another constant: after
   #   `Other = M`, a def in `module Other` is one of M. A def there counts
   #   for the class that the constant was given, and for any where the text
@@ -40,8 +41,9 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs mixed: Set[String]? -- the last names of the modules mixed in late, nil for any
-    #: (Hash[String, String], Array[Redefined::Definition], Set[String]?) -> Hash[[String, Integer], String]
-    def self.reasons(texts, definitions, mixed)
+    # @rbs made: (^(String) -> String?)? -- the place of a struct or another made class with a member of the name
+    #: (Hash[String, String], Array[Redefined::Definition], Set[String]?, ?made: (^(String) -> String?)?) -> Hash[[String, Integer], String]
+    def self.reasons(texts, definitions, mixed, made: nil)
       trees = texts.transform_values { Trees.of(_1).value }
       modules = trees.each_value.with_object(Set.new) { |tree, all| all.merge(Redefined.modules_in(tree).first) } #: Set[String]
       mixed = held(trees, mixed) if mixed
@@ -51,6 +53,9 @@ module Sigfactory
       headers = headers(trees)
       behind = behind(texts)
       classes = classes(trees)
+      late = Set.new.compare_by_identity #: Set[Redefined::Definition]
+      named = {} #: Hash[String, Array[Redefined::Definition]]
+      definitions.each { |each| (each.names || []).each { |name| (named[name] ||= []) << each if name.is_a?(String) } }
       written = ->(each) { (each.owners || (headers[[each.path, each.offset]] if each.def) || []) } #: ^(Redefined::Definition) -> Array[String]
       definitions.each do |each|
         owners = written.(each).map { _1.delete_prefix("::") }
@@ -59,6 +64,7 @@ module Sigfactory
         rooted = false
         if each.singleton != true && owners.any? { |owner| modules.include?(owner) && put?(owner, mixed, placed) }
           why = "in a module that code mixes in while it runs"
+          late << each
           rooted = owners.all? { |owner| !put?(owner, mixed, placed | behind) }
         elsif (name = owners.find { |owner| owner.split("::").any? { given.key?(_1) } })
           why = "under another name of its class"
@@ -84,6 +90,14 @@ module Sigfactory
           !(rooted && below) && written.(each).none? { owners.include?(_1.delete_prefix("::")) } && (on.nil? || on.include?(ANY) || owners.any? { on.include?(last(_1)) })
         end
         found[[mine.path, mine.line]] ||= "#{other.label} at #{other.path}:#{other.line}, #{why}, may answer for it" if other
+        next unless late.include?(mine)
+
+        # The class that takes the module, which no text names, answers with a
+        # method of its own first.
+        over = named.fetch(name).find { |each| !each.equal?(mine) && written.(each).none? { owners.include?(_1.delete_prefix("::")) } }
+        found[[mine.path, mine.line]] ||= "#{over.label} at #{over.path}:#{over.line}, in a class that may take this module while the code runs, may answer for it" if over
+        place = made&.call(name)
+        found[[mine.path, mine.line]] ||= "a member of the class made at #{place}, which may take this module while the code runs, may answer for it" if place
       end
       found
     end

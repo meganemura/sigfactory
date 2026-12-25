@@ -12,7 +12,8 @@ module Sigfactory
   #   it into a class they name (`Crate.prepend(Extra)`) is Redefined's. One
   #   that they mix in at the top of a text alone, as a script does with
   #   `include Extra`, goes into Object, behind the methods of every other
-  #   class.
+  #   class. The class's own methods stand ahead of the module's in turn, so
+  #   a def of the name anywhere else may answer for the module's.
   # - A class or module opened again under another constant: after
   #   `Other = M`, a def in `module Other` is one of M. A def there counts
   #   for the class that the constant was given, and for any where the text
@@ -33,8 +34,9 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs mixed: Set[String]? -- the last names of the modules mixed in late, nil for any
-    # : (Hash[String, String], Array[Redefined::Definition], Set[String]?) -> Hash[[String, Integer], String]
-    def self.reasons: (Hash[String, String], Array[Redefined::Definition], Set[String]?) -> Hash[[ String, Integer ], String]
+    # @rbs made: (^(String) -> String?)? -- the place of a struct or another made class with a member of the name
+    # : (Hash[String, String], Array[Redefined::Definition], Set[String]?, ?made: (^(String) -> String?)?) -> Hash[[String, Integer], String]
+    def self.reasons: (Hash[String, String], Array[Redefined::Definition], Set[String]?, ?made: (^(String) -> String?)?) -> Hash[[ String, Integer ], String]
 
     # The last names of the modules that the texts read only to mix them into
     # a class that stands there, or into Object at the top of a text. alone
