@@ -12,6 +12,10 @@ module Sigfactory
 
       RELATION: String
 
+      # What an example group of RSpec's, and an example in one, are objects
+      # of, beside the modules they mix in.
+      GROUPED: Array[String]
+
       # How Rails names the module that it makes of an association's block.
       BLOCK: String
 
@@ -70,6 +74,15 @@ module Sigfactory
       # @rbs classes: Classes
       # : (String?, String?, Entry, Set[Atom], Classes) -> bool
       def mixes?: (String?, String?, Entry, Set[Atom], Classes) -> bool
+
+      # Whether the value may be an example group of RSpec's or an example in
+      # one: a group is a class that RSpec makes, below no class of the
+      # booted app but the ones above every object, and it may mix in any
+      # module.
+      # @rbs atom: Atom
+      # @rbs classes: Classes
+      # : (Atom, Classes) -> bool
+      def group?: (Atom, Classes) -> bool
 
       # Whether a module that a scope or an association gives its relations
       # answers the name: it goes on the object, ahead of every class.

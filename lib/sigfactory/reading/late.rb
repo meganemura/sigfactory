@@ -11,6 +11,9 @@ module Sigfactory
       # The class whose objects are the views.
       VIEW = "ActionView::Base" #: String
       RELATION = "ActiveRecord::Relation" #: String
+      # What an example group of RSpec's, and an example in one, are objects
+      # of, beside the modules they mix in.
+      GROUPED = %w[Object BasicObject Class Module].freeze #: Array[String]
       # How Rails names the module that it makes of an association's block.
       BLOCK = "AssociationExtension" #: String
 
@@ -83,11 +86,22 @@ module Sigfactory
       def mixes?(host, name, entry, on, classes)
         return false unless gives?(name, entry, classes)
         return true if host.nil?
+        return on.any? { group?(_1, classes) } if host == ClosedWorld::GROUPS
+
         # Object's own methods stand before those of what it includes.
         return false if host == "Object" && entry.owner == host && !entry.itself
 
         named(classes).key?(host) ? ahead?(entry, on, classes) { host == "Object" ? _1 == host : last(_1.delete_prefix("<").delete_suffix(">")) == host } : @joined.include?(host)
       end
+
+      # Whether the value may be an example group of RSpec's or an example in
+      # one: a group is a class that RSpec makes, below no class of the
+      # booted app but the ones above every object, and it may mix in any
+      # module.
+      # @rbs atom: Atom
+      # @rbs classes: Classes
+      #: (Atom, Classes) -> bool
+      def group?(atom, classes) = !atom.itself && !atom.exact && (GROUPED.include?(atom.name) || !classes.class?(atom.name))
 
       # Whether a module that a scope or an association gives its relations
       # answers the name: it goes on the object, ahead of every class.

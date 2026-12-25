@@ -286,6 +286,28 @@ end
     end
   end
 
+  # What a line of `RSpec.configure` mixes in goes into the classes that RSpec
+  # makes of its groups, where the text shows that RSpec runs that very line.
+  def test_what_the_configuration_of_rspec_mixes_in
+    groups = Sigfactory::ClosedWorld::GROUPS
+    given = lambda do |text, more = {}|
+      texts = { "spec/late.rb" => text, **more }
+      Sigfactory::ClosedWorld.mixins_later(texts, ran: Set.new, held: Set["Low"], boot: Sigfactory::ClosedWorld.boot(texts, {}, []))&.uniq
+    end
+    configure = ->(body) { "RSpec.configure do |config|\n  #{body}\nend\n" }
+    ["config.include Shop::Loud", "config.include Loud, type: :request", "config.prepend(Loud)", "config.extend Loud, :js", "config.include(Loud); config.fail_fast = true"].each do |body|
+      assert_equal [[groups, "Loud"]], given.(configure.(body)), body
+    end
+    assert_equal [[groups, "Loud"]], given.("::RSpec.configure { |c| c.include Loud }\n")
+    ["Low.include Loud; config.include Loud", "config = Low; config.include Loud", "list.each { |config| config.include Loud }", "config.include Loud if (config = Low)", "other.include Loud"].each do |body|
+      refute_equal [[groups, "Loud"]], given.(configure.(body)), body
+    end
+    ["Shop.configure { |config| config.include Loud }\n", "module Shop\n  RSpec.configure { |config| config.include Loud }\nend\n", "RSpec.configure { |list, config| config.include Loud }\n",
+     "RSpec = Low\nRSpec.configure { |config| config.include Loud }\n"].each { |text| assert_equal [[nil, "Loud"]], given.(text), text }
+    assert_equal [[nil, "Loud"]], given.(configure.("config.include Loud"), { "lib/r.rb" => "module RSpec\n  def self.configure = yield(Low)\nend\n" })
+    assert_equal [[groups, "Loud"]], given.(configure.("config.include Loud"), { "lib/r.rb" => "module RSpec::Tools\n  def self.told = 1\nend\n" })
+  end
+
   def test_the_classes_that_a_text_joins_to_others
     text = "class Low < Other\nend\nclass Own\n  def one = 1\nend\nclass Script\n  include Loud\nend\nShop::Late.extend(Loud)\n"
     assert_equal Set["Low", "Script", "Late"], Sigfactory::ClosedWorld.joined({ "lib/late.rb" => text })

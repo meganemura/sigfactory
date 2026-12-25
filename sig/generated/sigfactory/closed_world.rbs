@@ -243,8 +243,27 @@ module Sigfactory
     # : (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot) -> Array[[String?, String]]?
     def self.mixins_later: (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot) -> Array[[ String?, String ]]?
 
+    # What stands for RSpec's example groups in the place of a last name. No
+    # constant has it.
+    GROUPS: String
+
+    # The calls that mix a module into RSpec's example groups alone, as
+    # `config.include Signing` in `RSpec.configure do |config|`, by their
+    # places: RSpec runs them on groups that match, and a group is a class
+    # that RSpec makes itself. Only a statement of the block itself, at the
+    # top of the text, on the block's own parameter, which nothing writes.
+    # @rbs program: Prism::ProgramNode
+    # : (Prism::ProgramNode) -> Hash[[Integer, Integer], String]
+    def self.grouped: (Prism::ProgramNode) -> Hash[[ Integer, Integer ], String]
+
+    # Whether something in the node writes the local.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.written?: (Prism::Node, Symbol) -> bool
+
     # What each call of the text would mix into, by its last name, where the
-    # text shows it: at its top, into Object. A call is known by its place: a short text is parsed
+    # text shows it: at its top, into Object, and GROUPS for RSpec's groups. A call is known by its place: a short text is parsed
     # anew each time it is asked for.
     # @rbs text: String
     # : (String) -> Hash[[Integer, Integer], String]
