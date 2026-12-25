@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../scope_bodies"
+require_relative "../trees"
 
 module Sigfactory
   # Where the checked code may group a relation out of a signature's sight:
@@ -45,7 +46,7 @@ module Sigfactory
     def self.found(texts)
       return nil unless texts.each_value.any? { |text| GROUPS.any? { text.include?(_1) } }
 
-      trees = texts.transform_values { Prism.parse(_1).value }
+      trees = texts.transform_values { Trees.parse(_1).value }
       class_methods = trees.values.flat_map { |tree| all(tree).flat_map { on_the_class(_1) } }.to_set
 
       each_call(trees, GROUPS) do |path, node, names, methods|

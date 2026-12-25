@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../filtered_lists"
+require_relative "../trees"
 
 module Sigfactory
   # The records that a line has saved:
@@ -103,7 +104,7 @@ module Sigfactory
     def self.undone?(text)
       return false unless UNDONE.match?(text)
 
-      waiting = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+      waiting = [[Trees.parse(text).value, false]] #: Array[[Prism::Node, bool]]
       while (node, taken = waiting.shift)
         case node
         when Prism::ConstantReadNode, Prism::ConstantPathNode then return true if node.name == :Rollback && !taken

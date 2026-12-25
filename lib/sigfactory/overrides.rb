@@ -759,7 +759,7 @@ module Sigfactory
       when Prism::StringNode
         return unless code.unescaped.match?(MIXES)
 
-        inner = Prism.parse(code.unescaped, line:).value
+        inner = Trees.parse(code.unescaped, line:).value
         spread_in(path, inner, nil, true, [])
         mixins_in(inner, [], false).each { @spread[_1.mixed] ||= "#{path}:#{line}" }
         @spread[nil] ||= "#{path}:#{line}" unless given_unnamed(inner).empty? && unnamed_mixins(inner, []).empty?
@@ -843,7 +843,7 @@ module Sigfactory
       path = parent[CONSTANT]
       # `ActiveRecord::Migration[8.1]` is the library's to answer.
       library = parent[/\A((?:::)?[A-Z]\w*(?:::[A-Z]\w*)*)\[\d+(?:\.\d+)?\]\z/, 1] unless path
-      return !Overrides.makes?(Prism.parse(parent).value.statements.body.first) unless path || library
+      return !Overrides.makes?(Trees.parse(parent).value.statements.body.first) unless path || library
       return true if written.include?(last((path || library).to_s))
 
       library ? any || numbered.include?(last(library)) : any && !held.include?(last(path.to_s))

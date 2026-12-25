@@ -298,7 +298,7 @@ module Sigfactory
     #: (String) -> EndpointParams
     def self.reading(path)
       @readings ||= {} #: Hash[String, EndpointParams]
-      @readings[path] ||= EndpointParams.new((File.read(path, encoding: "UTF-8") if File.file?(path)).to_s)
+      @readings[path] ||= EndpointParams.new((Inputs.text(path) if File.file?(path)).to_s)
     end
 
     # @rbs code: untyped

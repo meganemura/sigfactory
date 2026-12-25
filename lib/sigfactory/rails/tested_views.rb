@@ -4,6 +4,7 @@
 require "prism"
 require_relative "../outline"
 require_relative "../redefined"
+require_relative "../trees"
 
 module Sigfactory
   # Says where a spec gives the view that RSpec's `helper` hands it more than
@@ -64,9 +65,9 @@ module Sigfactory
     def self.opened(texts)
       texts.sort.each do |path, text|
         if path.match?(%r{\A(?:spec|test)/})
-          line = line(Prism.parse(text).value) if text.match?(/helper|view/i)
+          line = line(Trees.parse(text).value) if text.match?(/helper|view/i)
         elsif text.match?(CHOICES)
-          line = chosen(Prism.parse(text).value, path.start_with?("config/environments/"))
+          line = chosen(Trees.parse(text).value, path.start_with?("config/environments/"))
         end
         return "#{path}:#{line}" if line
       end

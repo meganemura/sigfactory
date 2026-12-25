@@ -149,7 +149,7 @@ module Sigfactory
 
       plain = text
       text = with_ends(result.value, text)
-      result = Prism.parse(text) unless text.equal?(plain)
+      result = Trees.parse(text) unless text.equal?(plain)
       found = [] #: Array[Found]
       callbacks = [] #: Array[Callback]
       walk(result.value, [], found, callbacks)

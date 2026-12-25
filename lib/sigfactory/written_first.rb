@@ -6,6 +6,7 @@ require "set"
 require_relative "assigned"
 require_relative "facts"
 require_relative "names/ruby_calls"
+require_relative "trees"
 
 module Sigfactory
   # Pure: the app's texts and the booted app's controllers in, whether each
@@ -100,7 +101,7 @@ module Sigfactory
       return [] unless text.match?(/\b(?:DelegateClass|(?:Simple)?Delegator|delegate_missing_to)\b/)
 
       found = [] #: Array[String?]
-      queue = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+      queue = [[Trees.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
       while (pair = queue.shift)
         node, owner = pair
         if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
@@ -147,7 +148,7 @@ module Sigfactory
         @odd = nil
         @macros = Set.new
         @later = 0
-        trees = texts.sort.map { |path, text| [path, Prism.parse(text)] } #: Array[[String, Prism::ParseResult]]
+        trees = texts.sort.map { |path, text| [path, Trees.parse(text)] } #: Array[[String, Prism::ParseResult]]
         trees.each { |path, parsed| @odd ||= "#{path} does not parse" unless parsed.success? }
         loop do
           size = @macros.size

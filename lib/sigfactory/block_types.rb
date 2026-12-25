@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "results"
+require_relative "trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the defs that hand their block nothing but what
@@ -57,7 +58,7 @@ module Sigfactory
     def self.read(text)
       return [[], text] unless text.include?("yield")
 
-      parsed = Prism.parse(text)
+      parsed = Trees.parse(text)
       return [[], text] unless parsed.success?
 
       found = [] #: Array[Found]

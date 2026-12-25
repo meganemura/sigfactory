@@ -4,6 +4,7 @@
 require "prism"
 require_relative "diagnosis"
 require_relative "filtered_lists"
+require_relative "trees"
 
 module Sigfactory
   # The calls that hand on a block which may not be there:
@@ -45,7 +46,7 @@ module Sigfactory
       return rows if rows.empty?
 
       places = Set.new #: Set[[Integer, Integer]]
-      waiting = [Prism.parse(text.call).value] #: Array[Prism::Node]
+      waiting = [Trees.parse(text.call).value] #: Array[Prism::Node]
       while (node = waiting.shift)
         waiting.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::BlockArgumentNode) && (value = node.expression) && !value.is_a?(Prism::SymbolNode)

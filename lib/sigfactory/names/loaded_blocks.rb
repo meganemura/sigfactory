@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 
 module Sigfactory
   # The blocks that Zeitwerk runs with a class it has loaded, as in
@@ -48,7 +49,7 @@ module Sigfactory
     def self.paths(text)
       return [] unless text.valid_encoding? && text.include?("autoloaders")
 
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.filter_map do |node|
         nodes.concat(node.compact_child_nodes)
         path(node)
@@ -72,7 +73,7 @@ module Sigfactory
     #: (String) -> String?
     def self.in_text(text)
       edits = [] #: Array[[Prism::Location, String]]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         edits.concat(edits_of(node)) if node.is_a?(Prism::CallNode)

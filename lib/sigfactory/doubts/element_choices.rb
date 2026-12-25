@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "../held_lines"
 require_relative "../parameters"
+require_relative "../trees"
 
 module Sigfactory
   # Holds the defs whose types may stand on an overload that the elements of
@@ -44,7 +45,7 @@ module Sigfactory
       # `xs[0] = [x]` gives its right side, whatever the method returns.
       @stores = Set.new
       @called = Set.new #: Set[[String, Integer, String]]
-      roots = texts.transform_values { Prism.parse(_1).value } #: Hash[String, Prism::Node]
+      roots = texts.transform_values { Trees.parse(_1).value } #: Hash[String, Prism::Node]
       @held = HeldLines.new(roots)
       roots.each { |path, root| scan(path, root) }
       @stores.subtract(@called)

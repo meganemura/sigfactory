@@ -6,6 +6,7 @@ require "set"
 require_relative "facts"
 require_relative "library_calls"
 require_relative "redefined"
+require_relative "trees"
 
 module Sigfactory
   # The methods that a macro of the app's own makes, written out as defs.
@@ -99,7 +100,7 @@ module Sigfactory
     #: (Array[String]) -> Array[String]
     def self.asked(texts)
       texts.grep(MAKES).flat_map do |text|
-        result = Prism.parse(text)
+        result = Trees.parse(text)
         result.success? ? macros_in(result.value, "").map(&:asked) : []
       end.uniq
     end
@@ -117,7 +118,7 @@ module Sigfactory
       return {} if texts.each_value.none?(MAKES)
 
       texts = texts.reject { |path, _| path.start_with?("test/", "spec/") }
-      trees = texts.filter_map { |path, text| (result = Prism.parse(text)).success? ? [path, result.value] : nil } #: Array[[String, Prism::Node]]
+      trees = texts.filter_map { |path, text| (result = Trees.parse(text)).success? ? [path, result.value] : nil } #: Array[[String, Prism::Node]]
       # A template that is not read as Ruby may call a macro by its name, or
       # by one that it computes.
       unread = texts.except(*trees.map(&:first)).values.map(&:scrub)
@@ -176,7 +177,7 @@ module Sigfactory
         source, slots = Redefined.interpolated_template(string)
         locals = slots.map { Redefined.slot_local(_1) }
         read = ->(text) { text.scan(/__sigfactory_i(\d+)__/).flatten.map { locals[_1.to_s.to_i] }.uniq } #: ^(String) -> Array[Symbol?]
-        defs = each_node(Prism.parse(source).value).grep(Prism::DefNode)
+        defs = each_node(Trees.parse(source).value).grep(Prism::DefNode)
         !defs.empty? && defs.all? { |made| made.is_a?(Prism::DefNode) && (read.(made.slice) - read.(made.name.to_s)).empty? }
       end
     end
@@ -339,7 +340,7 @@ module Sigfactory
     #: (Prism::CallNode, Hash[Symbol, String]) -> [Array[String], String]?
     def self.from_string(node, values)
       code = spelled(node.arguments&.arguments&.first, values) or return
-      result = Prism.parse(code)
+      result = Trees.parse(code)
       return unless result.success?
 
       defs = result.value.statements.body
@@ -479,7 +480,7 @@ module Sigfactory
     # The kinds of the nodes of a text, which a move of its lines keeps.
     # @rbs code: String
     #: (String) -> Array[String]
-    def self.shape(code) = each_node(Prism.parse(code).value).map { |node| "#{node.class}#{node.respond_to?(:unescaped) ? node.public_send(:unescaped) : ""}" }
+    def self.shape(code) = each_node(Trees.parse(code).value).map { |node| "#{node.class}#{node.respond_to?(:unescaped) ? node.public_send(:unescaped) : ""}" }
 
     # The edits that leave a definer's lines empty and its value a symbol.
     # @rbs definer: Definer

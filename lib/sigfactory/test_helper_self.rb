@@ -9,6 +9,7 @@ require_relative "names/computed_names"
 require_relative "facts"
 require_relative "checker/implements"
 require_relative "specs"
+require_relative "trees"
 
 module Sigfactory
   # What self is in the defs of a module that the tests define and mix into
@@ -138,7 +139,7 @@ module Sigfactory
 
       #: () -> Array[Note]
       def notes
-        trees = @tests.transform_values { Prism.parse(_1).value }
+        trees = @tests.transform_values { Trees.parse(_1).value }
         trees.each { |path, tree| define(tree, nil, path) }
         return [] if @defs.empty?
 

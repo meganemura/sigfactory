@@ -5,6 +5,7 @@ require_relative "literal"
 require "prism"
 require_relative "closed_world"
 require "set"
+require_relative "trees"
 
 module Sigfactory
   # A text-only skeleton cannot rule out a dynamic implementation between
@@ -60,7 +61,7 @@ module Sigfactory
         texts.each_value do |source|
           next unless source.include?("=")
 
-          nodes = [Prism.parse(source).value] #: Array[Prism::Node]
+          nodes = [Trees.parse(source).value] #: Array[Prism::Node]
           nodes.each do |node|
             nodes.concat(node.compact_child_nodes)
             case node
@@ -87,7 +88,7 @@ module Sigfactory
         next unless text.match?(mentions)
 
         bounded = {} #: Hash[Integer, Array[String]]
-        queue = [[Prism.parse(text).value, ""]] #: Array[[Prism::Node, String]]
+        queue = [[Trees.parse(text).value, ""]] #: Array[[Prism::Node, String]]
         queue.each do |node, outer|
           owner = outer
           case node
@@ -172,7 +173,7 @@ module Sigfactory
       return if @names.empty? && @patterns.empty?
 
       texts.each do |path, text|
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.parse(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           next unless node.is_a?(Prism::DefNode)

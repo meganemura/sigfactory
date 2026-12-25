@@ -5,6 +5,7 @@ require "prism"
 require_relative "../diagnosis"
 require_relative "../facts"
 require_relative "../outline"
+require_relative "../trees"
 
 module Sigfactory
   # The classes that answer names no signature can hold, since a
@@ -130,7 +131,7 @@ module Sigfactory
       type = PASSED.match(diagnostic.message)&.[](1) or return false
       return false unless Diagnosis.balanced?(type) && !type.include?(", ")
 
-      name = symbol(Prism.parse(@text.call(diagnostic.path) || "").value, [diagnostic.line, diagnostic.column]) or return false
+      name = symbol(Trees.parse(@text.call(diagnostic.path) || "").value, [diagnostic.line, diagnostic.column]) or return false
       Diagnosis.members(Diagnosis.saved(type)).all? { |member| any?(member, name) && sides(member).none? { |owner, singleton| has?(owner, name, singleton) } }
     end
 

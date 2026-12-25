@@ -7,6 +7,7 @@ require_relative "closed_world"
 require_relative "names/computed_names"
 require_relative "parameters"
 require_relative "results"
+require_relative "trees"
 
 module Sigfactory
   # What the texts say of the calls of an attribute writer that no call of it
@@ -260,7 +261,7 @@ module Sigfactory
       @permits = texts.find { |_, text| text.match?(PERMITS_ANY) }&.first
       @shells = Set.new
       trees = texts.map do |path, text|
-        parsed = Prism.parse(text)
+        parsed = Trees.parse(text)
         @shells << path if text.match?(SHELL) && !parsed.errors.empty?
         [path, parsed.value]
       end #: Array[[String, Prism::ProgramNode]]

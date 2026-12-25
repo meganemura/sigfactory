@@ -780,7 +780,7 @@ module Sigfactory
       return anew if anew
 
       full = File.join(@workspace.root, path)
-      File.file?(full) ? File.read(full, encoding: "UTF-8") : nil
+      File.file?(full) ? Inputs.text(full) : nil
     end
 
     # @rbs items: Array[String]
@@ -1909,7 +1909,7 @@ module Sigfactory
 
       own = facts.namespaces.select { |one| one.defined_methods.any? { SavedRecords.name?(_1.name.to_sym) } }.to_set { "::#{_1.name}" }
       written = Dir.glob(File.join(@workspace.root, Workspace::SIGNATURES, "**/*.rbs"))
-      written.flat_map { File.read(_1, encoding: "UTF-8").scan(SavedRecords::FIRST).flatten }.to_set - own
+      written.flat_map { Inputs.text(_1).scan(SavedRecords::FIRST).flatten }.to_set - own
     end
 
     # The diagnostics without the refusals that hold a local to the value
@@ -2315,7 +2315,7 @@ module Sigfactory
       made = -> { @queried ||= QueryNames.of(@workspace.code_files.fetch(0).reject { |path, _| path.start_with?("db/", "test/", "spec/") }.values, facts) } #: ^() -> Set[String]
       checked.group_by { |diagnostic, _| diagnostic.path }.flat_map do |path, found|
         file = File.join(@workspace.root, path)
-        Presented.of(found, File.file?(file) ? File.read(file, encoding: "UTF-8") : "", entities, facts, made)
+        Presented.of(found, File.file?(file) ? Inputs.text(file) : "", entities, facts, made)
       end
     end
 

@@ -392,7 +392,7 @@ module Sigfactory
 
         found = [] #: Array[[Regexp, String]]
         run = Set.new #: Set[Integer]
-        nodes = [Prism.parse(path.end_with?(".erb") ? Elsewhere.ruby_of(text) : text).value] #: Array[Prism::Node]
+        nodes = [Trees.parse(path.end_with?(".erb") ? Elsewhere.ruby_of(text) : text).value] #: Array[Prism::Node]
         while (node = nodes.pop)
           nodes.concat(node.compact_child_nodes)
           run << node.arguments&.arguments&.first&.location&.start_offset.to_i if node.is_a?(Prism::CallNode) && ClosedWorld::STRING_EVALS.include?(node.name)
@@ -1931,7 +1931,7 @@ module Sigfactory
     # @rbs code: String
     #: (String) -> Array[String?]
     def self.code_names(code)
-      parsed = Prism.parse(code)
+      parsed = Trees.parse(code)
       names = names_in("", code)
       # An iterator that the string defines may run a block of the checked
       # code on another object.

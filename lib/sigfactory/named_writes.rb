@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "trees"
 
 module Sigfactory
   # Says which variables a method of the project may write, itself or through
@@ -79,7 +80,7 @@ module Sigfactory
       @names = Set[CALLBACKS]
       @writes = {}
       @reads = {}
-      roots = texts.to_h { |path, text| [path, Prism.parse(text).value] } #: Hash[String, Prism::Node]
+      roots = texts.to_h { |path, text| [path, Trees.parse(text).value] } #: Hash[String, Prism::Node]
       roots.each_value { declare(_1, []) }
       roots.each { |path, root| gather(root, path) }
     end

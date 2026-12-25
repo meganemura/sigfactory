@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "../next_values"
 require_relative "captured_self"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: the texts and the calls the checker found in them in, the defs and
@@ -74,11 +75,11 @@ module Sigfactory
       @kept = {} #: Hash[String, bool]
       @calls = {} #: Hash[[String, Integer, String], Array[Parameters::Call]]
       texts.each do |path, text|
-        tree = Prism.parse(text).value
+        tree = Trees.parse(text).value
         defs(tree, path)
         scopes(tree) { |scope| scan(scope, path) }
       end
-      others.each { |path, text| defs(Prism.parse(text).value, path) }
+      others.each { |path, text| defs(Trees.parse(text).value, path) }
     end
 
     # The defs whose result may stand on such a block, each with the reason,

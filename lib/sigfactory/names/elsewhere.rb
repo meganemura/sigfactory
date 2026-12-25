@@ -439,7 +439,7 @@ module Sigfactory
         when :public then @public_calls ||= place
         end
         code = arguments.first
-        read(path, Prism.parse(code.unescaped).value) if ClosedWorld::STRING_EVALS.include?(node.name) && code.is_a?(Prism::StringNode)
+        read(path, Trees.parse(code.unescaped).value) if ClosedWorld::STRING_EVALS.include?(node.name) && code.is_a?(Prism::StringNode)
       end
     end
 

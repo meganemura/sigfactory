@@ -10,6 +10,7 @@ require_relative "../filtered_lists"
 require_relative "../results"
 require_relative "test_nils"
 require_relative "tested_slices"
+require_relative "../trees"
 
 module Sigfactory
   # The refusals of a nil on a value that the code tested right before:
@@ -133,7 +134,7 @@ module Sigfactory
     def given?(diagnostic)
       return false unless MAYBE.match?(diagnostic.message)
 
-      program = @trees[diagnostic.path] ||= Prism.parse(@text.call(diagnostic.path) || "").value
+      program = @trees[diagnostic.path] ||= Trees.parse(@text.call(diagnostic.path) || "").value
       path = path_to(program, diagnostic) or return false
       path = path.drop(path.rindex { _1.is_a?(Prism::DefNode) } || 0)
       call = path.last
@@ -155,7 +156,7 @@ module Sigfactory
     #: (String) -> Array[FilteredLists::place]
     def edits(path)
       found = [] #: Array[FilteredLists::place]
-      values(@trees[path] ||= Prism.parse(@text.call(path) || "").value, [], false) do |way|
+      values(@trees[path] ||= Trees.parse(@text.call(path) || "").value, [], false) do |way|
         value = way.last
         next unless value.is_a?(Prism::CallNode) && settled?(way, value, path)
 

@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 
 module Sigfactory
   # The models that some text lists together, many at once:
@@ -36,7 +37,7 @@ module Sigfactory
       texts.each do |path, text|
         next unless text.scrub.match?(LISTS)
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.parse(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           next unless node.is_a?(Prism::ArrayNode) && node.elements.size > MANY

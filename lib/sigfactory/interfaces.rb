@@ -1290,7 +1290,7 @@ module Sigfactory
       # @rbs column: Integer
       # @rbs &plain: (Prism::CallNode) -> bool
       #: (String?, Integer, Integer) { (Prism::CallNode) -> bool } -> Around
-      def self.of(text, line, column, &plain) = new(Prism.parse(text.to_s).value, line, column, &plain)
+      def self.of(text, line, column, &plain) = new(Trees.parse(text.to_s).value, line, column, &plain)
 
       # @rbs tree: Prism::node
       # @rbs line: Integer

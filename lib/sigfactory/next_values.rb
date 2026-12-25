@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the defs that hold a block or a lambda that ends
@@ -71,7 +72,7 @@ module Sigfactory
     def self.scan(text)
       return NONE unless text.include?("next") || text.include?("return")
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return NONE unless result.success?
 
       exits = {} #: Hash[Integer, [Prism::Node, Integer]]

@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "trees"
 
 module Sigfactory
   # The blocks that run with the self around them, by what the checker says
@@ -70,7 +71,7 @@ module Sigfactory
 
       found = [] #: Array[TestWrite]
       others = Set.new #: Set[Integer]
-      nodes = [[Prism.parse(text).value, nil, false]] #: Array[[Prism::Node, Prism::CallNode?, bool]]
+      nodes = [[Trees.parse(text).value, nil, false]] #: Array[[Prism::Node, Prism::CallNode?, bool]]
       nodes.each do |node, call, body|
         case node
         when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
@@ -109,7 +110,7 @@ module Sigfactory
       texts.each do |path, text|
         next unless text.b.include?("@")
 
-        nodes = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+        nodes = [[Trees.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
         nodes.each do |node, around|
           case node
           when Prism::ClassNode, Prism::ModuleNode
@@ -164,7 +165,7 @@ module Sigfactory
 
       found = [] #: Array[Site]
       lines = Hash.new(0) #: Hash[[Integer, String], Integer]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::CallNode)
@@ -198,7 +199,7 @@ module Sigfactory
       texts.each do |path, text|
         next unless text.include?("yield")
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.parse(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           next unless node.is_a?(Prism::DefNode) && yields_alone?(node)

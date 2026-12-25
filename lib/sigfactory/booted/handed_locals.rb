@@ -62,7 +62,7 @@ module Sigfactory
     #: (String, Array[untyped]) -> HandedLocals
     def self.read(root, templates)
       trees = Inputs.code(root).grep_v(ROUTES).filter_map do |path|
-        Ripper.sexp(File.read(File.join(root, path), encoding: "UTF-8"))
+        Ripper.sexp(Inputs.text(File.join(root, path)))
       rescue StandardError
         nil
       end

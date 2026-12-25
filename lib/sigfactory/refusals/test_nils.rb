@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../diagnosis"
+require_relative "../trees"
 
 module Sigfactory
   # The refusals of a call in a test that stand on nil alone:
@@ -65,7 +66,7 @@ module Sigfactory
       @text = text
       rows = refused.to_h { |row| [[row.line, row.column, name(row)], row] }
       @calls = []
-      find(Prism.parse(text).value, nil, nil) do |call, receiver, scope|
+      find(Trees.parse(text).value, nil, nil) do |call, receiver, scope|
         place = TestNils.place(call) or next
         row = rows[[place.start_line, place.start_character_column, call.name.to_s]] or next
         @calls << [row, receiver, scope]

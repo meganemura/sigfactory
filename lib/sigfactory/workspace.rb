@@ -253,7 +253,7 @@ module Sigfactory
       config = File.join(@root, Init::CONFIG)
       return unless File.file?(config)
 
-      withdrawn = Plain.withdrawn(File.read(config, encoding: "UTF-8"))
+      withdrawn = Plain.withdrawn(Inputs.text(config))
       @closed_world &&= !withdrawn.any? { _1.last == Parameters::CLOSED_WORLD }
       @library_names = withdrawn.none? { _1.last == GivenNames::PREMISE }
       @literal_constants = withdrawn.none? { _1.last == LiteralConstants::PREMISE }
@@ -342,7 +342,7 @@ module Sigfactory
     #: (Array[String]) -> bool
     def tasks?(checked)
       checked.any? { RakeFiles.file?(_1) } ||
-        checked.any? { |path| path.end_with?(".rb") && RakeFiles::DEFINES.match?(File.read(File.join(@root, path), encoding: "UTF-8").scrub) }
+        checked.any? { |path| path.end_with?(".rb") && RakeFiles::DEFINES.match?(Inputs.text(File.join(@root, path))) }
     end
 
     # Boots the app in a child process, reads its models, asks it about
@@ -510,7 +510,7 @@ module Sigfactory
     def library(facts, read)
       lock = File.join(@root, "Gemfile.lock")
       unread = facts.templates.reject(&:code).map { File.join(@root, _1.path) }.select { File.file?(_1) }
-      found = Assigned.library(facts, File.file?(lock) ? File.read(lock, encoding: "UTF-8") : nil, unread.map { File.read(_1, encoding: "UTF-8").scrub }, left_out(read + facts.templates.map(&:path)))
+      found = Assigned.library(facts, File.file?(lock) ? Inputs.text(lock) : nil, unread.map { Inputs.text(_1) }, left_out(read + facts.templates.map(&:path)))
       # A method whose callers are not known gives its sends any name.
       @library_names ? found : found.with(callers: {})
     end
@@ -595,7 +595,7 @@ module Sigfactory
     #: () -> String?
     def bundled
       path = %w[Gemfile.lock gems.locked].map { File.join(@root, _1) }.find { File.file?(_1) }
-      File.read(path, encoding: "UTF-8").scrub if path
+      Inputs.text(path) if path
     end
 
     # The files of other_texts whose code runs with the checked files. The
@@ -712,7 +712,7 @@ module Sigfactory
       by_kind = code_kind?(path)
       return if !by_kind && File.binread(full, 200).to_s.include?("\0")
 
-      text = File.read(full, encoding: "UTF-8").scrub
+      text = Inputs.text(full)
       # Rails runs the ERB of a configuration file, and builds an object for
       # a tag that names a class; other YAML holds no code.
       return text if by_kind || (path.end_with?(".yml", ".yaml") && (text.include?("<%") || text.match?(Loaders::TAG))) || LoadedFiles.code?(text)
@@ -735,15 +735,15 @@ module Sigfactory
     #: (Array[String]?, Array[Facts::Reference]?, Array[String], Array[String]) -> Facts
     def read_text(declared, referenced, read, checked)
       config = File.join(@root, Init::CONFIG)
-      switches = Plain.switches(File.file?(config) ? File.read(config, encoding: "UTF-8") : nil)
+      switches = Plain.switches(File.file?(config) ? Inputs.text(config) : nil)
     rescue Plain::Unreadable => e
       raise BootFailed.new(e.message, "")
     else
       libraries = if declared
                     asked = Signatures::STANDARD_LIBRARIES.sort
-                    texts = checked.select { Project.ruby?(_1) }.sort.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
+                    texts = checked.select { Project.ruby?(_1) }.sort.map { Inputs.text(File.join(@root, _1)) }
                     lock = File.join(@root, "Gemfile.lock")
-                    loaded = Plain.libraries(texts, File.file?(lock) ? File.read(lock, encoding: "UTF-8") : nil, asked)
+                    loaded = Plain.libraries(texts, File.file?(lock) ? Inputs.text(lock) : nil, asked)
                     Facts::Libraries.new(asked: asked, loaded: loaded, read: loaded & read)
                   end
       empty = [] #: Array[untyped]
@@ -844,7 +844,7 @@ module Sigfactory
     def asking(declared, checked)
       return declared.claims if plain?
 
-      texts = checked.select { Project.ruby?(_1) }.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
+      texts = checked.select { Project.ruby?(_1) }.sort.to_h { [_1, Inputs.text(File.join(@root, _1))] }
       declared.claims.with(unsaid: UnsaidMethods.of(texts, declared))
     end
 
@@ -866,7 +866,7 @@ module Sigfactory
       rows = {} #: Hash[String, Array[Hash[String, String]]]
       checked.sort.each do |path|
         next unless local || Project.ruby?(path)
-        text = File.read(File.join(@root, path), encoding: "UTF-8")
+        text = Inputs.text(File.join(@root, path))
         local&.read(path, text)
         next unless Project.ruby?(path)
 
@@ -903,7 +903,7 @@ module Sigfactory
     # @rbs checked: Array[String]
     #: (Array[String]) -> Array[String]
     def text_questions(checked)
-      texts = checked.select { Project.ruby?(_1) }.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
+      texts = checked.select { Project.ruby?(_1) }.map { Inputs.text(File.join(@root, _1)) }
       texts.any? { _1.match?(INQUIRY) } ? texts.flat_map { Outline.questions(_1) }.uniq.sort : []
     end
 
@@ -1085,7 +1085,7 @@ module Sigfactory
     # @rbs checked: Array[String]
     #: (Array[String]) -> Array[String]
     def own_requires(checked)
-      checked.select { Project.ruby?(_1) }.flat_map { RequiredConstants.requires(File.read(File.join(@root, _1), encoding: "UTF-8")).keys }.uniq.sort
+      checked.select { Project.ruby?(_1) }.flat_map { RequiredConstants.requires(Inputs.text(File.join(@root, _1))).keys }.uniq.sort
     end
 
     # The class methods and the private methods of the app's files that call
@@ -1118,7 +1118,7 @@ module Sigfactory
     # @rbs checked: Array[String]
     #: (Array[String]) -> Array[Facts::LibraryRun]
     def taking(checked)
-      found = checked.select { Project.ruby?(_1) && File.file?(File.join(@root, _1)) }.flat_map { Outline.of(File.read(File.join(@root, _1), encoding: "UTF-8"), hooks: HOOKS, path: _1) }
+      found = checked.select { Project.ruby?(_1) && File.file?(File.join(@root, _1)) }.flat_map { Outline.of(Inputs.text(File.join(@root, _1)), hooks: HOOKS, path: _1) }
       methods = found.flat_map(&:defined_methods).select { (_1.visibility == "public" || (_1.visibility == "private" && _1.singleton)) && !_1.parameters.empty? }
       methods.map { Facts::LibraryRun.new(name: _1.name, parameters: _1.parameters, place: nil) }.uniq
     end
@@ -1181,7 +1181,7 @@ module Sigfactory
       Dir.glob("{spec,test}/**/*.rb", base: @root).sort.each do |path|
         next if read.include?(path)
 
-        text = File.read(File.join(@root, path), encoding: "UTF-8")
+        text = Inputs.text(File.join(@root, path))
         next unless text.valid_encoding? && text.scan(named).any? { |feature,| !found.key?(feature.to_s) && !TEST_HELPERS.include?("spec/#{feature}.rb") && !TEST_HELPERS.include?("test/#{feature}.rb") }
 
         Specs.requires(Trees.of(text).value).each do |kind, name|
@@ -1224,7 +1224,7 @@ module Sigfactory
     #: (Array[String], Declarations) -> Array[Facts::Reference]
     def unknown_references(checked, declared)
       # A Rake file names the classes of Rake, which the boot does not load.
-      sources = checked.select { Project.ruby?(_1) }.sort.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
+      sources = checked.select { Project.ruby?(_1) }.sort.map { Inputs.text(File.join(@root, _1)) }
       outlines = sources.flat_map { Outline.of(_1, hooks: HOOKS) }
       outlined = outlines.map(&:name).uniq
       defined = Set.new(outlined)
@@ -1307,7 +1307,7 @@ module Sigfactory
       mixed = [] #: Array[[String, String, Outline::Reference]]
       prepended = [] #: Array[String]
       found = (checked | extra).sort.flat_map do |path|
-        text = File.read(File.join(@root, path), encoding: "UTF-8")
+        text = Inputs.text(File.join(@root, path))
         prepended.concat(Outline.prepended(text))
         tags.concat(Outline.tags(text)) if checking.include?(path)
         if checking.include?(path) && text.include?("configure")
@@ -1412,7 +1412,7 @@ module Sigfactory
     def spec_loads
       options = File.join(@root, RSPEC_OPTIONS)
       paths = Dir.glob("{spec,test,lib}/**/*.rb", base: @root).sort
-      SpecLoads.new(paths, options: File.file?(options) ? File.read(options, encoding: "UTF-8") : "") { File.read(File.join(@root, _1), encoding: "UTF-8") }
+      SpecLoads.new(paths, options: File.file?(options) ? Inputs.text(options) : "") { Inputs.text(File.join(@root, _1)) }
     end
 
     # The modules a file mixes in at its top into a class another file
@@ -1605,7 +1605,7 @@ module Sigfactory
     # @rbs declared: Declarations?
     #: (Array[String], Facts, ?Declarations?) -> Hash[String, String]
     def written_variables(checked, facts, declared = nil)
-      texts = checked.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
+      texts = checked.sort.to_h { [_1, Inputs.text(File.join(@root, _1))] }
       kept = @written_variables
       return kept[2] if kept && kept[0].equal?(facts) && kept[1] == texts
 
@@ -2403,7 +2403,7 @@ module Sigfactory
       facts.templates.filter_map do |template|
         path = File.join(@root, template.path)
         code = template.code
-        code ||= RouteReach.erb_code(File.read(path, encoding: "UTF-8").scrub) if path.end_with?(".erb") && File.file?(path)
+        code ||= RouteReach.erb_code(Inputs.text(path)) if path.end_with?(".erb") && File.file?(path)
         [template.path, code] if code
       end.to_h
     end
@@ -2488,7 +2488,7 @@ module Sigfactory
     # @rbs facts: Facts
     #: (Project, Array[String], Facts) -> SettledSends::Found
     def seen_sends(project, checked, facts)
-      texts = by_own_names(checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] })
+      texts = by_own_names(checked.to_h { |path| [path, Inputs.text(File.join(@root, path))] })
       apart = Assigned.run(left_out(texts.keys + facts.templates.map(&:path)))
       every, unread = framed(texts, apart, facts)
       sends_seen(every.merge(unread_code(project, checked, facts)), binding_writer(every, unread, facts), library(facts, texts.keys))
@@ -2536,7 +2536,7 @@ module Sigfactory
         path = File.join(@root, template.path)
         if (code = template.code) then "def template\n#{code}\nend"
         elsif File.file?(path)
-          text = File.read(path, encoding: "UTF-8").scrub
+          text = Inputs.text(path)
           path.end_with?(".erb") ? RouteReach.erb_code(text) : text
         end
       end
@@ -3866,7 +3866,7 @@ module Sigfactory
       own = self.outlines(facts, checked)
       names = own.to_set(&:name)
       # Prose spells the names of classes too.
-      read = other_texts(silent.to_a).reject { |path, _| path.end_with?(".md") }.values + facts.templates.filter_map { |template| template.code || File.read(File.join(@root, template.path), encoding: "UTF-8").scrub }
+      read = other_texts(silent.to_a).reject { |path, _| path.end_with?(".md") }.values + facts.templates.filter_map { |template| template.code || Inputs.text(File.join(@root, template.path)) }
       spelled = read.flat_map { _1.scan(/[A-Z]\w*/) }.to_set
       named, outside = (facts.outside || []).map { _1.namespace.name }.partition { |name| spelled.include?(name.split("::").last.to_s) }
       # A class of an initializer that the checked code names is there too.
@@ -3990,7 +3990,7 @@ module Sigfactory
     # @rbs declared: Declarations
     #: (Array[String], Facts, Declarations) -> Array[String]
     def made_in_blocks(checked, facts, declared)
-      texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+      texts = checked.to_h { |path| [path, Inputs.text(File.join(@root, path))] }
       found = texts.flat_map { |path, text| Outline.opened_in_blocks(text).map { |line, names| [path, line, names] } } #: Array[[String, Integer, Array[String]]]
       return [] if found.empty?
 
@@ -4723,7 +4723,7 @@ module Sigfactory
     # types, and the readers of columns that hold a list.
     #: (Facts) -> [Hash[Symbol, bool], Set[String]]
     def listed_readers(facts)
-      names, full = Declarations.listing(Declarations.app_files(@root).map { File.read(File.join(@root, _1), encoding: "UTF-8") })
+      names, full = Declarations.listing(Declarations.app_files(@root).map { Inputs.text(File.join(@root, _1)) })
       facts.models.each do |model|
         model.attributes.each do |attribute|
           type = attribute.reads.to_s
@@ -4789,7 +4789,7 @@ module Sigfactory
     # A file's text as the rounds read it.
     # @rbs path: String
     #: (String) -> String
-    def code_text(path) = @written_out.fetch(path) { File.read(File.join(@root, path), encoding: "UTF-8") }
+    def code_text(path) = @written_out.fetch(path) { Inputs.text(File.join(@root, path)) }
 
     # @rbs project: Project
     # @rbs facts: Facts
@@ -5075,7 +5075,7 @@ module Sigfactory
       held = Workspace.held_defs(facts)
       booted = ran(facts)
       # What a class or a module holds itself.
-      templates = facts.templates.map { File.join(@root, _1.path) }.select { File.file?(_1) }.map { File.read(_1, encoding: "UTF-8").scrub }
+      templates = facts.templates.map { File.join(@root, _1.path) }.select { File.file?(_1) }.map { Inputs.text(_1) }
       class_state = ClassState.scan(facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h.merge(every_text), raw: templates)
       everywhere = Workspace.on_every_object(hierarchy, facts, ->(name) { declared.library?(name) })
       libraries = library_names(facts)
@@ -5984,7 +5984,7 @@ module Sigfactory
       owners = facts.namespaces.select { |space| space.defined_methods.any? { !_1.singleton } }.map { "::#{_1.name.delete_prefix("::")}" }.select(&controller) - viewed
       return { "read" => read, "rows" => [] } if owners.empty?
 
-      code, words = others.except(*facts.templates.map(&:path)).partition { |path, text| !path.end_with?(".erb", ".haml", ".slim", ".yml", ".yaml") && Prism.parse(text).success? }.map(&:to_h) #: [Hash[String, String], Hash[String, String]]
+      code, words = others.except(*facts.templates.map(&:path)).partition { |path, text| !path.end_with?(".erb", ".haml", ".slim", ".yml", ".yaml") && Trees.parse(text).success? }.map(&:to_h) #: [Hash[String, String], Hash[String, String]]
       ruby = texts.merge(code)
       compiled = facts.templates.filter_map { |page| (text = page.code) && [page.path, text] }.to_h
       unread = others.slice(*facts.templates.map(&:path)).except(*compiled.keys)
@@ -6019,8 +6019,8 @@ module Sigfactory
     def void_reader(texts, writer, facts, types)
       others = other_texts(texts.keys + facts.templates.map(&:path))
       ruby, words = others.partition { |path, text| !path.end_with?(".erb", ".haml", ".slim", ".yml", ".yaml") && Trees.of(text).success? }
-      pages, unread = facts.templates.partition { |page| page.code && Prism.parse(page.code.to_s).success? }
-      raw = unread.filter_map { |page| (file = File.join(@root, page.path)) && File.file?(file) ? File.read(file, encoding: "UTF-8").scrub : nil }
+      pages, unread = facts.templates.partition { |page| page.code && Trees.parse(page.code.to_s).success? }
+      raw = unread.filter_map { |page| (file = File.join(@root, page.path)) && File.file?(file) ? Inputs.text(file) : nil }
       VoidResults.new(texts.merge(ruby.to_h), pages.to_h { [_1.path, _1.code.to_s] }, words.map(&:last) + raw, ->(owner, above) { writer.held_with?(owner.delete_prefix("::"), above) }, types,
                                relations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set,
                                owned: ->(name) { writer.own_kind(name.delete_prefix("::")) }, mixed: ->(owner, above) { writer.written_on?(owner.delete_prefix("::"), above) },
@@ -6055,7 +6055,7 @@ module Sigfactory
         file = File.join(@root, template.path)
         next [] unless File.file?(file)
 
-        words = File.read(file, encoding: "UTF-8").scrub.scan(/\b[A-Z]\w*/).to_set
+        words = Inputs.text(file).scan(/\b[A-Z]\w*/).to_set
         hierarchy.modules.select { words.include?(_1.split("::").last.to_s) }.map { [_1, template.path] }
       end
     end
@@ -7846,7 +7846,7 @@ module Sigfactory
     #: (String) -> String?
     def held_text(path)
       full = File.join(@root, path)
-      File.read(full, encoding: "UTF-8") if File.file?(full)
+      Inputs.text(full) if File.file?(full)
     end
 
     # The text a file under sig/sigfactory/ holds, once it is clear that

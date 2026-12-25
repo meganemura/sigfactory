@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../diagnosis"
+require_relative "../trees"
 
 module Sigfactory
   # The refusals of a call in the condition of a controller's macro:
@@ -63,7 +64,7 @@ module Sigfactory
       text.each_line { starts << (starts.fetch(-1) + _1.bytesize) }
       lines = text.lines
       conditions = [] #: Array[Condition]
-      find(Prism.parse(text).value, conditions)
+      find(Trees.parse(text).value, conditions)
       @found = conditions.filter_map do |condition|
         rows = refused.select do |row|
           at = starts.fetch(row.line - 1) + lines.fetch(row.line - 1, "")[0, row.column].to_s.bytesize

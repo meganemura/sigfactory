@@ -9,6 +9,7 @@ require_relative "../checker/implements"
 require_relative "../parameters"
 require_relative "reassigned"
 require_relative "../results"
+require_relative "../trees"
 
 module Sigfactory
   # Keeps the class of a collection whose elements are in doubt. A def that
@@ -221,7 +222,7 @@ module Sigfactory
 
       #: (String) -> void
       def initialize(text)
-        result = Prism.parse(text)
+        result = Trees.parse(text)
         @text = text.lines
         @commented = result.comments.flat_map { (_1.location.start_line.._1.location.end_line).to_a }.to_set
         @annotated = result.comments.filter_map { _1.location.start_line if _1.slice.match?(/@type\s+(?:var|ivar)\b|\A#:/) }

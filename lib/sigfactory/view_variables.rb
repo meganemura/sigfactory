@@ -12,6 +12,7 @@ require_relative "checker/templates"
 require_relative "closed_world"
 require_relative "outside_renders"
 require_relative "own_renders"
+require_relative "trees"
 
 module Sigfactory
   # Decides the type of each instance variable a template reads, from the
@@ -383,7 +384,7 @@ module Sigfactory
     def self.variables_of(text)
       reads = Set.new #: Set[String]
       writes = Set.new #: Set[String]
-      pending = [Prism.parse(text).value] #: Array[Prism::Node]
+      pending = [Trees.parse(text).value] #: Array[Prism::Node]
       while (node = pending.pop)
         case node
         when Prism::InstanceVariableReadNode then reads << node.name.to_s
@@ -441,7 +442,7 @@ module Sigfactory
           end
           [controller.name, places.to_set]
         end
-        @sites = texts.sort.flat_map { |path, text| sites(path, Prism.parse(text).value, nil, nil) }
+        @sites = texts.sort.flat_map { |path, text| sites(path, Trees.parse(text).value, nil, nil) }
         @sites.concat(outside_sites)
         @moved = texts.any? { |_, text| OutsideRenders.moves_pages?(text) }
         @read = {}
@@ -454,7 +455,7 @@ module Sigfactory
         # A template that another template renders by its full name runs
         # in that view, which is not known here.
         @templates.each do |template|
-          tree = Prism.parse(template.code.to_s).value
+          tree = Trees.parse(template.code.to_s).value
           sites(template.path, tree, nil, nil).each do |site|
             target = site.target
             next unless template_call?(site.call) && %i[unknown template].include?(target.kind)
@@ -1120,9 +1121,9 @@ module Sigfactory
       # @rbs method: Symbol
       #: (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
       def read_helper_callers(method)
-        from_texts = @texts.sort.flat_map { |path, text| calls_in(path, Prism.parse(text).value, nil, nil, false, method) }
+        from_texts = @texts.sort.flat_map { |path, text| calls_in(path, Trees.parse(text).value, nil, nil, false, method) }
         from_templates = @templates.sort_by(&:path).flat_map do |template|
-          calls_in(template.path, Prism.parse(template.code.to_s).value, nil, nil, false, method)
+          calls_in(template.path, Trees.parse(template.code.to_s).value, nil, nil, false, method)
         end
         from_texts + from_templates
       end
@@ -1318,7 +1319,7 @@ module Sigfactory
       # @rbs method: Symbol
       #: (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
       def callers_of(method)
-        @texts.sort.flat_map { |path, text| calls_in(path, Prism.parse(text).value, nil, nil, false, method) }
+        @texts.sort.flat_map { |path, text| calls_in(path, Trees.parse(text).value, nil, nil, false, method) }
       end
 
       # Walk a tree for calls of the name, keeping the instance def and
@@ -1422,7 +1423,7 @@ module Sigfactory
       # @rbs names: Set[String]
       #: (String, Symbol, Set[String]) -> bool
       def opaque_controller_receiver?(text, method, names)
-        pending = [Prism.parse(text).value] #: Array[Prism::Node]
+        pending = [Trees.parse(text).value] #: Array[Prism::Node]
         until pending.empty?
           child = pending.pop or break
           pending.concat(child.compact_child_nodes)
@@ -1470,7 +1471,7 @@ module Sigfactory
       #: (Symbol) -> bool
       def helper_named_elsewhere?(method)
         [*@texts.values, *@templates.map { _1.code.to_s }].any? do |text|
-          pending = [Prism.parse(text).value] #: Array[Prism::Node]
+          pending = [Trees.parse(text).value] #: Array[Prism::Node]
           found = false
           until pending.empty? || found
             child = pending.pop or break
@@ -1498,7 +1499,7 @@ module Sigfactory
       # @rbs view_send: bool
       #: (String, Symbol, ?view_send: bool) -> bool
       def opaque_in?(text, method, view_send: false)
-        pending = [Prism.parse(text).value] #: Array[Prism::Node]
+        pending = [Trees.parse(text).value] #: Array[Prism::Node]
         until pending.empty?
           child = pending.pop or break
           pending.concat(child.compact_child_nodes)
@@ -1523,7 +1524,7 @@ module Sigfactory
         named = 0
         argued = 0
         @texts.each_value do |text|
-          pending = [Prism.parse(text).value] #: Array[Prism::Node]
+          pending = [Trees.parse(text).value] #: Array[Prism::Node]
           until pending.empty?
             child = pending.pop or break
             named += 1 if child.is_a?(Prism::SymbolNode) && child.unescaped == method.to_s

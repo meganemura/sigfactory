@@ -4,6 +4,7 @@
 require "prism"
 require_relative "../diagnosis"
 require_relative "../parameters"
+require_relative "../trees"
 
 module Sigfactory
   # The refusals of a Pathname that Ruby takes:
@@ -67,7 +68,7 @@ module Sigfactory
     #: (String, Array[Diagnostic]) -> void
     def initialize(text, refused)
       @text = text
-      @given = given(Prism.parse(text).value, refused.select { GivenPaths.may?(_1) })
+      @given = given(Trees.parse(text).value, refused.select { GivenPaths.may?(_1) })
     end
 
     # The text the checker is to read, or nil where no such argument stands

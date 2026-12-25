@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 
 module Sigfactory
   # The keys that a text writes with Jbuilder, as `title` and `users` in
@@ -29,7 +30,7 @@ module Sigfactory
     def self.of(text)
       return [] unless text.include?("json") || text.include?("Jbuilder")
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return [] unless result.success?
 
       found = [] #: Array[String]
@@ -62,7 +63,7 @@ module Sigfactory
     def self.other_builder(text)
       return unless text.match?(/\bjson\b|Jbuilder/)
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return unless result.success?
 
       nodes = [result.value] #: Array[Prism::Node]

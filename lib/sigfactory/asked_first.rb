@@ -4,6 +4,7 @@
 require "prism"
 require_relative "conditions"
 require_relative "diagnosis"
+require_relative "trees"
 
 module Sigfactory
   # The refusals of a call that the code makes only where the value itself
@@ -74,7 +75,7 @@ module Sigfactory
       text = @text.call(diagnostic.path) || ""
       return false unless text.include?("respond_to?")
 
-      path = path_to(@trees[diagnostic.path] ||= Prism.parse(text).value, diagnostic) or return false
+      path = path_to(@trees[diagnostic.path] ||= Trees.parse(text).value, diagnostic) or return false
       call = path.last
       return false unless call.is_a?(Prism::CallNode)
 

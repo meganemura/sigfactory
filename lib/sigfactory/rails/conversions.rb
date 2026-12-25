@@ -4,6 +4,7 @@
 require "prism"
 require_relative "../closed_world"
 require_relative "../outline"
+require_relative "../trees"
 
 module Sigfactory
   # Finds where the app's code gives an object a conversion that the text
@@ -122,7 +123,7 @@ module Sigfactory
       asked.each do |path, text|
         quiet = Set.new.compare_by_identity #: Set[Prism::Node]
         built = built(text)
-        nodes = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, Integer?]]
+        nodes = [[Trees.parse(text).value, nil]] #: Array[[Prism::Node, Integer?]]
         nodes.each do |node, within|
           line = within || node.location.start_line
           names = named(node, quiet, replaced) + stored(node)
@@ -130,7 +131,7 @@ module Sigfactory
           names.flat_map { _1 == MISSING ? missing : [_1] }.each { |name| found[name] ||= "#{path}:#{line}" }
           nodes.concat(node.compact_child_nodes.map { [_1, within] })
           code = node.is_a?(Prism::CallNode) ? run(node) : nil
-          nodes << [Prism.parse(code).value, line] if code
+          nodes << [Trees.parse(code).value, line] if code
         end
       end
       found
@@ -187,7 +188,7 @@ module Sigfactory
     #: (String) -> Set[String]
     def self.built(text)
       names = Set.new #: Set[String]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         case node
@@ -304,7 +305,7 @@ module Sigfactory
       if EVALS.include?(name)
         first = given.first or return []
         code = Outline.code(first)
-        return code.nil? || !Prism.parse(code).success? ? among : []
+        return code.nil? || !Trees.parse(code).success? ? among : []
       end
 
       receiver = node.receiver
@@ -452,7 +453,7 @@ module Sigfactory
       return text unless Outline.hides_name?(text)
 
       names = [] #: Array[String]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         name = Outline.spelled(node) || Outline.code(node)
         names << name.scrub if name
@@ -485,7 +486,7 @@ module Sigfactory
       among = [name.to_s]
       built = built(text)
       edge = name == COMMAND ? "" : "\\b"
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.any? do |node|
         nodes.concat(node.compact_child_nodes)
         case node
@@ -497,7 +498,7 @@ module Sigfactory
           # A name spelled out counts even where a call only asks for it.
           asked(node).flat_map { within(_1) }.each { quiet << _1 if Outline.spelled(_1).nil? }
           code = run(node)
-          nodes << Prism.parse(code).value if code
+          nodes << Trees.parse(code).value if code
           takes?(node, built, among) || made(node, quiet, among).any? || composed(node, quiet, among).any?
         when Prism::SymbolNode, Prism::InterpolatedSymbolNode then (Outline.spelled(node) == name.to_s && !quiet.include?(node)) || composed(node, quiet, among).any?
         else

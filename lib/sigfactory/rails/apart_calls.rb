@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../loaders"
+require_relative "../trees"
 
 module Sigfactory
   # The calls that stand on no controller, though the checker may know no
@@ -45,11 +46,11 @@ module Sigfactory
       return found.first if found
       return if spelled.empty?
 
-      owned = texts.each_value.map { Loaders.owned(Prism.parse(_1).value) }.reduce(Set.new, :|) #: Set[String?]
+      owned = texts.each_value.map { Loaders.owned(Trees.parse(_1).value) }.reduce(Set.new, :|) #: Set[String?]
       spelled.find do |_, text|
         loaders = Loaders.new(owned)
         # Parents come first, as Loaders asks for them.
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.parse(text).value] #: Array[Prism::Node]
         nodes.any? do |node|
           nodes.concat(node.compact_child_nodes)
           loaders.builds?(node)
@@ -65,7 +66,7 @@ module Sigfactory
     #: (String, Set[String]) { (Prism::Node) -> bool } -> Hash[String, Array[[Integer, Integer]]]
     def self.in_text(text, names)
       found = Hash.new { |hash, key| hash[key] = {} } #: Hash[String, Hash[[Integer, Integer], bool]]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::CallNode) && names.include?(node.name.to_s)
