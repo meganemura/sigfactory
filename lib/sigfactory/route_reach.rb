@@ -43,6 +43,12 @@ module Sigfactory
       files.sort.each do |path, text|
         walk(Trees.parse(text).value, [], path, classes, modules)
       end
+      entries = [*classes.values, *modules.values]
+      keys = entries.flat_map { |entry| entry["reads"].filter_map { _1["key"] } }.uniq.sort
+      entries.each do |entry|
+        handed = entry.delete("handed") || []
+        entry["reads"] += handed.flat_map { |method, line| keys.map { { "method" => method, "key" => _1, "line" => line, "handed" => true } } }
+      end
       { "classes" => classes, "modules" => modules }
     end
 
@@ -154,6 +160,7 @@ module Sigfactory
         method["calls"] |= names_in(statement)
       end
       reads(statement).each { entry["reads"] << { "method" => name, "key" => _1, "line" => _2 } }
+      (entry["handed"] ||= []).concat(handed_params(statement).map { [name, _1] })
     end
 
     #: (Prism::Node?, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
@@ -200,6 +207,7 @@ module Sigfactory
             entry["dynamic"] ||= dynamic?(part)
           end
           reads(statement).each { entry["reads"] << { "method" => name, "key" => _1, "line" => _2 } }
+          (entry["handed"] ||= []).concat(handed_params(statement).map { [name, _1] })
         when Prism::CallNode
           if %i[private protected].include?(statement.name) && !statement.receiver && !statement.arguments
             private = true
@@ -358,6 +366,22 @@ module Sigfactory
         stack.concat(current.compact_child_nodes)
       end
       found.sort_by(&:last)
+    end
+
+    # The lines under a node where a call takes params itself among its
+    # arguments. What runs then may read any key of it, under another name,
+    # so each counts as a read of every key that a text reads (`summary`).
+    #: (Prism::Node) -> Array[Integer]
+    def self.handed_params(node)
+      found = [] #: Array[Integer]
+      stack = [[node, nil, false]] #: Array[[Prism::Node, Prism::Node?, bool]]
+      while (entry = stack.pop)
+        current, parent, argument = entry
+        found << current.location.start_line if argument && params_call?(current) && !receiver_of?(current, parent)
+        argument ||= current.is_a?(Prism::ArgumentsNode)
+        current.compact_child_nodes.each { stack << [_1, current, argument] }
+      end
+      found.uniq.sort
     end
 
     # The keys a node writes on params, or "*" for a write of any key: an
@@ -1109,7 +1133,7 @@ module Sigfactory
     #: (Hash[String, Array[Hash[String, untyped]]], Hash[String, String?], Array[String], ?above: Hash[String, Array[String]]?) -> Hash[String, Array[String]]
     def self.typed(reads, parents, writable, above: nil)
       own = reads.to_h do |owner, list|
-        keys = list.group_by { _1.fetch("key") }.select { |key, found| key && found.all? { _1.fetch("reason").nil? } }.keys.sort
+        keys = list.group_by { _1.fetch("key") }.select { |key, found| key && found.all? { _1.fetch("reason").nil? } && !found.all? { _1["handed"] } }.keys.sort
         [owner, writable.include?(owner) ? keys : []]
       end
       ancestors = lambda do |owner|

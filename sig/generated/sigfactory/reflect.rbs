@@ -882,11 +882,20 @@ module Sigfactory
       # : (String, String) -> bool
       def self.within?: (String, String) -> bool
 
-      # The files that define a method of one of the classes' ancestors.
+      # The modules of the app among the ancestors of the classes, wherever
+      # their files are.
+      # @rbs names: Array[String]
+      # @rbs root: String
+      # : (Array[String], String) -> Array[String]
+      def self.held_modules: (Array[String], String) -> Array[String]
+
+      # The files that define a method of one of the classes' ancestors, or
+      # with own of the classes alone.
       # A method made from a text names the file in "(eval at FILE:LINE)".
       # @rbs classes: Array[untyped]
-      # : (Array[untyped]) -> Array[String]
-      def self.method_files: (Array[untyped]) -> Array[String]
+      # @rbs own: bool
+      # : (Array[untyped], ?own: bool) -> Array[String]
+      def self.method_files: (Array[untyped], ?own: bool) -> Array[String]
 
       # A template whose text RouteReach does not read, as one of Slim, as
       # the Ruby its handler compiles it to, under its path with `.rb`

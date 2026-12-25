@@ -2567,7 +2567,21 @@ def self.check_scripts = @check_scripts
         # A module that something else holds too may run where no route led.
         apart = summary.fetch("modules").slice(*(dispatched.values.flat_map { _1.fetch("modules") }.uniq - shared))
         reads = reads.merge(apart.transform_values { |entry| entry.fetch("reads").map { _1.merge("reason" => "more than controllers hold the module") } })
-        RouteReach.typed(reads, parents, writable, above: above(owners, shared + apart.keys)).sort.map do |owner, keys|
+        # RouteReach reads app/ alone, and another file may give a controller
+        # a method too, whose reads no route settles here.
+        modules = held_modules(dispatched.keys, root)
+        known = reads.values.flat_map { |list| list.filter_map { _1.fetch("key") } }.uniq
+        beyond = (owners + modules).to_h do |name|
+          files = method_files([Object.const_get(name)], own: true).map { File.expand_path(_1) }.select { within?(_1, root) && File.file?(_1) }
+          files.reject! { _1.start_with?(File.join(root, "app", "")) } if classes.key?(name) || summary.fetch("modules").key?(name)
+          asked = files.flat_map do |path|
+            tree = Trees.parse(Inputs.text(path)).value
+            RouteReach.handed_params(tree).any? ? known : RouteReach.reads(tree).filter_map(&:first)
+          end
+          [name, asked.uniq.map { { "key" => _1, "reason" => "a file outside app/ holds a method of #{name}" } }]
+        end
+        reads = reads.merge(beyond.reject { _2.empty? }) { |_, one, other| one + other }
+        RouteReach.typed(reads, parents, writable, above: above(owners, shared | apart.keys | modules)).sort.map do |owner, keys|
           { "controller" => owner, "names" => keys.sort.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | "),
             "parameters" => "#{PARAMETERS}::#{owner.gsub("::", "_")}" }
         end
@@ -2581,12 +2595,29 @@ def self.check_scripts = @check_scripts
       #: (String, String) -> bool
       def self.within?(path, root) = File.expand_path(path).then { _1.start_with?(File.join(root, "")) && !_1.include?("/bundle/") }
 
-      # The files that define a method of one of the classes' ancestors.
+      # The modules of the app among the ancestors of the classes, wherever
+      # their files are.
+      # @rbs names: Array[String]
+      # @rbs root: String
+      #: (Array[String], String) -> Array[String]
+      def self.held_modules(names, root)
+        found = names.flat_map { Reflect.ancestors_of(Object.const_get(_1)) }.uniq.grep_v(Class)
+        found.filter_map { Module.instance_method(:name).bind_call(_1) }.uniq.sort.select do |name|
+          path = Object.const_source_location(name)&.first
+          !path.nil? && within?(path, root)
+        rescue NameError
+          false
+        end
+      end
+
+      # The files that define a method of one of the classes' ancestors, or
+      # with own of the classes alone.
       # A method made from a text names the file in "(eval at FILE:LINE)".
       # @rbs classes: Array[untyped]
-      #: (Array[untyped]) -> Array[String]
-      def self.method_files(classes)
-        classes.flat_map(&:ancestors).uniq.flat_map do |mod|
+      # @rbs own: bool
+      #: (Array[untyped], ?own: bool) -> Array[String]
+      def self.method_files(classes, own: false)
+        (own ? classes : classes.flat_map(&:ancestors).uniq).flat_map do |mod|
           names = Module.instance_method(:instance_methods).bind_call(mod, false) + Module.instance_method(:private_instance_methods).bind_call(mod, false)
           names.filter_map { mod.instance_method(_1).source_location&.first }.uniq.map { _1[/\A\(eval at (.+):\d+\)\z/, 1] || _1 }
         end.uniq
