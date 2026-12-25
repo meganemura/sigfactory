@@ -209,7 +209,9 @@ jobs:
   # or an error is new, so a case main still fails does not stop a change
   # that leaves it as it was. Rows are cached by the code that wrote them,
   # so the side that shares the base's lib/, exe/, and lock is read from
-  # the cache main saved, and twelve machines share the rest. A push to main
+  # the cache main saved, and twenty machines share the rest: a machine is
+  # ready in 45 seconds, so more of them cost next to nothing, and a round
+  # stays below the 40 jobs that ran side by side at most. A push to main
   # runs the same comparison in the Reviews workflow, which saves the rows,
   # so it does not run here a second time.
   probes:
@@ -219,7 +221,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     env:
       # A path with .. in it is one that actions/cache refuses with a warning.
       SIGFACTORY_PROBE_CACHE: ${{ github.workspace }}/tmp/probe-cache
@@ -275,7 +277,7 @@ jobs:
       # A case that holds here cannot fail the job, so its base does not run
       # (--new-holes), which halves a run that finds no rows. The Reviews
       # workflow runs both sides in full after the merge.
-      - run: bundle exec bin/probe --checker scarp -j 4 --base HEAD^1 --new-holes --shard ${{ matrix.shard }}/12 test/probes
+      - run: bundle exec bin/probe --checker scarp -j 4 --base HEAD^1 --new-holes --shard ${{ matrix.shard }}/20 test/probes
       # A row this run did not read belongs to other code. Saved again, the
       # rows of every commit would pile up in each cache.
       - if: always()
