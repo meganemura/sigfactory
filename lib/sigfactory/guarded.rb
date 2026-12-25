@@ -1107,7 +1107,10 @@ module Sigfactory
         return :held if node.is_a?(Prism::InstanceVariableWriteNode) && node.name == @name
         return nil unless node.is_a?(Prism::CallNode)
 
-        if node.name == :! && !node.safe_navigation? && node.arguments.nil?
+        # `@parcel&.!` is nil for nil and false for a value, so it says nothing.
+        if node.name == :! && node.arguments.nil?
+          return nil if node.safe_navigation?
+
           inner = test(node.receiver)
           return { held: :empty, empty: :held }[inner] if inner
         end
@@ -1127,7 +1130,7 @@ module Sigfactory
 
       #: (Prism::Node?) -> Prism::Node?
       def negated(node)
-        return node unless node.is_a?(Prism::CallNode) && node.name == :! && !node.safe_navigation? && node.arguments.nil?
+        return node unless node.is_a?(Prism::CallNode) && node.name == :! && node.arguments.nil? && !node.safe_navigation?
 
         negated(inner(node.receiver))
       end
