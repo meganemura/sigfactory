@@ -129,6 +129,13 @@ module Sigfactory
     # : (String) -> bool
     def self.plain_concern?: (String) -> bool
 
+    # Whether the Ruby of a page may mix a module into something, or name a
+    # call that does.
+    # : (String) -> bool
+    def self.mixes?: (String) -> bool
+
+    MIXES: Set[Symbol]
+
     # The modules that code may mix into a record after the boot, by their last
     # names, from what mixes in where (ClosedWorld.mixins_later): what goes into
     # a class or module above the records, into what no text names, and into one
@@ -145,10 +152,12 @@ module Sigfactory
     # The checker's calls, in which each such call has the class of its
     # receiver, which no signature says, so that it may run a method of the
     # mailer's class and of no other. A line with another send on it keeps the
-    # checker's word, since a call names its line alone.
+    # checker's word, since a call names its line alone. beside are the modules
+    # that this class, or an object of it, has (Parameters::Call).
     # @rbs known: Hash[String, [String, Hash[Integer, Array[String]]]]
     # @rbs calls: Array[Parameters::Call]
-    # : (Hash[String, [String, Hash[Integer, Array[String]]]], Array[Parameters::Call]) -> Array[Parameters::Call]
-    def self.received: (Hash[String, [ String, Hash[Integer, Array[String]] ]], Array[Parameters::Call]) -> Array[Parameters::Call]
+    # @rbs beside: Array[String]?
+    # : (Hash[String, [String, Hash[Integer, Array[String]]]], Array[Parameters::Call], ?Array[String]?) -> Array[Parameters::Call]
+    def self.received: (Hash[String, [ String, Hash[Integer, Array[String]] ]], Array[Parameters::Call], ?Array[String]?) -> Array[Parameters::Call]
   end
 end

@@ -1245,7 +1245,7 @@ def self.check_scripts = @check_scripts
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "statement" => %r{\A(?:[a-z_]\w*[?!]?|\*\*|[<>]=?|<<|>>|\[\]|[&|^~+\-*/%])\z}, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "connection" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
-      "routes" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "above" => /\A[A-Z]\w*(?:::[A-Z]\w*)*(?: [A-Z]\w*(?:::[A-Z]\w*)*)*\z/, "told" => /\A(?:plain|own)\z/,
+      "routes" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "above" => /\A[A-Z]\w*(?:::[A-Z]\w*)*(?: [A-Z]\w*(?:::[A-Z]\w*)*)*\z/, "beside" => /\A[A-Z]\w*(?:::[A-Z]\w*)*(?: [A-Z]\w*(?:::[A-Z]\w*)*)*\z/, "told" => /\A(?:plain|own)\z/,
       "apart" => /\A(?:[A-Z]\w*(?: [A-Z]\w*)*)?\z/, "hooked" => /\A(?:[A-Z]\w*(?: [A-Z]\w*)*)?\z/
     }.freeze #: Hash[String, Regexp]
 
@@ -1253,7 +1253,7 @@ def self.check_scripts = @check_scripts
     # may name.
     EXPANSION_FILLS = {
       "devise_mappings" => %w[model scope],
-      "devise_mailers" => %w[above apart hooked listed model told],
+      "devise_mailers" => %w[above apart beside hooked listed model told],
       "delegated_types" => %w[listed model singular],
       "rich_texts" => %w[model reader text],
       "models" => %w[model],
@@ -1382,7 +1382,7 @@ def self.check_scripts = @check_scripts
       # none of the methods Ruby asks for that, by an attribute neither, and
       # each method_missing in front of Rails' own hands the name on. One class that is not so
       # settles nothing for any: a call names no class. The values name what
-      # stands above the mailer, the mailer as `listed`, a class the app lists
+      # stands above the mailer (`above`) and its singleton class (`beside`), the mailer as `listed`, a class the app lists
       # in its settings, and whether the records have the text that Ruby gives
       # an object (RecordMails.owners). `apart` and `hooked` are the modules that code may
       # mix into a record later with no change to that (harmless).
@@ -1405,14 +1405,14 @@ def self.check_scripts = @check_scripts
             Reflect.ask(each, :instance_method, :attribute_missing).owner == ActiveModel::AttributeMethods &&
             (each.attribute_names + each.attribute_aliases.keys).none? { texts.include?(_1.to_sym) }
         end
-        above = mailer.ancestors.filter_map { Reflect.ask(_1, :name) }.join(" ")
+        above, beside = [mailer, mailer.singleton_class].map { |each| each.ancestors.filter_map { Reflect.ask(_1, :name) }.uniq.join(" ") }
         # A macro of a gem may make a helper of what it is given behind the record.
         plain = !helped?(mailer) && records.all? do |each|
           Reflect.ask(each, :instance_method, :to_s).owner.equal?(Kernel) && Reflect.ask(each, :instance_method, :to_ary).owner == ActiveRecord::Core &&
             !(each.attribute_names + each.attribute_aliases.keys).intersect?(%w[to_s to_ary])
         end
         apart, hooked = sure ? harmless(records, RECORD_ASKED) : ["", ""]
-        sure ? records.map { { "above" => above, "apart" => apart, "hooked" => hooked, "listed" => name, "model" => Reflect.ask(_1, :name), "told" => plain ? "plain" : "own" } } : []
+        sure ? records.map { { "above" => above, "apart" => apart, "beside" => beside, "hooked" => hooked, "listed" => name, "model" => Reflect.ask(_1, :name), "told" => plain ? "plain" : "own" } } : []
       rescue NameError, ActiveRecord::ConnectionNotEstablished, ActiveRecord::StatementInvalid
         [] #: Array[Hash[String, String]]
       end,

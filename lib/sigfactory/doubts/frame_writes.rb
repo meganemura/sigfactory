@@ -6,7 +6,9 @@ require "set"
 require_relative "../assigned"
 require_relative "../binding_uses"
 require_relative "../names/given_names"
+require_relative "../names/written_arguments"
 require_relative "../outline"
+require_relative "../redefined"
 require_relative "../trees"
 require_relative "reassigned"
 
@@ -97,7 +99,7 @@ module Sigfactory
           next
         end
         known = GivenNames.names_in(path, text)
-        found, giver, taker = reach(result.value, numbers, known, GivenNames.mails_in(path, text))
+        found, giver, taker = reach(result.value, numbers, known, GivenNames.mails_in(path, text) | joined(path, texts, unread))
         return Place.new(label: "#{path}:#{found}", blocks: false) if found
 
         hands ||= hands_on?(result.value, known)
@@ -108,6 +110,87 @@ module Sigfactory
       return Place.new(label: "a template with no Ruby read of it", blocks: false) if unread.any? { named?(_1) }
 
       Place.new(label: "#{gives} and #{takes}", blocks: !hands) if gives && takes
+    end
+
+    # The sends of a text by `name + "="`, where every caller writes a string
+    # for the name: String's own `+` ends what it gives with that text, and
+    # none of HELD ends so. The first write by a Binding would come before the
+    # local could hold anything else, and none of these calls is that one.
+    # @rbs path: String
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    #: (String, Hash[String, String], Array[String]) -> Set[Integer]
+    def self.joined(path, texts, unread)
+      found = Set.new #: Set[Integer]
+      text = texts.fetch(path)
+      return found unless text.match?(/\s*["']/)
+
+      root = Trees.of(text).value
+      Trees.nodes(root).each do |node|
+        next unless node.is_a?(Prism::CallNode) && BY_NAME.include?(node.name) && (sum = node.arguments&.arguments&.first).is_a?(Prism::CallNode) && sum.name == :+
+
+        name = sum.receiver
+        tail = sum.arguments&.arguments || []
+        last = tail.first
+        next unless name.is_a?(Prism::LocalVariableReadNode) && tail.size == 1 && last.is_a?(Prism::StringNode) && HELD.none? { _1.end_with?(last.unescaped) }
+
+        mails = texts.to_h { |file, held| [file, GivenNames.mails_in(file, held)] }
+        given = WrittenArguments.of(root, name, texts, mails, blocks: true)
+        next if given.nil? || !given.all? { _1.is_a?(Prism::StringNode) || _1.is_a?(Prism::InterpolatedStringNode) }
+
+        found << node.location.start_offset if texts.each_value.none? { plus?(_1, texts) } && Redefined.definitions(texts).none? { computed_plus?(_1) } && unread.none? { |other| other.b.match?(/\b(?:def|alias\w*)\b[^\n]*/n) || other.b.include?(around(root, name)) }
+      end
+      found
+    end
+
+    # Whether a text may give a String another `+`. A def in the body of a
+    # class of another name does not, unless a text gives that name a value,
+    # which may be String.
+    #: (String, Hash[String, String]) -> bool
+    def self.plus?(text, texts)
+      return false unless text.match?(/\b(?:def|alias)\s*(?:\S+\.)?:?\+|:\+|["']\+["']/)
+
+      nodes = Trees.nodes(Trees.of(text).value)
+      nodes.any? do |node|
+        case node
+        when Prism::DefNode then node.name == :+ && !elsewhere?(node, nodes, texts)
+        when Prism::AliasMethodNode then node.new_name.then { _1.is_a?(Prism::SymbolNode) && _1.unescaped == "+" }
+        when Prism::CallNode then PLUS.include?(node.name) && (node.arguments&.arguments || []).any? { (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && _1.unescaped == "+" }
+        else false
+        end
+      end
+    end
+
+    # Whether a definition by a computed name may put a `+` on a String.
+    #: (Redefined::Definition) -> bool
+    def self.computed_plus?(each)
+      return false if each.singleton == true || each.names&.none?(Regexp)
+
+      each.label != Redefined::COMPUTED_LOAD && (each.owners.nil? || each.owners.any? { |owner| [Redefined::ANY, "String", "Comparable", "Object", "Kernel", "BasicObject"].include?(owner.delete_prefix("::")) })
+    end
+
+    # Whether a def is one of a class that no String is an object of.
+    #: (Prism::DefNode, Array[Prism::Node], Hash[String, String]) -> bool
+    def self.elsewhere?(method, nodes, texts)
+      at = method.location.start_offset
+      around = nodes.select { |node| BODIES.any? { node.is_a?(_1) } && node.location.start_offset < at && at < node.location.end_offset }.max_by { _1.location.start_offset }
+      return false unless around.is_a?(Prism::ClassNode) && method.receiver.nil?
+
+      name = around.name.to_s
+      !%w[String Object BasicObject].include?(name) && texts.each_value.none? { _1.match?(/\b#{name}\s*(?:[|&]{2})?=(?![=~])|const_set/) }
+    end
+
+    # What may give the defs in it another owner.
+    BODIES = [Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::DefNode, Prism::BlockNode, Prism::LambdaNode].freeze #: Array[Class]
+
+    # The calls that give an object a method of a name they are handed.
+    PLUS = %i[define_method define_singleton_method alias_method send __send__ public_send delegate def_delegator def_delegators receive stub stubs expects].freeze #: Array[Symbol]
+
+    # The name of the def around a read.
+    #: (Prism::Node, Prism::Node) -> String
+    def self.around(root, read)
+      at = read.location.start_offset
+      Trees.nodes(root).filter_map { _1 if _1.is_a?(Prism::DefNode) && _1.location.start_offset < at && at < _1.location.end_offset }.max_by { _1.location.start_offset }&.name.to_s.b
     end
 
     SENDERS = %i[send __send__ public_send].freeze #: Array[Symbol]
@@ -345,7 +428,7 @@ module Sigfactory
     def self.computed?(name, known = {})
       return false if name.nil? || name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
 
-      names = known[name.location.start_offset] if name.is_a?(Prism::LocalVariableReadNode)
+      names = known[name.location.start_offset] if name && GivenNames.read?(name)
       names ? names.any? { HELD.include?(_1) } : !Assigned::Code.affixed?(name, HELD)
     end
 

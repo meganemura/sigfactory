@@ -1083,7 +1083,7 @@ module Sigfactory
 
     # The sends and the strings of code whose names every caller writes
     # (SettledSends). A Binding that code apart takes could give a
-    # parameter another value, so none stands beside one.
+    # parameter another value, so only the names of a `let` stand beside one.
     # @rbs texts: Hash[String, String]
     # @rbs by_name: FrameWrites::Place?
     # @rbs outside: Assigned::Library
@@ -1097,6 +1097,70 @@ module Sigfactory
     # @rbs declared: Declarations?
     # : (Array[String], Facts, Declarations?) -> GivenNames::Known
     def known_names: (Array[String], Facts, Declarations?) -> GivenNames::Known
+
+    # Whether no text may give a class or a module a `proc` or a `lambda` of
+    # its own. A definition for the objects of a class that is no module, as
+    # the booted app shows it, does not. Nor does a prepend of a module by its
+    # name, since what a text defines in that module counts by itself. A macro
+    # makes a method by the name it is given, as `scope :proc, -> { ... }` does,
+    # so a text that spells one of the names anywhere says no.
+    # Neither does the definition say what gets a method in a block or in a
+    # string of code, as in `extend(Module.new { def proc(&) = super })`.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # @rbs facts: Facts
+    # @rbs known: GivenNames::Known
+    # : (Hash[String, String], Array[String], Facts, GivenNames::Known) -> bool
+    def procs_of_ruby?: (Hash[String, String], Array[String], Facts, GivenNames::Known) -> bool
+
+    # Whether a method that these classes have themselves is on none of the
+    # classes whose bodies call `proc`: the booted app shows every class of
+    # such a name, and what stands above it. So what a record of Devise may
+    # define on the mailer's class says nothing of a model.
+    # : (Hash[String, String], Facts, Array[String]?) -> bool
+    def apart_of_procs?: (Hash[String, String], Facts, Array[String]?) -> bool
+
+    # Whether a definition stands in a block whose self the caller of the block
+    # may decide. An iterator leaves it, where no text writes one of its name.
+    # : (Hash[String, String], Redefined::Definition) -> bool
+    def in_block?: (Hash[String, String], Redefined::Definition) -> bool
+
+    ITERATES: Set[Symbol]
+
+    # The sends of the specs by a name that `let` writes (LetNames). A
+    # definition that may put another method of one of the names on an example
+    # leaves them all: one on a class whose objects are no examples, as the
+    # booted app shows it, does not. What the sends define themselves is read
+    # by the names they are given here.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # @rbs known: GivenNames::Known
+    # : (Hash[String, String], Array[String], GivenNames::Known) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def let_names: (Hash[String, String], Array[String], GivenNames::Known) -> Hash[String, [ String, Hash[Integer, Array[String]] ]]
+
+    # The names of two readings, by path.
+    # : (Hash[String, [String, Hash[Integer, Array[String]]]], Hash[String, [String, Hash[Integer, Array[String]]]]) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def joined: (Hash[String, [ String, Hash[Integer, Array[String]] ]], Hash[String, [ String, Hash[Integer, Array[String]] ]]) -> Hash[String, [ String, Hash[Integer, Array[String]] ]]
+
+    # The loads of a list (ListedLoads) that find files now and each of them
+    # among the texts, with those files. A folder that tools write may hold
+    # another one tomorrow, and one that a link leads to has a second name.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def listed_loads: (Hash[String, String]) -> Hash[String, [ String, Hash[Integer, Array[String]] ]]
+
+    # Whether no text may give the object that runs such a load a `load` of its
+    # own. That is the class around the load, or for the block of rake_tasks an
+    # engine of it, so a method of another class's objects says nothing, nor does
+    # one that a class or a module holds itself. A class of the app above or
+    # below that one could, so there may be none.
+    # @rbs texts: Hash[String, String]
+    # @rbs known: GivenNames::Known
+    # : (Hash[String, String], GivenNames::Known) -> bool
+    def loads_of_ruby?: (Hash[String, String], GivenNames::Known) -> bool
+
+    # What gives its methods to a class itself, or to everything.
+    EVERY_CLASS: Array[String]
 
     # The calls by which a record of Devise sends its own mail (RecordMails),
     # each with the classes that one may define a method on. The booted app
@@ -1112,6 +1176,18 @@ module Sigfactory
     # @rbs known: GivenNames::Known
     # : (Hash[String, String], Array[String], Facts, GivenNames::Known) -> Hash[String, [String, Hash[Integer, Array[String]]]]
     def record_mails: (Hash[String, String], Array[String], Facts, GivenNames::Known) -> Hash[String, [ String, Hash[Integer, Array[String]] ]]
+
+    # The modules whose methods the mailer's class, or an object of it, may
+    # answer with, by their last names: the ones that the booted app shows, and
+    # each that a text may mix into one of these, whether it ran while the app
+    # booted or not, since a condition may leave it out here alone. Nil where a
+    # text mixes in a module that it does not name.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # @rbs facts: Facts
+    # @rbs known: GivenNames::Known
+    # : (Hash[String, String], Array[String], Facts, GivenNames::Known) -> Array[String]?
+    def modules_of_mailer: (Hash[String, String], Array[String], Facts, GivenNames::Known) -> Array[String]?
 
     # Whether the definition may give a method of one of the names.
     # @rbs definition: Redefined::Definition

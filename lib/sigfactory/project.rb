@@ -2702,7 +2702,8 @@ module Sigfactory
         path: path, line: node.location.line, name: node.children[1].to_s, kind: kind,
         receiver: receiver&.type&.to_s, receiver_type: receiver && call.respond_to?(:receiver_type) ? call.receiver_type.to_s : nil,
         reached: reached, arguments: arguments, keywords: keywords, spread: spread, placed: nil,
-        gives: %w[typed untyped].include?(kind) && !overload_by_untyped?(holder, typing) && call.respond_to?(:return_type) ? call.return_type.to_s : nil
+        gives: %w[typed untyped].include?(kind) && !overload_by_untyped?(holder, typing) && call.respond_to?(:return_type) ? call.return_type.to_s : nil,
+        beside: nil
       )
     end
 
