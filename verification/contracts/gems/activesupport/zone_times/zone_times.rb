@@ -39,6 +39,9 @@ module Contracts
       "lib/active_support/core_ext/date/calculations.rb" => ["Date::<<self#current: ::Time.zone ? ::Time.zone.today : ::Date.today",
         "Date::<<self#tomorrow: ::Date.current.tomorrow", "Date::<<self#yesterday: ::Date.current.yesterday",
         "Date#plus_with_duration: plus_without_duration(other)", "Date#minus_with_duration: minus_without_duration(other)", "Date#advance: d = d + options[:days] if options[:days]"],
+      "lib/active_support/core_ext/date_time/calculations.rb" => ["DateTime::<<self#current: ::Time.zone ? ::Time.zone.now.to_datetime : ::Time.now.to_datetime"],
+      "lib/active_support/time_with_zone.rb" => ["ActiveSupport::TimeWithZone#to_datetime: @to_datetime ||= utc.to_datetime.new_offset(Rational(utc_offset, 86_400))",
+        "ActiveSupport::TimeWithZone#utc: @utc ||= incorporate_utc_offset(@time, -utc_offset)"],
       "lib/active_support/core_ext/date_and_time/calculations.rb" => ["DateAndTime::Calculations#tomorrow: advance(days: 1)", "DateAndTime::Calculations#yesterday: advance(days: -1)"]
     stands_on "tzinfo", "lib/tzinfo/timezone.rb" => ["TZInfo::Timezone#now: to_local(Time.now)", "TZInfo::Timezone#to_local: Timestamp.for(time) do |ts|"]
     at_run_time "the default time zone", guarded: "the booted app says whether Time.zone_default holds an ActiveSupport::TimeZone (the default_time_zone " \
@@ -91,6 +94,10 @@ module Contracts
         closed: true, library_value: true
     end
     gives "Date::<<self#current", "() -> ::Date", by: ["Date::<<self#current", *DAY, *READ], core: ["Date::<<self#today", "Time#to_date"], closed: true, library_value: true
+    # A DateTime is a Date, and has a def of its own ahead of the one of Date:
+    # with no type there, Date.current could have none either.
+    gives "DateTime::<<self#current", "() -> ::DateTime", by: ["DateTime::<<self#current", "ActiveSupport::TimeWithZone#to_datetime", "ActiveSupport::TimeWithZone#utc", *NOW, *READ].uniq,
+      calls: ["ActiveSupport::TimeWithZone#utc"], core: ["Time#to_datetime", "DateTime#new_offset"], makes: ["ActiveSupport::TimeWithZone"], variables: %w[@to_datetime @utc], closed: true, library_value: true
 
     # The class each call of the conformance gave: with the default alone,
     # with a zone of the request's own, and after that zone was set to nil
@@ -98,7 +105,7 @@ module Contracts
     ROWS = { "default" => "UTC", "own" => "Asia/Tokyo", "nil" => "UTC", "false" => "UTC" }.freeze
     SEEN = { zones: ROWS, classes: {
       "zone" => "ActiveSupport::TimeZone", "current" => "ActiveSupport::TimeWithZone", "now" => "ActiveSupport::TimeWithZone", "at" => "ActiveSupport::TimeWithZone", "local" => "ActiveSupport::TimeWithZone",
-      "today" => "Date", "tomorrow" => "Date", "yesterday" => "Date", "Date.current" => "Date", "Date.tomorrow" => "Date", "Date.yesterday" => "Date"
+      "today" => "Date", "tomorrow" => "Date", "yesterday" => "Date", "Date.current" => "Date", "Date.tomorrow" => "Date", "Date.yesterday" => "Date", "DateTime.current" => "DateTime"
     } }.freeze
 
     def self.write(page)

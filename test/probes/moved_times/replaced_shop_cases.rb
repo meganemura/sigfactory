@@ -18,6 +18,7 @@ FORMS = {
   "an alias" => ["Time.now.middle_of_day", "class Time\n  alias middle_of_day to_s\nend\n"],
   "a refinement" => ["Time.now.all_year", "module Years\n  refine Time do\n    def all_year = \"year\"\n  end\nend\nusing Years\n"],
   "a list of names" => ["Date.today.sunday", "%w[sunday].each { |name| Date.define_method(name) { \"sun\" } }\n"],
+  "the current date of one class is opened" => ["[Date, DateTime].last.current", "class DateTime\n  def self.current = \"now\"\nend\n"],
   "nothing replaces it" => ["Date.today.end_of_week", ""]
 }.freeze
 VALUES = Hash.new("\"x\"").merge("nothing replaces it" => "Date.today").freeze
