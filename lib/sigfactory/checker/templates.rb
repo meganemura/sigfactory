@@ -137,11 +137,14 @@ module Sigfactory
     # local after a test and no instance variable, so `if @user` keeps nil
     # away from the reads below it. That is true where nothing writes the
     # variable while the view renders, which the caller knows. The local is
-    # as long as the variable, so every column stays.
+    # as long as the variable, so every column stays. The held ones hold a
+    # value wherever the page renders (ViewVariables::Decision#pages), so no
+    # local of theirs is nil.
     # @rbs read: Read
     # @rbs names: Array[String]
-    #: (Read, Array[String]) -> Read
-    def self.with_locals(read, names)
+    # @rbs held: Array[String]
+    #: (Read, Array[String], ?Array[String]) -> Read
+    def self.with_locals(read, names, held = [])
       code = read.text.byteslice(read.start..) || ""
       found = names.filter_map { |name| (local = local_of(code, name)) && [local, name] }.to_h #: Hash[String, String]
       return read if found.empty?
@@ -154,7 +157,7 @@ module Sigfactory
         local = locals[node.name.to_s] or next
         text[node.location.start_offset, node.location.length] = local.b
       end
-      text.insert(read.start, found.map { |local, name| "#{local} = #{name}; " }.join.b)
+      text.insert(read.start, found.map { |local, name| "#{local} = #{name}#{" || ::Kernel.raise" if held.include?(name)}; " }.join.b)
       read.with(text: text.force_encoding(read.text.encoding), named: found)
     end
 

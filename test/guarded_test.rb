@@ -480,10 +480,10 @@ end
   # What the walk says of each place that renders a page stands on the page.
   def test_a_page_reads_a_value_where_each_render_of_it_is_guarded
     callbacks = %w[set_item require_item].map { Sigfactory::Facts::ActionCallback.new(method: _1, only: ["show"], except: [], conditional: false) }
-    noted = lambda do |body, other = "1", pages: %i[show], ends: true, type: "::Item | nil"|
-      text = "class Pages\n  def show\n    #{body}\n  end\n  def other\n    #{other}\n  end\n\n  private\n\n  def set_item = @item = Item.find_by(id: 1)\n\n  def require_item\n    head :not_found unless @item\n  end\nend\n"
+    noted = lambda do |body, other = "1", pages: %i[show], ends: true, type: "::Item | nil", more: "", above: ->(_, name) { name == "default_render" }|
+      text = "class Pages\n  def show\n    #{body}\n  end\n  def other\n    #{other}\n  end\n\n  private\n\n  def set_item = @item = Item.find_by(id: 1)\n\n  def require_item\n    head :not_found unless @item\n  end\n#{more}\nend\n"
       code = Sigfactory::Assigned::Code.new({ "pages.rb" => text })
-      places = %w[show other set_item require_item].to_h { |name| [name, Sigfactory::Facts::Place.new(path: "pages.rb", line: code.find("::Pages", name.to_sym).last.node.location.start_line)] }
+      places = (%w[show other set_item require_item] + code.classes["::Pages"].defs.keys.map(&:to_s)).uniq.to_h { |name| [name, Sigfactory::Facts::Place.new(path: "pages.rb", line: code.find("::Pages", name.to_sym).last.node.location.start_line)] }
       controller = Sigfactory::Facts::Controller.new(name: "::Pages", actions: %w[show other], callbacks:, defined: places)
       asked = pages.map do |name|
         found = code.find("::Pages", name).last
@@ -491,7 +491,7 @@ end
         Sigfactory::ViewVariables::Page.new(controller: "::Pages", owner: "::Pages", action: name, found:, calls:, ends: name == :show && ends)
       end
       variables = [["::Pages", "@item", type], ["::Sigfactory::Views::Pages", "@item", type]]
-      Sigfactory::Guarded.notes({ "pages.rb" => text }, [controller], variables, pages: ->(_, _) { { "show.erb" => asked } }).select { _1.path == "show.erb" }.map { [_1.name, _1.type] }
+      Sigfactory::Guarded.notes({ "pages.rb" => text }, [controller], variables, pages: ->(_, _) { { "show.erb" => asked } }, above:).select { _1.path == "show.erb" }.map { [_1.name, _1.type] }
     end
     held = [["@item", "::Item"]]
     assert_equal held, noted.("1")
@@ -502,6 +502,13 @@ end
     assert_equal held, noted.("1", "return unless @item\nrender :show", pages: %i[show other])
     assert_empty noted.("1", type: "bool | nil")
     assert_empty noted.("1", type: "::Item")
+
+    # Rails calls the method between the action and the page.
+    ["def default_render = (@item = nil; super)", "def default_render = drop\ndef drop = @item = nil", "def default_render = (instance_variable_set(:@item, nil); super)",
+     "if ENV[\"A\"]\n  def default_render = (@item = nil; super)\nend", "def wiping = @item = nil\nalias default_render wiping", "def wiping = @item = nil\nalias_method NAME, :wiping",
+     "def set_other = def self.default_render = (@item = nil; super)", "etag { @item = nil }", "layout -> { drop }\ndef drop = @item = nil", "etag { instance_variable_set(NAME, nil) }"].each { |more| assert_empty noted.("1", more:), more }
+    ["def default_render = render", "def wiping = @item = nil", "etag { @other = nil }", "etag { @item.id }"].each { |more| assert_equal held, noted.("1", more:), more }
+    assert_empty noted.("1", above: ->(_, _) { true })
   end
 
   # Ruby refuses the arguments of a call to a def that takes none.
