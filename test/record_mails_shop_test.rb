@@ -49,6 +49,14 @@ class RecordMailsShopTest < Minitest::Test
     end
   RUBY
 
+  # A private method of a module: the mailer's class runs it where the module
+  # extends it, a class above it, or, in production alone, another mailer.
+  COUNTED = {
+    "Extended" => ["app/mailers/letter_mailer.rb", "LetterMailer.extend(Extended)\n"],
+    "Included" => ["app/mailers/root_mailer.rb", "class << RootMailer\n  include Included\nend\n"],
+    "Late" => ["config/initializers/late.rb", "ActiveSupport.on_load(:action_mailer) { extend Late }\n"],
+    "Elsewhere" => ["config/initializers/elsewhere.rb", "Rails.application.config.to_prepare { Devise::Mailer.extend(Elsewhere) }\n"]
+  }.freeze
   def results(more)
     Dir.mktmpdir do |top|
       dir = File.join(top, "shop")
@@ -58,6 +66,10 @@ class RecordMailsShopTest < Minitest::Test
       File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\n", mode: "a")
       Probe.write(dir, "config/initializers/devise.rb", "Devise.setup do |config|\n  config.mailer = \"LetterMailer\"\nend\n")
       { "app/mailers/root_mailer.rb" => MAILERS, "app/mailers/letter_mailer.rb" => WRITTEN, "app/models/reads_mailers.rb" => READER }.each { |path, text| Probe.write(dir, path, text) }
+      COUNTED.each do |name, (path, line)|
+        Probe.write(dir, "app/models/#{name.downcase}.rb", "module #{name}\n  private def tally(_customer, count) = count\n  def total = tally(nil, 1)\nend\n")
+        File.write(File.join(dir, path), line, mode: "a")
+      end
       model = File.join(dir, "app/models/customer.rb")
       File.write(model, File.read(model).sub(/^end\s*\z/) { "\n#{SENDS}#{more}end\n" })
       status, _out, err = Shop.sigfactory(dir, "rbs")
@@ -76,6 +88,8 @@ class RecordMailsShopTest < Minitest::Test
     variables = rows.fetch("variables").to_h { [_1["name"], _1["type"]] }
     assert_equal [nil, nil], variables.values_at("@seat", "@base")
     assert_nil rows.fetch("parameters").find { _1["method"] == "letter" }&.fetch("type")
+    counted = rows.fetch("parameters").select { _1["parameter"] == "count" }
+    assert_equal COUNTED.keys.sort.to_h { ["::#{_1}", nil] }, counted.to_h { [_1["owner"], _1["type"]] }.sort.to_h
   end
 
   # Ruby asks the record for a name, and it gives one: `define_method` works.

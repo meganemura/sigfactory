@@ -26,7 +26,7 @@ module Contracts
     # It asks Devise for the class, and hands an object to each of the
     # methods of Ruby that take a name, a text, a path, or a module.
     observed_by "record_mails_conformance", on: :target
-    assumes "no class method that a gem gives a mailer, handed a record of Devise first, defines a method on another class than the mailer, makes a helper method of its views with no word of it in the file of the method, or writes a variable that the mailers above it share, as the settings of a mailer are"
+    assumes "no class method that a gem gives a mailer, handed a record of Devise first, defines a method on another class than the mailer, makes a helper method of its views with no word of it in the file of the method, or writes a variable that the mailers above it share, as the settings of a mailer are; and no record of Devise gives Ruby code as its to_s, which helper_method would run as part of the def it writes"
 
     READER = "Devise::Models::Authenticatable#devise_mailer"
     forwards READER, by: [READER, "Devise.mailer", "Devise::Getter#get"]
