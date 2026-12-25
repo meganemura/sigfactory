@@ -2154,6 +2154,15 @@ module Sigfactory
       # @rbs!
       #   type state = bool | :gone
 
+      # The nodes, beside the ones that step names, whose every part runs
+      # once. Any other, as `one ||= value` or a `for`, may leave a part out.
+      RUNS = [
+        Prism::ArgumentsNode, Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode, Prism::AssocSplatNode, Prism::SplatNode,
+        Prism::ImplicitNode, Prism::RangeNode, Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedXStringNode,
+        Prism::EmbeddedStatementsNode, Prism::EmbeddedVariableNode, Prism::BlockArgumentNode, Prism::LocalVariableWriteNode, Prism::GlobalVariableWriteNode,
+        Prism::ClassVariableWriteNode, Prism::ConstantWriteNode
+      ].freeze #: Array[singleton(Prism::Node)]
+
       # Where the variable is read while it may be unset.
       attr_reader :early_return #: bool
       attr_reader :unsettled #: Array[Prism::Location]
@@ -2211,6 +2220,14 @@ module Sigfactory
         left && right
       end
 
+      # The state after a part that may not run: a write there says nothing of
+      # what comes next, and neither does a return.
+      #: (Prism::Node?, state) -> state
+      def maybe(node, state)
+        step(node, state)
+        state
+      end
+
       #: (Prism::Node?, state) -> state
       def step(node, state)
         return state if state == :gone || node.nil?
@@ -2227,10 +2244,13 @@ module Sigfactory
           # goes nowhere, so the read needs no write before it, unless
           # some text can fetch the value in another way.
           @unsettled << node.name_loc if node.name == @name && !state && @verdict.fetched?
-          after = step(node.value, state)
-          after == :gone || node.name != @name ? after : true
+          return maybe(node.value, state) if node.name != @name
+
+          step(node.value, state) == :gone ? :gone : true
         when Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableAndWriteNode
           @unsettled << node.name_loc if node.name == @name && !state
+          return maybe(node.value, state) if node.name != @name && node.is_a?(Prism::InstanceVariableAndWriteNode)
+
           after = step(node.value, state)
           after == :gone || node.name != @name ? after : true
         when Prism::MultiWriteNode
@@ -2257,15 +2277,23 @@ module Sigfactory
           at = step(node.predicate, state)
           branches = node.conditions.map do |branch|
             case branch
-            when Prism::WhenNode then step(branch.statements, branch.conditions.inject(at) { |each, condition| step(condition, each) })
+            # The first condition runs on the way to the branch, and each
+            # other one only where those before it said no.
+            when Prism::WhenNode
+              first, *rest = branch.conditions
+              step(branch.statements, rest.inject(step(first, at)) { |each, condition| maybe(condition, each) })
             else step(branch.statements, step(branch.pattern, at))
             end
           end
           [*branches, node.else_clause ? step(node.else_clause, at) : at].inject { |left, right| meet(left, right) } || at
         when Prism::WhileNode, Prism::UntilNode
-          at = step(node.predicate, state)
-          step(node.statements, at)
-          at
+          # `begin ... end while` runs its body before the first test.
+          first = node.begin_modifier? ? step(node.statements, state) : state
+          first = state if first == :gone || (node.begin_modifier? && left?(node.statements))
+          at = step(node.predicate, first)
+          step(node.statements, at) unless node.begin_modifier?
+          # A break in the test leaves the loop past the rest of the test.
+          [node.predicate, (node.statements if node.begin_modifier?)].any? { left?(_1) } ? meet(at, state) : at
         when Prism::AndNode, Prism::OrNode
           at = step(node.left, state)
           step(node.right, at)
@@ -2291,8 +2319,19 @@ module Sigfactory
           node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
         when Prism::DefNode then state
         when Prism::CallNode then call(node, state)
-        else node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
+        else
+          sure = RUNS.any? { _1 === node }
+          node.compact_child_nodes.inject(state) { |at, child| sure ? step(child, at) : maybe(child, at) }
         end
+      end
+
+      # Whether a break or a next may leave the part of a loop. One of a loop
+      # in it counts too, and one of a block or a def does not.
+      #: (Prism::Node?) -> bool
+      def left?(node)
+        return false if node.nil? || node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::DefNode)
+
+        node.is_a?(Prism::BreakNode) || node.is_a?(Prism::NextNode) || node.compact_child_nodes.any? { left?(_1) }
       end
 
       #: (Prism::RescueNode?, state) -> state
@@ -2306,7 +2345,8 @@ module Sigfactory
       def call(node, state)
         # A call on self is the call's own business below, not self handed on.
         at = node.receiver.is_a?(Prism::SelfNode) ? state : step(node.receiver, state)
-        at = step(node.arguments, at)
+        # A safe call on nil runs none of what it is given.
+        at = node.safe_navigation? ? maybe(node.arguments, at) : step(node.arguments, at)
         block = node.block
         step(block, at) if block
         @probed[node.location.start_offset] = at if @probes.include?(node.location.start_offset)
