@@ -7537,7 +7537,7 @@ module Sigfactory
 
       line = line_text.to_i
       text = code_text(path)
-      names = reassigned.fetch(path, Reassigned.scan(text)).checks.reject { kept.fetch(path, Set.new).include?(_1) }.select { _1.line == line }.map { _1.name.to_sym }
+      names = reassigned.fetch(path) { Reassigned.scan(text) }.checks.reject { kept.fetch(path, Set.new).include?(_1) }.select { _1.line == line }.map { _1.name.to_sym }
       return false if names.include?(Reassigned::ANY)
 
       loose = places.fetch(path, Set.new)
