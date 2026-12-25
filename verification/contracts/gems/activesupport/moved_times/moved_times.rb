@@ -165,7 +165,12 @@ module Contracts
     # What a move of a Time runs, and what puts a time in the zone again.
     MOVED = %w[Time#change Time#advance Time#since Time#plus_with_duration Date#advance Date#plus_with_duration ActiveSupport::Duration#since ActiveSupport::Duration#sum].freeze
     # The defs that answer one of these under another name.
-    CORE_AS = { "Time#+" => "Time#plus_with_duration", "Date#+" => "Date#plus_with_duration", "Time#in_time_zone" => "DateAndTime::Zones#in_time_zone" }.freeze
+    CORE_AS = { "Time#+" => "Time#plus_with_duration", "Date#+" => "Date#plus_with_duration", "Time#in_time_zone" => "DateAndTime::Zones#in_time_zone",
+      "Date#in_time_zone" => "DateAndTime::Zones#in_time_zone" }.freeze
+
+    # What makes the time or the date that change gives.
+    NEW = %w[Time::<<self#new Time::<<self#utc Time::<<self#local].freeze
+    NEW_DATE = %w[Date::<<self#new DateTime::<<self#civil].freeze
 
     # A method of Time's own.
     TIMED = { "change" => "(untyped)", "advance" => "(untyped)", "since" => "(untyped)", "ago" => "(untyped)",
@@ -173,12 +178,12 @@ module Contracts
       **%w[day month year].flat_map { |unit| ["prev_#{unit}", "next_#{unit}"] }.to_h { [_1, "(?untyped)"] } }.freeze
     TIMED.each do |name, takes|
       [name, *HOURS.filter_map { |other, of| other if of == name }].each do |each|
-        gives "Time##{each}", "#{takes} -> ::Time", by: ["Time##{name}", *MOVED].uniq, core: %w[Time#+ Time#change Time#advance Time#since Time#to_date Date#advance Date#+],
+        gives "Time##{each}", "#{takes} -> ::Time", by: ["Time##{name}", *MOVED].uniq, core: [*%w[Time#+ Time#change Time#advance Time#since Time#to_date Date#advance Date#+], *NEW],
           core_as: CORE_AS.slice("Time#+", "Date#+"), expands: "zoned_times", closed: true, library_value: true, **(each == name ? {} : { alias_of: name })
       end
     end
-    gives "Time#seconds_since_midnight", "() -> ::Float", by: %w[Time#seconds_since_midnight Time#change], core: %w[Time#change Time#to_i Time#usec], expands: "zoned_times", closed: true, library_value: true
-    gives "Time#seconds_until_end_of_day", "() -> ::Integer", by: %w[Time#seconds_until_end_of_day Time#end_of_day Time#change], core: %w[Time#change Time#end_of_day Time#to_i], expands: "zoned_times", closed: true, library_value: true
+    gives "Time#seconds_since_midnight", "() -> ::Float", by: %w[Time#seconds_since_midnight Time#change], core: [*%w[Time#change Time#to_i Time#usec], *NEW], expands: "zoned_times", closed: true, library_value: true
+    gives "Time#seconds_until_end_of_day", "() -> ::Integer", by: %w[Time#seconds_until_end_of_day Time#end_of_day Time#change], core: [*%w[Time#change Time#end_of_day Time#to_i], *NEW], expands: "zoned_times", closed: true, library_value: true
 
     # A method of the module that Time and Date mix in, DateTime with it. Each
     # class has its own change and advance, and its own beginning_of_day
@@ -203,6 +208,7 @@ module Contracts
       else "() -> self"
       end
     end
+    ZONES = ["DateAndTime::Zones#in_time_zone", "DateAndTime::Zones#time_with_zone"].freeze
     CALENDARS = (STEPS.keys - %w[first_hour last_hour days_span copy_time_to days_to_week_start]).freeze
     CALENDARS.each do |name|
       reached = reached(name)
@@ -210,7 +216,9 @@ module Contracts
       owned = reached & OWN
       owned |= ["beginning_of_day"] if reached.include?("midnight")
       bodies = steps.map { "#{CALENDAR}##{_1}" }
-      by = [*bodies, *CLASSES_OF.product(owned).map { |on, each| "#{on}##{each}" }, *MOVED, "DateTime#change", "DateTime#advance", "DateTime#since"].uniq
+      # The day of a Date begins at a time in the zone.
+      zoned = owned.intersect?(%w[beginning_of_day end_of_day]) ? ["Date#in_time_zone"] : []
+      by = [*bodies, *(zoned.any? ? ZONES : []), *CLASSES_OF.product(owned).map { |on, each| "#{on}##{each}" }, *MOVED, "DateTime#change", "DateTime#advance", "DateTime#since"].uniq
       calls = reached - ["acts_like?"] - [name]
       core = CLASSES_OF.product(calls).filter_map { |on, each| "#{on}##{each}" unless on == "Date" && each == "midnight" }
       core_as = core.filter_map do |call|
@@ -220,13 +228,12 @@ module Contracts
         end
       end.to_h
       GIVEN.product([name, *ALIASES.filter_map { |other, of| other if of == name }]).each do |on, each|
-        gives "#{on}##{each}", type(name).gsub(/\bself\b/, "::#{on}"), answered_by: CALENDAR, expands: "zoned_times", by:, core: [*core, "Time#+", "Date#+"].uniq, core_as: core_as.merge(CORE_AS.slice("Time#+", "Date#+")), closed: true, library_value: true,
+        gives "#{on}##{each}", type(name).gsub(/\bself\b/, "::#{on}"), answered_by: CALENDAR, expands: "zoned_times", by:, core: [*core, "Time#+", "Date#+", *zoned, *NEW, *NEW_DATE].uniq, core_as: core_as.merge(CORE_AS.slice("Time#+", "Date#+", *zoned)), closed: true, library_value: true,
           **(each == name ? {} : { alias_of: name })
       end
     end
 
     # The sums of a zoned time, which its own defs write.
-    ZONES = ["DateAndTime::Zones#in_time_zone", "DateAndTime::Zones#time_with_zone"].freeze
     # What puts a Time in the object, and what gives it and wraps the next one.
     MADE = %w[initialize get_period_and_ensure_valid_local_time transfer_time_values_to_utc_constructor].map { "#{ZONED}##{_1}" }.freeze
     HELD = %w[time utc incorporate_utc_offset method_missing wrap_with_time_zone].map { "#{ZONED}##{_1}" }.freeze
@@ -234,7 +241,7 @@ module Contracts
     SUMS.each do |name, takes|
       [name, *(name == "+" ? %w[since in] : [])].each do |each|
         gives "#{ZONED}##{each}", "#{takes} -> ::#{ZONED}", by: [*["#{ZONED}##{name}", ("#{ZONED}#+" if name == "ago")].compact, *MADE, *HELD, *MOVED, *ZONES],
-          calls: [*HELD, *MADE.drop(1)], core: ["#{ZONED}#since", "Time::<<self#utc", "Time#+", "Time#in_time_zone", "Time#advance", "Time#since", "Time#change"].drop(name == "ago" ? 0 : 1),
+          calls: [*HELD, *MADE.drop(1)], core: ["#{ZONED}#since", "Time::<<self#utc", "Time#+", "Time#in_time_zone", "Time#advance", "Time#since", "Time#change", *NEW].uniq.drop(name == "ago" ? 0 : 1),
           core_as: { **(name == "ago" ? { "#{ZONED}#since" => "#{ZONED}#+" } : {}), **CORE_AS.slice("Time#+", "Time#in_time_zone") }, makes: [ZONED], variables: %w[@time @utc],
           closed: true, library_value: true, expands: "zoned_times", **(each == name ? {} : { alias_of: name })
       end

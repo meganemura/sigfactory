@@ -163,8 +163,9 @@ module Contracts
     # Two times that hold a DateTime differ by a Rational.
     PUT_BACK = [*defs("method_missing", "wrap_with_time_zone"), "DateAndTime::Zones#in_time_zone", "DateAndTime::Zones#time_with_zone"].freeze
     reads "-", "(bot) -> untyped | (::Time | ::#{ZONED}) -> (::Float | ::Rational) | (::ActiveSupport::Duration | ::Integer | ::Float | ::Rational) -> ::#{ZONED} | (untyped) -> untyped",
-      by: ["Time#minus_with_coercion", "Time#minus_with_duration", "ActiveSupport::Duration#ago", *PUT_BACK], core: ["#{ZONED}#getutc", "Time#getutc", "Time#-", "Time#in_time_zone", "Time#advance", "Time#since"],
-      core_as: { **CORE_AS.slice("Time#-", "#{ZONED}#getutc"), "Time#+" => "Time#plus_with_duration", "Time#in_time_zone" => "DateAndTime::Zones#in_time_zone" }, makes: [ZONED]
+      by: ["Time#minus_with_coercion", "Time#minus_with_duration", "ActiveSupport::Duration#ago", *PUT_BACK], core: ["#{ZONED}#getutc", "Time#getutc", "Time#-", "Time#in_time_zone", "Time#advance", "Time#since", "Time#change",
+        "Time::<<self#new", "Time::<<self#local", "ActiveSupport::Duration#until"],
+      core_as: { "ActiveSupport::Duration#until" => "ActiveSupport::Duration#ago", **CORE_AS.slice("Time#-", "#{ZONED}#getutc"), "Time#+" => "Time#plus_with_duration", "Time#in_time_zone" => "DateAndTime::Zones#in_time_zone" }, makes: [ZONED]
 
     # The class each method gave in the conformance, for every zoned time
     # it made.

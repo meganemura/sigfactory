@@ -12,13 +12,16 @@ class TimesBesideOtherCodeTest < Minitest::Test
   MIGRATION = "db/migrate/20250101000000_add_notes.rb"
   STREAMS = "config/initializers/streams.rb"
 
-  SHIPPED = Sigfactory::Contracts.shipped.select { _1.name.start_with?("activesupport/moved_times") }
+  SHIPPED = Sigfactory::Contracts.shipped.select { _1.name.start_with?("activesupport/moved_times", "activesupport/zoned_reads") }
   BLOCK = "Rails.autoloaders.once.on_load(\"Streams\") { |channel| channel.prepend Quiet }\n"
 
   # Whether the texts beside the shop's keep the type of Time#advance, whose
   # body calls change, where the booted shop holds a module Quiet with a
   # method subscribed. The check leaves out the files of unread.
-  def kept?(files, unread: {}, held: [])
+  def kept?(...) = blocked(...).none? { _1.include?("Time#advance calls change") }
+
+  # The methods that lose their type to such texts, each with the name.
+  def blocked(files, unread: {}, held: [])
     quiet = Shop.facts.namespaces.find { _1.kind == "module" }.with(name: "Quiet", includes: [], extends: [], prepends: [], defined_methods: [
       Sigfactory::Facts::Method.new(name: "subscribed", singleton: false, visibility: "public", parameters: [], attribute_writer: false)
     ])
@@ -28,8 +31,7 @@ class TimesBesideOtherCodeTest < Minitest::Test
         File.write(File.join(root, path), code)
       end
       facts = Shop.facts.with(namespaces: [*Shop.facts.namespaces, quiet, *held], indexed: { "ActiveRecord::Migration[8.1]" => "ActiveRecord::Migration" })
-      places = Sigfactory::Workspace.new(root, contracts: SHIPPED).send(:written_variables, files.keys, facts)
-      places.none? { |key, _| key.include?("Time#advance calls change") }
+      Sigfactory::Workspace.new(root, contracts: SHIPPED).send(:written_variables, files.keys, facts).keys
     end
   end
 
@@ -65,6 +67,18 @@ class TimesBesideOtherCodeTest < Minitest::Test
       "a method" => "def self.go = #{time}.class_eval { def change(*) = nil }", "a method by its name" => "def self.go = #{time}.define_method(:change) { |*| nil }",
       "a subclass" => "class Moment < #{time}\n    def change(*) = nil\n  end" }.each do |label, text|
       refute kept?(clock, unread: { "config/initializers/later.rb" => "module Later\n  #{text}\nend\n" }), label
+    end
+  end
+
+  # A body asks for some of them by an alias, and a class for a new value.
+  def test_what_a_later_method_answers_by_the_names_that_the_bodies_call
+    clock = { "app/models/clock.rb" => "class Clock\nend\n" }
+    names = { "until" => ["ActiveSupport::Duration", "ActiveSupport::TimeWithZone#-"], "in_time_zone" => ["Date", "Date#all_day"], "local" => ["Time.singleton_class", "Time#noon"],
+              "new" => ["Time.singleton_class", "ActiveSupport::TimeWithZone#-"], "civil" => ["DateTime.singleton_class", "Time#next_week"], "utc" => ["Time.singleton_class", "ActiveSupport::TimeWithZone#+"] }
+    asked = names.map { |name, (_, method)| "#{method} calls #{name}" }
+    [["", asked], ["_other", []]].each do |suffix, found|
+      lines = names.map { |name, (on, _)| "    #{on}.define_method(:#{name}#{suffix}) { |*| nil }\n" }.join
+      assert_equal found, asked & blocked(clock, unread: { "config/initializers/later.rb" => "module Later\n  def self.go\n#{lines}  end\nend\n" })
     end
   end
 

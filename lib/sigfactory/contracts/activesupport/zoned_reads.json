@@ -263,10 +263,15 @@
             "Time#in_time_zone",
             "Time#advance",
             "Time#since",
+            "Time#change",
+            "Time::<<self#new",
+            "Time::<<self#local",
+            "ActiveSupport::Duration#until",
             "Time::<<self#utc",
             "Time#+"
           ],
           "core_as": {
+            "ActiveSupport::Duration#until": "ActiveSupport::Duration#ago",
             "Time#-": "Time#minus_with_coercion",
             "ActiveSupport::TimeWithZone#getutc": "ActiveSupport::TimeWithZone#utc",
             "Time#+": "Time#plus_with_duration",

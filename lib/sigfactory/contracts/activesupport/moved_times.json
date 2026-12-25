@@ -266,7 +266,9 @@
             "Time#in_time_zone",
             "Time#advance",
             "Time#since",
-            "Time#change"
+            "Time#change",
+            "Time::<<self#new",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -556,7 +558,9 @@
             "Time#in_time_zone",
             "Time#advance",
             "Time#since",
-            "Time#change"
+            "Time#change",
+            "Time::<<self#new",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -860,7 +864,9 @@
             "Time#in_time_zone",
             "Time#advance",
             "Time#since",
-            "Time#change"
+            "Time#change",
+            "Time::<<self#new",
+            "Time::<<self#local"
           ],
           "core_as": {
             "ActiveSupport::TimeWithZone#since": "ActiveSupport::TimeWithZone#+",
@@ -1153,7 +1159,9 @@
             "Time#in_time_zone",
             "Time#advance",
             "Time#since",
-            "Time#change"
+            "Time#change",
+            "Time::<<self#new",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -1685,7 +1693,9 @@
             "Time#in_time_zone",
             "Time#advance",
             "Time#since",
-            "Time#change"
+            "Time#change",
+            "Time::<<self#new",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -1723,6 +1733,26 @@
           "key": "DateAndTime::Calculations#all_day@0",
           "bodies": [
             "14ed88e14556a462a272ef73df1968870a9cd7d330a0b8e8e791bcff64d5da15"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1922,6 +1952,8 @@
           "answered_by": "DateAndTime::Calculations",
           "by": [
             "DateAndTime::Calculations#all_day",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#beginning_of_day",
             "Time#end_of_day",
             "Date#beginning_of_day",
@@ -1952,11 +1984,18 @@
             "DateTime#beginning_of_day",
             "DateTime#end_of_day",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -2035,6 +2074,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -2249,6 +2308,8 @@
             "DateAndTime::Calculations#first_hour",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Time#end_of_day",
@@ -2301,7 +2362,13 @@
             "DateTime#end_of_day",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
@@ -2320,7 +2387,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -2419,6 +2487,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -2635,6 +2723,8 @@
             "DateAndTime::Calculations#first_hour",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Time#end_of_day",
@@ -2693,7 +2783,13 @@
             "DateTime#end_of_day",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_quarter": "DateAndTime::Calculations#beginning_of_quarter",
@@ -2718,7 +2814,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -2807,6 +2904,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -3012,6 +3129,8 @@
             "DateAndTime::Calculations#days_to_week_start",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#advance",
             "Time#end_of_day",
             "Time#beginning_of_day",
@@ -3065,7 +3184,13 @@
             "DateTime#wday",
             "DateTime#end_of_day",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_week": "DateAndTime::Calculations#beginning_of_week",
@@ -3089,7 +3214,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -3188,6 +3314,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -3404,6 +3550,8 @@
             "DateAndTime::Calculations#first_hour",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Time#end_of_day",
@@ -3462,7 +3610,13 @@
             "DateTime#end_of_day",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_year": "DateAndTime::Calculations#beginning_of_year",
@@ -3487,7 +3641,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -3526,6 +3681,26 @@
           "key": "DateAndTime::Calculations#first_hour@0",
           "bodies": [
             "3f7a11407d92b9f27bd981ace1cc5697bfc99bed24723b09819c651243fdf9a8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -3706,6 +3881,8 @@
           "by": [
             "DateAndTime::Calculations#beginning_of_month",
             "DateAndTime::Calculations#first_hour",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Date#change",
@@ -3737,14 +3914,21 @@
             "DateTime#change",
             "DateTime#beginning_of_day",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#first_hour": "DateAndTime::Calculations#first_hour",
             "Date#first_hour": "DateAndTime::Calculations#first_hour",
             "DateTime#first_hour": "DateAndTime::Calculations#first_hour",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "beginning_of_month"
         }
@@ -3794,6 +3978,26 @@
           "key": "DateAndTime::Calculations#first_hour@0",
           "bodies": [
             "3f7a11407d92b9f27bd981ace1cc5697bfc99bed24723b09819c651243fdf9a8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -3975,6 +4179,8 @@
             "DateAndTime::Calculations#beginning_of_quarter",
             "DateAndTime::Calculations#beginning_of_month",
             "DateAndTime::Calculations#first_hour",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Date#change",
@@ -4009,7 +4215,13 @@
             "DateTime#first_hour",
             "DateTime#beginning_of_day",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
@@ -4019,7 +4231,8 @@
             "DateTime#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
             "DateTime#first_hour": "DateAndTime::Calculations#first_hour",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "beginning_of_quarter"
         }
@@ -4069,6 +4282,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -4240,6 +4473,8 @@
             "DateAndTime::Calculations#beginning_of_week",
             "DateAndTime::Calculations#days_ago",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#advance",
             "Time#beginning_of_day",
             "Date#advance",
@@ -4275,7 +4510,13 @@
             "DateTime#advance",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#days_ago": "DateAndTime::Calculations#days_ago",
@@ -4287,7 +4528,8 @@
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "DateTime#midnight": "DateTime#beginning_of_day",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "beginning_of_week"
         }
@@ -4337,6 +4579,26 @@
           "key": "DateAndTime::Calculations#first_hour@0",
           "bodies": [
             "3f7a11407d92b9f27bd981ace1cc5697bfc99bed24723b09819c651243fdf9a8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -4518,6 +4780,8 @@
             "DateAndTime::Calculations#beginning_of_year",
             "DateAndTime::Calculations#beginning_of_month",
             "DateAndTime::Calculations#first_hour",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Date#change",
@@ -4552,7 +4816,13 @@
             "DateTime#first_hour",
             "DateTime#beginning_of_day",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
@@ -4562,7 +4832,8 @@
             "DateTime#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
             "DateTime#first_hour": "DateAndTime::Calculations#first_hour",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "beginning_of_year"
         }
@@ -4612,6 +4883,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -4783,6 +5074,8 @@
             "DateAndTime::Calculations#end_of_month",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#end_of_day",
             "Time#advance",
             "Date#end_of_day",
@@ -4816,7 +5109,13 @@
             "DateTime#end_of_day",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#last_hour": "DateAndTime::Calculations#last_hour",
@@ -4826,7 +5125,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "end_of_month"
         }
@@ -4906,6 +5206,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -5120,6 +5440,8 @@
             "DateAndTime::Calculations#first_hour",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Time#end_of_day",
@@ -5172,7 +5494,13 @@
             "DateTime#end_of_day",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
@@ -5191,7 +5519,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "end_of_quarter"
         }
@@ -5251,6 +5580,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -5423,6 +5772,8 @@
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#end_of_day",
             "Time#advance",
             "Date#end_of_day",
@@ -5462,7 +5813,13 @@
             "DateTime#advance",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#last_hour": "DateAndTime::Calculations#last_hour",
@@ -5475,7 +5832,8 @@
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "end_of_week"
         }
@@ -5535,6 +5893,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -5717,6 +6095,8 @@
             "DateAndTime::Calculations#end_of_month",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#end_of_day",
             "Time#advance",
@@ -5757,7 +6137,13 @@
             "DateTime#end_of_day",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#end_of_month": "DateAndTime::Calculations#end_of_month",
@@ -5770,7 +6156,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "end_of_year"
         }
@@ -5810,6 +6197,26 @@
           "key": "DateAndTime::Calculations#first_hour@0",
           "bodies": [
             "3f7a11407d92b9f27bd981ace1cc5697bfc99bed24723b09819c651243fdf9a8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -5990,6 +6397,8 @@
           "by": [
             "DateAndTime::Calculations#beginning_of_month",
             "DateAndTime::Calculations#first_hour",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Date#change",
@@ -6021,14 +6430,21 @@
             "DateTime#change",
             "DateTime#beginning_of_day",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#first_hour": "DateAndTime::Calculations#first_hour",
             "Date#first_hour": "DateAndTime::Calculations#first_hour",
             "DateTime#first_hour": "DateAndTime::Calculations#first_hour",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -6077,6 +6493,26 @@
           "key": "DateAndTime::Calculations#first_hour@0",
           "bodies": [
             "3f7a11407d92b9f27bd981ace1cc5697bfc99bed24723b09819c651243fdf9a8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -6258,6 +6694,8 @@
             "DateAndTime::Calculations#beginning_of_quarter",
             "DateAndTime::Calculations#beginning_of_month",
             "DateAndTime::Calculations#first_hour",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Date#change",
@@ -6292,7 +6730,13 @@
             "DateTime#first_hour",
             "DateTime#beginning_of_day",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
@@ -6302,7 +6746,8 @@
             "DateTime#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
             "DateTime#first_hour": "DateAndTime::Calculations#first_hour",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -6351,6 +6796,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -6522,6 +6987,8 @@
             "DateAndTime::Calculations#beginning_of_week",
             "DateAndTime::Calculations#days_ago",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#advance",
             "Time#beginning_of_day",
             "Date#advance",
@@ -6557,7 +7024,13 @@
             "DateTime#advance",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#days_ago": "DateAndTime::Calculations#days_ago",
@@ -6569,7 +7042,8 @@
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "DateTime#midnight": "DateTime#beginning_of_day",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -6618,6 +7092,26 @@
           "key": "DateAndTime::Calculations#first_hour@0",
           "bodies": [
             "3f7a11407d92b9f27bd981ace1cc5697bfc99bed24723b09819c651243fdf9a8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -6799,6 +7293,8 @@
             "DateAndTime::Calculations#beginning_of_year",
             "DateAndTime::Calculations#beginning_of_month",
             "DateAndTime::Calculations#first_hour",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Date#change",
@@ -6833,7 +7329,13 @@
             "DateTime#first_hour",
             "DateTime#beginning_of_day",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
@@ -6843,7 +7345,8 @@
             "DateTime#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
             "DateTime#first_hour": "DateAndTime::Calculations#first_hour",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -7032,7 +7535,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -7225,7 +7733,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -7278,6 +7791,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -7449,6 +7982,8 @@
             "DateAndTime::Calculations#end_of_month",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#end_of_day",
             "Time#advance",
             "Date#end_of_day",
@@ -7482,7 +8017,13 @@
             "DateTime#end_of_day",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#last_hour": "DateAndTime::Calculations#last_hour",
@@ -7492,7 +8033,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -7571,6 +8113,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -7785,6 +8347,8 @@
             "DateAndTime::Calculations#first_hour",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Time#end_of_day",
@@ -7837,7 +8401,13 @@
             "DateTime#end_of_day",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
@@ -7856,7 +8426,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -7915,6 +8486,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -8087,6 +8678,8 @@
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#end_of_day",
             "Time#advance",
             "Date#end_of_day",
@@ -8126,7 +8719,13 @@
             "DateTime#advance",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#last_hour": "DateAndTime::Calculations#last_hour",
@@ -8139,7 +8738,8 @@
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -8198,6 +8798,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -8380,6 +9000,8 @@
             "DateAndTime::Calculations#end_of_month",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#end_of_day",
             "Time#advance",
@@ -8420,7 +9042,13 @@
             "DateTime#end_of_day",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#end_of_month": "DateAndTime::Calculations#end_of_month",
@@ -8433,7 +9061,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -8636,7 +9265,12 @@
             "DateTime#months_ago",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#months_ago": "DateAndTime::Calculations#months_ago",
@@ -8846,7 +9480,12 @@
             "DateTime#months_ago",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#months_ago": "DateAndTime::Calculations#months_ago",
@@ -8963,6 +9602,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -9150,6 +9809,8 @@
             "DateAndTime::Calculations#copy_time_to",
             "DateAndTime::Calculations#days_ago",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#beginning_of_day",
             "Time#advance",
             "Time#change",
@@ -9210,7 +9871,13 @@
             "DateTime#change",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#first_hour": "DateAndTime::Calculations#first_hour",
@@ -9240,7 +9907,8 @@
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "DateTime#midnight": "DateTime#beginning_of_day",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "prev_week"
         }
@@ -9320,6 +9988,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -9504,6 +10192,8 @@
             "DateAndTime::Calculations#beginning_of_week",
             "DateAndTime::Calculations#days_ago",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#advance",
             "Time#beginning_of_day",
@@ -9555,7 +10245,13 @@
             "DateTime#midnight",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#on_weekend?": "DateAndTime::Calculations#on_weekend?",
@@ -9576,7 +10272,8 @@
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "DateTime#midnight": "DateTime#beginning_of_day",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "prev_weekday"
         }
@@ -9780,7 +10477,12 @@
             "DateTime#years_ago",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#years_ago": "DateAndTime::Calculations#years_ago",
@@ -9846,6 +10548,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -10018,6 +10740,8 @@
             "DateAndTime::Calculations#beginning_of_week",
             "DateAndTime::Calculations#days_ago",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#advance",
             "Time#beginning_of_day",
             "Date#advance",
@@ -10056,7 +10780,13 @@
             "DateTime#advance",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_week": "DateAndTime::Calculations#beginning_of_week",
@@ -10071,7 +10801,8 @@
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "DateTime#midnight": "DateTime#beginning_of_day",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -10260,7 +10991,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -10453,7 +11189,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -10649,7 +11390,12 @@
             "DateTime#advance",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -10856,7 +11602,12 @@
             "DateTime#months_since",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#months_since": "DateAndTime::Calculations#months_since",
@@ -10972,6 +11723,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -11159,6 +11930,8 @@
             "DateAndTime::Calculations#copy_time_to",
             "DateAndTime::Calculations#days_ago",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#beginning_of_day",
             "Time#advance",
             "Time#change",
@@ -11219,7 +11992,13 @@
             "DateTime#change",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#first_hour": "DateAndTime::Calculations#first_hour",
@@ -11249,7 +12028,8 @@
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "DateTime#midnight": "DateTime#beginning_of_day",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -11378,6 +12158,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -11567,6 +12367,8 @@
             "DateAndTime::Calculations#copy_time_to",
             "DateAndTime::Calculations#days_ago",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#beginning_of_day",
             "Time#advance",
             "Time#change",
@@ -11636,7 +12438,13 @@
             "DateTime#midnight",
             "DateTime#change",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#on_weekend?": "DateAndTime::Calculations#on_weekend?",
@@ -11672,7 +12480,8 @@
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "DateTime#midnight": "DateTime#beginning_of_day",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -11861,7 +12670,12 @@
             "Date#wday",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -12054,7 +12868,12 @@
             "Date#wday",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -12250,7 +13069,12 @@
             "DateTime#advance",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -12457,7 +13281,12 @@
             "DateTime#months_ago",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#months_ago": "DateAndTime::Calculations#months_ago",
@@ -12573,6 +13402,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -12760,6 +13609,8 @@
             "DateAndTime::Calculations#copy_time_to",
             "DateAndTime::Calculations#days_ago",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#beginning_of_day",
             "Time#advance",
             "Time#change",
@@ -12820,7 +13671,13 @@
             "DateTime#change",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#first_hour": "DateAndTime::Calculations#first_hour",
@@ -12850,7 +13707,8 @@
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "DateTime#midnight": "DateTime#beginning_of_day",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -12929,6 +13787,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -13113,6 +13991,8 @@
             "DateAndTime::Calculations#beginning_of_week",
             "DateAndTime::Calculations#days_ago",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#advance",
             "Time#beginning_of_day",
@@ -13164,7 +14044,13 @@
             "DateTime#midnight",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#on_weekend?": "DateAndTime::Calculations#on_weekend?",
@@ -13185,7 +14071,8 @@
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "DateTime#midnight": "DateTime#beginning_of_day",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -13374,7 +14261,12 @@
             "Date#month",
             "DateTime#month",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -13447,6 +14339,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -13620,6 +14532,8 @@
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#end_of_day",
             "Time#advance",
             "Date#end_of_day",
@@ -13662,7 +14576,13 @@
             "DateTime#advance",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#end_of_week": "DateAndTime::Calculations#end_of_week",
@@ -13678,7 +14598,8 @@
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -13867,7 +14788,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -14060,7 +14986,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -14253,7 +15184,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -14446,7 +15382,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -14639,7 +15580,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -14832,7 +15778,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -15104,7 +16055,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -15266,7 +16220,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -15299,6 +16256,26 @@
           "key": "DateAndTime::Calculations#all_day@0",
           "bodies": [
             "14ed88e14556a462a272ef73df1968870a9cd7d330a0b8e8e791bcff64d5da15"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -15498,6 +16475,8 @@
           "answered_by": "DateAndTime::Calculations",
           "by": [
             "DateAndTime::Calculations#all_day",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#beginning_of_day",
             "Time#end_of_day",
             "Date#beginning_of_day",
@@ -15528,11 +16507,18 @@
             "DateTime#beginning_of_day",
             "DateTime#end_of_day",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -15611,6 +16597,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -15825,6 +16831,8 @@
             "DateAndTime::Calculations#first_hour",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Time#end_of_day",
@@ -15877,7 +16885,13 @@
             "DateTime#end_of_day",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
@@ -15896,7 +16910,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -15995,6 +17010,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -16211,6 +17246,8 @@
             "DateAndTime::Calculations#first_hour",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Time#end_of_day",
@@ -16269,7 +17306,13 @@
             "DateTime#end_of_day",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_quarter": "DateAndTime::Calculations#beginning_of_quarter",
@@ -16294,7 +17337,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -16383,6 +17427,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -16588,6 +17652,8 @@
             "DateAndTime::Calculations#days_to_week_start",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#advance",
             "Time#end_of_day",
             "Time#beginning_of_day",
@@ -16641,7 +17707,13 @@
             "DateTime#wday",
             "DateTime#end_of_day",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_week": "DateAndTime::Calculations#beginning_of_week",
@@ -16665,7 +17737,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -16764,6 +17837,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -16980,6 +18073,8 @@
             "DateAndTime::Calculations#first_hour",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Time#end_of_day",
@@ -17038,7 +18133,13 @@
             "DateTime#end_of_day",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_year": "DateAndTime::Calculations#beginning_of_year",
@@ -17063,7 +18164,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -17221,7 +18323,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -17384,7 +18489,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -17547,7 +18655,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -17591,6 +18702,26 @@
           "key": "DateAndTime::Calculations#first_hour@0",
           "bodies": [
             "3f7a11407d92b9f27bd981ace1cc5697bfc99bed24723b09819c651243fdf9a8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -17771,6 +18902,8 @@
           "by": [
             "DateAndTime::Calculations#beginning_of_month",
             "DateAndTime::Calculations#first_hour",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Date#change",
@@ -17802,14 +18935,21 @@
             "DateTime#change",
             "DateTime#beginning_of_day",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#first_hour": "DateAndTime::Calculations#first_hour",
             "Date#first_hour": "DateAndTime::Calculations#first_hour",
             "DateTime#first_hour": "DateAndTime::Calculations#first_hour",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "beginning_of_month"
         }
@@ -17859,6 +18999,26 @@
           "key": "DateAndTime::Calculations#first_hour@0",
           "bodies": [
             "3f7a11407d92b9f27bd981ace1cc5697bfc99bed24723b09819c651243fdf9a8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -18040,6 +19200,8 @@
             "DateAndTime::Calculations#beginning_of_quarter",
             "DateAndTime::Calculations#beginning_of_month",
             "DateAndTime::Calculations#first_hour",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Date#change",
@@ -18074,7 +19236,13 @@
             "DateTime#first_hour",
             "DateTime#beginning_of_day",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
@@ -18084,7 +19252,8 @@
             "DateTime#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
             "DateTime#first_hour": "DateAndTime::Calculations#first_hour",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "beginning_of_quarter"
         }
@@ -18134,6 +19303,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -18305,6 +19494,8 @@
             "DateAndTime::Calculations#beginning_of_week",
             "DateAndTime::Calculations#days_ago",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#advance",
             "Time#beginning_of_day",
             "Date#advance",
@@ -18340,7 +19531,13 @@
             "DateTime#advance",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#days_ago": "DateAndTime::Calculations#days_ago",
@@ -18352,7 +19549,8 @@
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "DateTime#midnight": "DateTime#beginning_of_day",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "beginning_of_week"
         }
@@ -18402,6 +19600,26 @@
           "key": "DateAndTime::Calculations#first_hour@0",
           "bodies": [
             "3f7a11407d92b9f27bd981ace1cc5697bfc99bed24723b09819c651243fdf9a8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -18583,6 +19801,8 @@
             "DateAndTime::Calculations#beginning_of_year",
             "DateAndTime::Calculations#beginning_of_month",
             "DateAndTime::Calculations#first_hour",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Date#change",
@@ -18617,7 +19837,13 @@
             "DateTime#first_hour",
             "DateTime#beginning_of_day",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
@@ -18627,7 +19853,8 @@
             "DateTime#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
             "DateTime#first_hour": "DateAndTime::Calculations#first_hour",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "beginning_of_year"
         }
@@ -18786,7 +20013,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -18949,7 +20179,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -19112,7 +20345,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -19166,6 +20402,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -19337,6 +20593,8 @@
             "DateAndTime::Calculations#end_of_month",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#end_of_day",
             "Time#advance",
             "Date#end_of_day",
@@ -19370,7 +20628,13 @@
             "DateTime#end_of_day",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#last_hour": "DateAndTime::Calculations#last_hour",
@@ -19380,7 +20644,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "end_of_month"
         }
@@ -19460,6 +20725,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -19674,6 +20959,8 @@
             "DateAndTime::Calculations#first_hour",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Time#end_of_day",
@@ -19726,7 +21013,13 @@
             "DateTime#end_of_day",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
@@ -19745,7 +21038,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "end_of_quarter"
         }
@@ -19805,6 +21099,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -19977,6 +21291,8 @@
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#end_of_day",
             "Time#advance",
             "Date#end_of_day",
@@ -20016,7 +21332,13 @@
             "DateTime#advance",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#last_hour": "DateAndTime::Calculations#last_hour",
@@ -20029,7 +21351,8 @@
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "end_of_week"
         }
@@ -20089,6 +21412,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -20271,6 +21614,8 @@
             "DateAndTime::Calculations#end_of_month",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#end_of_day",
             "Time#advance",
@@ -20311,7 +21656,13 @@
             "DateTime#end_of_day",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#end_of_month": "DateAndTime::Calculations#end_of_month",
@@ -20324,7 +21675,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "end_of_year"
         }
@@ -20483,7 +21835,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -20646,7 +22001,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -20809,7 +22167,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -20972,7 +22333,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -21135,7 +22499,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -21297,7 +22664,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -21459,7 +22829,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -21502,6 +22875,26 @@
           "key": "DateAndTime::Calculations#first_hour@0",
           "bodies": [
             "3f7a11407d92b9f27bd981ace1cc5697bfc99bed24723b09819c651243fdf9a8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -21682,6 +23075,8 @@
           "by": [
             "DateAndTime::Calculations#beginning_of_month",
             "DateAndTime::Calculations#first_hour",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Date#change",
@@ -21713,14 +23108,21 @@
             "DateTime#change",
             "DateTime#beginning_of_day",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#first_hour": "DateAndTime::Calculations#first_hour",
             "Date#first_hour": "DateAndTime::Calculations#first_hour",
             "DateTime#first_hour": "DateAndTime::Calculations#first_hour",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -21769,6 +23171,26 @@
           "key": "DateAndTime::Calculations#first_hour@0",
           "bodies": [
             "3f7a11407d92b9f27bd981ace1cc5697bfc99bed24723b09819c651243fdf9a8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -21950,6 +23372,8 @@
             "DateAndTime::Calculations#beginning_of_quarter",
             "DateAndTime::Calculations#beginning_of_month",
             "DateAndTime::Calculations#first_hour",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Date#change",
@@ -21984,7 +23408,13 @@
             "DateTime#first_hour",
             "DateTime#beginning_of_day",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
@@ -21994,7 +23424,8 @@
             "DateTime#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
             "DateTime#first_hour": "DateAndTime::Calculations#first_hour",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -22043,6 +23474,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -22214,6 +23665,8 @@
             "DateAndTime::Calculations#beginning_of_week",
             "DateAndTime::Calculations#days_ago",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#advance",
             "Time#beginning_of_day",
             "Date#advance",
@@ -22249,7 +23702,13 @@
             "DateTime#advance",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#days_ago": "DateAndTime::Calculations#days_ago",
@@ -22261,7 +23720,8 @@
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "DateTime#midnight": "DateTime#beginning_of_day",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -22310,6 +23770,26 @@
           "key": "DateAndTime::Calculations#first_hour@0",
           "bodies": [
             "3f7a11407d92b9f27bd981ace1cc5697bfc99bed24723b09819c651243fdf9a8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -22491,6 +23971,8 @@
             "DateAndTime::Calculations#beginning_of_year",
             "DateAndTime::Calculations#beginning_of_month",
             "DateAndTime::Calculations#first_hour",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Date#change",
@@ -22525,7 +24007,13 @@
             "DateTime#first_hour",
             "DateTime#beginning_of_day",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
@@ -22535,7 +24023,8 @@
             "DateTime#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
             "DateTime#first_hour": "DateAndTime::Calculations#first_hour",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -22682,7 +24171,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -22875,7 +24367,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -23068,7 +24565,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -23230,7 +24732,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -23392,7 +24897,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -23554,7 +25062,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -23607,6 +25118,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -23778,6 +25309,8 @@
             "DateAndTime::Calculations#end_of_month",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#end_of_day",
             "Time#advance",
             "Date#end_of_day",
@@ -23811,7 +25344,13 @@
             "DateTime#end_of_day",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#last_hour": "DateAndTime::Calculations#last_hour",
@@ -23821,7 +25360,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -23900,6 +25440,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -24114,6 +25674,8 @@
             "DateAndTime::Calculations#first_hour",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#beginning_of_day",
             "Time#end_of_day",
@@ -24166,7 +25728,13 @@
             "DateTime#end_of_day",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_month": "DateAndTime::Calculations#beginning_of_month",
@@ -24185,7 +25753,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -24244,6 +25813,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -24416,6 +26005,8 @@
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#end_of_day",
             "Time#advance",
             "Date#end_of_day",
@@ -24455,7 +26046,13 @@
             "DateTime#advance",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#last_hour": "DateAndTime::Calculations#last_hour",
@@ -24468,7 +26065,8 @@
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -24527,6 +26125,26 @@
           "key": "DateAndTime::Calculations#days_since@0",
           "bodies": [
             "37c3163c9805ff689739dcfb1eb844985bac414df3116d1eb5c1c95ebf68dbe6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -24709,6 +26327,8 @@
             "DateAndTime::Calculations#end_of_month",
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#end_of_day",
             "Time#advance",
@@ -24749,7 +26369,13 @@
             "DateTime#end_of_day",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#end_of_month": "DateAndTime::Calculations#end_of_month",
@@ -24762,7 +26388,8 @@
             "DateTime#last_hour": "DateAndTime::Calculations#last_hour",
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -24909,7 +26536,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -25117,7 +26747,12 @@
             "DateTime#months_ago",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#months_ago": "DateAndTime::Calculations#months_ago",
@@ -25327,7 +26962,12 @@
             "DateTime#months_ago",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#months_ago": "DateAndTime::Calculations#months_ago",
@@ -25444,6 +27084,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -25631,6 +27291,8 @@
             "DateAndTime::Calculations#copy_time_to",
             "DateAndTime::Calculations#days_ago",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#beginning_of_day",
             "Time#advance",
             "Time#change",
@@ -25691,7 +27353,13 @@
             "DateTime#change",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#first_hour": "DateAndTime::Calculations#first_hour",
@@ -25721,7 +27389,8 @@
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "DateTime#midnight": "DateTime#beginning_of_day",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "prev_week"
         }
@@ -25801,6 +27470,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -25985,6 +27674,8 @@
             "DateAndTime::Calculations#beginning_of_week",
             "DateAndTime::Calculations#days_ago",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#advance",
             "Time#beginning_of_day",
@@ -26036,7 +27727,13 @@
             "DateTime#midnight",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#on_weekend?": "DateAndTime::Calculations#on_weekend?",
@@ -26057,7 +27754,8 @@
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "DateTime#midnight": "DateTime#beginning_of_day",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "alias_of": "prev_weekday"
         }
@@ -26261,7 +27959,12 @@
             "DateTime#years_ago",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#years_ago": "DateAndTime::Calculations#years_ago",
@@ -26426,7 +28129,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -26589,7 +28295,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -26751,7 +28460,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -26815,6 +28527,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -26987,6 +28719,8 @@
             "DateAndTime::Calculations#beginning_of_week",
             "DateAndTime::Calculations#days_ago",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#advance",
             "Time#beginning_of_day",
             "Date#advance",
@@ -27025,7 +28759,13 @@
             "DateTime#advance",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#beginning_of_week": "DateAndTime::Calculations#beginning_of_week",
@@ -27040,7 +28780,8 @@
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "DateTime#midnight": "DateTime#beginning_of_day",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -27229,7 +28970,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -27422,7 +29168,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -27584,7 +29335,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -27746,7 +29500,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -27942,7 +29699,12 @@
             "DateTime#advance",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -28149,7 +29911,12 @@
             "DateTime#months_since",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#months_since": "DateAndTime::Calculations#months_since",
@@ -28265,6 +30032,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -28452,6 +30239,8 @@
             "DateAndTime::Calculations#copy_time_to",
             "DateAndTime::Calculations#days_ago",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#beginning_of_day",
             "Time#advance",
             "Time#change",
@@ -28512,7 +30301,13 @@
             "DateTime#change",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#first_hour": "DateAndTime::Calculations#first_hour",
@@ -28542,7 +30337,8 @@
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "DateTime#midnight": "DateTime#beginning_of_day",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -28671,6 +30467,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -28860,6 +30676,8 @@
             "DateAndTime::Calculations#copy_time_to",
             "DateAndTime::Calculations#days_ago",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#beginning_of_day",
             "Time#advance",
             "Time#change",
@@ -28929,7 +30747,13 @@
             "DateTime#midnight",
             "DateTime#change",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#on_weekend?": "DateAndTime::Calculations#on_weekend?",
@@ -28965,7 +30789,8 @@
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "DateTime#midnight": "DateTime#beginning_of_day",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -29123,7 +30948,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -29285,7 +31113,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -29479,7 +31310,12 @@
             "Date#wday",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -29672,7 +31508,12 @@
             "Date#wday",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -29834,7 +31675,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -29996,7 +31840,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -30192,7 +32039,12 @@
             "DateTime#advance",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -30399,7 +32251,12 @@
             "DateTime#months_ago",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#months_ago": "DateAndTime::Calculations#months_ago",
@@ -30515,6 +32372,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -30702,6 +32579,8 @@
             "DateAndTime::Calculations#copy_time_to",
             "DateAndTime::Calculations#days_ago",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#beginning_of_day",
             "Time#advance",
             "Time#change",
@@ -30762,7 +32641,13 @@
             "DateTime#change",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#first_hour": "DateAndTime::Calculations#first_hour",
@@ -30792,7 +32677,8 @@
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "DateTime#midnight": "DateTime#beginning_of_day",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -30871,6 +32757,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -31055,6 +32961,8 @@
             "DateAndTime::Calculations#beginning_of_week",
             "DateAndTime::Calculations#days_ago",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#change",
             "Time#advance",
             "Time#beginning_of_day",
@@ -31106,7 +33014,13 @@
             "DateTime#midnight",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#on_weekend?": "DateAndTime::Calculations#on_weekend?",
@@ -31127,7 +33041,8 @@
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "DateTime#midnight": "DateTime#beginning_of_day",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -31285,7 +33200,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -31478,7 +33396,12 @@
             "Date#month",
             "DateTime#month",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -31555,7 +33478,10 @@
           "core": [
             "Time#change",
             "Time#to_i",
-            "Time#usec"
+            "Time#usec",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ]
         }
       ],
@@ -31639,7 +33565,10 @@
           "core": [
             "Time#change",
             "Time#end_of_day",
-            "Time#to_i"
+            "Time#to_i",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ]
         }
       ],
@@ -31786,7 +33715,10 @@
             "Time#since",
             "Time#to_date",
             "Date#advance",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -31859,6 +33791,26 @@
           "key": "DateAndTime::Calculations#days_to_week_start@0",
           "bodies": [
             "97ee71d7ab8da143913f709b69b514edca7272e2d59b5b04763b773ba1daa920"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -32032,6 +33984,8 @@
             "DateAndTime::Calculations#last_hour",
             "DateAndTime::Calculations#days_since",
             "DateAndTime::Calculations#days_to_week_start",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "Time#end_of_day",
             "Time#advance",
             "Date#end_of_day",
@@ -32074,7 +34028,13 @@
             "DateTime#advance",
             "DateTime#wday",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Date#in_time_zone",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#end_of_week": "DateAndTime::Calculations#end_of_week",
@@ -32090,7 +34050,8 @@
             "DateTime#days_since": "DateAndTime::Calculations#days_since",
             "DateTime#days_to_week_start": "DateAndTime::Calculations#days_to_week_start",
             "Time#+": "Time#plus_with_duration",
-            "Date#+": "Date#plus_with_duration"
+            "Date#+": "Date#plus_with_duration",
+            "Date#in_time_zone": "DateAndTime::Zones#in_time_zone"
           }
         }
       ],
@@ -32279,7 +34240,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -32472,7 +34438,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -32665,7 +34636,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -32858,7 +34834,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -33051,7 +35032,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
@@ -33244,7 +35230,12 @@
             "Date#advance",
             "DateTime#advance",
             "Time#+",
-            "Date#+"
+            "Date#+",
+            "Time::<<self#new",
+            "Time::<<self#utc",
+            "Time::<<self#local",
+            "Date::<<self#new",
+            "DateTime::<<self#civil"
           ],
           "core_as": {
             "Time#+": "Time#plus_with_duration",
