@@ -1286,16 +1286,30 @@ module Sigfactory
     # : (Facts::Namespace, String, Hash[String, Facts::Namespace]) -> bool
     def answers_itself?: (Facts::Namespace, String, Hash[String, Facts::Namespace]) -> bool
 
-    # Whether the checked files show all that a module of this last name gives
-    # a class that takes it: every one of the name is a module of theirs, the
-    # booted app holds it with no other method and no module mixed in, and no
-    # text gives the name to another one. A module that goes into it later is
-    # asked for by itself.
+    # Whether the texts show all that a module gives a class that takes it,
+    # by its name as a text writes it at a place: the name is written outside
+    # every class and module, or from the root, since a body may hold another
+    # module of it; every text that opens the module makes it one; it mixes in
+    # and extends nothing, as a hook of what it extends may mix in more; the
+    # booted app holds it with no other method; and no text gives the name to
+    # another one, or a name that it does not spell. A module that goes into it
+    # later is asked for by itself.
     # @rbs texts: Hash[String, String]
-    # @rbs every: Hash[String, String] -- the app's other code too
     # @rbs facts: Facts
-    # : (Hash[String, String], Hash[String, String], Facts) -> ^(String) -> bool
-    def modules_shown: (Hash[String, String], Hash[String, String], Facts) -> ^(String) -> bool
+    # : (Hash[String, String], Facts) -> ^(String, String, Integer) -> bool
+    def modules_shown: (Hash[String, String], Facts) -> ^(String, String, Integer) -> bool
+
+    # Whether a definition in a file that the check leaves out, such as a test
+    # or a Rake task, is on classes that have nothing to do with the owners of
+    # a member's methods: the booted app gives every ancestor of each class of
+    # that last name, none of them an owner, no owner stands on such a class,
+    # and no text gives its name to another one, or puts it below another parent
+    # than the booted app does. A module that a text opens may go into any
+    # class later, so only what is on its own object is elsewhere.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> ^(Redefined::Definition, Array[String]) -> bool
+    def defined_elsewhere: (Hash[String, String], Facts) -> ^(Redefined::Definition, Array[String]) -> bool
 
     # The methods whose type rests on the premise of a library's values, and
     # the makers of what such types alone make. A method that a type off the
