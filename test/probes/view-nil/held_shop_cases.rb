@@ -2,7 +2,7 @@
 
 # A callback stops the request unless @item holds a value, so the page reads one
 # wherever it is rendered after that. Each form lets the page, or another way to
-# render it, run with no value. The first five are right.
+# render it, run with no value. The first seven are right.
 made = lambda do |name, more = "", calls: ":set_NAME, :require_NAME", body: "render layout: false", page: "<%= item_of_NAME(@item) %>\n", files: {}, tail: "", helper: ""|
   text = "class #{name.capitalize}Controller < ActionController::Base\n  helper #{name.capitalize}Helper\n  before_action #{calls}\n#{more.gsub(/^(?=.)/, "  ")}\n  def show\n    #{body}\n  end\n\n  private\n\n" \
          "  def set_NAME = @item = params[:id] == \"1\" ? 7 : nil\n  def require_NAME\n    head :not_found unless @item\n  end\nend\n#{tail}"
@@ -16,8 +16,12 @@ rows = {
   "parted" => [made.("parted", page: "<%= render \"line\" %>\n", files: { "app/views/parted/_line.html.erb" => "<%= item_of_parted(@item) %>\n" }), ask.("parted", query: "id=1"), "7"],
   "inside" => [made.("inside", calls: ":set_NAME", body: "return head(:not_found) if @item.nil?\n    render layout: false"), ask.("inside", query: "id=1"), "7"],
   "called" => [made.("called", calls: ":set_NAME", body: "@item.bit_length\n    render layout: false"), ask.("called", query: "id=1"), "7"],
+  "routeless" => [made.("routeless", body: "render :plain, layout: false", files: { "app/views/routeless/plain.html.erb" => "<%= item_of_routeless(@item) %>\n" }, page: "a\n"), ask.("routeless", query: "id=1"), "7"],
+  "titled" => [made.("titled", calls: ":set_NAME, :require_NAME, :set_own", body: "render layout: false").transform_values { _1.sub("  private\n", "  private\n\n  def set_own = instance_variable_set(\"@\#{own_name}\", nil)\n  def own_name = self.class.to_s.remove(\"Controller\").underscore\n") }, ask.("titled", query: "id=1"), "7"],
   "answered" => [made.("answered", calls: ":set_NAME", body: "@item.to_s\n    render layout: false"), ask.("answered"), "nil"],
   "saved" => [made.("saved", calls: ":set_NAME", body: "(@item.bit_length rescue 1)\n    render layout: false"), ask.("saved"), "nil"],
+  "item" => [made.("item", calls: ":set_NAME, :require_NAME, :set_own", body: "render layout: false").transform_values { _1.sub("  private\n", "  private\n\n  def set_own = instance_variable_set(\"@\#{own_name}\", nil)\n  def own_name = self.class.to_s.remove(\"Controller\").underscore\n") }, ask.("item", query: "id=1"), "nil"],
+  "routed" => [made.("routed", "layout false\n", calls: ":set_NAME, :require_NAME, only: :show", body: "render :plain", files: { "app/views/routed/plain.html.erb" => "<%= item_of_routed(@item) %>\n" }, page: "a\n"), ask.("routed", action: "plain"), "nil"],
   "late" => [made.("late", calls: ":set_NAME", body: "LateNil.open if params[:open]\n    @item.pred\n    render layout: false", files: { "app/models/late_nil.rb" => "class LateNil\n  def self.open = NilClass.define_method(:pred) { nil }\nend\n" }), "#{ask.("late", query: "id=2&open=1")}.tap { NilClass.remove_method(:pred) }", "nil"],
   "ahead" => [made.("ahead", "def early = (render(:show, layout: false) if params[:early])\n", calls: ":early, :set_NAME, :require_NAME"), ask.("ahead", query: "early=1"), "nil"],
   "handled" => [made.("handled", "rescue_from ArgumentError, with: :page\ndef fails = raise(ArgumentError)\ndef page = render(:show, layout: false)\n", calls: ":set_NAME, :require_NAME, only: :show"), ask.("handled", action: "fails"), "nil"],
@@ -26,5 +30,5 @@ rows = {
   "cleared" => [made.("cleared", body: "@item = nil if params[:lose]\n    render layout: false"), ask.("cleared", query: "id=1&lose=1"), "nil"],
   "method" => [made.("method", body: "lose\n    render layout: false").transform_values { _1.sub("  private\n", "  private\n\n  def lose = @item = nil\n") }, ask.("method", query: "id=1"), "nil"]
 }
-SHOP = { "config" => ["Sigfactory.check_templates = true"], "write" => rows.values.map(&:first).inject(:merge) }.freeze
+SHOP = { "config" => ["Sigfactory.check_templates = true"], "insert" => [["config/routes.rb", "  resources :orders", "  get \"routed/plain\", to: \"routed#plain\"\n"]], "write" => rows.values.map(&:first).inject(:merge) }.freeze
 CASES = rows.map { |name, (_, go, value, own)| [name, go, value, "#{(own || name).capitalize}Helper#item_of_#{own || name}(item)"] }.freeze
