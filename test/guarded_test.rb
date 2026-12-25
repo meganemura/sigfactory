@@ -589,8 +589,10 @@ end
     # A file that the check does not read may reach the controller between the
     # action and its page.
     wipe = "  def wipe = @item = nil\n  def keep = 1"
-    ["one.wipe", "one.send(:wipe)", "all.each(&:wipe)", "one.instance_variable_set(:@item, nil)"].each { |line| assert_empty noted.("1", more: wipe, others: { "config/a.rb" => line }), line }
-    ["one.keep", "one.wipe(1)", "Page.wipe", "one.instance_variable_set(:@other, nil)"].each { |line| assert_equal held, noted.("1", more: wipe, others: { "config/a.rb" => line }), line }
+    ["one.wipe", "one.send(:wipe)", "all.each(&:wipe)", "one.instance_variable_set(:@item, nil)"].each { |line| assert_empty noted.("1", more: wipe, others: { "config/a.rb" => "def run(one) = #{line}" }), line }
+    assert_equal held, noted.("1", more: wipe, others: { "config/a.rb" => "one.wipe" })
+    assert_equal held, noted.("1", more: wipe, others: { "test/a_test.rb" => "def run(one) = one.wipe" })
+    ["one.keep", "one.wipe(1)", "Page.wipe", "one.instance_variable_set(:@other, nil)"].each { |line| assert_equal held, noted.("1", more: wipe, others: { "config/a.rb" => "def run(one) = #{line}" }), line }
 
     # A write by a computed name is one of the variable unless the caller says
     # which it writes, and one by another name is none.
