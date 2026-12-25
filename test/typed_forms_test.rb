@@ -57,6 +57,7 @@ class TypedFormsTest < Minitest::Test
     uncalled: ["def lonely(order) = order.total", "def lonely(order) = order.total\n  def self.go = new.lonely(Order.first!)"],
     duration: ["def wait = 2 * 5.minutes", "def wait = 5.minutes * 2"],
     outside: ["def phrase = params[:q]", "def phrase = String(params[:q])"],
+    outside_text: ["def phrase = params[:q]", "def phrase = params[:q].to_s.strip"],
     outside_expect: ["def number = params.expect(:id)", "def number = String(params.expect(:id))"],
     outside_session: ["def phrase = session[:q]", "def phrase = String(session[:q])"],
     outside_nested: ["def note = params.require(:order).permit(:note)[:note]", "def note = String(params.require(:order).permit(:note)[:note])"],

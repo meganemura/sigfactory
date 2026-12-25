@@ -475,7 +475,11 @@ module Sigfactory
 
         empty = "`String(nil)` is `\"\"`, so ask `.presence` or `.empty?` where it may be missing"
         write = if read
-                  convert = "`String(#{shown})`, or `Integer(String(...))` or `Float(String(...))` for a number; #{empty}"
+                  # A request may send `q[]=1`, and no String method answers on
+                  # that list, behind `&.` either; `to_s` answers on each value.
+                  asked = receiver.nil? && node.name == :params && value.is_a?(Prism::CallNode) && value.receiver.equal?(node) && value.name == :[]
+                  text = asked ? "`#{shown}.to_s`, since a request can send a list or a hash there, and `#{shown}&.strip` raises for one" : "`String(#{shown})`"
+                  convert = "#{text}, or `Integer(String(...))` or `Float(String(...))` for a number; #{empty.sub("String(nil)", asked ? "nil.to_s" : "String(nil)")}"
                   comments ? "say what it is in a comment where you read it, `#{taken(value)} = #{shown} #: String?`; nothing holds the value to that while the code runs, so where it has to be right, or is a number, convert it: #{convert}" : "convert it where you read it, to the class you expect: #{convert}"
                 else
                   convert = "`String(data[\"name\"])` or `Integer(String(data[\"size\"]))`, and return, keep, and pass on the converted values, not the data; #{empty}"
