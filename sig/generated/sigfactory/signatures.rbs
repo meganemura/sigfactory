@@ -4792,6 +4792,22 @@ module Sigfactory
       # : (String, Array[String], ?singleton: bool, ?owner: String) -> String?
       def define: (String, Array[String], ?singleton: bool, ?owner: String) -> String?
 
+      # The names that has_secure_password gives a finder by token.
+      TOKEN_FINDER: Regexp
+
+      # Whether a scope, an enum, or has_secure_password makes a class method
+      # of the name, which stands on the class itself, while a concern or a
+      # class above gives one too.
+      # @rbs name: String
+      # : (String) -> bool
+      def behind?: (String) -> bool
+
+      # The line of such a method. A class below may put the concern's ahead
+      # again, so it has no type.
+      # @rbs name: String
+      # : (String) -> String
+      def behind: (String) -> String
+
       # Whether another method than Rails' own answers the name on a record,
       # or may after the boot.
       # @rbs name: String
