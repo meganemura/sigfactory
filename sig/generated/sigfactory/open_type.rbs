@@ -1,0 +1,26 @@
+# Generated from lib/sigfactory/open_type.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a type of RBS in, whether the checkers read all of it as `untyped`
+  # out, and whether it tells a reader something all the same.
+  #
+  # `_May_need_title | untyped` says that the code may ask `title` of the
+  # value. Steep and scarp refuse no call for it, so every count has to call
+  # it untyped: counted as a type, it would raise the share with no value
+  # held to anything. It says nothing of how such a type is chosen.
+  module OpenType
+    # `top | untyped` is not one: both checkers read it as `top`.
+    # @rbs type: untyped
+    # : (untyped) -> bool
+    def self.untyped?: (untyped) -> bool
+
+    # Whether such a type names anything beside `untyped` and nil.
+    # @rbs type: untyped
+    # : (untyped) -> bool
+    def self.hint?: (untyped) -> bool
+
+    # @rbs type: untyped
+    # : (untyped) -> bool
+    def self.names_something?: (untyped) -> bool
+  end
+end

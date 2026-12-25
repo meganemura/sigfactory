@@ -163,6 +163,9 @@ sigfactory: types of 153 places: 42 class or value, 0 interface, 9 void, 102 unt
   戻り値を使う呼び出し元がありません。
 - **untyped**
   何も分かっていないため、その値への呼び出しでメソッド名を間違えていても見分けられません。
+  RBS に `_May_need_title | untyped` とあれば、コードがその値の `title` を呼ぶ場合があるという手がかりです。
+  検査では `untyped` と同じ扱いなのでここに数え、`102 untyped (12 with a hint)` のように手がかりのある件数を添えます。
+  sigfactory はまだこの形を書かないため、今のところ該当するのは自分で書いた RBS だけです。
 
 数えるのは `app/`、`lib/`、アプリが autoload するその他のディレクトリのコードです。
 型は `sig/` 配下から読み、自分で書いた RBS も含みます。

@@ -32,10 +32,44 @@ class TypeBreakdownTest < Minitest::Test
     RBS
     counts = Sigfactory::TypeBreakdown.to_h(report)
 
-    assert_equal({ "class_or_value" => 3, "interface" => 1, "void" => 2, "untyped" => 5, "total" => 11 }, counts.except("results", "parameters", "instance_variables"))
-    counts.each_value { |row| assert_equal row["total"], row.except("total").values.sum if row.is_a?(Hash) }
+    assert_equal({ "class_or_value" => 3, "interface" => 1, "void" => 2, "untyped" => 5, "total" => 11, "untyped_with_hint" => 0 }, counts.except("results", "parameters", "instance_variables"))
+    counts.each_value { |row| assert_equal row["total"], row.except("total", "untyped_with_hint").values.sum if row.is_a?(Hash) }
     assert_equal "types of 11 places: 3 class or value, 1 interface, 2 void, 5 untyped; calls on an untyped value are not checked (sigfactory untyped lists why it has no type)",
                  Sigfactory::TypeBreakdown.line(report)
+  end
+
+  # `interface | untyped` holds no call to anything, so it is untyped to every
+  # count, and only the words beside it say that the signature names something.
+  def test_a_demand_that_some_runs_make_is_untyped_with_a_hint
+    report = measure(RUBY, <<~RBS)
+      class Till
+        @total: _May_need_round | untyped
+        @note: untyped?
+        attr_reader total: untyped
+        interface _May_need_round
+          def round: (?) -> untyped
+        end
+        def initialize: ((_May_need_round | untyped) total) -> void
+        def ring: ((_May_need_round | untyped)? coupon) -> (untyped | _May_need_round)
+        def close: () -> untyped?
+      end
+    RBS
+    counts = Sigfactory::TypeBreakdown.to_h(report)
+
+    assert_equal({ "class_or_value" => 0, "interface" => 0, "void" => 1, "untyped" => 10, "total" => 11, "untyped_with_hint" => 4 }, counts.except("results", "parameters", "instance_variables"))
+    assert_equal [1, 2, 1], %w[results parameters instance_variables].map { counts.dig(_1, "untyped_with_hint") }
+    assert_includes Sigfactory::TypeBreakdown.line(report), "1 void, 10 untyped (4 with a hint); calls on"
+    assert_includes Sigfactory::TypeBreakdown.table(report), "  parameters: 0 class or value, 0 interface, 0 void, 3 untyped (2 with a hint)\n"
+  end
+
+  def test_a_type_goes_ahead_of_a_hint
+    signatures = ["class Till\n  @total: _May_need_round | untyped\nend\n", "class Till\n  attr_reader total: ::Integer\nend\n"]
+    [signatures, signatures.reverse].each do |texts|
+      report = measure("class Till; def initialize(total) = @total = total; end", *texts)
+      assert_equal [1, 0], report[:ivars].values_at(:typed, :hinted)
+    end
+    overloads = measure("class A; def f(x) = x; end", "class A\n  def f: (untyped x) -> (_May_need_round | untyped) | (untyped x) -> ::Integer\nend\n")
+    assert_equal [1, 0], overloads[:results].values_at(:typed, :hinted)
   end
 
   # A person writes a reader as `attr_reader` where sigfactory writes a def.

@@ -4,6 +4,7 @@
 require "json"
 require "rbs"
 require_relative "interface_only"
+require_relative "open_type"
 require_relative "outline"
 
 module Sigfactory
@@ -372,21 +373,24 @@ module Sigfactory
     # @rbs nesting: Array[String]
     # @rbs typed: Set[String]
     # @rbs asked: Set[String]
-    #: (Array[untyped], Array[String], Set[String], ?Set[String]) -> void
-    def self.collect_typed(declarations, nesting, typed, asked = Set.new)
+    # @rbs hinted: Set[String]
+    #: (Array[untyped], Array[String], Set[String], ?Set[String], ?Set[String]) -> void
+    def self.collect_typed(declarations, nesting, typed, asked = Set.new, hinted = Set.new)
       declarations.each do |decl|
         case decl
         when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module
           name = decl.name.to_s.delete_prefix("::")
           owner = decl.name.absolute? || nesting.empty? ? name : "#{nesting.join("::")}::#{name}"
-          collect_typed(decl.members, owner.split("::"), typed, asked)
+          collect_typed(decl.members, owner.split("::"), typed, asked, hinted)
           declared_methods(decl.members).each do |method, instance, singleton, types|
             returned = types.map { _1.type.return_type } #: Array[untyped]
-            given = returned.reject { _1.is_a?(RBS::Types::Bases::Any) }
-            next if given.empty?
+            given = returned.reject { OpenType.untyped?(_1) }
+            next if given.empty? && returned.none? { OpenType.hint?(_1) }
 
             # A result with no class behind it is kept apart (InterfaceOnly).
-            found = given.all? { InterfaceOnly.in?(_1.to_s) } ? asked : typed
+            found = if given.empty? then hinted
+                    else given.all? { InterfaceOnly.in?(_1.to_s) } ? asked : typed
+                    end
 
             found << "#{owner}##{method}" if instance
             found << "#{owner}.#{method}" if singleton

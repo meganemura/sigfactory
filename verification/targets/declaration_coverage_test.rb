@@ -47,8 +47,8 @@ class DeclarationCoverageTest < Minitest::Test
         end
       end
     RBS
-    assert_equal({ typed: 0, interface: 0, total: 8, percentage: 0.0, void: 0 }, default[:total])
-    assert_equal({ typed: 5, interface: 0, total: 8, percentage: 62.5, void: 0 }, full[:total])
+    assert_equal({ typed: 0, interface: 0, total: 8, percentage: 0.0, void: 0, hinted: 0 }, default[:total])
+    assert_equal({ typed: 5, interface: 0, total: 8, percentage: 62.5, void: 0, hinted: 0 }, full[:total])
     assert_equal 3, full[:parameters][:typed]
     assert_equal 1, full[:ivars][:total]
     assert_equal 3, full[:results][:total]

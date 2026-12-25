@@ -8,6 +8,7 @@ require_relative "init"
 require_relative "interface_only"
 require_relative "interfaces"
 require_relative "needs"
+require_relative "open_type"
 require_relative "outline"
 require_relative "stats"
 require_relative "workspace"
@@ -36,6 +37,7 @@ module Sigfactory
     #: (Array[String]) -> Array[String]
     def self.folders(patterns) = Init::CHECKED + Init.autoloaded(patterns)
 
+    UNKNOWN = RBS::Types::Bases::Any.new(location: nil) #: RBS::Types::Bases::Any
     KINDS = { results: "results", parameters: "parameters", ivars: "instance variables" }.freeze #: Hash[Symbol, String]
 
     # What each place has, apart: a class, an interface, `void`, and
@@ -48,6 +50,15 @@ module Sigfactory
       { "class_or_value" => typed - void, "interface" => interface, "void" => void, "untyped" => total - typed - interface, "total" => total }
     end
 
+    # The words of those counts. The untyped places whose signature says what
+    # the code may ask of the value (OpenType) stay among the untyped ones.
+    # @rbs row: Hash[Symbol, untyped]
+    #: (Hash[Symbol, untyped]) -> String
+    def self.said(row)
+      hinted = row.fetch(:hinted, 0)
+      hinted.zero? ? words(parts(row)) : "#{words(parts(row))} (#{hinted} with a hint)"
+    end
+
     # What a run ends with, in one line, or nil where no place was counted.
     # A run with no diagnostics says nothing of a call on an untyped value,
     # and this line is where a reader learns how many places that may be.
@@ -58,8 +69,8 @@ module Sigfactory
       parts = parts(row)
       return if parts.fetch("total").zero?
 
-      said = "types of #{parts.fetch("total")} #{parts.fetch("total") == 1 ? "place" : "places"}: #{words(parts)}"
-      parts.fetch("untyped").zero? ? said : "#{said}; calls on an untyped value are not checked (sigfactory untyped lists why it has no type)"
+      text = "types of #{parts.fetch("total")} #{parts.fetch("total") == 1 ? "place" : "places"}: #{said(row)}"
+      parts.fetch("untyped").zero? ? text : "#{text}; calls on an untyped value are not checked (sigfactory untyped lists why it has no type)"
     end
 
     # The same by kind of place, as `sigfactory stats` prints it.
@@ -70,8 +81,8 @@ module Sigfactory
       parts = parts(row)
       return "Types: N/A (no results, parameters, or instance variables in these files)\n" if parts.fetch("total").zero?
 
-      rows = KINDS.map { |kind, name| "  #{name}: #{words(parts(report.fetch(kind)))}\n" }
-      "Types: #{words(parts)} (#{parts.fetch("total")} #{parts.fetch("total") == 1 ? "place" : "places"})\n#{rows.join}"
+      rows = KINDS.map { |kind, name| "  #{name}: #{said(report.fetch(kind))}\n" }
+      "Types: #{said(row)} (#{parts.fetch("total")} #{parts.fetch("total") == 1 ? "place" : "places"})\n#{rows.join}"
     end
 
     # The counts for a program: all places, then each kind.
@@ -80,7 +91,8 @@ module Sigfactory
     def self.to_h(report)
       return { "reason" => report[:reason] } unless report[:total]
 
-      parts(report.fetch(:total)).merge(KINDS.to_h { |kind, name| [name.tr(" ", "_"), parts(report.fetch(kind))] })
+      counts = ->(row) { parts(row).merge("untyped_with_hint" => row.fetch(:hinted, 0)) }
+      counts.(report.fetch(:total)).merge(KINDS.to_h { |kind, name| [name.tr(" ", "_"), counts.(report.fetch(kind))] })
     end
 
     # @rbs parts: Hash[String, Integer]
@@ -130,13 +142,14 @@ module Sigfactory
       variables = {} #: Hash[[String, Symbol], untyped]
       returns = Set.new #: Set[String]
       needing = Set.new #: Set[String]
+      hinting = Set.new #: Set[String]
       signatures.each do |text|
         _, _, declarations = RBS::Parser.parse_signature(text)
-        Stats.collect_typed(declarations, [], returns, needing)
+        Stats.collect_typed(declarations, [], returns, needing, hinting)
         collect(declarations, "", methods, variables)
       end
 
-      parameters = typed = needed = 0
+      parameters = typed = needed = hinted = 0
       @methods.each do |key, shapes|
         # Count each binding position once. A reopening with another shape
         # or an incompatible overload supplies no reliable correspondence.
@@ -147,7 +160,8 @@ module Sigfactory
 
         next unless mappings.all? { |mapping| mapping.keys.to_set == slots }
 
-        given = slots.map { |slot| mappings.map { |mapping| mapping.fetch(slot) } }.select { |types| types.all? { concrete?(_1) } }
+        given, open = slots.map { |slot| mappings.map { |mapping| mapping.fetch(slot) } }.partition { |types| types.all? { concrete?(_1) } }
+        hinted += open.count { |types| types.any? { OpenType.hint?(_1) } }
         asked = given.count { |types| types.any? { InterfaceOnly.in?(_1.to_s) } }
         needed += asked
         typed += given.size - asked
@@ -156,14 +170,15 @@ module Sigfactory
       answered = (@methods.keys.to_set & (needing - returns)).size
       # `void` says that no caller reads the result: neither a class nor untyped.
       nothing = (@methods.keys.to_set & returns).count { |key| void?(methods[key]) }
-      held = variables.values_at(*@variables.to_a).compact
+      hints = @methods.keys.to_set & (hinting - returns - needing)
+      held, open = variables.values_at(*@variables.to_a).compact.partition { concrete?(_1) }
       kept = held.count { InterfaceOnly.in?(_1.to_s) }
       ivars = held.size - kept
       {
-        results: ratio(results, @methods.size, answered).merge(void: nothing),
-        parameters: ratio(typed, parameters, needed),
-        ivars: ratio(ivars, @variables.size, kept),
-        total: ratio(results + typed + ivars, @methods.size + parameters + @variables.size, answered + needed + kept).merge(void: nothing)
+        results: ratio(results, @methods.size, answered).merge(void: nothing, hinted: hints.size),
+        parameters: ratio(typed, parameters, needed).merge(hinted: hinted),
+        ivars: ratio(ivars, @variables.size, kept).merge(hinted: open.size),
+        total: ratio(results + typed + ivars, @methods.size + parameters + @variables.size, answered + needed + kept).merge(void: nothing, hinted: hints.size + hinted + open.size)
       }
     rescue RBS::ParsingError => e
       unavailable("invalid generated RBS: #{e.message.lines.first.to_s.strip}")
@@ -212,7 +227,7 @@ module Sigfactory
 
     # @rbs type: untyped
     #: (untyped) -> bool
-    def concrete?(type) = !type.is_a?(RBS::Types::Bases::Any)
+    def concrete?(type) = !OpenType.untyped?(type)
 
     # The overloads that a caller may fit. One of a method that takes no block
     # may be there for its body alone, with a block that never returns
@@ -286,14 +301,23 @@ module Sigfactory
             methods["#{name}.#{method}"].concat(functions("#{name}.#{method}", types)) if singleton
           end
         when RBS::AST::Members::InstanceVariable
-          variables[[owner, decl.name]] = decl.type if concrete?(decl.type)
+          keep(variables, [owner, decl.name], decl.type)
         when RBS::AST::Members::Attribute
           # `attr_reader name: String` says the type of @name too, and
           # `attr_reader name (): String` that there is no such variable.
           variable = decl.ivar_name.nil? ? :"@#{decl.name}" : decl.ivar_name
-          variables[[owner, variable]] ||= decl.type if variable && decl.kind == :instance && concrete?(decl.type)
+          keep(variables, [owner, variable], decl.type) if variable && decl.kind == :instance && !concrete?(variables.fetch([owner, variable], UNKNOWN))
         end
       end
+    end
+
+    # A type goes ahead of a hint, whichever of two declarations holds it.
+    # @rbs variables: Hash[[String, Symbol], untyped]
+    # @rbs key: [String, Symbol]
+    # @rbs type: untyped
+    #: (Hash[[String, Symbol], untyped], [String, Symbol], untyped) -> void
+    def keep(variables, key, type)
+      variables[key] = type if concrete?(type) || (OpenType.hint?(type) && !variables.key?(key))
     end
   end
 end
