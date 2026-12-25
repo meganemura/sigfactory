@@ -25,7 +25,9 @@ module Sigfactory
   # constant that the app writes, and of no superclass of one: a class of a
   # library may build one that inherits from it. Nor may a text spell it in a
   # string or a symbol, since a macro may give a class a name by one, as
-  # Active Support's `deprecate_constant "Runner", "::Order"` does.
+  # Active Support's `deprecate_constant "Runner", "::Order"` does, and a
+  # string may be code, as `eval("class Runner < Order; end")` runs. So a
+  # name in a sentence counts too.
   #
   # It is pure: the app's texts and the names the booted app gives in, the
   # places of those calls out. It knows Prism and nothing of Steep or files.
@@ -111,7 +113,7 @@ module Sigfactory
         when Prism::SymbolNode, Prism::StringNode
           said = node.unescaped.scrub
           @any = true if said == "const_missing"
-          @own.merge(said.scan(SPELLED).map(&:to_s)) unless said.match?(/\s/)
+          @own.merge(said.scan(SPELLED).map(&:to_s))
         when Prism::CallNode
           given = node.arguments&.arguments || []
           given.each { constants(_1) } if node.name == :new && node.receiver&.slice.to_s.delete_prefix("::") == "Class"
