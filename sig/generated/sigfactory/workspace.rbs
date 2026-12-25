@@ -3414,12 +3414,20 @@ module Sigfactory
     # : (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment], Array[Parameters::Call]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], Array[Results::Method], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
     def write_ledger: (Results::Decisions, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment], Array[Parameters::Call] ], Hash[String, String], Hash[[ String, String ], String], Array[Results::Delegation], Hash[[ String, String, bool ], String], Array[Results::Method], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
 
-    # The decisions two rounds agree on; each other one stays untyped,
-    # with the reason.
+    # The reason of a row whose type kept changing.
+    MOVING: String
+
+    # The rows that differ between two rounds, each by its kind and names.
     # @rbs before: Results::Decisions
     # @rbs after: Results::Decisions
-    # : (Results::Decisions, Results::Decisions) -> Results::Decisions
-    def unsettled: (Results::Decisions, Results::Decisions) -> Results::Decisions
+    # : (Results::Decisions, Results::Decisions) -> Set[Array[String | bool]]
+    def self.moving: (Results::Decisions, Results::Decisions) -> Set[Array[String | bool]]
+
+    # The decisions with the rows untyped, for the reason above.
+    # @rbs found: Results::Decisions
+    # @rbs rows: Set[Array[String | bool]]
+    # : (Results::Decisions, Set[Array[String | bool]]) -> Results::Decisions
+    def self.without_moving: (Results::Decisions, Set[Array[String | bool]]) -> Results::Decisions
 
     # @rbs path: String
     # : (String) -> String?
@@ -3441,6 +3449,9 @@ module Sigfactory
 
     # : () -> void
     def remove_empty_directories: () -> void
+
+    # : (Results::Decisions) -> Hash[Array[String | bool], Results::Decision | Results::Variable | Parameters::Decision]
+    def self.moving_rows: (Results::Decisions) -> Hash[Array[String | bool], Results::Decision | Results::Variable | Parameters::Decision]
 
     # The app boots with its own bundle, not with the one sigfactory runs in:
     # the environment from before Bundler, less the Gemfile it may name,
