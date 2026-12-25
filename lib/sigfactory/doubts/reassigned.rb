@@ -40,9 +40,9 @@ module Sigfactory
     # The writes that leave some values of the local where they are.
     KEEPS = { Prism::LocalVariableOrWriteNode => :truthy, Prism::LocalVariableAndWriteNode => :falsy }.freeze #: Hash[singleton(Prism::Node), Symbol]
 
-    # The types that hold no other value.
-    SINGLE = /\A(?:nil|bool|true|false|::(?:String|Symbol|Integer|Float|Rational|Complex|BigDecimal|Regexp|Date|Time|DateTime|
-              ActiveSupport::(?:TimeWithZone|Duration|SafeBuffer)))\z/x #: Regexp
+    # The types that say nothing of what the value holds: one of Ruby's plain
+    # values, or an object by its class alone, as a record is.
+    SINGLE = /\A(?:nil|bool|true|false|::[A-Z]\w*(?:::[A-Z]\w*)*)\z/ #: Regexp
 
     # The nodes that may run a part of what they hold, and the ones by which
     # that part may not come to its end.
@@ -622,9 +622,9 @@ end
       end
     end
 
-    # Whether each value of the type is one of Ruby's plain ones. A list that a
-    # `||=` gives a local may be changed later, and the guards of changed lists
-    # read the plain writes of a local alone, so its type is not kept.
+    # Whether the type says nothing of what its values hold. A list that a `||=`
+    # gives a local may be changed later, and the guards of changed lists read
+    # the plain writes of a local alone, so its type is not kept.
     # @rbs type: String
     #: (String) -> bool
     def self.single?(type) = members(type).all? { _1.match?(SINGLE) }

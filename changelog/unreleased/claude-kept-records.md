@@ -1,0 +1,1 @@
+- A local that `||=` writes again with a record keeps the class of the record: with `story = Story.find_by(title: name)` and `story ||= Story.find(id)`, a method that ends with `story` gives `::Story` where it was untyped.

@@ -33,7 +33,8 @@ module Sigfactory
     # The writes that leave some values of the local where they are.
     KEEPS: Hash[singleton(Prism::Node), Symbol]
 
-    # The types that hold no other value.
+    # The types that say nothing of what the value holds: one of Ruby's plain
+    # values, or an object by its class alone, as a record is.
     SINGLE: Regexp
 
     # The nodes that may run a part of what they hold, and the ones by which
@@ -414,9 +415,9 @@ module Sigfactory
     # : (Array[Check], Hash[[Integer, Integer], LocalWrite], Set[Integer]) -> Array[Check]
     def self.followed: (Array[Check], Hash[[ Integer, Integer ], LocalWrite], Set[Integer]) -> Array[Check]
 
-    # Whether each value of the type is one of Ruby's plain ones. A list that a
-    # `||=` gives a local may be changed later, and the guards of changed lists
-    # read the plain writes of a local alone, so its type is not kept.
+    # Whether the type says nothing of what its values hold. A list that a `||=`
+    # gives a local may be changed later, and the guards of changed lists read
+    # the plain writes of a local alone, so its type is not kept.
     # @rbs type: String
     # : (String) -> bool
     def self.single?: (String) -> bool

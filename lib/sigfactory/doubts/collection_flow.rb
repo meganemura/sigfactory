@@ -47,6 +47,9 @@ module Sigfactory
     # through a binding or a string.
     FRAMES = %i[binding eval instance_eval class_eval module_eval].freeze #: Array[Symbol]
 
+    # The calls that run a text.
+    TEXT_RUNS = %i[eval instance_eval class_eval module_eval].freeze #: Array[Symbol]
+
     # The methods of Array and Hash, and of every object, that can give
     # back their receiver itself, as `to_h` on a Hash or `itself` does,
     # beside those that end in `!` or take a block.
@@ -690,23 +693,25 @@ module Sigfactory
     # object's own methods' text, as `instance_variable_get(:@x)`, with
     # ANY_VARIABLE for a name the text does not give. Code outside the
     # texts reading a variable by reflection is outside what sigfactory
-    # sees, as a write by reflection there is.
+    # sees, as a write by reflection there is. A text that is run, as
+    # `instance_eval("@x")`, reads the variables it spells.
     # @rbs texts: Array[String]
     #: (Array[String]) -> Set[String]
     def self.reflected(texts)
       found = Set.new #: Set[String]
       texts.each do |text|
-        next unless text.include?("instance_variable_get") || text.match?(/\b(?:send|__send__|method)\b/)
+        next unless text.include?("instance_variable_get") || text.match?(/\b(?:send|__send__|method)\b|eval\b/)
 
         nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
-            found << ANY_VARIABLE if node.unescaped == "instance_variable_get"
+            found << ANY_VARIABLE if node.unescaped == "instance_variable_get" || TEXT_RUNS.include?(node.unescaped.to_sym)
             next
           end
           next unless node.is_a?(Prism::CallNode)
 
+          found.merge(spelled_in(node)) if TEXT_RUNS.include?(node.name) && node.arguments
           # A send by a name the text does not give may be
           # instance_variable_get, and one by a literal name is a mention of
           # that name, read above.
@@ -722,6 +727,21 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # The variables that the text a call runs may read. A class_eval mostly
+    # defines methods, and one that only fills in their names reads the
+    # variables it spells.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Set[String]
+    def self.spelled_in(call)
+      given = call.arguments&.arguments&.first
+      parts = given.is_a?(Prism::InterpolatedStringNode) ? given.parts : [given]
+      texts = parts.map { |part| part.is_a?(Prism::StringNode) ? part.unescaped : nil }
+      names = texts.compact.flat_map { _1.scan(/@\w+/).flatten.compact }.to_set
+      defines = %i[class_eval module_eval].include?(call.name) && texts.any?
+      cut = texts.each_cons(2).any? { |text, after| after.nil? && text&.match?(/@\w*\z/) }
+      texts.include?(nil) && (!defines || cut) ? names << ANY_VARIABLE : names
     end
 
     # exposed holds, by owner, the instance variables an attribute reader

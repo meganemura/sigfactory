@@ -2,3 +2,4 @@
 - A writer that a `send` defines with neither the class nor the name in the text counts as one of any class. A comment before the parentheses of a block's parameter that stands alone in them no longer hides that the block takes its value apart.
 - A list or a hash that a local first gets by `||=` or `&&=` stays `untyped` in what its method returns where anything may change it, as one written by `=` does.
 - An instance variable that a method object of `attr_writer` or `class_attribute` makes a writer of, and a collection that `instance_variable_set` stores and gives back, now stay `untyped` too where other code changes them.
+- A list that a text run on self reads, as `instance_eval("@rows") << "a"` does, no longer keeps the type of what the class itself put in it.
