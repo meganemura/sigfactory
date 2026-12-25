@@ -1,0 +1,1 @@
+- `params[:id]` stays `::String` where a controller test hands the key a String column of a record that FactoryBot or a fixture gives, as `get :show, params: { id: message.short_id }`.

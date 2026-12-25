@@ -2066,8 +2066,13 @@ module Sigfactory
       return {} if keys.empty?
 
       columns = facts.models.flat_map { _1.attributes }.group_by(&:name)
-      strings = columns.select { |_, same| same.all? { _1.type == "string" || _1.type == "text" } }.keys.to_set
-      places = RequestWrites.places(texts, keys.values.flatten.to_set, strings, listed: facts.models.any? { _1.primary_key.is_a?(Array) })
+      strings = columns.select { |_, same| same.all? { _1.reads == "::String" } }.keys.to_h do |column|
+        [column, facts.models.select { |model| model.attributes.any? { _1.name == column } }.to_set { _1.name.delete_prefix("::") }]
+      end #: Hash[String, Set[String]]
+      made = [%w[accessor fixture_sets], %w[strategy factory_saved], %w[strategy factory_called_back]].flat_map do |call, filled|
+        (facts.expansions&.fetch(filled, nil) || []).flat_map { |row| row["names"].to_s.scan(/"([^"]+)"/).flatten.map { [[row[call].to_s, _1], row["model"].to_s.delete_prefix("::")] } }
+      end #: Array[[[String, String], String]]
+      places = RequestWrites.places(texts, keys.values.flatten.to_set, strings, makers: made.to_h, listed: facts.models.any? { _1.primary_key.is_a?(Array) })
       library = RequestWrites.beside(facts.library_writes || { RequestWrites::ANY => "a library that the booted app does not show" }, texts)
       keys.filter_map { |name, own| (library[RequestWrites::ANY] || own.filter_map { places[_1] || library[_1] }.first)&.then { [name, _1] } }.to_h
     end
@@ -5749,6 +5754,7 @@ module Sigfactory
         decisions = decisions.with(library: library_types(texts, apart, writer, project, facts, ahead_later))
       end
       restarted = Set.new #: Set[[String, String]]
+      never_typed = Set.new #: Set[[String, String]]
       # The lines that say which variables hold a value there (Guarded), the
       # rounds' own answers without them, and how often they were asked for.
       guarded = {} #: Hash[String, Hash[Integer, [String, String]]]
@@ -6047,6 +6053,7 @@ module Sigfactory
         assignments += stored
         seen = [results, reached, assignments, paged]
         last_variables = Results.waiting_rows(decisions.variables, assignments, reads, related)
+        last_variables = last_variables.map { never_typed.include?([_1.owner, _1.name]) && _1.type.nil? ? _1.with(reason: Results::NEVER_TYPED) : _1 } unless never_typed.empty?
         variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, reads: reads, before: last_variables, unchecked: unchecked,
                                       ancestors: ancestors, hosted: reached_hosts, mixins: hierarchy)
         variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: last_variables)
@@ -6124,6 +6131,13 @@ module Sigfactory
           unless stuck.empty?
             restarted.merge(stuck.map { [_1.owner, _1.name] })
             decisions = decisions.with(variables: decisions.variables - stuck)
+            earlier = nil
+            last = rounds + ROUNDS
+            next
+          end
+          never = Results.never_typed(assignments, reads, decisions.variables, related).reject { never_typed.include?([_1.owner, _1.name]) }
+          unless never.empty?
+            never_typed.merge(never.map { [_1.owner, _1.name] })
             earlier = nil
             last = rounds + ROUNDS
             next
