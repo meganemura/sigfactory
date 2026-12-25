@@ -76,6 +76,9 @@ module Sigfactory
     # A text that makes a length of time.
     UNITS = /(?:\.|&:)(?:second|minute|hour|day|week|fortnight|month|year)s?\b|\bDuration\b/ #: Regexp
 
+    # The types that may be a length of time with no word of it.
+    LOOSE = /\b(?:untyped|top)\b|(?<!\w)::(?:Basic)?Object\b/ #: Regexp
+
     WRITER = /\A([a-z_]\w*)=\z/ #: Regexp
 
     NO_OVERLOAD = /\ACannot find compatible overloading of method `([^`]+)` of type `(.+)`/ #: Regexp
@@ -249,18 +252,28 @@ module Sigfactory
     # The readers that give a Duration where the signatures of a library say
     # a number, since code writes one there: `http.open_timeout = 5.seconds`,
     # or the same in a multiple write, an addition, a loop, or a send, for
-    # which the checker gives no call. An alias, or a delegate with a prefix,
-    # gives the value under another name.
+    # which the checker gives no call. Such a write counts too where a library
+    # says that the reader is a number and no literal shows that the value is
+    # none: a member of a Struct, or an element of a list, may be a length. So
+    # does a call of the writer whose value has no type. An
+    # alias, or a delegate with a prefix, gives the value under another name.
     # @rbs calls: Array[Parameters::Call]
     # @rbs texts: Hash[String, String]
     # @rbs library: ^(String) -> bool -- as scan takes it
-    #: (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool) -> Set[String]
-    def self.given(calls, texts, library:)
+    # @rbs numbers: Set[String] -- the names of a library's numbers that have a writer (Declarations#written_numbers)
+    #: (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool, ?numbers: Set[String]) -> Set[String]
+    def self.given(calls, texts, library:, numbers: Set.new)
       names = calls.filter_map { |call| call.name[WRITER, 1] if why(call, false, library) }.to_set #: Set[String]
+      calls.each do |call|
+        name = call.name[WRITER, 1]
+        names << name if name && numbers.include?(name) && call.arguments.any? { _1.last.to_s.match?(LOOSE) } && (call.reached.empty? || call.reached.any? { from?(_1, library) })
+      end
       handed = calls.filter_map { |call| call.name if call.arguments.any? { _1.last.to_s.include?(DURATION) } }.to_set #: Set[String]
       defs = handed.empty? ? [] : texts.flat_map { |path, text| DurationValues.scoped(text, path) }.select { |node, _| node.is_a?(Prism::DefNode) && handed.include?(node.name.to_s) } #: Array[[Prism::Node, String]]
       nodes, held = lengths(texts, defs)
-      nodes.each { |node, scope| names.merge(written(node, held, scope)) }
+      nodes.each { |node, scope| written(node).each { |name, value, whole| names << name if length?(whole, held, scope) && (value.nil? || length?(value, held, scope)) } }
+      unseen = /[.:]\s*(?:#{Regexp.union(numbers.to_a)})\b|\b(?:#{Regexp.union(SENDS.map(&:to_s))})\b/ #: Regexp
+      texts.each_value { |text| nodes_of(text).flat_map { written(_1) }.each { |name, value, _| names << name if numbers.include?(name) && !DurationValues::PLAIN.include?(value.class) } if text.match?(unseen) } unless numbers.empty?
       return names if names.empty?
 
       pairs = texts.each_value.select { |text| text.match?(/\balias|\bdelegate\b/) && names.any? { text.include?(_1) } }.flat_map { |text| nodes_of(text).flat_map { renames(_1) } }
@@ -272,28 +285,27 @@ module Sigfactory
       end
     end
 
-    # The readers whose value a write with no call of the writer may make a
-    # Duration.
+    # The readers whose value a write with no call of the writer changes, each
+    # with the value where the text shows which one it takes, nil where it does
+    # not, and all that the write is given.
     # @rbs node: Prism::Node
-    # @rbs held: Set[String] -- the names that hold a length (lengths)
-    # @rbs scope: String
-    #: (Prism::Node, Set[String], String) -> Array[String]
-    def self.written(node, held, scope)
+    #: (Prism::Node) -> Array[[String, Prism::Node?, Prism::Node?]]
+    def self.written(node)
       case node
       when Prism::MultiWriteNode
         value = node.value
-        return [] unless length?(value, held, scope)
-
         values = value.elements if value.is_a?(Prism::ArrayNode) && value.elements.none?(Prism::SplatNode)
-        node.lefts.each_with_index.flat_map { |target, at| values && ((given = values[at]).nil? || !length?(given, held, scope)) ? [] : targets(target) } +
-          [node.rest, *node.rights].compact.flat_map { targets(_1) }
-      when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then length?(node.value, held, scope) ? [node.read_name.to_s] : []
-      when Prism::ForNode then length?(node.collection, held, scope) ? targets(node.index) : []
+        # A target with no value of its own gets nil, which is no length.
+        found = [node.rest, *node.rights].compact.flat_map { targets(_1) }.map { [_1, nil, value] } #: Array[[String, Prism::Node?, Prism::Node?]]
+        node.lefts.each_with_index { |target, at| targets(target).each { found << [_1, values && values[at], value] } unless values && values[at].nil? }
+        found
+      when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then [[node.read_name.to_s, node.value, node.value]]
+      when Prism::ForNode then targets(node.index).map { [_1, nil, node.collection] }
       when Prism::CallNode
         name, given = node.arguments&.arguments
-        return [] unless SENDS.include?(node.name) && (name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode))
+        return [] unless given && SENDS.include?(node.name) && (name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode))
 
-        given && length?(given, held, scope) ? [name.unescaped[WRITER, 1]].compact : []
+        [name.unescaped[WRITER, 1]].compact.map { [_1, given, given] }
       else []
       end
     end
@@ -317,7 +329,7 @@ module Sigfactory
     # @rbs node: Prism::Node
     # @rbs held: Set[String]
     # @rbs scope: String
-    #: (Prism::Node, Set[String], String) -> bool
+    #: (Prism::Node?, Set[String], String) -> bool
     def self.length?(node, held, scope) = DurationValues.of(node, scope).any? { _1 == DurationValues::LENGTH || held.include?(_1) }
     private_class_method :length?
 
@@ -424,13 +436,20 @@ module Sigfactory
 
       given = [*call.arguments.map(&:last), *call.keywords.values, call.spread].compact
       if given.any? { _1.include?(DURATION) }
-        "it hands an ActiveSupport::Duration to #{call.name}, which Ruby's signatures do not know of," if call.reached.empty? || call.reached.any? { library.call(_1[/\A(?:singleton\()?(?:::)?([\w:]+)/, 1].to_s) }
+        "it hands an ActiveSupport::Duration to #{call.name}, which Ruby's signatures do not know of," if call.reached.empty? || call.reached.any? { from?(_1, library) }
       elsif timed && given.any? { _1.match?(/\buntyped\b/) } && call.reached.any? { |one| DATED.key?(one) && (on = DATED[one]; on.nil? || call.receiver_type.to_s.match?(on)) }
         "it adds a value with no type to a Date, which gives a time where the value is an ActiveSupport::Duration,"
       elsif call.name == "sum" && given.any? { _1.include?("::Date") } && call.receiver_type.to_s.match?(/\buntyped\b|#{DURATION}/)
         "it adds values to a Date, which gives a time where one is an ActiveSupport::Duration,"
       end
     end
+
+    # Whether a method is one of a library.
+    # @rbs reached: String
+    # @rbs library: ^(String) -> bool
+    #: (String, ^(String) -> bool) -> bool
+    def self.from?(reached, library) = library.call(reached[/\A(?:singleton\()?(?:::)?([\w:]+)/, 1].to_s)
+    private_class_method :from?
 
     # Whether the call is Ruby's Timeout.timeout, which waits that long and
     # gives what its block gives.

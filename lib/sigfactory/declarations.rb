@@ -584,6 +584,15 @@ module Sigfactory
       end
     end
 
+    # The names of the objects' readers that some declaration says give a
+    # number and that some declaration has a writer for, as `open_timeout`.
+    #: () -> Set[String]
+    def written_numbers
+      members = @entries.each_value.flat_map { _1[:members].to_a } #: Array[[Symbol, String]]
+      written = members.filter_map { |kind, member| member.delete_suffix("=") if kind == :instance && member.match?(/\A[a-z_]\w*=\z/) }.to_set
+      members.filter_map { |kind, member| member if kind == :number && written.include?(member) }.to_set
+    end
+
     # The names that some class, module, or interface declares with a block in
     # every overload, as `transaction`, with their aliases. A checker takes no
     # such method where an interface asks for one that may be called without a
@@ -914,11 +923,13 @@ module Sigfactory
         kinds.each { members << [:typed_block, "#{_1 == :singleton ? "." : "#"}#{member.name}"] } if member.overloads.any? { typed_block?(_1.method_type.block) }
         visibility = member.visibility || (member.kind == :singleton ? :public : section)
         members << [:private, member.name.to_s] if visibility == :private && member.kind != :singleton
+        members << [:number, member.name.to_s] if member.kind == :instance && member.overloads.any? { number?(_1.method_type.type.return_type) }
         kinds.each { members << [:pure, "#{_1 == :singleton ? "." : "#"}#{member.name}"] } if [member, *member.overloads].any? { |each| each.annotations.any? { _1.string == "pure" } }
       when RBS::AST::Members::AttrReader, RBS::AST::Members::AttrWriter, RBS::AST::Members::AttrAccessor
         name = member.name.to_s
         members << [member.kind, name] << [:pure, "#{member.kind == :singleton ? "." : "#"}#{name}"] unless member.is_a?(RBS::AST::Members::AttrWriter)
         members << [member.kind, "#{name}="] unless member.is_a?(RBS::AST::Members::AttrReader)
+        members << [:number, name] if member.kind == :instance && !member.is_a?(RBS::AST::Members::AttrWriter) && number?(member.type)
         # An attribute declares its instance variable too, unless it says
         # it has none.
         members << [:variable, (member.ivar_name || "@#{name}").to_s] if member.kind == :instance && member.ivar_name != false
@@ -940,6 +951,11 @@ module Sigfactory
         walk(member, namespace)
       end
     end
+
+    # Whether a type names one of Ruby's numbers.
+    # @rbs type: untyped
+    #: (untyped) -> bool
+    def number?(type) = type.to_s.match?(/\b(?:Integer|Float|Numeric|Rational|int|float|real)\b/)
 
     # Whether a block's type says more than that there is one, as
     # `(untyped) -> untyped` does.
