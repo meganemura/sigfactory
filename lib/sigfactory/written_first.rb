@@ -594,7 +594,7 @@ module Sigfactory
         found.all? { |path, line| !line.nil? && (lines.include?([path, line]) || foreign?(controller, path, line)) }
       else
         # A macro that names an action, as after_action does, runs it once more.
-        return false if @code.handed?(controller.name, row.name)
+        return false if controller.named.include?(name)
         return false unless controller.actions.include?(name) && ready?(controller, writers, name, controller.callbacks.size)
 
         dispatched?(controller, row)

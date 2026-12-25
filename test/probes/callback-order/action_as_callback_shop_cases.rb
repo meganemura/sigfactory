@@ -9,7 +9,7 @@ FORMS = {
   "after an error of an earlier callback" => ["before_action(only: :show) { raise ArgumentError }\n  before_action :load\n  rescue_from ArgumentError, with: :keep", "nil"],
   "as the condition of the write" => ["before_action :load, if: :keep", "nil"],
   "after an action that the write leaves out" => ["before_action :load, except: :show\n  after_action :keep", "nil"],
-  "after the write (right)" => ["before_action :load\n  before_action :keep", "Object.const_get(:Customer).new"]
+  "after the write (right)" => ["before_action :load\n  before_action :keep", "Instance[%w[Customer ApplicationRecord ActiveRecord::Base Object]]"]
 }.freeze
 SHOP = {
   "write" => {

@@ -5413,7 +5413,7 @@ def self.check_scripts = @check_scripts
       AbstractController::Base.descendants.select { own?(_1, root) }.sort_by(&:name).map do |klass|
         actions = klass.abstract? ? [] : klass.action_methods.to_a.sort #: Array[String]
         { name: "::#{klass.name}", actions:,
-          callbacks: action_callbacks(klass, :before), arounds: action_callbacks(klass, :around) { !library_callback?(klass, _1, root) }, defined: defined(klass, root), after_raise: after_raise?(klass, root) }
+          callbacks: action_callbacks(klass, :before), arounds: action_callbacks(klass, :around) { !library_callback?(klass, _1, root) }, defined: defined(klass, root), after_raise: after_raise?(klass, root), named: named_methods(klass) }
       end
     end
 
@@ -6103,6 +6103,25 @@ def self.check_scripts = @check_scripts
 
       chain = klass.__callbacks[:process_action] or return false
       chain.any? { _1.kind == :around && !library_callback?(klass, _1, root) }
+    end
+
+    # The actions of the controller that the booted class also runs by name at
+    # a time that `callbacks` does not order: in another callback than a
+    # before_action, as a condition of any callback, on an error, for the
+    # layout, or as a helper of the view.
+    # @rbs klass: untyped
+    #: (untyped) -> Array[String]
+    def self.named_methods(klass)
+      names = klass.__callbacks.each_value.flat_map(&:to_a).flat_map do |callback|
+        conditions = Array(callback.instance_variable_get(:@if)) + Array(callback.instance_variable_get(:@unless)) #: Array[untyped]
+        callback.kind == :before && callback.name == :process_action ? conditions : [callback.filter, *conditions]
+      end #: Array[untyped]
+      names.concat(klass.rescue_handlers.map(&:last)) if klass.respond_to?(:rescue_handlers)
+      names.concat(klass._helper_methods) if klass.respond_to?(:_helper_methods)
+      names << klass.instance_variable_get(:@_layout)
+      # A name that a string gives is the layout's file, but Rails takes one
+      # for a method in none of these places.
+      (names.grep(Symbol).map(&:to_s) & klass.action_methods.to_a).sort
     end
 
     # Whether a library's code runs as the callback. One whose code cannot

@@ -250,7 +250,6 @@ module Sigfactory
     class Body
       attr_reader :defs #: Hash[Symbol, Def]
       attr_reader :named #: Set[Symbol]
-      attr_reader :handed #: Set[Symbol]
       attr_reader :loose #: Array[[String, Prism::InstanceVariableReadNode]]
       attr_accessor :superclass #: String?
 
@@ -258,7 +257,6 @@ module Sigfactory
       def initialize
         @defs = {}
         @named = Set.new
-        @handed = Set.new
         @loose = []
         @superclass = nil
       end
@@ -573,13 +571,6 @@ module Sigfactory
       # does.
       #: (Symbol) -> bool
       def fetches?(name) = @fetches_any || @fetched.include?(name)
-
-      # Whether the body of a class that shares objects with this one, or of
-      # a module, gives the name to something that may run a method.
-      #: (String, Symbol) -> bool
-      def handed?(owner, name)
-        (family(owner) | chain(owner)).any? { @classes[_1]&.handed&.include?(name) } || @modules.each_value.any? { _1.handed.include?(name) }
-      end
 
       # Dispatch runs callbacks. A Ruby send of the same name does not,
       # even through a local, an alias, or a method object. There is no
@@ -1709,39 +1700,8 @@ module Sigfactory
           when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then visit(child, nesting, path, owner)
           else
             symbols(child).each { body.named << _1 }
-            handed(child).each { body.handed << _1 }
             Code.reads(child).each { body.loose << [path, _1] }
           end
-        end
-      end
-
-      # The macros of a class body that run none of the methods they name, and
-      # the one whose order the facts give.
-      NAMES_ONLY = %i[
-        before_action append_before_action prepend_before_action skip_before_action skip_after_action skip_around_action
-        private protected public
-      ].to_set.freeze #: Set[Symbol]
-
-      # The names a statement of a class body gives to something that may run
-      # a method of that name. The actions of `only:` and `except:` are what
-      # a callback runs for, so nothing runs them there.
-      #: (Prism::Node) -> Array[Symbol]
-      def handed(node)
-        case node
-        when Prism::SymbolNode then [Literal.symbol(node.unescaped)]
-        when Prism::AssocNode
-          key = node.key
-          return [] if key.is_a?(Prism::SymbolNode) && %w[only except].include?(key.unescaped)
-
-          handed(node.value) + (key.is_a?(Prism::SymbolNode) ? [] : handed(key))
-        when Prism::CallNode
-          parts = node.compact_child_nodes
-          if node.receiver.nil? && NAMES_ONLY.include?(node.name)
-            args = node.arguments&.arguments || []
-            parts = [*args.reject { _1.is_a?(Prism::SymbolNode) }, node.block].compact
-          end
-          parts.flat_map { handed(_1) }
-        else node.compact_child_nodes.flat_map { handed(_1) }
         end
       end
 
@@ -2016,7 +1976,7 @@ module Sigfactory
       # written.
       #: (Array[[String, Symbol, Def]]) -> Hash[[String, Symbol], bool]
       def settle(defs)
-        entries = defs.to_h { |klass, name, found| [[klass, name], found.visibility == :public && !@code.bypasses_callbacks?(name.to_s) && action?(klass, name, found) && called_late?(klass, name, found)] } #: Hash[[String, Symbol], bool]
+        entries = defs.to_h { |klass, name, found| [[klass, name], found.visibility == :public && !@code.bypasses_callbacks?(name.to_s) && action?(klass, name, found) && called_late?(name, found)] } #: Hash[[String, Symbol], bool]
         loop do
           @calls = Hash.new { |hash, at| hash[at] = [] } #: Hash[[String, Symbol], Array[bool]]
           defs.each { |klass, name, found| Flow.new(self, klass, @name, halts: false).run(found.node.body, entries.fetch([klass, name])) }
@@ -2058,15 +2018,13 @@ module Sigfactory
 
       # Whether a public def runs only after the write in its other lives too:
       # as a before_action, each time after an earlier one that writes the
-      # variable, and by no other macro of a class body, such as after_action,
-      # rescue_from, or helper_method, since the facts do not order those.
-      #: (String, Symbol, Def) -> bool
-      def called_late?(klass, name, found)
-        return false if @code.handed?(klass, name)
-
+      # variable, and at no time that the facts do not order (`named`), as by
+      # after_action, rescue_from, or helper_method.
+      #: (Symbol, Def) -> bool
+      def called_late?(name, found)
         place = Facts::Place.new(path: found.path, line: found.node.location.start_line)
         @controllers.select { _1.defined[name.to_s] == place }.all? do |controller|
-          controller.callbacks.each_with_index.all? do |callback, at|
+          !controller.named.include?(name.to_s) && controller.callbacks.each_with_index.all? do |callback, at|
             callback.method != name.to_s || controller.actions.select { callback.runs?(_1) }.all? { before?(controller, _1, controller.callbacks.take(at)) }
           end
         end
