@@ -2524,8 +2524,9 @@ module Sigfactory
       # @rbs owner: String
       # @rbs singleton: bool
       # @rbs method: String
-      # : (String, bool, String) -> bool
-      def replaces?: (String, bool, String) -> bool
+      # @rbs but: Array[String] -- the classes and modules that do not count
+      # : (String, bool, String, ?but: Array[String]) -> bool
+      def replaces?: (String, bool, String, ?but: Array[String]) -> bool
 
       # The classes and modules outside the app's code that mix the module
       # in, each with the side it answers on, and the class of the views

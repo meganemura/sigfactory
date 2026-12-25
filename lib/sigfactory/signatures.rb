@@ -4399,8 +4399,9 @@ module Sigfactory
       # @rbs owner: String
       # @rbs singleton: bool
       # @rbs method: String
-      #: (String, bool, String) -> bool
-      def replaces?(owner, singleton, method) = ancestors_of(owner, singleton).any? { |above, kind| @declared.library?(above) && answers?(above, kind, method) }
+      # @rbs but: Array[String] -- the classes and modules that do not count
+      #: (String, bool, String, ?but: Array[String]) -> bool
+      def replaces?(owner, singleton, method, but: []) = ancestors_of(owner, singleton).any? { |above, kind| !but.include?(above) && @declared.library?(above) && answers?(above, kind, method) }
 
       # The classes and modules outside the app's code that mix the module
       # in, each with the side it answers on, and the class of the views

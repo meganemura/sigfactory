@@ -220,8 +220,12 @@ module Sigfactory
     # def halts says nothing of the one that takes its place.
     attr_reader :replaceable #: Set[[String, Integer]]
 
+    # @rbs @page_views: ViewVariables::Decision? -- the pages, as the last rounds read them
+    # @rbs @written_first: WrittenFirst? -- what the last rounds read of the controllers
     # @rbs @program: Reading::Program?
     # @rbs @unheld: String?
+    # @rbs @class_named: Hash[[String, Integer], Hash[String, String]] -- as the rounds found them
+    # @rbs @raising_calls: [Hash[String, String], Hash[String, String], NilCalls?]?
     # @rbs @written_out: Hash[String, String]
     # @rbs @closed_world: bool
     # @rbs @library_names: bool
@@ -265,6 +269,8 @@ module Sigfactory
       # The hypotheses the types of a run stand on, recorded with them.
       @hypotheses = [] #: Array[String]
       @replaceable = Set.new
+      @class_named = {}
+      @written_first = nil
       @made = []
       # Whether every caller of a public method is known, so that its
       # parameters are decided (Parameters.decide_public). A gem has callers
@@ -3574,6 +3580,15 @@ module Sigfactory
       knowing(texts.keys, facts) { halts_replaced(texts, facts) }
     end
 
+    # Whether the rounds found no way into a controller's def of the name but
+    # the ones that the booted app and the controller's own defs show, for a
+    # type of the variable to stand on the callbacks.
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # @rbs variable: String
+    #: (String, Symbol, String) -> bool
+    def ways_known?(owner, name, variable) = @written_first&.known_ways?(owner, name, variable) || false
+
     # Whether something other than a def in a class or a module, such as a
     # define_method, may give a method of the name to a class or to one
     # below it. One on a class beside it does not.
@@ -4234,6 +4249,51 @@ module Sigfactory
         blocks: decisions.blocks.reject { |block| block.types.any? { held.call(_1) } },
         interfaces: decisions.interfaces.map { |row| row.with(passes: row.passes.map { current_plain(_1) }) }
       )
+    end
+
+    # The variables of the writes whose name the class of the object settles
+    # (ClassNamed), by the offset and the lines of the text. A type stands on
+    # the ones the last rounds found; a check, which may run no round, takes
+    # the booted app's word for each.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs typing: bool
+    #: (Hash[String, String], Facts, typing: bool) -> Hash[[Integer, Array[String]], Array[String]]
+    def named_sets(texts, facts, typing:)
+      found = {} #: Hash[[Integer, Array[String]], Array[String]]
+      return found if facts.class_named.empty?
+
+      texts.each do |path, text|
+        ClassNamed.writes(text).each do |write|
+          names = typing ? @class_named[[path, write.offset]] : facts.class_named.find { _1.owner == write.owner && _1.wording == write.wording }&.names
+          (found[[write.offset, text.lines]] ||= []).concat(names.values) if names
+        end
+      end
+      found
+    end
+
+    # Whether a call of a name on nil raises whatever runs, as the checked
+    # texts and the others leave it (NilCalls): never where no boot says what
+    # nil has. It asks no list of the modules that code mixes in later, so a
+    # name that any module defines counts as one that nil may answer.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs texts: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs project: Project | ScarpProject
+    #: (Facts, Declarations, Hash[String, String], Hash[String, String], Project | ScarpProject) -> ^(String) -> bool
+    def raising(facts, declared, texts, others, project)
+      calls = nil #: NilCalls?
+      asked = false
+      lambda do |name|
+        unless asked
+          held = @raising_calls
+          held = @raising_calls = [texts, others, nil_calls(facts, declared, texts, others, nil, project)] unless held && held[0] == texts && held[1] == others
+          calls = held.last
+          asked = true
+        end
+        calls ? calls.raises?(name) : false
+      end
     end
 
     # What says which calls raise on nil, nil where nothing does: only the
@@ -5732,7 +5792,7 @@ module Sigfactory
       # texts settle it.
       placed = Placed.scan(every_text, hierarchy, templates: facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h, second: seconds, booted: facts.read_from == "text" ? Set.new : facts.namespaces.to_set(&:name), known: shown)
       reached_hosts = Placed.loosened(Workspace.patched(hierarchy, facts), placed, mixins)
-      class_named = Workspace.class_named(every_text, facts, hierarchy, late.reject { at_boot.(_1) }, booted, reached_hosts)
+      class_named = @class_named = Workspace.class_named(every_text, facts, hierarchy, late.reject { at_boot.(_1) }, booted, reached_hosts)
 
       apart_texts = apart.merge(texts)
       silent = Set.new #: Set[String]
@@ -5855,6 +5915,7 @@ module Sigfactory
       ahead = nil #: WrittenFirst?
       unless plain?
         ahead = written_first(code, texts, facts, writer, hierarchy, redefined.keys.to_set, mixins.map(&:first).to_set)
+        @written_first = ahead
         concerns = concerns.map { |row| row.reason && ahead.reason(row.owner, row.name).nil? ? row.with(reason: nil) : row }
         pairs = code.classes.keys.select { ahead.controller?(_1) }.flat_map { |name| code.written(name).map { [name, _1.to_s] } } #: Array[[String, String]]
         settled += pairs.reject { settled.include?(_1) }.select { |name, variable| ahead.reason(name, variable).nil? }
@@ -6011,7 +6072,7 @@ module Sigfactory
         # checker does not follow, and no result may stand on that: in the
         # rounds a column that can be nil can be nil at each read.
         project.widened_at(Widened.beside(widened.lines, local_notes.notes))
-        moved_views = project.view_locals(ViewVariables.nilable(rounds.zero? ? [] : decisions.variables))
+        moved_views = project.view_locals(ViewVariables.nilable(rounds.zero? ? [] : decisions.variables), guarded)
         project.reread_signatures(write_wanted(read.call(rounds.zero? && decisions.library.empty? ? reading.files : reading.files_for(decisions, hypotheses: @hypotheses))))
         project.reread if moved_views
         literal_exits = Set.new #: Set[String]
@@ -6258,7 +6319,7 @@ module Sigfactory
           Workspace.set_writes(held, rooted, by: "a method of every object")
         end #: ^(Array[Results::Variable]) -> Array[Results::Variable]
         variables = withheld.call(variables)
-        views ||= view_variables(texts, facts, ahead)
+        views ||= @page_views = view_variables(texts, facts, ahead)
         if views
           view_lands = ->(reader, by) { Receivers.lands?(reached_hosts, reader.delete_prefix("::"), by.delete_prefix("::")) } #: ^(String, String) -> bool
           own_mixed = ->(klass, name) { Receivers.mixed_into?(reached_hosts, klass.delete_prefix("::"), name.delete_prefix("::")) } #: ^(String, String) -> bool
@@ -8419,6 +8480,24 @@ module Sigfactory
         shared = methods.any? { |other| other.name == row.name && !other.singleton && other.owner != row.owner && facts.model(other.owner.delete_prefix("::"))&.table == model.table }
         found.steady && !shared ? row.with(pure: true) : row
       end
+    end
+
+    # What the places are that render a template, for each that reads one of
+    # the variables in the view's class, nil for a template that another place
+    # may render, or whose view a helper may write the variable on.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs decided: Array[Results::Variable] -- the variables, as the signatures have them
+    #: (Hash[String, String], Facts, Array[Results::Variable]) -> ^(String, String) -> Hash[String, Array[ViewVariables::Page]?]
+    def pages(texts, facts, decided)
+      views = @page_views ||= view_variables(texts, facts)
+      views&.decided(decided)
+      # An action by another name renders the page of that name.
+      return ->(_, _) { {} } if views.nil? || renames_action(texts.keys)
+
+      run = texts.merge(other_texts(texts.keys)).reject { |path, _| path.start_with?("test/", "spec/", "features/") }
+      dispatches = run.each_value.any? { ViewVariables.dispatches?(_1) }
+      ->(view, name) { views.pages(view, name, dispatches:) }
     end
 
     # The variables of the view classes: what the controllers that render

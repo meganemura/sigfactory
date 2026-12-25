@@ -1,0 +1,47 @@
+# Generated from lib/sigfactory/doubts/foreign_defs.rb with RBS::Inline
+
+module Sigfactory
+  # The defs that no controller answers with, since they stand in the body of
+  # a class that none descends from, as a patch in an initializer does:
+  #
+  #   class PageCache
+  #     module Quiet
+  #       def cache(...) = super
+  #     end
+  #     prepend Quiet
+  #   end
+  #
+  # A module in such a class counts with it where no text names the module
+  # anywhere else, since another class could mix it in.
+  #
+  # It is pure: the trees and the names of the classes that controllers
+  # descend from in, the places of the defs out. It knows Prism and nothing of
+  # files.
+  module ForeignDefs
+    # What Rails puts above every controller, by the last name of each.
+    ROOTS: Array[String]
+
+    ENDS: Array[String]
+
+    # The last names of the controllers and of each class above them, nil
+    # where the superclass of one is not known down to a class of Rails.
+    # @rbs names: Array[String]
+    # @rbs &superclass: (String) -> String?
+    # : (Array[String]) { (String) -> String? } -> Set[String]?
+    def self.hosts: (Array[String]) { (String) -> String? } -> Set[String]?
+
+    # The defs, each by its path and its offset.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs hosts: Set[String]?
+    # : (Hash[String, Prism::Node], Set[String]?) -> Set[[String, Integer]]
+    def self.places: (Hash[String, Prism::Node], Set[String]?) -> Set[[ String, Integer ]]
+
+    # Takes the defs of a body: a block or a def in it may run on any object.
+    # @rbs body: Prism::ClassNode | Prism::ModuleNode
+    # @rbs path: String
+    # @rbs found: Set[[String, Integer]]
+    # @rbs &own: (String) -> bool
+    # : (Prism::ClassNode | Prism::ModuleNode, String, Set[[String, Integer]]) { (String) -> bool } -> void
+    def self.within: (Prism::ClassNode | Prism::ModuleNode, String, Set[[ String, Integer ]]) { (String) -> bool } -> void
+  end
+end

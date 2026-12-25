@@ -17,7 +17,8 @@ module Sigfactory
   # Other code reaches the object by a method that it calls on a receiver, by
   # a name it holds as a symbol or a string (a callback, a send), or by a block
   # that writes the variable and runs later. A controller is reached by its own
-  # code alone, unless that hands self on. A write whose value the checker
+  # code alone, unless that hands self on, or a page or a helper calls a method
+  # on `controller`, which a render in the middle of an action runs. A write whose value the checker
   # typed without nil takes no value away.
   #
   # It is pure: the app's Ruby texts, the classes that Assigned read, the
@@ -33,6 +34,12 @@ module Sigfactory
     # The calls that only read the variable whose name they are given.
     READS = %i[instance_variable_get instance_variable_defined?].freeze #: Array[Symbol]
 
+    # What a page, a helper, or a test calls the controller by.
+    HOLDERS = %i[@controller @_controller].freeze #: Array[Symbol]
+
+    # The calls that give their receiver on, or run a block on it.
+    HANDS = %i[itself presence tap then yield_self instance_exec instance_eval class_exec dup clone].to_set.freeze #: Set[Symbol]
+
     # @rbs @code: Assigned::Code
     # @rbs @controllers: Set[String]
     # @rbs @written: Set[[String, Integer, String]]
@@ -42,12 +49,16 @@ module Sigfactory
     # @rbs @variables: Set[String]
     # @rbs @blocks: Set[String]
     # @rbs @block_writes: Set[String]
-    # @rbs @handed: Set[String]
+    # @rbs @handed: Set[[String?, Integer?]] -- each def whose code hands self on, by its path and place; no place for a block outside of a def, and no path either for one in a module. A def that code does not hold, as one under a condition or the first of two of a name, stands under the last part of its class's name, with the place 0
     # @rbs @module_defs: Array[Assigned::Def]
+    # @rbs @known: Set[[String, Integer]] -- the defs that code holds, by path and place
     # @rbs @open: Hash[[String, String, bool], bool]
     # @rbs @called: Set[String]
     # @rbs @asked: Set[String]
     # @rbs @made: bool
+    # @rbs @sent: Set[String] -- the names that a text calls on `controller`
+    # @rbs @passed: bool -- whether a text hands `controller` on
+    # @rbs @any: bool -- whether one calls a name on it that the text does not give
     # @rbs @revived: bool
 
     # @rbs code: Assigned::Code
@@ -69,9 +80,14 @@ module Sigfactory
       @block_writes = Set.new
       @handed = Set.new
       @module_defs = []
+      @known = Set.new
+      code.classes.each_value { |body| body.defs.each_value { |one| @known << [one.path, one.node.location.start_offset] } }
       @called = Set.new
       @asked = Set.new
       @made = false
+      @sent = Set.new
+      @passed = false
+      @any = false
       @revived = false
       @open = {}
       files.merge(others).each { |path, text| read(path, Trees.of(text).value) }
@@ -126,43 +142,62 @@ module Sigfactory
     # @rbs root: Prism::Node
     #: (String, Prism::Node) -> void
     def read(path, root)
-      pending = [[root, false, false, false]] #: Array[[Prism::Node, bool, bool, bool]]
+      pending = [[root, false, nil, false, [[path, nil]]]] #: Array[[Prism::Node, bool, String?, bool, Array[[String?, Integer?]]]]
       asked = Set.new.compare_by_identity #: Set[Prism::Node]
-      pending.each do |node, block, in_class, object|
+      receivers = Set.new.compare_by_identity #: Set[Prism::Node]
+      pending.each do |node, block, in_class, object, within|
         on = nil #: Prism::Node?
         @revived ||= revives?(node)
+        @passed ||= holder?(node) && !receivers.include?(node)
         case node
         when Prism::CallNode
           on = node.receiver
           asked.merge((node.arguments&.arguments || []).first(1)) if READS.include?(node.name)
           @spoken << node.name.to_s if on && !on.is_a?(Prism::SelfNode)
           called(node, on) if on && !on.is_a?(Prism::SelfNode)
+          if on && holder?(on)
+            receivers << on
+            sent(node)
+          end
           @helpers.merge(literals(node)) if node.name == :helper_method
         when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode
           on = node.receiver
           @spoken << node.read_name.to_s << node.write_name.to_s unless on.nil? || on.is_a?(Prism::SelfNode)
+          @sent << node.read_name.to_s << node.write_name.to_s if on && holder?(on)
         when Prism::CallTargetNode
           on = node.receiver
           @spoken << node.name.to_s unless on.is_a?(Prism::SelfNode)
+          @sent << node.name.to_s if holder?(on)
         when Prism::SymbolNode, Prism::StringNode
           spelled(node.unescaped) unless asked.include?(node)
-        when Prism::SelfNode then @handed << path if object
+        when Prism::SelfNode then @handed.merge(within) if object
         when Prism::BlockNode, Prism::LambdaNode then block = object = true
         when Prism::ClassNode, Prism::SingletonClassNode
-          in_class = true
+          in_class = node.is_a?(Prism::ClassNode) ? node.constant_path.slice[/\w+\z/].to_s : in_class.to_s
           object = false
-        when Prism::ModuleNode then in_class = object = false
+          within = [[path, nil]] #: Array[[String?, Integer?]]
+        when Prism::ModuleNode
+          in_class = nil
+          object = false
+          within = [[nil, nil]] #: Array[[String?, Integer?]]
         when Prism::DefNode
           @module_defs << Assigned::Def.new(node:, path:, visibility: :public) if !in_class && node.receiver.nil?
           block = false
           object = node.receiver.nil?
+          # A block in a method of the class itself, as `included do` in one,
+          # may still run on other objects.
+          within = within.reject { |_, at| at.nil? } if node.receiver.nil?
+          place = [path, node.location.start_offset] #: [String?, Integer?]
+          within += [place]
+          apart = [in_class, 0] #: [String?, Integer?]
+          within += [apart] if in_class && node.receiver.nil? && !@known.include?([path, node.location.start_offset])
           on = node.receiver
         end
         if block
           @blocks.merge(emptied(path, node))
           @block_writes.merge(emptied(path, node, any: true))
         end
-        node.compact_child_nodes.each { |child| pending << [child, block, in_class, object] unless child.equal?(on) && on.is_a?(Prism::SelfNode) }
+        node.compact_child_nodes.each { |child| pending << [child, block, in_class, object, within] unless child.equal?(on) && on.is_a?(Prism::SelfNode) }
       end
     end
 
@@ -195,10 +230,37 @@ module Sigfactory
       @made = true if %i[new allocate].include?(node.name)
     end
 
+    # Whether the node names the controller of a page, `controller` or
+    # `view.controller`.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def holder?(node)
+      case node
+      when Prism::CallNode then node.name == :controller && node.arguments.nil? && node.block.nil?
+      when Prism::InstanceVariableReadNode then HOLDERS.include?(node.name)
+      else false
+      end
+    end
+
+    # Keeps what a call on `controller` runs.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> void
+    def sent(node)
+      @sent << node.name.to_s
+      @passed = true if HANDS.include?(node.name)
+      @any = true if node.block
+      return unless SENDS.include?(node.name)
+
+      first = node.arguments&.arguments&.first
+      first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? @sent << first.unescaped : @any = true
+    end
+
     # @rbs text: String
     #: (String) -> void
     def spelled(text)
       name = text.scrub
+      # The text of a page, as `render_to_string(inline: "...")` takes.
+      @sent.merge(name.split(/[^\w?!=]+/)) if name.match?(/controller\W/)
       if name.match?(NAME) then @spoken << name
       elsif name.start_with?("@") then @variables << name
       end
@@ -247,7 +309,11 @@ module Sigfactory
         calls.each { |found, names| emptying << found.node.name.to_s if emptying.intersect?(names) }
         break if emptying.size == size
       end
-      return emptying.intersect?(@helpers) if alone?(owner, classes)
+      if alone?(owner, classes)
+        return true if @any && defs.any? { emptying.include?(_1.node.name.to_s) }
+
+        return emptying.intersect?(@helpers) || emptying.intersect?(@sent) || (@passed && emptying.intersect?(@spoken))
+      end
 
       return true if @published && defs.any? { emptying.include?(_1.node.name.to_s) && _1.visibility == :public }
 
@@ -261,8 +327,15 @@ module Sigfactory
     def alone?(owner, classes)
       return false unless @code.family(owner).all? { @controllers.include?(_1) }
 
-      paths = classes.flat_map { _1.defs.values.map(&:path) } + @module_defs.map(&:path)
-      paths.uniq.none? { @handed.include?(_1) }
+      own = classes.flat_map { _1.defs.values }
+      # A block outside of a def may run on the objects of the class that its
+      # file writes, and one in a module on those of any class. A def of a
+      # module, or at the top of a file, counts by itself: the rest of its file
+      # may be about other objects.
+      return false if @handed.include?([nil, nil]) || own.any? { @handed.include?([_1.path, nil]) }
+      return false if (@code.family(owner) | @code.chain(owner)).any? { @handed.include?([_1[/\w+\z/], 0]) }
+
+      (own + @module_defs).none? { @handed.include?([_1.path, _1.node.location.start_offset]) }
     end
   end
 end

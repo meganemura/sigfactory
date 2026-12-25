@@ -87,6 +87,13 @@ module Sigfactory
     ITERATORS = %w[each map flat_map collect select filter filter_map reject find detect each_with_index each_with_object each_slice each_cons each_entry
                    each_key each_value each_pair each_index sort_by min_by max_by sum any? all? none? one? count partition group_by times upto downto step
                    find_index take_while drop_while to_h inject reduce zip cycle].freeze #: Array[String]
+    # The calls of Active Record that hand their block records of the model they
+    # are called on, and the macros that hand theirs the record they run for. The
+    # macros of validation are not among them: Active Model gives them to any class.
+    RECORDS = %w[find_each find_in_batches in_batches].freeze #: Array[String]
+    RECORD_CALLBACKS = /\A(?:before|after|around)_(?:save|create|update|destroy|commit|rollback|find|initialize|touch)\z|\Aafter_(?:save|create|update|destroy)_commit\z/ #: Regexp
+    # What gives a class macros of those names for objects of another kind.
+    CHAINS = %w[define_callbacks define_model_callbacks].freeze #: Array[String]
     # Those that hand it the receiver.
     ITSELF = %w[tap then yield_self].freeze #: Array[String]
     # The calls of Ruby and Rails, in a def, that run their block where it is
@@ -710,12 +717,23 @@ module Sigfactory
       block = node.block
       return read(block, scope, true) unless block.is_a?(Prism::BlockNode)
 
-      strange = !(itself || ITERATORS.include?(name)) || own || (on.is_a?(Prism::CallNode) && names?(on)) #: bool
+      strange = (!(itself || ITERATORS.include?(name)) || own) && !records?(name) || (on.is_a?(Prism::CallNode) && names?(on)) #: bool
       strange ? foreign(block) : @handed << block
       loaded = loaded(node)
       inner = loaded ? scope.with(owner: loaded, object: false, name: nil, given: Set.new, hook: Set.new) : around(scope, name, on)
       read(block.parameters, inner, true)
       read(block.body, inner, true)
+    end
+
+    # Whether a call of the name hands its block a record of a model, or a
+    # list of them. A name that the app gives a body of its own may hand it
+    # anything.
+    # @rbs name: String
+    #: (String) -> bool
+    def records?(name)
+      return false if @defs.key?(name) || @made.call(name) || @spelled.include?(name)
+
+      RECORDS.include?(name) || (name.match?(RECORD_CALLBACKS) && CHAINS.none? { @calls.key?(_1) || @spelled.include?(_1) })
     end
 
     # Whether the call may give a controller of any class.

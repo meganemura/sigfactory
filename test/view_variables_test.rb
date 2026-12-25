@@ -84,6 +84,69 @@ class ViewVariablesTest < Minitest::Test
     assert_equal ["::Parcel", nil], found.fetch([VIEW, "@parcel"])
   end
 
+  # A request runs a page with no action of its name only where a route names
+  # it, or gives no one name, or other code runs actions by name.
+  def test_a_page_with_no_action_has_the_actions_that_render_it_unless_a_request_may_name_it
+    text = PARCELS.sub("render :edit", "render :label")
+    path = "app/views/parcels/label.html.erb"
+    pages = lambda do |action = nil, owner: "::ParcelsController", reason: nil, dispatches: false|
+      routes = action ? [Sigfactory::Facts::Route.new(lines: 1, path: nil, line: nil, controller: owner, action:, reason:)] : []
+      decision = Sigfactory::ViewVariables::Decision.new({ "app/controllers/parcels_controller.rb" => text }, facts([controller(text, %w[show index edit update])]).with(routes:), [template(path, "@parcel.weight\n")])
+      decision.pages(VIEW, "@parcel", dispatches:).fetch(path)&.map { [_1.action, _1.ends] }
+    end
+    assert_equal [[:update, false]], pages.()
+    assert_equal [[:update, false]], pages.("show")
+    assert_equal [[:update, false]], pages.("label", owner: "::OrdersController")
+    assert_nil pages.("label")
+    assert_nil pages.("", reason: "the action is not fixed")
+    assert_nil pages.("", owner: "*", reason: "the controller is not fixed")
+    assert_nil pages.(dispatches: true)
+  end
+
+  # An action of another controller renders a page by its full name.
+  def test_a_page_that_another_controller_names_in_full_has_its_actions_too
+    path = "app/views/parcels/edit.html.erb"
+    pages = lambda do |body, actions: %w[lost], more: {}|
+      other = "class LostController < ApplicationController\n  def lost\n    #{body}\n  end\nend\n"
+      guest = Sigfactory::Facts::Controller.new(name: "::LostController", actions:, callbacks: [], defined: { "lost" => Sigfactory::Facts::Place.new(path: "app/controllers/lost_controller.rb", line: 2) })
+      texts = { "app/controllers/parcels_controller.rb" => PARCELS, "app/controllers/lost_controller.rb" => other, **more }
+      Sigfactory::ViewVariables::Decision.new(texts, facts([controller(PARCELS, %w[show index edit update]), guest]), [template(path, "@parcel.weight\n")]).pages(VIEW, "@parcel").fetch(path)&.map { [_1.controller, _1.action, _1.calls.size, _1.ends] }
+    end
+    own = [["::ParcelsController", :edit, 0, true], ["::ParcelsController", :update, 1, false]]
+    assert_equal own, pages.("1")
+    assert_equal own, pages.("render :edit")
+    ["render \"parcels/edit\"", "render template: \"parcels/edit\""].each { |body| assert_equal [*own, ["::LostController", :lost, 1, false]], pages.(body), body }
+    assert_nil pages.("render \"parcels/edit\"", actions: [])
+    assert_nil pages.("render params[:page]")
+    assert_nil pages.("render \"parcels/edit\"", more: { "app/models/label.rb" => "class Label\n  def print = ApplicationController.render(\"parcels/edit\")\nend\n" })
+  end
+
+  # A render of a value may name any partial until its type is known.
+  def test_a_partial_has_no_page_of_a_render_whose_records_name_another
+    base = Sigfactory::Facts::Controller.new(name: "::ApplicationController", actions: [], callbacks: [], defined: {})
+    index = PARCELS.sub("def index\n", "def index\n    @orders = Order.all\n")
+    known = facts([controller(index, %w[show index edit update]), base])
+    known = known.with(namespaces: [*known.namespaces, known.namespaces.first.with(name: "ApplicationController", superclass: "ActionController::Base", includes: [], prepends: [])])
+    pages = lambda do |*rows, more: {}|
+      templates = [template("app/views/parcels/_label.html.erb", "@parcel.weight\n", rendered_by: ["app/views/parcels/show.html.erb"]), template("app/views/parcels/show.html.erb", "render \"label\"\n"), template("app/views/parcels/index.html.erb", "render @orders\n")]
+      decision = Sigfactory::ViewVariables::Decision.new({ "app/controllers/parcels_controller.rb" => index, **more }, known, templates)
+      decision.decided(rows)
+      decision.pages(VIEW, "@parcel").fetch("app/views/parcels/_label.html.erb")&.map(&:action)
+    end
+    orders = row("::Order::ActiveRecord_Relation", name: "@orders")
+    assert_equal [:show], pages.(orders)
+    # The class above runs the page too, and what writes there may give any.
+    ["def load = @orders = [1]", "Object.new.instance_eval { @orders = [1] }"].each { |line| assert_equal %i[index show], pages.(orders, more: { "app/controllers/application_controller.rb" => "class ApplicationController < ActionController::Base\n  #{line}\nend\n" })&.sort, line }
+    assert_equal %i[index show], pages.()&.sort
+    assert_equal %i[index show], pages.(row(nil, name: "@orders", reason: "a write by its name may give it"))&.sort
+  end
+
+  def test_what_runs_an_action_by_name
+    ["ParcelsController.action(:label).call(env)", "controller.process(name)", "dispatch(:label, request, response)", "controller.public_send(:process, name)", "ParcelsController.method(:action)",
+     "def method_for_action(name) = \"show\"", "def action_missing(name) = nil", "def process(name, *) = super(\"label\")"].each { |text| assert Sigfactory::ViewVariables.dispatches?(text), text }
+    ["form(action: :label)", "def process = 1", "def process(name) = keep(name)", "queue.process", "request.action", "send(:keep, :action)"].each { |text| refute Sigfactory::ViewVariables.dispatches?(text), text }
+  end
+
   # A render that may come early gives nil, and the types of the controllers
   # that may run the page, not of every controller of the app.
   def test_an_early_render_takes_the_types_of_the_controllers_that_may_run_the_page

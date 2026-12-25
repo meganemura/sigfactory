@@ -66,9 +66,20 @@ module Sigfactory
     # def halts says nothing of the one that takes its place.
     attr_reader replaceable: Set[[ String, Integer ]]
 
+    # the pages, as the last rounds read them
+    @page_views: ViewVariables::Decision?
+
+    # what the last rounds read of the controllers
+    @written_first: WrittenFirst?
+
     @program: Reading::Program?
 
     @unheld: String?
+
+    # as the rounds found them
+    @class_named: Hash[[ String, Integer ], Hash[String, String]]
+
+    @raising_calls: [ Hash[String, String], Hash[String, String], NilCalls? ]?
 
     @written_out: Hash[String, String]
 
@@ -1516,6 +1527,15 @@ module Sigfactory
     # : (Hash[String, String], Facts) -> Set[Symbol]
     def replaced_halts: (Hash[String, String], Facts) -> Set[Symbol]
 
+    # Whether the rounds found no way into a controller's def of the name but
+    # the ones that the booted app and the controller's own defs show, for a
+    # type of the variable to stand on the callbacks.
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # @rbs variable: String
+    # : (String, Symbol, String) -> bool
+    def ways_known?: (String, Symbol, String) -> bool
+
     # Whether something other than a def in a class or a module, such as a
     # define_method, may give a method of the name to a class or to one
     # below it. One on a class beside it does not.
@@ -1810,6 +1830,28 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     # : (Results::Decisions) -> Results::Decisions
     def self.clear_current: (Results::Decisions) -> Results::Decisions
+
+    # The variables of the writes whose name the class of the object settles
+    # (ClassNamed), by the offset and the lines of the text. A type stands on
+    # the ones the last rounds found; a check, which may run no round, takes
+    # the booted app's word for each.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs typing: bool
+    # : (Hash[String, String], Facts, typing: bool) -> Hash[[Integer, Array[String]], Array[String]]
+    def named_sets: (Hash[String, String], Facts, typing: bool) -> Hash[[ Integer, Array[String] ], Array[String]]
+
+    # Whether a call of a name on nil raises whatever runs, as the checked
+    # texts and the others leave it (NilCalls): never where no boot says what
+    # nil has. It asks no list of the modules that code mixes in later, so a
+    # name that any module defines counts as one that nil may answer.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs texts: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs project: Project | ScarpProject
+    # : (Facts, Declarations, Hash[String, String], Hash[String, String], Project | ScarpProject) -> ^(String) -> bool
+    def raising: (Facts, Declarations, Hash[String, String], Hash[String, String], Project | ScarpProject) -> ^(String) -> bool
 
     # What says which calls raise on nil, nil where nothing does: only the
     # booted app says every method that nil has.
@@ -3115,6 +3157,15 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Array[Results::Decision], Array[Results::Result], Hash[[String, Integer, String], SuperReads::Found], Facts) -> Array[Results::Decision]
     def with_supers: (Array[Results::Decision], Array[Results::Result], Hash[[ String, Integer, String ], SuperReads::Found], Facts) -> Array[Results::Decision]
+
+    # What the places are that render a template, for each that reads one of
+    # the variables in the view's class, nil for a template that another place
+    # may render, or whose view a helper may write the variable on.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs decided: Array[Results::Variable] -- the variables, as the signatures have them
+    # : (Hash[String, String], Facts, Array[Results::Variable]) -> ^(String, String) -> Hash[String, Array[ViewVariables::Page]?]
+    def pages: (Hash[String, String], Facts, Array[Results::Variable]) -> ^(String, String) -> Hash[String, Array[ViewVariables::Page]?]
 
     # The variables of the view classes: what the controllers that render
     # a template wrote before each render. A controller hands its

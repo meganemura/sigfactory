@@ -148,6 +148,29 @@ module Sigfactory
       def members: () -> [ :call, :path, :owner, :def_node, :target ]
     end
 
+    # A place that renders a template: an action of a controller, with the
+    # calls in it that render the template and whether its end does.
+    class Page < Data
+      attr_reader controller(): String
+
+      attr_reader owner(): String
+
+      attr_reader action(): Symbol
+
+      attr_reader found(): Assigned::Def
+
+      attr_reader calls(): Array[Prism::CallNode]
+
+      attr_reader ends(): bool
+
+      def self.new: (String controller, String owner, Symbol action, Assigned::Def found, Array[Prism::CallNode] calls, bool ends) -> instance
+                  | (controller: String, owner: String, action: Symbol, found: Assigned::Def, calls: Array[Prism::CallNode], ends: bool) -> instance
+
+      def self.members: () -> [ :controller, :owner, :action, :found, :calls, :ends ]
+
+      def members: () -> [ :controller, :owner, :action, :found, :calls, :ends ]
+    end
+
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs templates: Array[Facts::Template]
@@ -239,6 +262,17 @@ module Sigfactory
     # : (String) -> [Set[String], Set[String]]
     def self.variables_of: (String) -> [ Set[String], Set[String] ]
 
+    # The calls that run an action of a controller by its name, and the
+    # methods of a controller that say what a name runs.
+    DISPATCHERS: Array[Symbol]
+
+    # Whether the text runs an action with no route, as
+    # `ParcelsController.action(:page).call(env)` does, or changes what the
+    # name of one runs. A def counts where it hands a name on (`super`).
+    # @rbs text: String
+    # : (String) -> bool
+    def self.dispatches?: (String) -> bool
+
     # The decision for one run: what every template, controller, and
     # module the texts hold says, read once.
     class Decision
@@ -286,6 +320,11 @@ module Sigfactory
 
       @places: PartialPlaces?
 
+      # the places that render a template, by its path
+      @pages: Hash[String, Array[Page]?]
+
+      @dispatches: bool
+
       # what each open render may render
       @rendered: Hash[PartialPlaces::Place, Array[String]?]
 
@@ -326,7 +365,59 @@ module Sigfactory
       # : (Array[Results::Variable], Array[Results::Assignment], ?lands: (^(String, String) -> bool)?, ?mixed: (^(String, String) -> bool)?, ?settled: (^(Results::Variable) -> Results::Variable)?) -> Array[Results::Variable]
       def variables: (Array[Results::Variable], Array[Results::Assignment], ?lands: (^(String, String) -> bool)?, ?mixed: (^(String, String) -> bool)?, ?settled: (^(Results::Variable) -> Results::Variable)?) -> Array[Results::Variable]
 
+      # Takes the rows as an earlier run decided them, where no round gives
+      # any: what `render @books` renders hangs on the type of @books. A row
+      # with no type may hold what a write by its name gives.
+      # @rbs rows: Array[Results::Variable]
+      # : (Array[Results::Variable]) -> void
+      def decided: (Array[Results::Variable]) -> void
+
+      # The places that render each template of the view that reads the
+      # variable, by its path, nil where one may be a place that is no action:
+      # another method, a layout, or a render whose template the text does not
+      # name. The variable has to be one that `variables` typed, so no template
+      # writes it, and none is given where a helper of the view does.
+      # @rbs view: String
+      # @rbs name: String
+      # @rbs dispatches: bool -- whether code of the app runs an action that no route names
+      # : (String, String, ?dispatches: bool) -> Hash[String, Array[Page]?]
+      def pages: (String, String, ?dispatches: bool) -> Hash[String, Array[Page]?]
+
       private
+
+      # @rbs members: Array[Facts::Template]
+      # : (Array[Facts::Template]) -> Array[untyped]
+      def helpers_of: (Array[Facts::Template]) -> Array[untyped]
+
+      # @rbs template: Facts::Template
+      # @rbs seen: Set[String]
+      # : (Facts::Template, Set[String]) -> Array[Page]?
+      def pages_of: (Facts::Template, Set[String]) -> Array[Page]?
+
+      # @rbs template: Facts::Template
+      # : (Facts::Template) -> Array[Page]?
+      def pages_of_page: (Facts::Template) -> Array[Page]?
+
+      # The actions of the controller that render the page, nil where one has
+      # no def in the texts, or renders a page its text does not name.
+      # @rbs controller: Facts::Controller
+      # @rbs full: String
+      # @rbs action: String
+      # : (Facts::Controller, String, String) -> Array[Page]?
+      def pages_in: (Facts::Controller, String, String) -> Array[Page]?
+
+      # The actions of a controller that hold some of the renders.
+      # @rbs controller: Facts::Controller
+      # @rbs sites: Array[Site]
+      # : (Facts::Controller, Array[Site]) -> Array[Page]
+      def pages_named: (Facts::Controller, Array[Site]) -> Array[Page]
+
+      # Whether a request may name the action: a route gives it, or gives no
+      # one name, or other code of the app runs actions by name.
+      # @rbs controller: String
+      # @rbs action: String
+      # : (String, String) -> bool
+      def routed?: (String, String) -> bool
 
       # The renders that no action and no method on self runs, each in no def,
       # so that no write comes before it. It counts as a render of every page
@@ -504,6 +595,14 @@ module Sigfactory
       # @rbs owner: String?
       # : (String?) -> Array[String]
       def running_views: (String?) -> Array[String]
+
+      # The writes a text shows, each with the class around it, or none where
+      # a block may run on another object, as one of class_eval does.
+      # @rbs path: String
+      # @rbs node: Prism::Node
+      # @rbs owner: String?
+      # : (String, Prism::Node, String?) -> Array[Results::Assignment]
+      def writes_in: (String, Prism::Node, String?) -> Array[Results::Assignment]
 
       # What may write the variable on a controller that has no row for it,
       # or nil where nothing does, so that a read gives nil: a write of the
