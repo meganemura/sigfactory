@@ -61,7 +61,9 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             paths=$(git diff --name-only --no-renames HEAD^1 HEAD)
             printf '%s\n' "$paths"
-            if ! grep -qvE '^(docs|verification)/|\.md$' <<< "$paths"; then
+            # No test reads another workflow than this one.
+            unread='^(docs|verification)/|\.md$|^\.github/workflows/(?!ci\.yml$)'
+            if ! grep -qvP "$unread" <<< "$paths"; then
               tests=false
             fi
           fi
