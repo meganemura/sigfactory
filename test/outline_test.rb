@@ -1074,6 +1074,8 @@ end
     RUBY
     assert_equal [[3, ["Desk::Tray"]], [5, ["Desk::Tray"]], [8, ["Desk::Tray"]], [17, ["Office::Spot", "Spot"]]], Sigfactory::Outline.opened_in_blocks(text)
     assert_empty Sigfactory::Outline.opened_in_blocks("def (")
+    # A constant beside such a class opens nothing.
+    assert_equal [[2, ["Spot"]]], Sigfactory::Outline.opened_in_blocks("LIMIT = 1; Spot = Struct.new(:x) do\n  def far = x\nend\n")
   end
 
   def test_the_names_a_text_opens

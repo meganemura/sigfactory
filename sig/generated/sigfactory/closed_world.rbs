@@ -250,12 +250,19 @@ module Sigfactory
     # The same with what each module goes into, by its last name too: the
     # class or module whose body mixes it in, or the constant that the mixer
     # is called on, and nil where the text does not show which one it is.
+    # With unnamed, a module that the text does not name (`include
+    # Retry.new(limit: 6)`) is UNNAMED beside what it goes into, for a caller
+    # who asks about some classes alone, and the answer is not nil for it.
     # @rbs texts: Hash[String, String]
     # @rbs ran: Set[String]
     # @rbs held: Set[String]
     # @rbs boot: Boot
-    # : (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot) -> Array[[String?, String]]?
-    def self.mixins_later: (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot) -> Array[[ String?, String ]]?
+    # @rbs unnamed: bool
+    # : (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot, ?unnamed: bool) -> Array[[String?, String]]?
+    def self.mixins_later: (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot, ?unnamed: bool) -> Array[[ String?, String ]]?
+
+    # Stands for a module that a text mixes in without its name.
+    UNNAMED: String
 
     # What stands for RSpec's example groups in the place of a last name. No
     # constant has it.
@@ -284,6 +291,12 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> Hash[[Integer, Integer], String]
     def self.hosts: (String) -> Hash[[ Integer, Integer ], String]
+
+    # Whether the call mixes into something else than its receiver, itself or
+    # by a send: `Loud.append_features(Low)` goes into Low, and so may a
+    # method object, which `bind` gives another receiver.
+    # : (Prism::CallNode) -> bool
+    def self.turned?: (Prism::CallNode) -> bool
 
     # The last names of the classes that a text puts below another, and of
     # the ones that it mixes a module into.
