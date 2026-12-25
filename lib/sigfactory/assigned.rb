@@ -261,6 +261,8 @@ module Sigfactory
     class Body
       attr_reader :defs #: Hash[Symbol, Def]
       attr_reader :named #: Set[Symbol]
+      attr_reader :run #: Set[Symbol]
+      attr_reader :asked #: Set[Symbol]
       attr_reader :loose #: Array[[String, Prism::InstanceVariableReadNode]]
       attr_accessor :superclass #: String?
 
@@ -268,6 +270,8 @@ module Sigfactory
       def initialize
         @defs = {}
         @named = Set.new
+        @run = Set.new
+        @asked = Set.new
         @loose = []
         @superclass = nil
       end
@@ -276,6 +280,12 @@ module Sigfactory
     # The classes the texts define, by absolute name, and the variables
     # that modules read.
     class Code
+      # The calls in a class body that name what runs before an action, and
+      # the ones that name what runs after the callbacks or what no longer runs.
+      BEFORE = %i[before_action append_before_action prepend_before_action].to_set.freeze #: Set[Symbol]
+      AFTERWARDS = %i[after_action append_after_action prepend_after_action skip_before_action skip_after_action skip_around_action
+                      helper_method layout].to_set.freeze #: Set[Symbol]
+
       attr_reader :classes #: Hash[String, Body]
       attr_reader :modules #: Hash[String, Body]
       attr_reader :module_reads #: Set[Symbol]
@@ -1711,8 +1721,32 @@ module Sigfactory
           when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then visit(child, nesting, path, owner)
           else
             symbols(child).each { body.named << _1 }
+            runs(child, body)
             Code.reads(child).each { body.loose << [path, _1] }
           end
+        end
+      end
+
+      # The symbols of a class body's statement that may have Rails run a
+      # method of the name: the callbacks that it lists, and every other one,
+      # as in `if: :ready` or in a macro that the text does not explain. An
+      # action that `only:` names runs nothing here, and a view's helper and a
+      # layout come after the callbacks.
+      # @rbs node: Prism::Node
+      # @rbs body: Body
+      #: (Prism::Node, Body) -> void
+      def runs(node, body)
+        call = node.is_a?(Prism::CallNode) && node.receiver.nil? ? node : nil
+        return if call && AFTERWARDS.include?(call.name)
+
+        listed = call && BEFORE.include?(call.name) ? (call.arguments&.arguments || []).grep(Prism::SymbolNode) : [] #: Array[Prism::SymbolNode]
+        listed.each { body.run << Literal.symbol(_1.unescaped) }
+        pending = [node] #: Array[Prism::Node]
+        pending.each do |child|
+          next if child.is_a?(Prism::AssocNode) && (key = child.key).is_a?(Prism::SymbolNode) && %w[only except].include?(key.unescaped)
+
+          body.asked << Literal.symbol(child.unescaped) if child.is_a?(Prism::SymbolNode) && !listed.include?(child)
+          pending.concat(child.compact_child_nodes)
         end
       end
 
@@ -1984,10 +2018,13 @@ module Sigfactory
       # protected def when every call of it in the class sits after a
       # write. The calls are read again until nothing changes; each round
       # can only add a def, since a written start never makes a call less
-      # written.
+      # written. An action that a def also calls before a write is no longer
+      # one, and all is read again without it.
       #: (Array[[String, Symbol, Def]]) -> Hash[[String, Symbol], bool]
       def settle(defs)
-        entries = defs.to_h { |klass, name, found| [[klass, name], found.visibility == :public && !@code.bypasses_callbacks?(name.to_s) && action?(klass, name, found)] } #: Hash[[String, Symbol], bool]
+        open = defs.to_h { |klass, name, found| [[klass, name], found.visibility == :public && !@code.bypasses_callbacks?(name.to_s) && action?(klass, name, found) && !first?(name, found)] } #: Hash[[String, Symbol], bool]
+        entries = open
+        late = Set.new #: Set[[String, Symbol]]
         loop do
           @calls = Hash.new { |hash, at| hash[at] = [] } #: Hash[[String, Symbol], Array[bool]]
           defs.each { |klass, name, found| Flow.new(self, klass, @name, halts: false).run(found.node.body, entries.fetch([klass, name])) }
@@ -2001,7 +2038,15 @@ module Sigfactory
             changed ||= now != entries[[klass, name]]
             entries[[klass, name]] = now
           end
-          return entries unless changed
+          next if changed
+
+          early = defs.filter_map do |klass, name, _|
+            [klass, name] if entries.fetch([klass, name]) && !calls.fetch([klass, name], []).all?
+          end #: Array[[String, Symbol]]
+          return entries if early.empty?
+
+          late.merge(early)
+          entries = open.to_h { |at, written| [at, written && !late.include?(at)] }
         end
       end
 
@@ -2013,6 +2058,37 @@ module Sigfactory
         place = Facts::Place.new(path: found.path, line: found.node.location.start_line)
         running = @controllers.select { _1.actions.include?(name.to_s) && _1.defined[name.to_s] == place }
         !running.empty? && running.all? { |controller| before?(controller, name.to_s) }
+      end
+
+      # Whether Rails may run a public def before the variable is written,
+      # as a callback that no writing one comes before, as an around_action,
+      # whose place among them the facts do not say, or for a name that a
+      # class body gives a macro.
+      # @rbs name: Symbol
+      # @rbs found: Def
+      #: (Symbol, Def) -> bool
+      def first?(name, found)
+        bodies = @code.family(@owner).map { @code.classes.fetch(_1) }
+        return true if bodies.any? { _1.asked.include?(name) }
+
+        place = Facts::Place.new(path: found.path, line: found.node.location.start_line)
+        @controllers.any? do |controller|
+          next false unless controller.defined[name.to_s] == place
+          next true if controller.arounds.any? { _1.method == name.to_s }
+
+          controller.callbacks.each_with_index.any? do |callback, index|
+            callback.method == name.to_s && controller.callbacks.take(index).none? { |before| covers?(before, callback) && writes?(controller.name, before.method.to_s.to_sym, true) }
+          end
+        end
+      end
+
+      # Whether a callback has run in each action that a later one runs in.
+      #: (Facts::ActionCallback, Facts::ActionCallback) -> bool
+      def covers?(before, after)
+        return false if before.method.nil? || before.conditional || !(before.except - after.except).empty?
+
+        only = before.only
+        only.nil? || (!after.only.nil? && (after.only.to_a - only).empty?)
       end
 
       #: (Facts::Controller, String) -> bool
@@ -2035,6 +2111,8 @@ module Sigfactory
       #: (String, Symbol, Def) -> String
       def why(klass, name, found)
         if found.visibility == :public
+          return "Rails can run #{klass}##{name} as a callback before a write" if first?(name, found)
+
           return "#{klass}##{name} reads it before a write" unless @controllers.any? { _1.actions.include?(name.to_s) }
 
           return "#{klass}##{name} can be called without running its callbacks" if @code.bypasses_callbacks?(name.to_s) && action?(klass, name, found)
