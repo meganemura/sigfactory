@@ -220,6 +220,10 @@ end
       assert_equal [[nil, 1]], Sigfactory::Outline.variable_sets(source), call
     end
     assert_empty Sigfactory::Outline.variable_sets("def go(...) = public_send(:size, ...)")
+    # A method object of a macro makes a writer of a name it is given later.
+    assert_equal [[nil, 1]], Sigfactory::Outline.variable_sets("Box.method(:attr_writer).call(:limit)")
+    assert_equal [[nil, 1]], Sigfactory::Outline.variable_sets("[:limit].each(&Box.method(:class_attribute))")
+    assert_empty Sigfactory::Outline.variable_sets("[:limit].each(&Box.method(:attr_reader))")
     assert_equal [["@x", 1]], Sigfactory::Outline.variable_sets("def go(...) = send(:instance_variable_set, :@x, ...)")
   end
 

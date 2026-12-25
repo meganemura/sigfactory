@@ -1898,6 +1898,12 @@ module Sigfactory
     # The label of a send of a name that the text does not give.
     SENDS_ANY: Regexp
 
+    # Whether a text holds the name of a maker of writers, or a part of one, as
+    # a value: `[[Order, :attr_writer, :note]].each { |on, make, name| ... }`.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.spells_maker?: (String) -> bool
+
     # The attribute writers that no outline shows, as variable_sets gives the
     # writes by a name: `attr_accessor(*FIELDS)` may make a writer of any
     # variable of its class, and `Order.attr_writer :note` stands outside the
@@ -1973,6 +1979,14 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Receivers::Hierarchy, Facts) -> Receivers::Hierarchy
     def self.patched: (Receivers::Hierarchy, Facts) -> Receivers::Hierarchy
+
+    # The modules mixed in, each path that no module of the app ends with
+    # cut to its last name where a module has that one: `Till::Keeps` may be
+    # the Keeps that an ancestor of Till holds.
+    # @rbs mixins: Array[[String?, String]]
+    # @rbs modules: Set[String]
+    # : (Array[[String?, String]], Set[String]) -> Array[[String?, String]]
+    def self.held_mixins: (Array[[ String?, String ]], Set[String]) -> Array[[ String?, String ]]
 
     # A module's def that a text mixes in where no static mixin says so
     # (Outline.dynamic_mixins) writes its variables on an object of any

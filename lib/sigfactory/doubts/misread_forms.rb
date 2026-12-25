@@ -32,17 +32,24 @@ module Sigfactory
   #   are such.
   # - `c = (a, b = value)`. The value of the assignment is what stands on its
   #   right, nil too, and the checkers say the Array they made of it.
+  # - `order&.note ||= (kept = 1)`. The checkers read nothing of the value
+  #   there, so a write of a local in it is one that they do not know.
   # - `@a, @b = value`. Ruby takes an object with no `to_ary` whole, as a
   #   Hash or a Range, and the checkers call `to_a` on it.
   module MisreadForms
     # A text that may hold one.
-    MAY = /\|[^|]*[=:*][^|]*\||\|\s*\([^|,]*\)|&[\s(]*(?:->|(?:Kernel\.)?lambda\b)/ #: Regexp
+    MAY = /\|[^|]*[=:*][^|]*\||\|(?:\s|#[^\n]*\n)*\(|&[\s(]*(?:->|(?:Kernel\.)?lambda\b)/ #: Regexp
+
+    # A text that may write an attribute by a safe call and an operator.
+    SAFE_WRITE = /&\.\s*\w+\s*[^\w\s=]{1,3}=/ #: Regexp
 
     # A text that may hold a multiple assignment.
     TAKES_APART = /[,*)]\s*[^=\n]*=(?![=~>])/ #: Regexp
 
     # The calls of Ruby's own that take no value from their block.
     DROPS = %i[each each_with_index each_with_object each_pair each_key each_value each_slice each_cons each_char each_line reverse_each times upto downto step loop tap].freeze #: Array[Symbol]
+
+    LOCAL_WRITES = [Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode].freeze #: Array[singleton(Prism::Node)]
 
     # The calls whose block Ruby reads as it reads a def or a lambda: it
     # spreads no Array.
@@ -53,11 +60,12 @@ module Sigfactory
     def self.scan(text)
       written = text.scrub
       blocks = written.match?(MAY)
+      safe = written.match?(SAFE_WRITE)
       taken = written.match?(TAKES_APART) ? taken(Trees.parse(text).value) : {} #: Hash[Integer, bool]
-      return NextValues::NONE unless blocks || taken.any?
+      return NextValues::NONE unless blocks || safe || taken.any?
 
       reason = ->(node, ends) { "it takes the value of a multiple assignment" if node.is_a?(Prism::MultiWriteNode) && taken[node.location.start_offset] == ends }
-      within = found(text) { |node| reason.(node, false) || (misread(node) if blocks) }
+      within = found(text) { |node| reason.(node, false) || (misread(node) if blocks) || (unread_write(node) if safe) }
       return within unless taken.value?(true)
 
       # Where the def alone gives the value, no write in it holds it.
@@ -149,6 +157,20 @@ module Sigfactory
         NextValues.carriers(scope, scope, lines)
       end
       NextValues::Found.new(defs: defs, lines: lines)
+    end
+
+    # The write of a local in the value that an operator writes by a safe call.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> String?
+    def self.unread_write(node)
+      return unless (node.is_a?(Prism::CallOrWriteNode) || node.is_a?(Prism::CallAndWriteNode) || node.is_a?(Prism::CallOperatorWriteNode)) && node.safe_navigation?
+
+      nodes = [node.value] #: Array[Prism::Node]
+      found = nodes.any? do |inner|
+        nodes.concat(inner.compact_child_nodes)
+        LOCAL_WRITES.any? { inner.is_a?(_1) }
+      end
+      "it writes a local in the value of a `#{node.operator_loc.slice}` after `&.`" if found
     end
 
     # What a call holds of the forms, for the reason.

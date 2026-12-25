@@ -42,6 +42,17 @@ class OtherBodiesTest < Minitest::Test
   # The include of a script goes into Object, behind the class, but may stand
   # ahead of another module and of a method of Object's. The class answers for
   # the module's own def.
+  def test_a_module_that_a_text_finds_by_a_name
+    text = "module Loud\n  def loud = 1\nend\nclass Cup\n  include Loud\nend\nclass Box\n  def loud = 'w'\nend\n"
+    kept = ->(more, mixed) { Sigfactory::OtherBodies.reasons({ "a.rb" => text + more }, Sigfactory::Redefined.definitions({ "a.rb" => text + more }), mixed).key?(["a.rb", 2]) }
+    refute kept.("", nil)
+    assert kept.("NAME = \"Loud\"\n", nil)
+    assert kept.("NAMES = %i[Loud]\n", nil)
+    assert kept.("def got(name) = Object.const_get(name)\n", nil)
+    assert kept.("Cup.ancestors\n", nil)
+    refute kept.("Cup.ancestors\n", Set.new)
+  end
+
   def test_a_module_that_the_top_of_a_text_mixes_in
     loud = "module Loud\n  def go = 1\nend\ninclude Loud\n"
     assert_equal [2], lines("#{loud}class Crate\n  def go = 2\nend\n", mixed: Set["Loud"])
