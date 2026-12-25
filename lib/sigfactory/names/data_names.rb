@@ -176,7 +176,7 @@ module Sigfactory
       # bodies that the lists speak of are.
       definitions = Redefined.definitions(texts).reject { _1.names.nil? && _1.label.match?(ClosedWorld::UNSEEN_BODY) }
       words = wanted.map { _1.delete_prefix(ON_SELF).split.first.to_s }.uniq
-      spelled = Hash.new { |found, path| found[path] = Outline.spelled_names(Prism.parse(texts.fetch(path)).value, words).to_set } #: Hash[String, Set[String]]
+      spelled = Hash.new { |found, path| found[path] = Outline.spelled_names(Trees.parse(texts.fetch(path)).value, words).to_set } #: Hash[String, Set[String]]
       wanted.select do |asked|
         next holds_a_sender?(texts) if asked == HELD
         next texts.each_value.any? { |text| text.include?(asked.delete_prefix(SPELLED)) } if asked.start_with?(SPELLED)
@@ -231,7 +231,7 @@ module Sigfactory
       words = ClosedWorld::METHOD_OBJECTS.join("|")
       return false unless text.match?(/\b(?:#{words})\b/)
 
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::CallNode) && ClosedWorld::METHOD_OBJECTS.include?(node.name)

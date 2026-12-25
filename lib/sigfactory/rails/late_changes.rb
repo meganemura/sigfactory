@@ -498,7 +498,7 @@ module Sigfactory
     # A literal string that a call runs as code is read as code there.
     #: (Prism::CallNode, Prism::Node?, Frame) -> void
     def run(node, text, frame)
-      return unless text.is_a?(Prism::StringNode) && (result = Prism.parse(text.unescaped)).success?
+      return unless text.is_a?(Prism::StringNode) && (result = Trees.parse(text.unescaped)).success?
 
       around = @at
       @at = around || node

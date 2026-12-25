@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "results"
 require_relative "receivers"
+require_relative "trees"
 
 module Sigfactory
   # The instance variables that a class or a module holds itself, as
@@ -55,7 +56,7 @@ module Sigfactory
 
         # Whether a def written here runs on a class or module: :body in the
         # statements of a class or module, :self in its `class << self`.
-        queue = [[Prism.parse(text).value, nil, false]] #: Array[[Prism::Node, Symbol?, bool]]
+        queue = [[Trees.parse(text).value, nil, false]] #: Array[[Prism::Node, Symbol?, bool]]
         queue.each do |node, place, inside|
           case node
           when Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode, Prism::InstanceVariableOrWriteNode,

@@ -4,6 +4,7 @@
 require "json"
 require "prism"
 require "set"
+require_relative "trees"
 
 module Sigfactory
   # Pure: what the last round of the rounds saw and decided in, a ledger
@@ -382,7 +383,7 @@ module Sigfactory
           node.compact_child_nodes.each { walk.call(_1, reads) }
         end
       end
-      walk.call(Prism.parse(text).value, nil)
+      walk.call(Trees.parse(text).value, nil)
       found
     end
 

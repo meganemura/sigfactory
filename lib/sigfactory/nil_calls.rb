@@ -7,6 +7,7 @@ require_relative "closed_world"
 require_relative "outline"
 require_relative "parameters"
 require_relative "results"
+require_relative "trees"
 
 module Sigfactory
   # The names that raise on nil, whatever runs: a call of one on a value that
@@ -275,7 +276,7 @@ module Sigfactory
       @texts.each do |path, text|
         next unless text.match?(/&\s*:/)
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.parse(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           next unless node.is_a?(Prism::CallNode) && (block = node.block).is_a?(Prism::BlockArgumentNode)

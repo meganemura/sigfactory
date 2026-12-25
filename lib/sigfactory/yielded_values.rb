@@ -7,6 +7,7 @@ require_relative "diagnosis"
 require_relative "next_values"
 require_relative "parameters"
 require_relative "redefined"
+require_relative "trees"
 
 module Sigfactory
   # Finds the blocks that name one of the two values Ruby hands them, as in
@@ -89,7 +90,7 @@ module Sigfactory
     def misread
       defs = {} #: Hash[Integer, String]
       lines = Set.new #: Set[Integer]
-      queue = [[Prism.parse(@text).value, nil]] #: Array[[Prism::Node, Prism::Node?]]
+      queue = [[Trees.parse(@text).value, nil]] #: Array[[Prism::Node, Prism::Node?]]
       while (pair = queue.shift)
         node, around = pair
         around = node if NextValues::SCOPES.any? { node.is_a?(_1) }
@@ -115,7 +116,7 @@ module Sigfactory
     # The text the checker is to read, or nil where it holds no such block.
     #: () -> String?
     def written
-      result = Prism.parse(@text)
+      result = Trees.parse(@text)
       return unless result.success?
 
       edits = blocks(result.value).filter_map { |pairs, block, name| edit_of(pairs, block, name) }

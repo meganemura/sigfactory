@@ -4,6 +4,7 @@
 require "prism"
 require_relative "../diagnosis"
 require_relative "../parameters"
+require_relative "../trees"
 
 module Sigfactory
   # The refusals of a call on an element of `Array(value)` where value is
@@ -52,7 +53,7 @@ module Sigfactory
         found.all? { |call| call.reached == [REACHED] && call.spread.nil? && call.arguments.map(&:last) == ["untyped"] }
       end
       @places = [] #: Array[Prism::Location]
-      waiting = [Prism.parse(text).value] #: Array[Prism::Node]
+      waiting = [Trees.parse(text).value] #: Array[Prism::Node]
       while (node = waiting.shift)
         waiting.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::CallNode) && node.name == WRAPS && node.receiver.nil? && node.closing == ")" && node.block.nil?

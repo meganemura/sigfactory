@@ -20,6 +20,23 @@ module Sigfactory
     # After how many new trees the ones of dropped texts go.
     SWEPT: Integer
 
+    # What an escape of a byte looks like in a text. Only a text with one, or
+    # one with bytes that are no text, can give a string that is not valid.
+    ESCAPED: Regexp
+
+    # The tree of a text, in which each string literal is valid text. Ruby
+    # takes "\xFF" as it is, and a pattern held against such a string raises,
+    # so one literal of a picture's first bytes would end the whole run. The
+    # bytes that are no text read as U+FFFD, which stands in no name that a
+    # rule looks for. Every rule gets its tree here. Asking each rule to look
+    # at the encoding first was refused: hundreds of places read a literal,
+    # and the next one would forget it. A digest of a body reads Prism itself,
+    # since there each byte counts.
+    # @rbs text: String
+    # @rbs **options: untyped
+    # : (String, **untyped) -> Prism::ParseResult
+    def self.parse: (String, **untyped) -> Prism::ParseResult
+
     type kept = [ String, Prism::ParseResult, Hash[Symbol, untyped] ]
 
     self.@found: ObjectSpace::WeakMap[String, kept]

@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "trees"
 
 module Sigfactory
   # Pure: which of the narrower types that a rule writes last a new line of
@@ -45,7 +46,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Array[Scope]
     def self.scopes(text)
-      root = Prism.parse(text).value
+      root = Trees.parse(text).value
       found = [] #: Array[Scope]
       tops = [root] #: Array[Prism::Node]
       while (top = tops.shift)

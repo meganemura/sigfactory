@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the same text with `$1` in place of each read of
@@ -21,7 +22,7 @@ module Sigfactory
     def self.numbered(text)
       return text unless text.match?(READ)
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return text unless result.success?
 
       bytes = text.b

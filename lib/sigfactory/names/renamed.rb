@@ -10,6 +10,7 @@ require_relative "../literal"
 require_relative "../outline"
 require_relative "list_prepends"
 require_relative "string_bodies"
+require_relative "../trees"
 
 module Sigfactory
   # The app's other names for the methods of Ruby that change a class or
@@ -92,17 +93,17 @@ module Sigfactory
       @bodies = StringBodies.new(evaluations)
       texts = shown(texts)
       @lists = ListPrepends.new(texts)
-      trees = texts.filter_map { |path, text| [path, Prism.parse(text).value] if text.valid_encoding? && text.match?(HINT) && text.match?(WORDS) } #: Array[[String, Prism::Node]]
+      trees = texts.filter_map { |path, text| [path, Trees.parse(text).value] if text.valid_encoding? && text.match?(HINT) && text.match?(WORDS) } #: Array[[String, Prism::Node]]
       trees.each { |path, tree| read(path, tree) }
       # A name may be given to a name of the app's own.
       size = nil #: Integer?
       until size == @names.size
         size = @names.size
         texts.each do |path, text|
-          read(path, Prism.parse(text).value) if text.match?(HINT) && gives?(text)
+          read(path, Trees.parse(text).value) if text.match?(HINT) && gives?(text)
         end
       end
-      texts.each { |path, text| handed(path, Prism.parse(text).value) if text.valid_encoding? && text.match?(HANDS) }
+      texts.each { |path, text| handed(path, Trees.parse(text).value) if text.valid_encoding? && text.match?(HANDS) }
     end
 
     # The texts with Ruby's names in place of the app's. The same object
@@ -145,7 +146,7 @@ module Sigfactory
     #: (String) -> String
     def written_out(text)
       edits = [] #: Array[[Prism::Location, String]]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         name = literal(node)
         unless name && WATCHED.include?(name)
@@ -177,7 +178,7 @@ module Sigfactory
     def plain_text(path, text)
       if gives?(text)
         edits = [] #: Array[[Prism::Location, String]]
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.parse(text).value] #: Array[Prism::Node]
         in_sight = mixer_spelled?(nodes[0])
         nodes.each do |node|
           case node
@@ -381,7 +382,7 @@ module Sigfactory
 
       first = node.arguments&.arguments&.first
       if first.is_a?(Prism::StringNode)
-        read(path, Prism.parse(first.unescaped).value) if first.unescaped.match?(HINT)
+        read(path, Trees.parse(first.unescaped).value) if first.unescaped.match?(HINT)
       elsif first.is_a?(Prism::InterpolatedStringNode) && first.slice.match?(/\balias/) && first.slice.match?(WORDS)
         @open << path
       end

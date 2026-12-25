@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the same text with a call that gives an element in
@@ -42,7 +43,7 @@ module Sigfactory
     def self.written(text, names, rounds: false)
       return text if names.empty? || !text.valid_encoding? || !text.match?(LIKELY)
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return text unless result.success?
 
       bytes = text.b

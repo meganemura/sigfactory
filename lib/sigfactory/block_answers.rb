@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "block_types"
+require_relative "trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the defs that may give back what their block gives
@@ -33,7 +34,7 @@ module Sigfactory
     def self.scan(text)
       return [] unless text.include?("yield")
 
-      parsed = Prism.parse(text)
+      parsed = Trees.parse(text)
       return [] unless parsed.success?
 
       of(nodes(parsed.value), Prism::DefNode).select { gives?(_1) }.map { [_1.location.start_line, _1.name.to_s] }
@@ -44,7 +45,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Set[String]
     def self.refused(text)
-      of(nodes(Prism.parse(text).value), Prism::CallNode).select do |call|
+      of(nodes(Trees.parse(text).value), Prism::CallNode).select do |call|
         case block = call.block
         when Prism::BlockArgumentNode then true
         when Prism::BlockNode then early?(block.body)

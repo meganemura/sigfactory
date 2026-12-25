@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../diagnosis"
+require_relative "../trees"
 
 module Sigfactory
   # The refusals of a call that hands on a list or a hash of a size its text
@@ -53,7 +54,7 @@ module Sigfactory
     def unknown?(diagnostic)
       return false unless REFUSED.include?(diagnostic.id) || diagnostic.id == FORWARDED
 
-      program = @trees[diagnostic.path] ||= Prism.parse(@text.call(diagnostic.path) || "").value
+      program = @trees[diagnostic.path] ||= Trees.parse(@text.call(diagnostic.path) || "").value
       return forwarded?(program, diagnostic, []) if diagnostic.id == FORWARDED
       return keywords?(program, diagnostic) unless diagnostic.id == "Ruby::UnexpectedPositionalArgument"
 

@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "trees"
 
 module Sigfactory
   # What a def does with its rest and its keyword rest: with each value that
@@ -117,7 +118,7 @@ module Sigfactory
     def self.binds?(text)
       return false unless text.include?("binding")
 
-      queue = [Prism.parse(text).value] #: Array[Prism::node]
+      queue = [Trees.parse(text).value] #: Array[Prism::node]
       while (current = queue.pop)
         case current
         when Prism::CallNode then return true if current.name == :binding

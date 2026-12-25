@@ -6,6 +6,7 @@ require "set"
 require_relative "closed_world"
 require_relative "parameters"
 require_relative "results"
+require_relative "trees"
 
 module Sigfactory
   # The reader of an attribute of a subclass of
@@ -130,7 +131,7 @@ module Sigfactory
       texts.each do |text|
         next unless text.match?(/\battribute\b|\bdef \w+=/)
 
-        pending = [[Prism.parse(text).value, []]] #: Array[[Prism::Node, Array[String]]]
+        pending = [[Trees.parse(text).value, []]] #: Array[[Prism::Node, Array[String]]]
         pending.each do |node, nesting|
           case node
           when Prism::ClassNode, Prism::ModuleNode then nesting = [*nesting, node.constant_path.slice.delete_prefix("::")]
@@ -173,7 +174,7 @@ module Sigfactory
       texts.each do |path, text|
         next unless text.match?(mention)
 
-        root = Prism.parse(text).value
+        root = Trees.parse(text).value
         dropped = dropped(root, TESTS.match?(path) ? hooks : hooks & ON_INSTANCE)
         written = Set.new.compare_by_identity #: Set[Prism::Node]
         pending = [[root, nil]] #: Array[[Prism::Node, Prism::Node?]]
@@ -265,7 +266,7 @@ module Sigfactory
       texts.each_value do |text|
         next unless text.match?(word)
 
-        root = Prism.parse(text).value
+        root = Trees.parse(text).value
         dropped = dropped(root, HOOKS)
         pending = [[root, nil]] #: Array[[Prism::Node, Prism::DefNode?]]
         pending.each do |node, within|
@@ -309,7 +310,7 @@ module Sigfactory
     # @rbs names: Array[String]
     #: (String, Array[String]) -> bool
     def self.writes_constant?(text, names)
-      pending = [Prism.parse(text).value] #: Array[Prism::Node]
+      pending = [Trees.parse(text).value] #: Array[Prism::Node]
       pending.any? do |node|
         pending.concat(node.compact_child_nodes)
         case node
@@ -446,7 +447,7 @@ module Sigfactory
       return [] unless text.include?("attributes")
 
       tree = Tree.new(parents: {}, scopes: {}, calls: [])
-      root = Prism.parse(text).value
+      root = Trees.parse(text).value
       index(tree, root, nil, root)
       lines = tree.calls.group_by { _1.location.start_line }
       lines.select { |_line, found| found.all? { on_self?(tree, _1) || (_1.name == :attributes && read?(tree, _1, 0, own)) } }.keys.map { [path, _1] }

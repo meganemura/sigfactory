@@ -4,6 +4,7 @@
 require "prism"
 require_relative "../kept_arguments"
 require_relative "tuple_ends"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the defs that give back what they are handed out:
@@ -48,7 +49,7 @@ module Sigfactory
     def self.scan(text)
       return [] unless text.include?("def ")
 
-      parsed = Prism.parse(text)
+      parsed = Trees.parse(text)
       return [] unless parsed.success?
 
       found = [] #: Array[Found]

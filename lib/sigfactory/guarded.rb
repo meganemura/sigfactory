@@ -11,6 +11,7 @@ require_relative "closed_world"
 require_relative "held_blocks"
 require_relative "results"
 require_relative "names/ruby_calls"
+require_relative "trees"
 
 module Sigfactory
   # Finds where every read in a def sees the same write or excludes nil.
@@ -140,9 +141,9 @@ module Sigfactory
     def self.callback_names(texts)
       given = Set.new #: Set[Symbol]
       beside = Set.new #: Set[Symbol]
-      texts.each { spelled(Prism.parse(_1).value, given, Set.new) if _1.include?("before_action") }
+      texts.each { spelled(Trees.parse(_1).value, given, Set.new) if _1.include?("before_action") }
       word = Regexp.union(given.map(&:to_s))
-      texts.each { spelled(Prism.parse(_1).value, Set.new, beside) if given.any? && _1.match?(word) }
+      texts.each { spelled(Trees.parse(_1).value, Set.new, beside) if given.any? && _1.match?(word) }
       given - beside
     end
 
@@ -172,7 +173,7 @@ module Sigfactory
     def self.module_defs(files)
       found = Hash.new { |hash, name| hash[name] = [] } #: Hash[Symbol, Array[Prism::DefNode]]
       files.each_value do |text|
-        pending = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+        pending = [[Trees.parse(text).value, false]] #: Array[[Prism::Node, bool]]
         until pending.empty?
           pair = pending.pop or break
           node, in_class = pair
@@ -204,8 +205,8 @@ module Sigfactory
     #: (Hash[String, String], ?Hash[String, String], ?controllers: Array[Facts::Controller]) -> Set[Symbol?]
     def self.unwalked(files, others = {}, controllers: [])
       found = Set.new #: Set[Symbol?]
-      apart = Assigned.run(others).values.map { Prism.parse(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
-      trees = files.values.map { Prism.parse(_1).value } #: Array[Prism::Node]
+      apart = Assigned.run(others).values.map { Trees.parse(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
+      trees = files.values.map { Trees.parse(_1).value } #: Array[Prism::Node]
       away = controllers.empty? ? Set.new : AwayModules.names(trees + apart, controllers) #: Set[String]
       # No other reader sees the classes of a file the check leaves out, so
       # an away module that holds one is read whole, as the rest of the file.
@@ -331,7 +332,7 @@ module Sigfactory
 
       spelled = Set.new #: Set[String]
       # What does not parse among the others is no Ruby, such as a shell script.
-      trees = files.values.map { Prism.parse(_1).value } + others.values.map { Prism.parse(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
+      trees = files.values.map { Trees.parse(_1).value } + others.values.map { Trees.parse(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
       trees.each do |tree|
         pending = [tree]
         while (node = pending.pop)

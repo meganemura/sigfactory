@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "facts"
+require_relative "trees"
 
 module Sigfactory
   # Finds the code that can run on a record whose row is not written yet:
@@ -328,7 +329,7 @@ module Sigfactory
         blocks = Hash.new { |hash, key| hash[key] = [] } #: Hash[Integer, Array[Prism::BlockNode | Prism::LambdaNode]]
         classes = {} #: Hash[node, String?]
         classes.compare_by_identity
-        visit(Prism.parse(text).value, [], false, defs, blocks, classes) if text
+        visit(Sigfactory::Trees.parse(text).value, [], false, defs, blocks, classes) if text
         { defs:, blocks:, classes: }
       end
 

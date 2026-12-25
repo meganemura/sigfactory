@@ -7,6 +7,7 @@ require_relative "literal"
 require_relative "closed_world"
 require_relative "names/folds"
 require_relative "library_values"
+require_relative "trees"
 
 module Sigfactory
   # Pure: a library's Ruby text and the names of class methods of the app,
@@ -232,7 +233,7 @@ module Sigfactory
       raw = text.b
       return found if names.empty? || about.none? { raw.match?(_1) }
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       # A template of a generator, which no process runs as it is.
       return found unless result.success?
 
@@ -362,7 +363,7 @@ module Sigfactory
       found = [] #: Array[[Symbol, String]]
       return found unless text.b.match?(/\b(?:require|load|autoload)/n)
 
-      queue = [Prism.parse(text).value] #: Array[Prism::Node]
+      queue = [Trees.parse(text).value] #: Array[Prism::Node]
       while (node = queue.shift)
         queue.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::CallNode) && REQUIRES.include?(node.name)
@@ -666,7 +667,7 @@ module Sigfactory
       texts.each do |text|
         next unless text.b.match?(about)
 
-        nodes = [[Prism.parse(text).value, ""]] #: Array[[Prism::Node, String]]
+        nodes = [[Trees.parse(text).value, ""]] #: Array[[Prism::Node, String]]
         nodes.each do |node, inside|
           case node
           when Prism::ClassNode, Prism::ModuleNode
@@ -770,7 +771,7 @@ module Sigfactory
       texts.each do |text|
         next unless text.b.match?(about)
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.parse(text).value] #: Array[Prism::Node]
         listed = nil #: Set[Prism::Node]?
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)

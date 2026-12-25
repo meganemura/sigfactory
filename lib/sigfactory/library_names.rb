@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "closed_world"
+require_relative "trees"
 
 module Sigfactory
   # Pure: the text of a library's file and the public methods of the app's
@@ -91,7 +92,7 @@ module Sigfactory
       asked = asked.select { |name, _| held.include?(name.b) }
       return {} if asked.empty?
 
-      result = Prism.parse(text) if RUBY.include?(kind)
+      result = Trees.parse(text) if RUBY.include?(kind)
       return Reading.new(asked).read(result.value) if result&.success?
 
       every(asked) { |name| raw.byteslice(0, (raw =~ word(name)).to_i).to_s.count("\n") + 1 }
@@ -266,7 +267,7 @@ module Sigfactory
 
         line ||= node.location.start_line
         held = @words.select { |_, word| raw.match?(word) }.keys
-        code = Prism.parse(text)
+        code = Trees.parse(text)
         return Reading.new(@asked.slice(*held)).read(code.value, line).each { |key, at| @found[key] ||= at } if code.success?
 
         held.each { |name| open(name, line) if raw.match?(/\.#{Regexp.escape(name)}(?![\w?!])|(?<!\w)#{Regexp.escape(name)}\(/n) }

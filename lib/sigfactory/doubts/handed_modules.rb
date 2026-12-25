@@ -187,7 +187,7 @@ module Sigfactory
       end
       name, given = Redefined.sent(node)
       code = given.first if ClosedWorld::STRING_EVALS.include?(name)
-      walk(Prism.parse(code.unescaped).value, :any, around) if code.is_a?(Prism::StringNode)
+      walk(Trees.parse(code.unescaped).value, :any, around) if code.is_a?(Prism::StringNode)
       receiver = node.receiver
       walk(receiver, home, around) if receiver && (KEEPING.include?(node.name) || !plain?(receiver))
       arguments = node.arguments&.arguments || [] #: Array[Prism::Node]

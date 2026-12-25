@@ -6,6 +6,7 @@ require "set"
 require_relative "false_signatures"
 require_relative "outline"
 require_relative "redefined"
+require_relative "trees"
 
 module Sigfactory
   # Pure: what a gem's own signature files claim, the gem's texts, and the
@@ -54,7 +55,7 @@ module Sigfactory
       @families = {}
       handed = sent = false
       texts.each_value do |text|
-        root = Prism.parse(text).value
+        root = Trees.parse(text).value
         read(root, own_makers(root)) do |node|
           handed ||= maker?(node)
           sent ||= sends?(node)

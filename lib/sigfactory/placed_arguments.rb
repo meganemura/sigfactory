@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "trees"
 
 module Sigfactory
   # The arguments of a call with a splat whose place no splat can change:
@@ -24,7 +25,7 @@ module Sigfactory
     #: (String) -> Hash[[Integer, String], Placed]
     def self.of(text)
       found = {} #: Hash[[Integer, String], Array[Placed]]
-      pending = [Prism.parse(text).value] #: Array[Prism::Node]
+      pending = [Trees.parse(text).value] #: Array[Prism::Node]
       while (node = pending.pop)
         (found[[node.location.start_line, node.name.to_s]] ||= []) << read(node) if node.is_a?(Prism::CallNode)
         pending.concat(node.compact_child_nodes)

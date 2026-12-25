@@ -7,6 +7,7 @@ require "prism"
 require "set"
 require_relative "diagnosis"
 require_relative "parameters"
+require_relative "trees"
 
 module Sigfactory
   # Finds the reads of a record's reader that the checker took as not nil
@@ -150,7 +151,7 @@ module Sigfactory
     #: (Array[String]) -> bool
     def self.own_raise?(texts)
       texts.grep(/\braise\b/).any? do |text|
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.parse(text).value] #: Array[Prism::Node]
         nodes.any? do |node|
           nodes.concat(node.compact_child_nodes)
           case node
@@ -485,7 +486,7 @@ module Sigfactory
 
         declared = {} #: Hash[String, String]
         @files.each do |path, text|
-          root = Prism.parse(text).value
+          root = Trees.parse(text).value
           readers = Set.new #: Set[Symbol]
           gather_readers(root, readers)
           collect(root, [], path, readers, declared)
@@ -647,7 +648,7 @@ module Sigfactory
       def initialize(path, text, calls, pure, read_only, writes, effects, guessed: false)
         @guessed = guessed
         @path = path
-        @root = Prism.parse(text).value
+        @root = Trees.parse(text).value
         @calls = calls
         @pure = pure
         @read_only = read_only

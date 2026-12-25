@@ -9,6 +9,7 @@ require_relative "../filtered_lists"
 require_relative "../checker/implements"
 require_relative "../parameters"
 require_relative "../results"
+require_relative "../trees"
 
 module Sigfactory
   # The nil that a parameter holds only because a caller's test does not show
@@ -348,7 +349,7 @@ module Sigfactory
 
     # @rbs path: String
     #: (String) -> Prism::Node
-    def tree(path) = @trees[path] ||= Prism.parse(@texts[path] || "").value
+    def tree(path) = @trees[path] ||= Trees.parse(@texts[path] || "").value
 
     # Each def with the class or module it is written in.
     # @rbs node: Prism::Node

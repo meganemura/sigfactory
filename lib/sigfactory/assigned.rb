@@ -328,7 +328,7 @@ module Sigfactory
         templates.each do |template|
           next unless (source = template.code)
 
-          parsed = Prism.parse(source)
+          parsed = Trees.parse(source)
           @any_action ||= !parsed.success?
           action_calls(parsed.value)
         end
@@ -360,7 +360,7 @@ module Sigfactory
         # mixed in, read before any mixin of them is judged.
         trees.each { |_, tree| modules_of(tree, nil) }
         trees.each { |_, tree| surveyed(tree) }
-        views = templates.filter_map { |template| (source = template.code) && [template.path, Prism.parse(source).value] } #: Array[[String, Prism::Node]]
+        views = templates.filter_map { |template| (source = template.code) && [template.path, Trees.parse(source).value] } #: Array[[String, Prism::Node]]
         rendered = views.map(&:last)
         others = @library.others.transform_values { Trees.of(_1) }.partition { |path, result| result.success? && !path.end_with?(".erb", ".haml", ".slim") }.map(&:to_h)
         read = others.fetch(0).values.map(&:value) #: Array[Prism::Node]
@@ -992,7 +992,7 @@ module Sigfactory
         # instance_eval or instance_exec runs on, which is built already.
         args.each do |arg|
           if arg.is_a?(Prism::StringNode)
-            code = Prism.parse(arg.unescaped)
+            code = Trees.parse(arg.unescaped)
             code.success? && !Code.allocates?(code.value) ? opens(code.value, NOWHERE) : @loud = true
           elsif %i[instance_eval class_eval module_eval].include?(name) && arg.equal?(args.first)
             @loud = true

@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 
 module Sigfactory
   # Which text of the app may change what `Rails.application.routes.url_helpers`
@@ -37,7 +38,7 @@ module Sigfactory
         # A name can be written with an escape, which only the parser reads.
         next unless text.match?(HINT) || text.include?("\\")
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.parse(text).value] #: Array[Prism::Node]
         read = Set.new.compare_by_identity #: Set[Prism::Node?]
         nodes.each do |node|
           if node.is_a?(Prism::CallNode)

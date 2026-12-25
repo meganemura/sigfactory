@@ -74,7 +74,7 @@ module Sigfactory
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           code = Outline.code(node) unless apostrophe?(node)
-          found << Prism.parse(code).value if code&.match?(/\W/)
+          found << Trees.parse(code).value if code&.match?(/\W/)
         end
       end
     end
@@ -570,7 +570,7 @@ module Sigfactory
     def self.bare(text, names)
       return [] unless names.any? { text.include?(_1) }
 
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       found = [] #: Array[[Integer, Integer]]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)

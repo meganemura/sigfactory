@@ -63,7 +63,7 @@ module Sigfactory
       files = methods.filter_map { mod.instance_method(_1).source_location&.first }.uniq
       files.each do |file|
         next if own_files.any? { file.start_with?(_1) } || (file.start_with?("#{root}/") && !file.start_with?("#{root}/vendor/")) || !File.file?(file)
-        next unless File.read(file, encoding: "UTF-8").scrub.match?(/@attributes\b|instance_variable_[gs]et|instance_values/)
+        next unless Inputs.text(file).match?(/@attributes\b|instance_variable_[gs]et|instance_values/)
 
         return "#{name(mod) || "a module with no name"}, which a gem defines, may write the values of the attributes"
       end

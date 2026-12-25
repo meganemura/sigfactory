@@ -22,6 +22,7 @@
 # (adapter_changes.rb).
 
 require_relative "adapter_changes"
+require_relative "../inputs"
 require_relative "structure_sql"
 
 module Sigfactory
@@ -294,7 +295,7 @@ module Sigfactory
       ensure
         methods.define_method(:define, original)
       end
-      File.read(@path, encoding: "UTF-8").scan(/^# Could not dump table "([^"]+)"/) do |(table)|
+      Inputs.text(@path).scan(/^# Could not dump table "([^"]+)"/) do |(table)|
         leave(table.to_s, "Rails could not write it there")
       end
     end
@@ -308,7 +309,7 @@ module Sigfactory
     def read_structure
       raise Unsettled, "config/database.yml sets schema_search_path" if @config.configuration_hash[:schema_search_path]
 
-      structure = StructureSql.new(File.read(@path, encoding: "UTF-8"))
+      structure = StructureSql.new(Inputs.text(@path))
       @enums = structure.enums
       @domains = structure.domains
       structure.unsettled.each { |table, reason| leave(table, reason) }
@@ -357,7 +358,7 @@ module Sigfactory
       begin
         # SQLite makes some tables itself, and refuses to make them again: its
         # own sequence, and the ones behind a full-text index.
-        text = File.read(@path, encoding: "UTF-8").gsub(/^CREATE TABLE sqlite_sequence\(.*\);$/, "").gsub(/^CREATE TABLE (?=['"])/, "CREATE TABLE IF NOT EXISTS ")
+        text = Inputs.text(@path).gsub(/^CREATE TABLE sqlite_sequence\(.*\);$/, "").gsub(/^CREATE TABLE (?=['"])/, "CREATE TABLE IF NOT EXISTS ")
         memory.raw_connection.execute_batch(text)
         memory.data_sources.each do |table|
           keys = memory.primary_keys(table)

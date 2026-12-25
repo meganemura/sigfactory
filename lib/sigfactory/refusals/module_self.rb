@@ -4,6 +4,7 @@
 require "prism"
 require_relative "../diagnosis"
 require_relative "../checker/implements"
+require_relative "../trees"
 
 module Sigfactory
   # What self is in the defs of a module that classes with nothing in common
@@ -61,7 +62,7 @@ module Sigfactory
       return {} unless types.each_key.any? { |name| text.match?(/\bmodule\s+(?:::)?(?:\w+::)*#{name.split("::").last}\b/) }
 
       found = {} #: Hash[Integer, String]
-      walk(Prism.parse(text).value, [], types, found)
+      walk(Trees.parse(text).value, [], types, found)
       found
     end
 

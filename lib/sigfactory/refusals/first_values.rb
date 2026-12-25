@@ -5,6 +5,7 @@ require "prism"
 require_relative "../diagnosis"
 require_relative "../checker/implements"
 require_relative "../doubts/local_notes"
+require_relative "../trees"
 
 module Sigfactory
   # Finds the refusals that hold a local to the value it was first given, a
@@ -125,7 +126,7 @@ module Sigfactory
     # @rbs lines: Array[Integer]
     #: (Array[Integer]) -> Array[Note]
     def notes(lines)
-      result = Prism.parse(@text)
+      result = Trees.parse(@text)
       return [] unless result.success?
 
       found = [] #: Array[Note]

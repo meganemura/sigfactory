@@ -10,6 +10,7 @@ require_relative "assigned"
 require_relative "checker/implements"
 require_relative "parameters"
 require_relative "route_reach"
+require_relative "trees"
 
 module Sigfactory
   # What self is in the defs of a view helper that a class includes too,
@@ -154,7 +155,7 @@ module Sigfactory
         @handed = Set.new
         @added = Hash.new { |all, key| all[key] = Set.new }
         @defs = []
-        named = [*texts.checked.values, *texts.others.values].flat_map { Assigned::Code.defined_names(Prism.parse(_1).value) }.to_set
+        named = [*texts.checked.values, *texts.others.values].flat_map { Assigned::Code.defined_names(Trees.parse(_1).value) }.to_set
         @names = ComputedNames.new(Set.new, named)
         code = (texts.checked.to_a + texts.others.to_a).reject { |path, _| HelperSelf.test?(path) }.to_h
         @every = routes.any? { OPEN_ROUTES.include?(_1.reason) } || RouteReach.runs_actions?(code)
@@ -181,15 +182,15 @@ module Sigfactory
 
       #: () -> void
       def read
-        @texts.checked.each { |path, text| start(Prism.parse(text).value, path, HelperSelf.test?(path) ? :test : :code, checked: true) }
+        @texts.checked.each { |path, text| start(Trees.parse(text).value, path, HelperSelf.test?(path) ? :test : :code, checked: true) }
         @texts.others.each do |path, text|
-          tree = Prism.parse(text)
+          tree = Trees.parse(text)
           # A template or a configuration file whose Ruby nothing gives.
           next words(text) if path.end_with?(".erb", ".haml", ".slim", ".yml", ".yaml") || !tree.success?
 
           start(tree.value, path, HelperSelf.test?(path) ? :test : :code)
         end
-        @texts.views.each { |path, text| start(Prism.parse(text).value, path, :view) }
+        @texts.views.each { |path, text| start(Trees.parse(text).value, path, :view) }
         @texts.unread.each { words(_1) }
       end
 
@@ -390,7 +391,7 @@ module Sigfactory
       # @rbs place: Place
       #: (Prism::Node?, Place) -> void
       def run(node, place)
-        code = Prism.parse(node.unescaped) if node.is_a?(Prism::StringNode)
+        code = Trees.parse(node.unescaped) if node.is_a?(Prism::StringNode)
         return any unless code&.success?
 
         start(code.value, place.path, :run)

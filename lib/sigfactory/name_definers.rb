@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "library_cache"
+require_relative "trees"
 
 module Sigfactory
   # Finds the methods of the libraries that define a method by a name they are
@@ -348,7 +349,7 @@ module Sigfactory
       plain = names.map(&:b)
       texts.select { |_, text| plain.any? { text.include?(_1) } && text.match?(pattern) }.each do |file, text|
         texts.delete(file)
-        result = Prism.parse(text)
+        result = Trees.parse(text)
         walk(result.value, [], false, library) if result.success?
       end
       waiting = @waiting.fetch(library, [])

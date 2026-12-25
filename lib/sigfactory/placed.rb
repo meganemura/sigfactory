@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "receivers"
 require_relative "results"
+require_relative "trees"
 
 module Sigfactory
   # Which links between the classes and modules a text settles, and which
@@ -83,7 +84,7 @@ module Sigfactory
     #: (String) -> Array[String]
     def self.handed(text)
       found = [] #: Array[String]
-      queue = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+      queue = [[Trees.parse(text).value, false]] #: Array[[Prism::Node, bool]]
       queue.each do |node, inside|
         case node
         when Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode, Prism::InstanceVariableOrWriteNode,
@@ -262,7 +263,7 @@ module Sigfactory
       # @rbs text: String
       #: (String, String) -> void
       def read(path, text)
-        queue = [[Prism.parse(text).value, Spot.new(nesting: [], sure: true, stray: nil, foreign: false, inside: false, block: false)]] #: Array[[Prism::Node, Spot]]
+        queue = [[Trees.parse(text).value, Spot.new(nesting: [], sure: true, stray: nil, foreign: false, inside: false, block: false)]] #: Array[[Prism::Node, Spot]]
         queue.each do |node, spot|
           place = "#{path}:#{node.location.start_line}"
           case node

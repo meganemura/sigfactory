@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "trees"
 
 module Sigfactory
   # The templates that a class of the app writes in its own body, as
@@ -36,7 +37,7 @@ module Sigfactory
       texts.each do |path, text|
         next unless text.valid_encoding? && text.match?(HINT)
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.parse(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           kind = node.name.name[NAME, 1] if node.is_a?(Prism::CallNode)

@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 
 module Sigfactory
   # What a reader gives for the elements that a list has kept for it:
@@ -91,7 +92,7 @@ module Sigfactory
       texts.each_value do |text|
         next unless text.match?(/\bscope\b/)
 
-        waiting = [Prism.parse(text).value] #: Array[Prism::Node]
+        waiting = [Trees.parse(text).value] #: Array[Prism::Node]
         while (node = waiting.shift)
           waiting.concat(node.compact_child_nodes)
           next unless node.is_a?(Prism::CallNode) && node.name == :scope && node.receiver.nil?

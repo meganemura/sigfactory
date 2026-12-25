@@ -17,6 +17,7 @@ require_relative "rescued_locals"
 require_relative "saved_records"
 require_relative "string_streams"
 require_relative "temp_paths"
+require_relative "../trees"
 
 module Sigfactory
   # The refusals of a call on what a method of Ruby's gives, where the literal
@@ -134,7 +135,7 @@ module Sigfactory
       @text = text
       @queries = queries
       @saved = saved
-      @program = Prism.parse(text).value
+      @program = Trees.parse(text).value
       # A call has no column, so every one of the name in a line must agree.
       reached = {} #: Hash[[Integer, Symbol], Array[String]]
       calls.each do |call|
