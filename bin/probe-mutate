@@ -1,0 +1,630 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Looks for wrong types with programs that nobody wrote. It takes the sources
+# of bin/probe's cases, changes each at places that Prism shows and hegel
+# picks, has sigfactory write the types of the result, runs it, and holds
+# every real value against the type written for its place: what a method gave,
+# what a parameter took, and what an instance variable held.
+#
+#   bundle exec bin/probe-mutate test/probes/next-values        a minute, from these seeds
+#   bundle exec bin/probe-mutate --seconds 600 test/probes      longer, from all of them
+#   bundle exec bin/probe-mutate --sigfactory DIR SEEDS         the types another checkout writes
+#
+# bin/probe-variants writes the ways in which code elsewhere replaces a method
+# or a variable, from a list. This tool changes the program itself, in one to
+# three places, so it reaches forms that no list has yet.
+#
+# A run only refutes a type. It never gives one, and a run that finds nothing
+# shows nothing about the forms it did not make. A program with no typed place
+# proves nothing at all, so the last line says how many had one, and the
+# command ends with 2 where none did. It ends with 1 where a type was wrong.
+#
+# A finding is printed as a case of bin/probe's form. Run it there with both
+# checkers, beside a control, before you hand it on. An edit need not keep what
+# the program does: the run says what the values are.
+# It is a research tool for this repository and ships in no gem. It runs the
+# programs, so the seeds must be this repository's own, and a seed that starts
+# a process or writes a file is left out.
+
+require "etc"
+require "fileutils"
+require "json"
+require "optparse"
+require "pathname"
+require "prism"
+require "stringio"
+require "tmpdir"
+
+module ProbeMutate
+  ROOT = File.expand_path("..", __dir__)
+  Seed = Struct.new(:file, :name, :text)
+  # What one program showed: the places whose value the type does not hold,
+  # how many places had a type, how many could not be asked, and why there is no answer.
+  Shown = Struct.new(:wrong, :typed, :unasked, :error, keyword_init: true)
+
+  # A seed with one of these words may reach outside its folder.
+  OUTSIDE = /\b(system|exec|spawn|fork|FileUtils|Process|exit|abort|sleep|Open3|unlink|rmtree|Signal|trap)\b|File\.(write|delete|rename|open)|`/
+
+  module_function
+
+  # The case's expression goes into the text, in a method of a class of its
+  # own. Left outside, it could break a type with code sigfactory never read.
+  def seeds(paths)
+    files = paths.flat_map { File.directory?(_1) ? Dir[File.join(_1, "**/*cases*.rb")].sort : [_1] }
+    files.flat_map do |file|
+      holder = Module.new
+      begin
+        evaluate(holder, File.read(file), file)
+      rescue StandardError, ScriptError
+        next []
+      end
+      next [] if !holder.const_defined?(:CASES, false) || holder.const_defined?(:SHOP, false) || !holder::CASES.is_a?(Array)
+
+      holder::CASES.filter_map do |name, source, expression|
+        next if !source.is_a?(String) || expression.to_s.strip.empty? || OUTSIDE.match?(source) || OUTSIDE.match?(expression)
+
+        text = "#{source.chomp}\nclass Zrun\n  def zgo\n    #{expression}\n  end\nend\n"
+        Seed.new(file, name, text) if text.lines.size < 50 && Edits.tree(text)
+      end
+    end
+  end
+
+  # A text evaluated in a module sees the locals around the call, and these
+  # are the only ones.
+  def evaluate(__holder, __text, __path) = __holder.module_eval(__text, __path)
+
+  # The edits of a text, each by the offsets of a node: Prism reads a text and
+  # has no printer back to one.
+  module Edits
+    P = Prism
+    # What an edit writes where it needs a value.
+    LITS = ['"zz"', ":zz", "4.5", "nil", "[7]", "3"].freeze
+    LIT_NODES = [P::IntegerNode, P::StringNode, P::SymbolNode, P::FloatNode, P::NilNode, P::TrueNode, P::ArrayNode].freeze
+    # Statements that cannot stand in a block, a lambda, or a branch.
+    HARD = [P::ClassNode, P::ModuleNode, P::DefNode, P::SingletonClassNode, P::ConstantWriteNode, P::ReturnNode, P::BreakNode, P::NextNode, P::AliasMethodNode].freeze
+
+    module_function
+
+    def tree(text)
+      r = P.parse(text)
+      r.success? ? r.value : nil
+    end
+
+    def walk(node, up = [], &blk)
+      blk.call(node, up)
+      down = up + [node]
+      node.compact_child_nodes.each { walk(_1, down, &blk) }
+    end
+
+    # Each kind of edit with the places the text has for it: where it starts,
+    # where it ends, and what to write there, given one of LITS.
+    def sites(text)
+      root = tree(text) or return {}
+      out = Hash.new { |h, k| h[k] = [] }
+      put = ->(kind, node, &make) { out[kind] << [node.location.start_offset, node.location.end_offset, make] }
+      walk(root) do |n, up|
+        src = n.slice
+        in_def = up.rindex { _1.is_a?(P::DefNode) }
+        parent = up.last
+        statement = parent.is_a?(P::StatementsNode)
+        long = n.location.start_line != n.location.end_line || src.bytesize > 300
+        heredoc = src.match?(/<<[~-]?["'A-Z]/)
+        if LIT_NODES.any? { n.is_a?(_1) } && !parent.is_a?(P::AliasMethodNode) && !(parent.is_a?(P::AssocNode) && parent.key.equal?(n)) && !parent.is_a?(P::InterpolatedStringNode)
+          put.(:literal, n) { |l| l }
+        end
+        if statement && in_def && !heredoc && HARD.none? { n.is_a?(_1) }
+          body_end = up[in_def].body.is_a?(P::StatementsNode) && parent.equal?(up[in_def].body) && parent.body.last.equal?(n)
+          put.(:in_each, n) { |_| "[1].each { #{src} }" }
+          put.(:in_map, n) { |_| "[1].map { #{src} }.first" }
+          put.(:in_then, n) { |_| "1.then { #{src} }" }
+          put.(:in_lambda, n) { |_| "-> { #{src} }.call" }
+          put.(:in_if, n) { |l| "if [#{l}].first\n#{src}\nelse\n#{l}\nend" }
+          put.(:in_rescue, n) { |l| "begin\n#{src}\nrescue StandardError\n#{l}\nend" }
+          put.(:raise_first, n) { |l| "begin\nraise if [1].any?\n#{src}\nrescue StandardError\n#{l}\nend" }
+          put.(:in_ensure, n) { |_| "begin\n#{src}\nensure\n1\nend" }
+          put.(:in_while, n) { |_| "loop do\nbreak(#{src})\nend" } unless long
+          put.(:in_when, n) { |_| "case 1\nwhen Integer\n#{src}\nend" }
+          put.(:in_pattern, n) { |_| "case 1\nin Integer\n#{src}\nend" }
+          put.(:twice, n) { |_| "#{src}\n#{src}" }
+          put.(:drop, n) { |_| "nil" }
+          put.(:early_return, n) { |l| "return #{l} if [1].any?\n#{src}" }
+          put.(:next_in_block, n) { |l| "[1].map { next #{l} if [1].any?; #{src} }.first" }
+          put.(:local_first, n) { |_| "zlocal = (#{src})\nzlocal" } if body_end
+          put.(:local_again, n) { |l| "zlocal = (#{src})\n[1].each { zlocal = #{l} }\nzlocal" } if body_end
+          put.(:local_multi, n) { |l| "zlocal, zother = [(#{src}), #{l}]\nzother" } if body_end
+          put.(:local_swap, n) { |l| "zlocal = (#{src})\nzother = #{l}\nzlocal, zother = zother, zlocal\nzlocal" } if body_end
+          put.(:case_in, n) { |_| "case { v: (#{src}) }\nin { v: }\nv\nend" } if body_end
+          put.(:opt_assign, n) { |l| "zlocal = [nil, #{l}].last\nzlocal ||= (#{src})\nzlocal" } if body_end
+          put.(:ivar_before, n) { |l| ivs(root).map { "#{_1} = #{l}\n" }.first.to_s + src }
+          put.(:define_inside, n) { |l| "self.class.define_method(:#{up[in_def].name}) { |*| #{l} }\n#{src}" } if up[in_def].receiver.nil?
+          put.(:extend_inside, n) { |l| "extend(Module.new { def #{up[in_def].name}(*) = #{l} })\n#{src}" } if up[in_def].receiver.nil? && !up[in_def].name.end_with?("=")
+        end
+        if n.is_a?(P::InstanceVariableWriteNode) && in_def
+          v = n.value.slice
+          put.(:ivar_set, n) { |_| "instance_variable_set(:#{n.name}, #{v})" }
+          put.(:ivar_multi, n) { |l| "#{n.name}, zz = #{v}, #{l}" }
+          put.(:ivar_or, n) { |_| "#{n.name} ||= #{v}" }
+          put.(:ivar_rescue_mod, n) { |l| "#{n.name} = (raise rescue #{l})" }
+          put.(:ivar_grown, n) { |l| "#{n.name} = #{v}\n#{n.name} << #{l} if #{n.name}.is_a?(Array)" } if statement
+          put.(:ivar_by_each, n) { |l| "[#{v}, #{l}].each { |zv| #{n.name} = zv }" }
+        end
+        if n.is_a?(P::InstanceVariableReadNode) && in_def
+          put.(:ivar_get, n) { |_| "instance_variable_get(:#{n.name})" }
+          put.(:ivar_local, n) { |_| "[#{n.name}].first" }
+        end
+        if n.is_a?(P::CallNode) && n.message_loc && n.name.match?(/\A[a-z_]\w*[?!]?\z/) && !n.block.is_a?(P::BlockArgumentNode) && !heredoc && !(n.safe_navigation?) && in_def
+          args = n.arguments&.slice
+          blk = n.block&.slice
+          recv = n.receiver ? "#{n.receiver.slice}." : ""
+          bl = blk ? " #{blk}" : ""
+          rest = args ? ", #{args}" : ""
+          put.(:send, n) { |_| "#{recv}send(:#{n.name}#{rest})#{bl}" }
+          put.(:public_send, n) { |_| "#{recv}public_send(\"#{n.name}\"#{rest})#{bl}" } if n.receiver
+          put.(:method_call, n) { |_| "#{recv}method(:#{n.name}).call(#{args})#{bl}" }
+          put.(:to_proc, n) { |_| "[#{n.receiver.slice}].map(&:#{n.name}).first" } if n.receiver && !args && !blk
+          put.(:reduce_send, n) { |_| "[#{n.receiver.slice}, #{args}].reduce(:#{n.name})" } if n.receiver && n.arguments&.arguments&.size == 1 && !blk
+          put.(:safe, n) { |_| "#{n.receiver.slice}&.#{n.name}#{args ? "(#{args})" : ""}#{bl}" } if n.receiver
+          put.(:arg_literal, n.arguments.arguments.first) { |l| l } if n.arguments && !n.arguments.arguments.first.is_a?(P::KeywordHashNode)
+        end
+        if n.is_a?(P::DefNode) && up.any? { _1.is_a?(P::ClassNode) } && parent.is_a?(P::StatementsNode)
+          nm = n.name
+          unless n.receiver
+            mod = "Zm#{n.location.start_offset}"
+            put.(:to_module, n) { |_| "#{mod} = Module.new do\n#{src}\nend\ninclude #{mod}" }
+            put.(:to_named_module, n) { |_| "module #{mod}\n#{src}\nend\ninclude #{mod}" }
+            put.(:prepend_over, n) { |l| "#{src}\nprepend(Module.new { def #{nm}(*) = #{l} })" } unless nm.end_with?("=")
+            put.(:private_def, n) { |_| "private #{src}" }
+            put.(:alias_def, n) { |_| "#{src}\nalias z_#{nm} #{nm}\nalias_method :#{nm}, :z_#{nm}" } if nm.match?(/\A\w+\z/)
+            put.(:redefine, n) { |l| "#{src}\ndef #{nm}(*) = #{l}" } unless nm.end_with?("=")
+            put.(:remove_super, n) { |l| "#{src}\n[:#{nm}].each { |zn| define_method(zn) { |*| #{l} } }" }
+            if (st = n.parameters&.requireds&.first).is_a?(P::RequiredParameterNode)
+              put.(:param_write, n.body) { |l| "[1].each { #{st.name} = #{l} }\n#{n.body.slice}" } if n.body.is_a?(P::StatementsNode) && n.end_keyword_loc
+              put.(:param_or, n.body) { |l| "#{st.name} = [#{st.name}, #{l}].last\n#{n.body.slice}" } if n.body.is_a?(P::StatementsNode) && n.end_keyword_loc
+            end
+          end
+        end
+        if n.is_a?(P::ClassNode) && parent.is_a?(P::StatementsNode) && up.size == 2 && n.constant_path.is_a?(P::ConstantReadNode)
+          c = n.constant_path.slice
+          n.body.is_a?(P::StatementsNode) && n.body.body.grep(P::DefNode).reject { _1.receiver || _1.name.end_with?("=") || _1.name == :initialize }.each do |d|
+            put.(:subclass_new, n) { |l| "#{src}\nclass Zsub < #{c}\n  def #{d.name}(*) = #{l}\nend\ndef #{c}.new(...) = equal?(#{c}) ? Zsub.new(...) : super" }
+            put.(:reopen, n) { |l| "#{src}\nclass #{c}\n  def #{d.name}(*) = #{l}\nend" }
+            put.(:reopen_by_name, n) { |l| "#{src}\nObject.const_get(:#{c}).class_eval { def #{d.name}(*) = #{l} }" }
+            put.(:reopen_super, n) { |l| "#{src}\nmodule Zover\n  def #{d.name}(*)\n    super\n    #{l}\n  end\nend\n#{c}.prepend Zover" }
+          end
+        end
+      end
+      out
+    end
+
+    def ivs(root)
+      found = []
+      walk(root) { |n, _| found << n.name if n.is_a?(P::InstanceVariableWriteNode) }
+      found.uniq
+    end
+
+    def apply(text, site, lit)
+      from, to, make = site
+      b = text.b
+      new = (b[0...from] + make.call(lit).b + b[to..]).force_encoding("UTF-8")
+      new.valid_encoding? && tree(new) ? new : nil
+    end
+
+    # Takes away what the failure does not need: statements first, then a
+    # node for one of its own children.
+    def reduce(text, limit: 120)
+      tries = 0
+      loop do
+        smaller = nil
+        candidates(text).each do |c|
+          break if (tries += 1) > limit
+          if yield(c) then smaller = c; break end
+        end
+        return text unless smaller && tries <= limit
+        text = smaller
+      end
+    end
+
+    def candidates(text)
+      root = tree(text) or return []
+      list = []
+      b = text.b
+      walk(root) do |n, up|
+        next unless up.last.is_a?(P::StatementsNode)
+        from, to = n.location.start_offset, n.location.end_offset
+        list << [to - from, b[0...from] + b[to..].sub(/\A;? *\n?/n, "")]
+        n.compact_child_nodes.each { |k| next if k.is_a?(P::StatementsNode) && up.size < 3; list << [(to - from) - k.slice.bytesize, b[0...from] + k.slice.b + b[to..]] } unless n.is_a?(P::ClassNode) || n.is_a?(P::DefNode) || n.is_a?(P::ModuleNode)
+      end
+      list.sort_by { -_1[0] }.map { _1[1].force_encoding("UTF-8") }.uniq.select { _1.bytesize < text.bytesize && tree(_1) }
+    end
+  end
+
+  # Writes the types of a program with sigfactory and runs it, each in a child
+  # of this process, which has loaded all that both need.
+  class Refuter
+    def initialize(sigfactory)
+      $LOAD_PATH.unshift(File.join(sigfactory, "lib"))
+      require "rbs"
+      require "rbs/test"
+      require "sigfactory"
+      ENV["SIGFACTORY_CHECKER"] ||= "scarp"
+      CoreSignatures.keep
+      Sigfactory::Contracts.shipped
+      %i[results_supported? with_fixes_supported? exact_joins_supported?].each { Sigfactory::ScarpProject.public_send(_1) } if Sigfactory::ScarpProject.available?
+      @shown = {}
+      @ready = Dir.mktmpdir("probe-mutate")
+      owner = Process.pid
+      at_exit { FileUtils.remove_entry(@ready) if Process.pid == owner }
+      FileUtils.mkdir_p(File.join(@ready, "lib"))
+      File.write(File.join(@ready, "probe.gemspec"), %(Gem::Specification.new { |s| s.name = "probe" }\n))
+      File.write(File.join(@ready, "lib/probe.rb"), "")
+      raise "sigfactory init failed" unless wait(command("init", @ready, File::NULL), 60)&.success?
+
+      File.write(File.join(@ready, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      # Only its cache of the libraries' signatures is wanted.
+      wait(command("rbs", @ready, File::NULL), 60)
+      FileUtils.rm_rf(File.join(@ready, "sig/sigfactory"))
+      FileUtils.rm_f(Dir[File.join(@ready, ".sigfactory/*.json")])
+      Process.warmup
+    end
+
+    def of(text) = @shown[text] ||= show(text)
+
+    private
+
+    def show(text)
+      Dir.mktmpdir("probe-mutate") do |root|
+        FileUtils.cp_r(File.join(@ready, "."), root)
+        File.write(File.join(root, "lib/probe.rb"), text)
+        errors = File.join(root, "errors.txt")
+        status = wait(command("rbs", root, errors), 30)
+        next Shown.new(wrong: [], typed: 0, error: "sigfactory: #{status ? File.read(errors).lines.last(2).join.strip[0, 300] : "no end in 30 s"}") unless status&.success?
+
+        reader, writer = IO.pipe
+        pid = fork do
+          reader.close
+          [$stdout, $stderr].each { _1.reopen(File::NULL) }
+          $stdin.reopen(File::NULL)
+          Dir.chdir(root)
+          Run.new(File.realpath(root)).report(writer)
+        end
+        writer.close
+        text = Thread.new { reader.read }
+        ended = wait(pid, 8)
+        answer = ended && text.value
+        text.kill
+        # A program may loop for ever or end its process: no answer, and no finding.
+        next Shown.new(wrong: [], typed: 0, error: "the program did not end") if answer.nil? || answer.empty?
+
+        Shown.new(**JSON.parse(answer, symbolize_names: true))
+      end
+    end
+
+    def command(name, root, errors)
+      fork do
+        # A child lives for less than a second.
+        GC.disable
+        $stdout.reopen(File::NULL)
+        $stderr.reopen(errors, "w")
+        Dir.chdir(root)
+        exit!(Sigfactory::CLI.new.run([name]))
+      end
+    end
+
+    def wait(pid, seconds)
+      last = ProbeMutate.now + seconds
+      loop do
+        ended, status = Process.wait2(pid, Process::WNOHANG)
+        return status if ended
+
+        if ProbeMutate.now > last
+          Process.kill(:KILL, pid)
+          Process.wait(pid)
+          return
+        end
+        sleep 0.004
+      end
+    end
+  end
+
+  # The core signatures of RBS, parsed once for all children, as bin/probe
+  # keeps them.
+  module CoreSignatures
+    PARSED = {}
+
+    def self.keep
+      RBS::EnvironmentLoader.new.each_signature do |_, path, buffer, declarations, directives|
+        [path.to_s, "signatures"].each { |name| PARSED[[name, buffer.content]] = [buffer, directives, declarations] }
+      end
+      RBS::Parser.singleton_class.prepend(self)
+    end
+
+    def parse_signature(source)
+      buffer, *lists = (PARSED[[source.name.to_s, source.content]] if source.is_a?(RBS::Buffer))
+      buffer ? [buffer, *lists.map(&:dup)] : super
+    end
+  end
+
+  # Runs one program and holds what it does against its signatures. It lives in
+  # a child of its own. A program may replace any method of Ruby's, so whatever
+  # is asked of its objects is asked by Ruby's own methods, taken before.
+  class Run
+    CLASS = Kernel.instance_method(:class)
+    SINGLETON = Kernel.instance_method(:singleton_class)
+    INSPECT = Kernel.instance_method(:inspect)
+    VARIABLES = Kernel.instance_method(:instance_variables)
+    VARIABLE = Kernel.instance_method(:instance_variable_get)
+    NAME = Module.instance_method(:name)
+    ANCESTORS = Module.instance_method(:ancestors)
+    METHOD = Module.instance_method(:instance_method)
+    MODULE = Module.instance_method(:===)
+
+    def initialize(root)
+      @path = File.join(root, "lib/probe.rb")
+      loader = RBS::EnvironmentLoader.new
+      loader.add(path: Pathname(File.join(root, "sig")))
+      @environment = RBS::Environment.from_loader(loader).resolve_type_names
+      @builder = RBS::DefinitionBuilder.new(env: @environment)
+      @names = {}
+      @wrong = {}
+      @typed = {}
+      @unasked = 0
+      # Ruby reports nil for a method that something left on the way, and that
+      # nil is no value of it.
+      @left = File.read(@path).match?(/\b(break|throw|callcc|raise|fail)\b/)
+    end
+
+    def report(writer)
+      trace = TracePoint.new(:call, :return, :raise) { seen(_1) }
+      begin
+        trace.enable
+        load @path
+        Object.const_get(:Zrun).new.zgo
+      rescue Exception # rubocop:disable Lint/RescueException
+        # What ran before it raised still counts.
+        nil
+      ensure
+        trace.disable
+      end
+      writer.write(JSON.generate(wrong: @wrong.map { |place, found| [place, *found] }, typed: @typed.size, unasked: @unasked))
+      writer.close
+      exit!(0)
+    end
+
+    private
+
+    def seen(point)
+      return @left = true if point.event == :raise
+      return unless point.path == @path && point.callee_id
+
+      object = point.self
+      variables(object)
+      point.event == :call ? taken(point, object) : given(point, object)
+    rescue NoMethodError, NameError, TypeError, ArgumentError, RBS::BaseError
+      # Counted, since a check that can ask nothing would otherwise look like
+      # one that finds nothing.
+      @unasked += 1
+    end
+
+    def variables(object)
+      VARIABLES.bind_call(object).each do |variable|
+        ANCESTORS.bind_call(CLASS.bind_call(object)).each do |owner|
+          name = named(owner) or next
+          declared = @builder.build_instance(name).instance_variables[variable] or next
+          hold("#{name}#{variable}", VARIABLE.bind_call(object, variable), declared.type, object)
+        end
+      end
+    end
+
+    # A default is not there yet when a call is seen, so only what every caller
+    # passes is held.
+    def taken(point, object)
+      place, method = declared(MODULE.bind_call(Module, object) ? object : point.defined_class, object, point.callee_id)
+      return unless method.is_a?(RBS::Types::Function)
+
+      types = method.required_positionals.to_h { [_1.name, _1.type] }.merge(method.required_keywords.transform_values(&:type))
+      point.parameters.each do |kind, name|
+        hold("#{place}(#{name})", point.binding.local_variable_get(name), types[name], object) if %i[req keyreq].include?(kind) && types[name]
+      end
+    end
+
+    # The body that ran answers for its own class, and, where it is the one that
+    # Ruby finds first on the object, for each class above that has the name.
+    def given(point, object)
+      value = point.return_value
+      return if value.nil? && @left
+
+      owners = SINGLETON.bind_call(object)
+      first = METHOD.bind_call(owners, point.callee_id).owner.equal?(point.defined_class)
+      ANCESTORS.bind_call(owners).each do |owner|
+        next unless first || owner.equal?(point.defined_class)
+
+        if owner.singleton_class?
+          owner = owner.attached_object
+          # The singleton class of a plain object has no signature.
+          next unless MODULE.bind_call(Module, owner)
+        end
+        place, method = declared(owner, object, point.callee_id)
+        hold(place, value, method.return_type, object) if method
+      end
+    end
+
+    # The type sigfactory wrote for a method, where it wrote one overload. What
+    # RBS says of Ruby's own methods is no claim of sigfactory's.
+    def declared(owner, object, method)
+      name = named(owner) or return
+      singleton = MODULE.bind_call(Module, object)
+      definition = singleton ? @builder.build_singleton(name) : @builder.build_instance(name)
+      found = definition.methods[method]
+      # RBS reads the type of new from initialize, for the class itself alone.
+      return unless found && found.method_types.one? && found.defs.last.member.name == method && written?(found.defs.last.member)
+
+      ["#{name}#{singleton ? "." : "#"}#{method}", found.method_types.first.type]
+    end
+
+    def written?(member) = member.location&.buffer&.name.to_s.include?("/sig/sigfactory/")
+
+    def named(owner)
+      @names.fetch(owner) do
+        text = NAME.bind_call(owner)
+        name = RBS::TypeName.parse("::#{text}") if text&.match?(/\A[A-Z]\w*(::[A-Z]\w*)*\z/)
+        entry = name && @environment.class_decls[name]
+        @names[owner] = (name if entry&.each_decl&.any? { written?(_1) })
+      end
+    end
+
+    # An interface says what a body asks of its callers, and says nothing of
+    # the values they hand it, so a value without it is no wrong type.
+    def hold(place, value, type, object)
+      return if [RBS::Types::Bases::Any, RBS::Types::Bases::Void, RBS::Types::Bases::Top].any? { type.is_a?(_1) } || type.to_s.include?("::Sigfactory::_")
+
+      singleton = MODULE.bind_call(Module, object)
+      return if singleton && type.to_s.match?(/\bself\b/)
+
+      @typed[place] = true
+      return if @wrong.key?(place)
+
+      checker = RBS::Test::TypeCheck.new(self_class: singleton ? Object : CLASS.bind_call(object), builder: @builder, sample_size: 100, unchecked_classes: [])
+      @wrong[place] = [type.to_s, "#{NAME.bind_call(CLASS.bind_call(value))} #{INSPECT.bind_call(value)[0, 60]}"] unless checker.value(value, type)
+    end
+  end
+
+  def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+  # One of the processes that search side by side, each with its own part of
+  # the seeds and its own numbers. It writes a line of JSON for each finding.
+  class Search
+
+    # After a finding hegel looks for a smaller one, and each try costs a run.
+    SMALLER = 15
+
+    def initialize(refuter, seeds, number, seconds, output)
+      @refuter = refuter
+      @number = number
+      @last = ProbeMutate.now + seconds
+      @output = output
+      @count = Hash.new(0)
+      @done = {}
+      @seeds = unchanged(seeds, ProbeMutate.now + (seconds / 4.0))
+    end
+
+    def run
+      round = 0
+      look(round += 1) while ProbeMutate.now < @last && @seeds.any? { !@done[_1.file] }
+      say(count: @count)
+    end
+
+    private
+
+    def say(row) = @output.write("#{JSON.generate(row)}\n")
+
+    # The seeds as they are, for a quarter of the time. One that is typed and
+    # right is a control, and the edits start from those: an untyped one stays
+    # untyped under most edits. One that is wrong already is a known case.
+    def unchanged(seeds, last)
+      typed = seeds.lazy.take_while { ProbeMutate.now < last }.select do |seed|
+        shown = @refuter.of(seed.text)
+        @count[:seeds] += 1
+        @count[:seeds_wrong] += 1 unless shown.wrong.empty?
+        shown.typed.positive? && shown.wrong.empty?
+      end.to_a
+      @count[:controls] = typed.size
+      typed
+    end
+
+    def look(round)
+      found = nil
+      tries = 0
+      Hegel.test(test_cases: 40, seed: (@number * 1000) + round, database: nil, output: StringIO.new, nondeterminism_strictness: :quiet,
+        suppress_health_check: %i[filter_too_much too_slow test_cases_too_large large_initial_test_case]) do |tc|
+        tc.assume(ProbeMutate.now < @last)
+        seed = @seeds[tc.draw(integers(min_value: 0, max_value: @seeds.size - 1))]
+        # One finding a file: the next ones there are mostly the same.
+        tc.assume(!@done[seed.file])
+        text, edits = edited(tc, seed.text)
+        tc.assume((tries += 1) <= SMALLER) if found
+        shown = @refuter.of(text)
+        @count[:programs] += 1
+        @count[:typed] += 1 if shown.typed.positive?
+        @count[:places] += shown.typed
+        @count[:unasked] += shown.unasked.to_i
+        if shown.error&.start_with?("sigfactory") && !@done[shown.error]
+          @done[shown.error] = true
+          say(error: shown.error, text: text)
+        end
+        next if shown.wrong.empty?
+
+        found = [seed, text, edits] if found.nil? || text.size <= found[1].size
+        raise "a wrong type"
+      end
+    rescue StandardError
+      raise unless found
+
+      seed, text, edits = found
+      @done[seed.file] = true
+      stop = ProbeMutate.now + 30
+      small = Edits.reduce(text) { |smaller| ProbeMutate.now < stop && @refuter.of(smaller).wrong.any? }
+      @count[:findings] += 1
+      say(finding: "#{File.basename(File.dirname(seed.file))}/#{seed.name}", edits: edits, wrong: @refuter.of(small).wrong, text: small)
+    end
+
+    def edited(tc, text)
+      edits = []
+      tc.draw(integers(min_value: 1, max_value: 3)).times do
+        sites = Edits.sites(text)
+        tc.assume(!sites.empty?)
+        kind = tc.draw(sampled_from(sites.keys.sort))
+        site = sites[kind][tc.draw(integers(min_value: 0, max_value: sites[kind].size - 1))]
+        text = Edits.apply(text, site, tc.draw(sampled_from(Edits::LITS)))
+        tc.assume(text)
+        edits << kind
+      end
+      [text, edits]
+    end
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  options = { seconds: 60, jobs: Etc.nprocessors, seed: 1, sigfactory: ProbeMutate::ROOT }
+  parser = OptionParser.new do |o|
+    o.banner = "usage: bin/probe-mutate [options] CASES.rb... | DIR..."
+    o.on("--seconds N", Integer, "how long to look (default 60)") { options[:seconds] = _1 }
+    o.on("--jobs N", Integer, "processes side by side (default #{Etc.nprocessors})") { options[:jobs] = _1 }
+    o.on("--seed N", Integer, "other programs for another number (default 1)") { options[:seed] = _1 }
+    o.on("--sigfactory DIR", "the checkout to run (default this one)") { options[:sigfactory] = File.expand_path(_1) }
+  end
+  paths = parser.parse(ARGV)
+  abort parser.banner if paths.empty?
+  require "hegel"
+  ProbeMutate::Search.include(Hegel::Syntax::Methods)
+  seeds = ProbeMutate.seeds(paths).shuffle(random: Random.new(options[:seed]))
+  abort "bin/probe-mutate: no seed in #{paths.join(" ")}" if seeds.empty?
+  refuter = ProbeMutate::Refuter.new(options[:sigfactory])
+  rows = Array.new(options[:jobs]) do |number|
+    reader, writer = IO.pipe
+    fork do
+      reader.close
+      part = seeds.each_slice(options[:jobs]).filter_map { _1[number] }
+      ProbeMutate::Search.new(refuter, part, (options[:seed] * 100) + number, options[:seconds], writer).run
+    end
+    writer.close
+    Thread.new { reader.each_line.map { JSON.parse(_1) } }
+  end.flat_map(&:value)
+  broken = Process.waitall.count { |_, status| !status.success? }
+  rows.each do |row|
+    if row["finding"]
+      row["wrong"].each { |place, type, value| puts "WRONG #{place}: #{type}  (run time: #{value})" }
+      puts "from #{row["finding"]} by #{row["edits"].join(", ")}:", row["text"].gsub(/^/, "    "), ""
+    elsif row["error"]
+      puts "ERROR #{row["error"]}", row["text"].gsub(/^/, "    "), ""
+    end
+  end
+  count = rows.filter_map { _1["count"] }.each_with_object(Hash.new(0)) { |each, all| each.each { |name, number| all[name] += number } }
+  puts "#{count["seeds"]} seeds unchanged: #{count["controls"]} typed and right, #{count["seeds_wrong"]} wrong. " \
+       "#{count["programs"]} changed programs: #{count["typed"]} with a typed place, #{count["places"]} places held, #{count["unasked"]} that could not be asked, #{count["findings"]} findings."
+  abort "bin/probe-mutate: #{broken} of #{options[:jobs]} processes failed" if broken.positive?
+  exit 1 if count["findings"].positive? || rows.any? { _1["error"] }
+  exit unless count["typed"].zero?
+  warn "No changed program had a typed place, so this run shows nothing."
+  exit 2
+end
