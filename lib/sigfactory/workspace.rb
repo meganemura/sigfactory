@@ -5759,6 +5759,7 @@ module Sigfactory
       never_typed = Set.new #: Set[[String, String]]
       # The rows whose types kept changing, untyped from then on.
       moving = Set.new #: Set[Array[String | bool]]
+      apart_once = false
       # The lines that say which variables hold a value there (Guarded), the
       # rounds' own answers without them, and how often they were asked for.
       guarded = {} #: Hash[String, Hash[Integer, [String, String]]]
@@ -6273,6 +6274,18 @@ module Sigfactory
         # A type that grows may never end, so those rounds have a number.
         grows = Results.grew?(decisions, found) || (rounds < LONGEST && Results.grown?(decisions, found))
         ends = circles || (rounds >= last && !grows)
+        if ends && !apart_once
+          # A row or two may turn on their own, and then all else settles
+          # without them. What the rows stand on goes only after that.
+          apart_once = true
+          bounded = true
+          moving.merge(Workspace.moving(decisions, found))
+          decisions = Workspace.without_moving(found, moving)
+          project.locals_at(local_notes.notes)
+          earlier = nil
+          last = rounds + ROUNDS
+          next
+        end
         if ends && unhanded && !yielded.empty?
           # What the blocks are handed did not settle, so nothing stands on it.
           decisions = unhanded
