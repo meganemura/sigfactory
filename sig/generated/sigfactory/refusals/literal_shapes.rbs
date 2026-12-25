@@ -98,6 +98,8 @@ module Sigfactory
       def members: () -> [ :line, :from, :to, :bytes, :text ]
     end
 
+    @rewriting: ^(Symbol) -> Set[Symbol]?
+
     @saved: Set[String]
 
     @queries: FilteredReaders::Queries
@@ -123,8 +125,9 @@ module Sigfactory
     # @rbs saved: Set[String]
     # @rbs more: Array[FilteredLists::place]
     # @rbs defines: ^(String) -> bool
-    # : (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool) -> void
-    def initialize: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool) -> void
+    # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
+    # : (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
+    def initialize: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
 
     # The text the checker is to read, or nil where it holds no such call.
     # : () -> String?

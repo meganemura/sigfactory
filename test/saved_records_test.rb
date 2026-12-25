@@ -19,6 +19,8 @@ class SavedRecordsTest < Minitest::Test
     (order = Order.new(note: "a"); if order.valid? && order.save then order.created_at.to_date else order.errors.size end)
     (order = Order.new(note: "a"); return unless order.save; order.created_at.to_date)
     (order = Order.new(note: "a"); raise "no" if !order.save; order.created_at.to_date)
+    (@order = Order.new(note: "a"); order = 1; if @order.save then puts(@order, order); @order.created_at.to_date end)
+    (@order = Order.new(note: "a"); return unless @order.save; format("a"); @order.created_at.to_date)
   RUBY
 
   REFUSED = <<~'RUBY'
@@ -36,14 +38,23 @@ class SavedRecordsTest < Minitest::Test
     (order = Order.new(note: "a"); if order.save || order.valid? then order.created_at.to_date end)
     (order = Order.new(note: "a"); puts "no" unless order.save; order.created_at.to_date)
     (order = Order.new(note: "a"); order.save! if order.valid?; order.created_at.to_date)
+    (@order = Order.new(note: "a"); @order.save!; @order.created_at.to_daet)
+    (@order = Order.new(note: "a"); @order.save!; @order = Order.new; @order.created_at.to_date)
+    (@order = Order.new(note: "a"); if @order.save then anew; @order.created_at.to_date end)
+    (@order = Order.new(note: "a"); if @order.save then through; @order.created_at.to_date end)
+    (@order = Order.new(note: "a"); if @order.save then send(:anew); @order.created_at.to_date end)
+    (@order = Order.new(note: "a"); if @order.save then yield; @order.created_at.to_date end)
   RUBY
+
+  BESIDE = "  def anew = @order = Order.new\n  def through = anew\n"
 
   def test_the_columns_of_a_saved_record
     Shop.require!(self)
     lines = (HOLDS + REFUSED).lines(chomp: true)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      Probe.write(dir, "app/services/labels.rb", "class Labels\n#{lines.each_with_index.map { |line, at| "  def m#{at} = (#{line})\n" }.join}end\n")
+      Probe.write(dir, "app/services/labels.rb", "class Labels\n#{lines.each_with_index.map { |line, at| "  def m#{at} = (#{line})\n" }.join}#{BESIDE}end\n")
+      Probe.write(dir, "sig/labels.rbs", "class Labels\n  @order: Order & Order::_Unsaved\nend\n")
       out = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/labels.rb")[1]
       found = out.lines.grep(%r{\Aapp/services/labels\.rb}).map { lines[_1[/:(\d+):/, 1].to_i - 2] }.uniq
       assert_equal REFUSED.lines(chomp: true), found, out
@@ -52,6 +63,17 @@ class SavedRecordsTest < Minitest::Test
       Probe.write(dir, "app/models/concerns/held.rb", "module Held\n  def hold = raise(ActiveRecord::Rollback)\nend\n")
       out = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/labels.rb")[1]
       assert_equal lines, out.lines.grep(%r{\Aapp/services/labels\.rb}).map { lines[_1[/:(\d+):/, 1].to_i - 2] }.uniq, out
+    end
+  end
+
+  def test_who_may_write_an_instance_variable
+    writers = ->(*texts) { Sigfactory::SavedRecords.rewriting(texts).call(:@order)&.grep(/\w/)&.sort }
+    assert_equal %i[@order anew through], writers.call("def anew = @order = 1\ndef through(a) = a.anew\ndef other = @orders = @order\n", "@order = 2\n")
+    assert_equal %i[@order], writers.call("def show = @order\n")
+    assert_equal %i[@order a b c d], writers.call("define_method(:a) { @order = 1 }\nalias b a\nalias_method :c, :b\ndef d = send(:c)\n")
+    assert_equal %i[@order a b], writers.call("def a(name) = instance_variable_set(name, 1)\ndef b(name) = send(name)\ndef c = send(:d)\n")
+    ["instance_variable_set(:@order, 1)\n", "names = [\"@order\"]\n", "class_eval \"def a = @order = 1\"\n", "define_method(name) { @order = 1 }\n"].each do |text|
+      assert_nil writers.call(text), text
     end
   end
 

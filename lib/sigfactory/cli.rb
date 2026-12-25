@@ -1853,7 +1853,8 @@ module Sigfactory
       defines = ->(name) { writers.call(name, nil) } #: ^(String) -> bool
       queries = queries(ruby_texts(project), facts, defines)
       tested = tested_values(project, facts, calls) { |path| files[path] || text_of(path) }
-      files.to_h { |path, text| [path, LiteralShapes.new(text, found.fetch(path, []), queries, saved, reads.fetch(path, []) + tested.edits(path), defines:)] }
+      rewriting = SavedRecords.rewriting(saved.empty? ? [] : [*ruby_texts(project).values, *@workspace.other_texts([]).values])
+      files.to_h { |path, text| [path, LiteralShapes.new(text, found.fetch(path, []), queries, saved, reads.fetch(path, []) + tested.edits(path), defines:, rewriting:)] }
     end
 
     # What FilteredReaders asks of the models. A class method that a module or

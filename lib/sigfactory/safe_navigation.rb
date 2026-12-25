@@ -24,8 +24,13 @@ module Sigfactory
     # What the text does not say.
     UNKNOWN = Object.new.freeze #: Object
 
+    # A text of at least one character that the source does not give.
+    FILLED = Object.new.freeze #: Object
+
     # The values that are one plain object, not nil.
     SPELLED = [Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode, Prism::TrueNode, Prism::FalseNode].freeze #: Array[singleton(Prism::Node)]
+
+    NONE = Set.new.freeze #: Set[Prism::Node]
 
     # The calls worked out on each plain value.
     ANSWERS = {
@@ -64,14 +69,17 @@ module Sigfactory
     # the receiver of each `&.` and the call itself, whose nil alone settles
     # that, the outer ones last. With false they are not nil wherever the
     # condition is true, with true wherever it is false. nil where no `&.` settles it, or where they
-    # do not agree.
+    # do not agree. filled are the nodes in it whose value is a text that is
+    # never empty: `nil.to_s == params[:id]` is false where the route gives
+    # the id.
     # @rbs condition: Prism::Node
-    #: (Prism::Node) -> [bool, Array[Prism::Node]]?
-    def settled(condition)
+    # @rbs filled: Set[Prism::Node]
+    #: (Prism::Node, ?Set[Prism::Node]) -> [bool, Array[Prism::Node]]?
+    def settled(condition, filled = NONE)
       return if writes?(condition)
 
       found = links(condition).filter_map do |link|
-        value = value(condition, link)
+        value = value(condition, link, filled)
         receiver = link.receiver
         [value ? true : false, [receiver, link]] if receiver && !UNKNOWN.equal?(value)
       end #: Array[[bool, Array[Prism::Node]]]
@@ -88,7 +96,7 @@ module Sigfactory
     def chosen(value, branch)
       return [] if @replaced.include?(:===) || writes?(value) || !branch.conditions.all? { SPELLED.include?(_1.class) }
 
-      links(value).select { value(value, _1).nil? }.flat_map { |link| [link.receiver, link].compact }
+      links(value).select { value(value, _1, NONE).nil? }.flat_map { |link| [link.receiver, link].compact }
     end
 
     private
@@ -130,9 +138,11 @@ module Sigfactory
     # The value of the node where the receiver of the link is nil.
     # @rbs node: Prism::Node?
     # @rbs link: Prism::CallNode
-    #: (Prism::Node?, Prism::CallNode) -> untyped
-    def value(node, link)
+    # @rbs filled: Set[Prism::Node]
+    #: (Prism::Node?, Prism::CallNode, Set[Prism::Node]) -> untyped
+    def value(node, link, filled)
       return nil if link.equal?(node)
+      return FILLED if node && filled.include?(node)
 
       case node
       when Prism::NilNode then nil
@@ -143,26 +153,29 @@ module Sigfactory
       when Prism::SymbolNode then node.unescaped.to_sym
       when Prism::ParenthesesNode
         body = node.body
-        body.is_a?(Prism::StatementsNode) && body.body.one? ? value(body.body.first, link) : UNKNOWN
+        body.is_a?(Prism::StatementsNode) && body.body.one? ? value(body.body.first, link, filled) : UNKNOWN
       when Prism::ArrayNode
-        elements = node.elements.map { value(_1, link) }
-        elements.any? { UNKNOWN.equal?(_1) } ? UNKNOWN : elements
-      when Prism::CallNode then answer(node, link)
+        elements = node.elements.map { value(_1, link, filled) }
+        elements.any? { UNKNOWN.equal?(_1) || FILLED.equal?(_1) } ? UNKNOWN : elements
+      when Prism::CallNode then answer(node, link, filled)
       else UNKNOWN
       end
     end
 
     # @rbs node: Prism::CallNode
     # @rbs link: Prism::CallNode
-    #: (Prism::CallNode, Prism::CallNode) -> untyped
-    def answer(node, link)
-      receiver = node.receiver ? value(node.receiver, link) : UNKNOWN #: untyped
+    # @rbs filled: Set[Prism::Node]
+    #: (Prism::CallNode, Prism::CallNode, Set[Prism::Node]) -> untyped
+    def answer(node, link, filled)
+      receiver = node.receiver ? value(node.receiver, link, filled) : UNKNOWN #: untyped
       return UNKNOWN if UNKNOWN.equal?(receiver)
       return nil if receiver.nil? && gives_nil?(node)
 
-      given = (node.arguments&.arguments || []).map { value(_1, link) }
+      given = (node.arguments&.arguments || []).map { value(_1, link, filled) }
       name = node.name
-      return UNKNOWN if given.size > 1 || @replaced.include?(name) || node.block || given.any? { UNKNOWN.equal?(_1) } || !ANSWERS.fetch(receiver.class, []).include?(name)
+      return UNKNOWN if given.size > 1 || @replaced.include?(name) || node.block || given.any? { UNKNOWN.equal?(_1) }
+      return compared(receiver, name, given) if [receiver, *given].any? { FILLED.equal?(_1) }
+      return UNKNOWN if !ANSWERS.fetch(receiver.class, []).include?(name)
 
       blank =
         case receiver
@@ -180,6 +193,19 @@ module Sigfactory
     rescue ArgumentError, TypeError, NoMethodError
       # A comparison that Ruby refuses raises in the app too.
       UNKNOWN
+    end
+
+    # What `==` and `!=` give where one side is a text that is not empty and
+    # the other is no such text. Whether two texts are the same stays open.
+    # @rbs receiver: untyped
+    # @rbs name: Symbol
+    # @rbs given: Array[untyped]
+    #: (untyped, Symbol, Array[untyped]) -> untyped
+    def compared(receiver, name, given)
+      return UNKNOWN unless given.one? && %i[== !=].include?(name)
+
+      other = FILLED.equal?(receiver) ? given.first : receiver
+      other.nil? || other == "" ? name == :!= : UNKNOWN
     end
   end
 end

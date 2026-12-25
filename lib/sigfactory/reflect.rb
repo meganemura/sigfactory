@@ -2490,6 +2490,17 @@ def self.check_scripts = @check_scripts
         found.sort.to_h { [_1.delete_prefix(File.join(root, "")), Inputs.text(_1)] }
       end
 
+      # The segments that a path of the route always holds, but for one whose
+      # own requirement takes an empty text, as `constraints: { id: /.*/ }`
+      # does: a segment is a text of at least one character for whoever
+      # reads the signatures (ReaderTests).
+      # @rbs route: untyped
+      #: (untyped) -> Array[String]
+      def self.filled_parts(route)
+        own = route.path.requirements
+        route.required_parts.reject { |part| (one = own[part.to_sym]).is_a?(Regexp) && /\A(?:#{one})\z/.match?("") }.map(&:to_s).sort
+      end
+
       # Each route that dispatches to a controller, in this route set and
       # in the route set of each engine it mounts; whether a route takes
       # its controller or action from the path; and how many run a block,
@@ -2528,7 +2539,7 @@ def self.check_scripts = @check_scripts
             # A controller that does not load runs no request either.
             next unless klass.is_a?(Class)
 
-            rows << { "class" => klass.name, "action" => action.to_s, "required" => route.required_parts.map(&:to_s).sort }
+            rows << { "class" => klass.name, "action" => action.to_s, "required" => filled_parts(route) }
           elsif (inner.is_a?(Class) && inner < Rails::Engine) || inner.is_a?(Rails::Engine)
             engine = inner.is_a?(Class) ? inner.public_send(:instance) : inner
             next if seen.include?(engine)

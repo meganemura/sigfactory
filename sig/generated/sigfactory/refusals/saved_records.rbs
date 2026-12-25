@@ -21,8 +21,10 @@ module Sigfactory
   # (`undone?`). And no column may have a default that the database computes,
   # since Rails does not read that one back (`computed?`).
   #
-  # Only a local is followed, not an instance variable, whose type is that of
-  # every write of it.
+  # An instance variable is followed too, as `if @order.save` in an action.
+  # Another method may write it, so nothing is said of it once self is asked
+  # for a method that may (`rewriting`), or a block that the text does not
+  # show runs.
   #
   # It is pure: a node and what its calls reach in, the places of the text
   # and what to write there out (LiteralShapes). It knows Prism and nothing of
@@ -30,6 +32,21 @@ module Sigfactory
   module SavedRecords
     # What gives a record, once it is saved, or raises.
     GIVES: Regexp
+
+    # The writes of a local and of an instance variable.
+    WRITES: Array[singleton(Prism::Node)]
+
+    # No instance variable is followed where nobody says who writes it.
+    ANY: ^(Symbol) -> Set[Symbol]?
+
+    # The calls that may run any method of self.
+    SENDS: Array[Symbol]
+
+    # What stands for a name that the text does not give, and for a method
+    # whose name it does not.
+    UNSAID: Symbol
+
+    NAMELESS: Symbol
 
     # What saves its receiver or raises, and what says whether it did.
     SAVES: Array[Symbol]
@@ -66,9 +83,44 @@ module Sigfactory
     # ones whose `save` is that of Active Record.
     # @rbs node: Prism::Node
     # @rbs models: Set[String]
+    # @rbs rewriting: ^(Symbol) -> Set[Symbol]? -- the methods that may write an instance variable, nil where any may
     # @rbs &reached: (Prism::CallNode) -> Array[String]
-    # : (Prism::Node, Set[String]) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
-    def self.edits: (Prism::Node, Set[String]) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
+    # : (Prism::Node, Set[String], ?^(Symbol) -> Set[Symbol]?) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
+    def self.edits: (Prism::Node, Set[String], ?^(Symbol) -> Set[Symbol]?) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
+
+    # The name of the local that stands for the saved record.
+    # @rbs name: Symbol
+    # : (Symbol) -> String
+    def self.local: (Symbol) -> String
+
+    # The names of the methods that may write an instance variable: the defs of
+    # the app that write one of the name, on any class, and the ones that call
+    # such a def by its name. nil where any method may, since a text spells the
+    # variable for a call to write, or gives a method that writes it no name.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> ^(Symbol) -> Set[Symbol]?
+    def self.rewriting: (Array[String]) -> ^(Symbol) -> Set[Symbol]?
+
+    # What the body of each method of the texts writes and calls, by name. A
+    # call by a name that the text does not give counts as UNSAID, and what a
+    # method with no given name does, or a string spells, as NAMELESS.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Hash[Symbol, Set[Symbol]]
+    def self.bodies: (Array[String]) -> Hash[Symbol, Set[Symbol]]
+
+    # The name that a literal gives.
+    # @rbs node: Prism::Node?
+    # @rbs other: Symbol -- where it gives none
+    # : (Prism::Node?, ?Symbol) -> Symbol
+    def self.named: (Prism::Node?, ?Symbol) -> Symbol
+
+    # Whether a node may run code that writes the instance variable: a call of
+    # a method that may, on any receiver, since that may be self, a call of a
+    # name that the text does not give, and `super` or `yield`.
+    # @rbs node: Prism::Node
+    # @rbs methods: Set[Symbol]
+    # : (Prism::Node, Set[Symbol]) -> bool
+    def self.rewrites?: (Prism::Node, Set[Symbol]) -> bool
 
     # Whether a text may end a save without an error and without a row.
     # @rbs text: String
@@ -82,28 +134,29 @@ module Sigfactory
     # : (String) -> bool
     def self.computed?: (String) -> bool
 
-    # The reads of a local under the name of the saved record, with what the
+    # The reads of a local, or of an instance variable, under the name of the saved record, with what the
     # block writes where there are some. A later write of the local may give
     # it another record, and a parameter of its name is another variable.
     # @rbs name: Symbol
     # @rbs nodes: Array[Prism::Node]
+    # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
     # @rbs &block: () -> Array[FilteredLists::place]
-    # : (Symbol, Array[Prism::Node]) { () -> Array[FilteredLists::place] } -> Array[FilteredLists::place]
-    def self.read: (Symbol, Array[Prism::Node]) { () -> Array[FilteredLists::place] } -> Array[FilteredLists::place]
+    # : (Symbol, Array[Prism::Node], ^(Symbol) -> Set[Symbol]?) { () -> Array[FilteredLists::place] } -> Array[FilteredLists::place]
+    def self.read: (Symbol, Array[Prism::Node], ^(Symbol) -> Set[Symbol]?) { () -> Array[FilteredLists::place] } -> Array[FilteredLists::place]
 
-    # The locals that a condition saves wherever it holds, each with its model.
+    # The variables that a condition saves wherever it holds, each with its model.
     # @rbs test: Prism::Node?
     # @rbs model: ^(Prism::CallNode) -> String?
     # : (Prism::Node?, ^(Prism::CallNode) -> String?) -> Array[[Symbol, String]]
     def self.held: (Prism::Node?, ^(Prism::CallNode) -> String?) -> Array[[ Symbol, String ]]
 
-    # The local that is saved after `return unless order.save`.
+    # The variable that is saved after `return unless order.save`.
     # @rbs line: Prism::Node
     # @rbs model: ^(Prism::CallNode) -> String?
     # : (Prism::Node, ^(Prism::CallNode) -> String?) -> [Symbol, String]?
     def self.left: (Prism::Node, ^(Prism::CallNode) -> String?) -> [ Symbol, String ]?
 
-    # The local that a call saves, and its model.
+    # The variable that a call saves, and its model.
     # @rbs node: Prism::Node?
     # @rbs names: Array[Symbol]
     # @rbs model: ^(Prism::CallNode) -> String?
