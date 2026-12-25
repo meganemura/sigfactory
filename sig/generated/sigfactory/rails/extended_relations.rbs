@@ -21,6 +21,8 @@ module Sigfactory
 
     @alls: Hash[String, bool]
 
+    @associations: Hash[[ String, Array[String], bool ], bool]
+
     # @rbs facts: Facts
     def initialize: (Facts facts) -> void
 
@@ -63,6 +65,12 @@ module Sigfactory
     def joinless?: (Facts::Model) -> bool
 
     private
+
+    # @rbs model: Facts::Model
+    # @rbs names: Array[String]
+    # @rbs grouping: bool
+    # : (Facts::Model, Array[String], bool) -> bool
+    def extended_association?: (Facts::Model, Array[String], bool) -> bool
 
     # Whether one of the models has a scope that is not shown to give a
     # plain relation, and that for more than its grouping.

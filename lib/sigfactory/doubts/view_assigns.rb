@@ -18,6 +18,8 @@ module Sigfactory
     KEYWORD = "assigns" #: String
     # A controller's own answer for the variables of its view.
     ANSWER = :view_assigns #: Symbol
+    # What says which variables stay out of that answer.
+    KEPT_BACK = /\b(?:_protected_ivars|PROTECTED_IVARS|\w*PROTECTED_INSTANCE_VARIABLES)\b/ #: Regexp
     # The calls that take a method by its name, to call it later or to give
     # it another one. Any other call may take the word for a name of its own,
     # as `post(:assign)` in the routes does.
@@ -30,6 +32,9 @@ module Sigfactory
     def self.written(texts)
       found = {} #: Hash[String?, String]
       texts.each do |path, text|
+        if (at = text.scrub.index(KEPT_BACK))
+          found[nil] ||= "#{path}:#{text.scrub[0, at].to_s.count("\n") + 1}"
+        end
         next unless text.scrub.match?(/\bassigns?\b|\bview_assigns\b|\bActionView\b/)
 
         nodes = [Trees.parse(text).value] #: Array[Prism::Node]

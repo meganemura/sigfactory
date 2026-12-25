@@ -63,9 +63,9 @@ class DurationSumsTest < Minitest::Test
     refute held?([], body: "v[:at] += w")
   end
 
-  def runs?(message, calls, text: "\nv + w\n", column: 4)
+  def runs?(message, calls, text: "\nv + w\n", column: 4, times: true)
     diagnostic = Sigfactory::Diagnostic.new(path: "a.rb", line: 2, column:, severity: "error", id: "Ruby::X", message:, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
-    Sums.speaks?(diagnostic) && Sums.runs?(diagnostic, calls, text, library: ->(name) { %w[Net::HTTP Array Timeout Math].include?(name) })
+    Sums.speaks?(diagnostic) && Sums.runs?(diagnostic, calls, text, library: ->(name) { %w[Net::HTTP Array Timeout Math].include?(name) }, times:)
   end
 
   def passed(type, as = "::Numeric") = "Cannot pass a value of type `#{type}` as an argument of type `#{as}`"
@@ -85,6 +85,32 @@ class DurationSumsTest < Minitest::Test
     ["v.open_timeout", "[v].map(&:open_timeout).first", "v.then(&:open_timeout)", "v.open_timeout ||= 1", "v.select(:open_timeout)", "v.method(\"open_timeout\").call"].each { assert held?([], body: _1, given: read), _1 }
     ["v.open_timeout = w", "v.start(open_timeout: w)", "v.read_timeout"].each { refute held?([], body: _1, given: read), _1 }
     assert_equal({ 2 => true }, Sums.scan("class Line\n def open_timeout = super\nend\n", [], Set.new, timed: true, library: ->(_) { true }, given: read).defs.transform_values { true })
+  end
+
+  def test_a_column_that_casts_what_it_is_given_gives_no_length
+    row = ->(reached, on: "::Line") { call("port", on, nil, reached:, line: 2) }
+    held = ->(rows, body = "v.port", columns: Set["::Line#port"]) do
+      Sums.scan("def ask(v, w)\n  #{body}\nend\n", rows, Set.new, timed: true, library: ->(_) { false }, given: Set["port"], columns:).defs.any?
+    end
+    refute held.([row.(["::Line#port"])])
+    assert held.([row.(["::Line#port"])], columns: Set.new)
+    assert held.([row.(["::Net::HTTP#port"])])
+    # A value of either class, two calls on one line, and one that no row shows.
+    assert held.([row.(["::Line#port", "::Net::HTTP#port"])])
+    assert held.([row.(["::Line#port"]), row.(["::Net::HTTP#port"])], "v.port + w.port")
+    assert held.([])
+    assert held.([row.(["::Line#port"])], "v.port; w.map(&:port)")
+
+    attribute = ->(name, type, reads) { Sigfactory::Facts::Attribute.new(name:, null: true, reads:, writes: nil, type:, untyped: nil) }
+    model = Shop.facts.models.find { _1.name == "Order" }
+    text = "ActiveModel::Type::String"
+    one = model.with(attributes: [attribute.("port", text, "::String"), attribute.("size", "ActiveModel::Type::Integer", "::Integer"), attribute.("moved", text, "::String"), attribute.("total_cents", text, nil),
+                                  attribute.("due", "ActiveRecord::Type::Date", "::Date"), attribute.("kind", "ActiveRecord::Enum::EnumType", "\"a\" | \"b\""), attribute.("wait", "ActiveRecord::Type::Interval", "::String")],
+                     virtual_attributes: [], replaced: { "moved" => "Moves" })
+    assert_equal Set["::Order#port", "::Order#size"], Sums.columns(Shop.facts.with(models: [one]))
+    # A method of the app's by the same name may stand ahead.
+    own = Shop.facts.namespaces.flat_map(&:defined_methods).reject(&:singleton).first.name
+    assert_empty Sums.columns(Shop.facts.with(models: [one.with(attributes: [attribute.(own, text, "::String")])]))
   end
 
   def test_the_readers_that_give_a_length
@@ -179,6 +205,32 @@ class DurationSumsTest < Minitest::Test
     assert runs?(refused("*", "::Integer"), [call("*", "::Integer", LENGTH)])
     assert runs?(refused("-", "::Time"), [call("-", "::Time", LENGTH), call("-", "untyped", "::Integer")])
     assert runs?(refused("/", "(::Integer | ::Float)"), [call("/", "(::Integer | ::Float)", LENGTH)])
+  end
+
+  ZONED = "::ActiveSupport::TimeWithZone"
+
+  def test_a_time_beside_a_time_of_another_class
+    assert runs?(refused("-", "::Time"), [call("-", "::Time", ZONED)])
+    assert runs?(refused("-", "::Time"), [call("-", "::Time", LENGTH), call("-", "::Time", "(::DateTime | ::Time)")])
+    %w[< <= > >=].each { assert runs?(passed(ZONED, "::Time"), [call(_1, "::Time", ZONED)]), _1 }
+    assert runs?(passed("::DateTime", "::Time"), [call("<", "::Time", "::DateTime")])
+    assert runs?(passed(LENGTH), [call("<", "::Integer", LENGTH)])
+    assert runs?(passed(LENGTH), [call(">", "(::Float | ::Rational)", LENGTH)])
+    assert runs?(passed(LENGTH, "(::real | ::BigDecimal)"), [call("<=", "::BigDecimal", LENGTH)])
+  end
+
+  def test_a_time_beside_another_value
+    refute runs?(refused("-", "::Time"), [call("-", "::Time", ZONED)], times: false)
+    refute runs?(refused("-", "::Time"), [call("-", "::Time", "(#{ZONED} | nil)")])
+    refute runs?(refused("-", "::Time"), [call("-", "::Time", "::Date")])
+    refute runs?(refused("-", "::Time"), [call("-", "::Time", ZONED), call("-", "::Time", "::String")])
+    refute runs?(refused("+", "::Time"), [call("+", "::Time", ZONED)])
+    refute runs?(passed(ZONED, "::Time"), [call("wait", "::Crate", ZONED)])
+    refute runs?(passed("::Date", "::Time"), [call("<", "::Time", "::Date")])
+    refute runs?(passed("(#{ZONED} | nil)", "::Time"), [call("<", "::Time", "(#{ZONED} | nil)")])
+    refute runs?(passed(ZONED, "::Time"), [])
+    refute runs?(passed(LENGTH), [call("<", "::String", LENGTH)])
+    refute runs?(passed("::String", "(::real | ::BigDecimal)"), [call("<=", "::BigDecimal", "::String")])
   end
 
   def test_a_refused_call_that_raises

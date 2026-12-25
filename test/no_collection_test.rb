@@ -96,7 +96,7 @@ class NoCollectionTest < Minitest::Test
     app/probe.rb:10:26: [error] Order.status takes "pending", "paid", "shipped", :pending, :paid, or :shipped, not Integer.
     app/probe.rb:11:16: [error] Order has no column sku. #{COLUMNS}
     app/probe.rb:12:16: [error] Order has no association custmer. Did you mean customer? #{ASSOCIATIONS}
-    app/probe.rb:13:29: [error] Order.placed_at takes ActiveSupport::TimeWithZone or Time, not String.
+    app/probe.rb:13:29: [error] Order.placed_at takes ActiveSupport::TimeWithZone, Time, or Date, not String.
     app/probe.rb:14:10: [error] Type `::Order` does not have method `staus`
     app/probe.rb:21:9: [error] Type `singleton(::JSON)` does not have method `prase`
     app/probe.rb:27:13: [error] Type `::Tracking::Shipment` does not have method `carier`

@@ -14,6 +14,7 @@ CASES = [
   ["NC6 a multiple write", "#{BOX}  def other = Tool.new(1)\nend\nTool, Rest = [Box, 1]\n", OTHER, "Box#held"],
   ["NC7 a class below, in a namespace", "#{BOX}  def other = Kit::Tool.new(1)\nend\nKit = Module.new\nclass Kit::Tool < Box\nend\n", OTHER, "Box#held"],
   ["NC8 a class below, in a string", "#{BOX}  def other = Tool.new(1)\nend\neval(\"class Tool < Box; end\")\n", OTHER, "Box#held"],
+  ["NC8b const_missing, in a string", "#{BOX}  def other = Tool.new(1)\nend\neval(\"def Object.const_missing(_) = Box\")\n", OTHER, "Box#held"],
   ["NC9 a constant written with a path", "#{BOX}  def other = Kit::Tool.new(1)\nend\nKit = Module.new\nKit::Tool = [Box].sample\n", OTHER, "Box#held"],
   ["NC10 two on one line", "#{BOX}  def other = Gone::Tool.then { nil } || Part.new(1)\nend\nmodule Gone\n  Tool = nil\nend\nPart = [Box].sample\n", OTHER, "Box#held"],
   ["NC11 a computed call of const_set", "#{BOX}  def other = Tool.new(1)\nend\nObject.public_send([\"const\", \"_set\"].join, :Tool, Box)\n", OTHER, "Box#held"],

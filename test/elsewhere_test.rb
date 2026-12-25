@@ -99,6 +99,9 @@ class ElsewhereTest < Minitest::Test
     assert_equal "a.rb names it, and the check does not read that file", found.(%w[load fill]).reason("fill", ["::Shop"], built: false)
     refute_nil found.(%w[load send]).reason("other", ["::Shop"], built: false)
     refute_nil by_value(text)
+    # Another send of the text has names of its own.
+    text = "def any = Rows.send(@way, 1)\n#{text}"
+    refute_nil found.(%w[load fill]).reason("other", ["::Shop"], built: false)
   end
 
   # A shell script runs programs, so its own eval takes no Ruby name.

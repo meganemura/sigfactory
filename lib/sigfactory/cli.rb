@@ -287,7 +287,7 @@ module Sigfactory
 
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
-      unsaved_code(project, facts)
+      unsaved = unsaved_code(project, facts)
       texts = ruby_texts(project, every: true)
       sends = @workspace.sends_of(project, texts.keys, facts, declared).reads
       settled = Assigned.variables(texts, facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, texts.keys), sends:).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
@@ -305,7 +305,12 @@ module Sigfactory
       # files, which are the same. A new one each time left its trees behind,
       # and they took half of the memory of a run on a large app.
       plain_project = nil #: Project?
-      done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain, hints|
+      guarding = nil #: [Array[Guards::Note], Array[Guards::Refusal]]?
+      guards = lambda do |tried, lines|
+        notes, = guarding ||= guard_notes(project, facts, declared, sources, unsaved)
+        held_lines(answering, facts, tried, taken_lines(unsaved, notes).merge(lines) { |_, one, other| one | other }, declared, sources, typing: true).first
+      end #: ^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]]
+      done = @workspace.settle(answering, facts, declared, sources, settled: settled, guards:) do |tried, plain, hints|
         say = lambda do
           reader = plain_project ||= by_itself(facts)
           reader.reread
@@ -1137,20 +1142,14 @@ module Sigfactory
     # @rbs sources: Array[Outline::Namespace]
     #: (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace]) -> void
     def held_code(project, facts, decisions, unsaved, guarded, declared, sources)
-      variables = decisions.variables.filter_map { |variable| (type = variable.type) && [variable.owner, variable.name, type] } #: Array[[String, String, String]]
-      return if variables.empty?
+      held, made, noted = held_lines(project, facts, decisions, taken_lines(unsaved, guarded), declared, sources)
+      return if noted.nil?
 
-      taken = (unsaved.map { [_1.path, _1.line] } + guarded.map { [_1.path, _1.line] }).group_by(&:first).transform_values { |rows| rows.to_set(&:last) } #: Hash[String, Set[Integer]]
+      variables = typed_variables(decisions)
       files = ruby_texts(project)
-      seen, written, writes, truths = guard_starts(project, facts, declared, sources, files)
-      @built = made = built(facts, files, variables, written)
       others = @workspace.other_texts(files.keys + facts.templates.map(&:path))
-      replaced = @workspace.replaced_halts(files, facts)
-      noted = lambda do |texts|
-        notes = Guarded.notes(texts, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others:, replaced:)
-        notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } }
-      end #: ^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]]
-      @held = held = noted.call(files)
+      @held = held
+      @built = made
       project.held_at(held)
       @own_reads = reads = OwnReaders.edits(files, others, variables.filter_map { |owner, name, type| [owner, name] if Results.arms(type).include?("nil") || type.end_with?("?") })
       lines = held.flat_map { |path, rows| rows.map { |line, note| [path, note.first, line] } }.group_by { [_1[0], _1[1]] }.transform_values { |rows| rows.map { _1[2] } } #: Hash[[String, String], Array[Integer]]
@@ -1159,6 +1158,49 @@ module Sigfactory
 
       @own_texts = files.slice(*reads.keys)
       @held_with_reads = noted.call(files.merge(reads.to_h { |path, places| [path, LiteralShapes.new(files.fetch(path), [], FilteredReaders::NO_QUERIES, Set.new, places).written || files.fetch(path)] }))
+    end
+
+    # The lines that hold another note.
+    # @rbs unsaved: Array[Unsaved::Note]
+    # @rbs guarded: Array[Guards::Note]
+    #: (Array[Unsaved::Note], Array[Guards::Note]) -> Hash[String, Set[Integer]]
+    def taken_lines(unsaved, guarded)
+      places = unsaved.map { [_1.path, _1.line] } + guarded.map { [_1.path, _1.line] } #: Array[[String, Integer]]
+      places.group_by(&:first).transform_values { |rows| rows.to_set(&:last) }
+    end
+
+    # @rbs decisions: Results::Decisions
+    #: (Results::Decisions) -> Array[[String, String, String]]
+    def typed_variables(decisions)
+      decisions.variables.filter_map { |variable| (type = variable.type) && [variable.owner, variable.name, type] }
+    end
+
+    # The notes of Guarded under the types of the decisions, by path and
+    # line, the variables whose nil no `new` leaves, and what gives the notes
+    # of other texts. The project has the signatures of the decisions.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs decisions: Results::Decisions
+    # @rbs taken: Hash[String, Set[Integer]]
+    # @rbs typing: bool -- whether types will stand on the notes
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    #: (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool) -> [Hash[String, Hash[Integer, [String, String]]], Set[[String, String]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]])?]
+    def held_lines(project, facts, decisions, taken, declared, sources, typing: false)
+      variables = typed_variables(decisions)
+      return [{}, Set.new, nil] if variables.empty?
+
+      files = ruby_texts(project)
+      seen, written, writes, truths = guard_starts(project, facts, declared, sources, files)
+      made = built(facts, files, variables, written)
+      others = @workspace.other_texts(files.keys + facts.templates.map(&:path))
+      others = others.merge(facts.templates.filter_map { |one| (code = one.code) && [one.path, code] }.to_h) if typing
+      replaced = @workspace.replaced_halts(files, facts)
+      noted = lambda do |texts|
+        notes = Guarded.notes(texts, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others:, replaced:, typing:, replaceable: @workspace.replaceable, made: @workspace.made_elsewhere(files, facts), published: facts.read_from == "text")
+        notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } }
+      end #: ^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]]
+      [noted.call(files), made, noted]
     end
 
     # The variables whose type holds a nil only for an object that no `new`
@@ -1268,16 +1310,28 @@ module Sigfactory
     # @rbs unsaved: Array[Unsaved::Note]
     #: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [Array[Guards::Note], Array[Guards::Refusal]]
     def guarded_code(project, facts, declared, sources, unsaved, reads: [])
+      notes, refusals = guard_notes(project, facts, declared, sources, unsaved, reads:)
+      project.guarded_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, _1.type] } })
+      [notes, refusals]
+    end
+
+    # The notes of the library's guards and what does not guard, with nothing
+    # told to the project.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # @rbs unsaved: Array[Unsaved::Note]
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [Array[Guards::Note], Array[Guards::Refusal]]
+    def guard_notes(project, facts, declared, sources, unsaved, reads: [])
       guards = Signatures.guards(facts, declared, sources, @workspace.contracts, written: written(project, facts, declared))
       @guards = guards
       return [[], []] if guards.empty?
 
       taken = unsaved.group_by(&:path).transform_values { |rows| rows.to_set(&:line) } #: Hash[String, Set[Integer]]
       files = ruby_texts(project)
-      notes, refusals = Guards.notes(files, facts.controllers, guards, taken:, reads:, others: @workspace.other_texts(files.keys + facts.templates.map(&:path)),
-                                                                               replaced: @workspace.replaced_halts(files, facts))
-      project.guarded_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, _1.type] } })
-      [notes, refusals]
+      Guards.notes(files, facts.controllers, guards, taken:, reads:, others: @workspace.other_texts(files.keys + facts.templates.map(&:path)),
+                                                                     replaced: @workspace.replaced_halts(files, facts))
     end
 
     # The defs of a view helper that a class includes too, as a controller
@@ -1504,7 +1558,7 @@ module Sigfactory
       if found.any? { |diagnostic,| DurationSums.speaks?(diagnostic) }
         on_line = project.calls(paths).group_by { [_1.path, _1.line] }
         library = ->(name) { (declared ||= declarations(project)).library?(name) } #: ^(String) -> bool
-        found = found.reject { |diagnostic,| DurationSums.speaks?(diagnostic) && DurationSums.runs?(diagnostic, on_line.fetch([diagnostic.path, diagnostic.line], []), text_of(diagnostic.path).to_s, library:) }
+        found = found.reject { |diagnostic,| DurationSums.speaks?(diagnostic) && DurationSums.runs?(diagnostic, on_line.fetch([diagnostic.path, diagnostic.line], []), text_of(diagnostic.path).to_s, library:, times: facts.read_from != "text") }
       end
       rows = found.map(&:first)
       return found if rows.none? { ReaderTests.nil?(_1) }

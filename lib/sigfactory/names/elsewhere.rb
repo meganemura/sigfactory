@@ -259,7 +259,7 @@ module Sigfactory
           when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode then found << node.target.name.to_s unless classless?(node.value)
           when Prism::ConstantTargetNode, Prism::ConstantPathTargetNode then found << node.name.to_s
           when Prism::DefNode then return if node.name == :const_missing
-          when Prism::SymbolNode, Prism::StringNode then return if %w[const_set const_missing].include?(node.unescaped)
+          when Prism::SymbolNode, Prism::StringNode then return if node.unescaped.scrub.match?(/\bconst_(?:set|missing)\b/)
           when Prism::CallNode
             next unless %i[const_set stub_const].include?(node.name)
 
@@ -425,7 +425,7 @@ module Sigfactory
 
         arguments = node.arguments&.arguments || []
         first = arguments.first
-        names = known[first.location.start_offset] if first.is_a?(Prism::LocalVariableReadNode)
+        names = (known[first.location.start_offset] if first.is_a?(Prism::LocalVariableReadNode))
         if names && names.none? { TAKES.include?(Literal.symbol(_1)) }
           names.each { |name| [@words, @called, @classes].each { _1[name] ||= path } }
           next

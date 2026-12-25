@@ -726,6 +726,14 @@ end
     files = writer.files_for(decisions)
     assert_equal ["def badge: () ?{ (?) -> untyped } -> ::Integer"], badge.(files.fetch("labelled.rbs"))
     assert_equal Sigfactory::Signatures.of(Shop.facts, Shop.declarations, outlines, [], decisions), files
+
+    # The writer keeps the last texts, so decisions that come back give what
+    # they gave, and what a run takes for granted counts with them.
+    others = decisions.with(methods: typed.map { _1.with(type: "::String") })
+    assert_equal ["def badge: () ?{ (?) -> untyped } -> ::String"], badge.(writer.files_for(others).fetch("labelled.rbs"))
+    assert_equal files, writer.files_for(decisions.with(methods: typed.map(&:dup)))
+    assert_includes writer.files_for(decisions, hypotheses: ["H1"]).values.join, "%a{hypothesis: H1}"
+    assert_equal files, writer.files_for(decisions)
   end
 
   # The interface that stands for a model's own methods is how a module of

@@ -280,7 +280,7 @@ module Sigfactory
         # A second name of the app's own method, which another text may call,
         # where a block or the class of an object has the app's class as self.
         if (old = aliased(node)) && names.key?(old) && !settled.include?(node)
-          of = node.receiver if node.is_a?(Prism::CallNode)
+          of = (node.receiver if node.is_a?(Prism::CallNode))
           (found[old] ||= []) << nil unless place.host && (of.nil? || of.is_a?(Prism::SelfNode))
         end
         case node

@@ -24,7 +24,7 @@ Start from a number, not from a guess.
     --jq '.jobs[] | [.name, .started_at, .completed_at] | @tsv'
   ~~~
 
-  `.github/workflows/ci.yml` has the jobs: `changes`, `test` (six shards for each Ruby), `collection`, `types`, `scarp`, `probes` (twelve shards), and `CI passed`, which waits for all of them. The longest job sets the wait.
+  `.github/workflows/ci.yml` has the jobs: `changes`, `test` (six shards for each Ruby), `collection`, `types`, `scarp`, `probes` (twenty shards), and `CI passed`, which waits for all of them. The longest job sets the wait.
 - The test suite: `bundle exec bin/test` keeps each test's time in `tmp/test-times.json`. Sort it to see the slowest tests.
 
   ~~~sh
@@ -105,7 +105,16 @@ Shapes that gave real gains before:
 - What a rule says of one file, worked out again for each set of files that holds it. `Trees.once` keeps it with the tree: `Redefined.analyze` runs 14 times on nearly the same files before the first round.
 - The same text under a new String object in each round. `Trees.of` knows a text by its object, so a reader that reads the file again (`Project#own_text`) or writes the same notes again (`GenericTails.rewrite`) gives the object it gave before while the text is the same. With that, and `Trees.of` in the dozen rules of the rounds that still called `Prism.parse`, a whole run on Campfire went from 885 s to 748 s, both side by side on 4 cores.
 
-Measure each change alone. Drop one that does not move the number, even if it looks faster.
+- More machines for the probes. One is ready in 45 seconds, so 20 in place of 12 split the same 270 minutes of a round for about 6 minutes more. The jobs of all rounds share one limit (38 ran side by side at most, 2026-12-25), so a round has to stay below it.
+
+Measured and dropped (2026-12-25), so do not try them again without a new reason:
+
+- Probe cases forked from a process that did a whole run already: 1.5% less processor time. What every case shares is at most a fifth of a run (the app's boot 13 s, the libraries' signatures 3.5 s, parsing 1.7 s, of 66 s).
+- Only the cases whose code a change touches: 21 of 22 merges changed a method that every run on the shop executes.
+- Stopping the probes when another job is red, or running them only on a last round: 45% of their minutes went to heads that were replaced, but 7 of 41 such rounds had red probes too, and a last round runs the tests again.
+- An index of the texts' writes built on demand (all of them are asked for in the end), and one environment of the libraries' signatures for three readers (1 s at most).
+
+Measure each change alone. To compare two versions, run four copies of the shop at once with one version, then the other, in the order ABBA, and compare user and system time: one run differs by up to 25% from the next. Drop one that does not move the number, even if it looks faster.
 
 ## 5. Prove the results did not change
 

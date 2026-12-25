@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "duration_values"
+require_relative "facts"
 require_relative "next_values"
 require_relative "parameters"
 require_relative "results"
@@ -48,12 +49,18 @@ module Sigfactory
     LENGTHS = /\A::(?:(?:Numeric|Integer)#(?:second|minute|hour|day|week|fortnight|month|year)s?|ActiveSupport::Duration#[-+*%])\z/ #: Regexp
 
     # What Active Support makes take a Duration: a number hands a sum to the
-    # Duration's coerce, whose Scalar has these five and no other.
-    SIGNS = { "Integer" => %w[+ - * / %], "Float" => %w[+ - * / %], "Rational" => %w[+ - * / %], "BigDecimal" => %w[+ - * / %],
+    # Duration's coerce, whose Scalar has these five and what orders it, and
+    # no other.
+    ORDERS = %w[< <= > >=].freeze #: Array[String]
+    SUMS = [*%w[+ - * / %], *ORDERS].freeze #: Array[String]
+    SIGNS = { "Integer" => SUMS, "Float" => SUMS, "Rational" => SUMS, "BigDecimal" => SUMS,
               "Time" => %w[+ -], "Date" => %w[+ -], "DateTime" => %w[+ -] }.freeze #: Hash[String, Array[String]]
+    # The times that Active Support lets a Time be ordered beside, and
+    # subtract. A Date is none: Ruby refuses the first and raises for it.
+    TIMES = %w[Time DateTime ActiveSupport::TimeWithZone].to_set.freeze #: Set[String]
     NUMBERS = %w[Integer Float Rational BigDecimal].to_set.freeze #: Set[String]
 
-    PASSED = /\ACannot pass a value of type `(.+)` as an argument of type `(?:::Numeric|\(::Numeric & ::_ToR\))`/ #: Regexp
+    PASSED = /\ACannot pass a value of type `(.+)` as an argument of type `(?:::Numeric|\(::Numeric & ::_ToR\)|\(::real \| ::BigDecimal\))`/ #: Regexp
     # A method of Ruby's own that asks for a whole number gets one from a
     # Duration, which hands to_int on to its value: `[1, 2].first(1.second)`.
     # One that takes a Float alone, as Math.sqrt, raises. The signature of
@@ -81,6 +88,12 @@ module Sigfactory
 
     WRITER = /\A([a-z_]\w*)=\z/ #: Regexp
 
+    # The column types that cast every value they are given: a length of time
+    # assigned to one is a String or a number when it is read. A date keeps
+    # the length, and so may the type of an enum.
+    CASTS = /\A(?:ActiveModel::Type::(?:String|ImmutableString|Integer|BigInteger|Float|Decimal|Boolean)|ActiveRecord::Type::Text|ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer)\z/ #: Regexp
+    CAST = %w[::String ::Integer ::Float ::BigDecimal bool nil].to_set.freeze #: Set[String]
+
     NO_OVERLOAD = /\ACannot find compatible overloading of method `([^`]+)` of type `(.+)`/ #: Regexp
 
     # @rbs text: String
@@ -89,8 +102,9 @@ module Sigfactory
     # @rbs timed: bool -- whether Active Support may be loaded
     # @rbs library: ^(String) -> bool -- whether a signature of Ruby's or of a library declares the class, by its name
     # @rbs given: Set[String] -- the readers that may give a Duration (given)
-    #: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String]) -> NextValues::Found
-    def self.scan(text, calls, dated, timed:, library:, given: Set.new)
+    # @rbs columns: Set[String] -- the readers of the models' columns that never do, as a call says what it reached (columns)
+    #: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String], ?columns: Set[String]) -> NextValues::Found
+    def self.scan(text, calls, dated, timed:, library:, given: Set.new, columns: Set.new)
       found = calls.filter_map do |call|
         next if kept?(call)
 
@@ -115,6 +129,7 @@ module Sigfactory
         why = found[line] if line
         line, why = node.location.start_line, "it adds a value to a Date, which gives a time where the value is an ActiveSupport::Duration," if why.nil? && adds && adds?(node, dated)
         reader = reads && why.nil? ? reader(node, scope) : nil
+        reader = nil if reader && given.include?(reader) && node.is_a?(Prism::CallNode) && column?(node, calls, columns)
         line, why = node.location.start_line, "it reads `#{reader}`, which is given an ActiveSupport::Duration that Ruby's signatures do not know of," if reader && given.include?(reader)
         next unless line && why
         lines << line
@@ -129,6 +144,32 @@ module Sigfactory
       end
       NextValues::Found.new(defs: defs, lines: lines)
     end
+
+    # The readers that Rails makes for the columns whose type casts all that
+    # it is given (CASTS), and that nothing of the app may answer instead.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def self.columns(facts)
+      own = facts.namespaces.flat_map { |one| one.defined_methods.reject(&:singleton).map(&:name) }.to_set #: Set[String]
+      facts.models.flat_map do |model|
+        (model.attributes + model.virtual_attributes).select { |one| one.type.match?(CASTS) && Results.arms(one.reads.to_s).all? { CAST.include?(_1) } }.map(&:name).reject { own.include?(_1) || model.replaced.key?(_1) }.map { "::#{model.name}##{_1}" }
+      end.to_set
+    end
+
+    # Whether each call of the name on the line of the node reached the reader
+    # of such a column. A call with no row has no type either.
+    # @rbs node: Prism::CallNode
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs columns: Set[String]
+    #: (Prism::CallNode, Array[Parameters::Call], Set[String]) -> bool
+    def self.column?(node, calls, columns)
+      return false if columns.empty?
+
+      line = (node.message_loc || node.location).start_line
+      rows = calls.select { _1.line == line && _1.name == node.name.to_s }
+      rows.any? && rows.all? { |row| row.reached.any? && row.reached.all? { columns.include?(_1) } }
+    end
+    private_class_method :column?
 
     # Adds the lines of a class body or of a file that may carry the value of
     # the node. A statement there with no local of its own, as most tests are,
@@ -463,9 +504,12 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call] -- the calls on the diagnostic's line
     # @rbs text: String -- the text of its file
     # @rbs library: ^(String) -> bool -- as scan takes it
-    #: (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool) -> bool
-    def self.runs?(diagnostic, calls, text, library:)
+    # @rbs times: bool -- whether the app has loaded all of Active Support's times
+    #: (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool, ?times: bool) -> bool
+    def self.runs?(diagnostic, calls, text, library:, times: false)
       message = diagnostic.message
+      return true if times && beside?(message, calls)
+
       write = write_at(diagnostic, text)
       return write_runs?(write, message, calls) if write
 
@@ -481,6 +525,36 @@ module Sigfactory
       sums = calls.select { _1.name == name && takes?(_1.receiver_type, name) }
       takes?(refused[2], name) && sums.any? && sums.all? { |call| call.arguments.one? && call.spread.nil? && lengths?(call.arguments.fetch(0).last) }
     end
+
+    # Whether the message refuses a time of another class beside a Time, as
+    # in `Time.now - Time.current` and `at < Time.current`: Active Support
+    # lets a Time order each of TIMES, and subtract it to a Float.
+    # @rbs message: String
+    # @rbs calls: Array[Parameters::Call]
+    #: (String, Array[Parameters::Call]) -> bool
+    def self.beside?(message, calls)
+      if (asked = ASKED.match(message))
+        return false unless asked[2] == "::Time"
+
+        given = calls.select { |call| call.arguments.any? { _1.last == asked[1] } }
+        names = ORDERS
+      else
+        return false unless (refused = NO_OVERLOAD.match(message)) && refused[1] == "-" && refused[2] == "::Time"
+
+        given = calls.select { _1.name == "-" && _1.receiver_type == "::Time" }
+        names = ["-"]
+      end
+      given.any? && given.all? do |call|
+        type = call.arguments.one? && call.spread.nil? ? call.arguments.fetch(0).last : ""
+        names.include?(call.name) && call.receiver_type == "::Time" && (times?(type) || (call.name == "-" && lengths?(type)))
+      end
+    end
+    private_class_method :beside?
+
+    # @rbs type: String
+    #: (String) -> bool
+    def self.times?(type) = Results.arms(type).then { |arms| arms.any? && arms.all? { TIMES.include?(plain(_1)) } }
+    private_class_method :times?
 
     # Whether the message refuses a Duration where a method of a library asks
     # for a whole number. A number's own methods are SIGNS's to answer: they
@@ -547,7 +621,8 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
     def self.speaks?(diagnostic)
-      return true if ASKED.match(diagnostic.message)&.[](1)&.include?(DURATION)
+      asked = ASKED.match(diagnostic.message)
+      return true if asked && (asked[1].to_s.include?(DURATION) || (asked[2] == "::Time" && times?(asked[1].to_s)))
 
       refused = NO_OVERLOAD.match(diagnostic.message) or return false
       takes?(refused[2], refused[1].to_s)

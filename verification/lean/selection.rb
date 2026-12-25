@@ -75,9 +75,12 @@ module VerifiedGeneration
       @members = standing.flat_map { _1.contract.typed }
       @observed_answers = answers || []
       @rounds = []
-      @result = super
+      types = super
       @decisions.freeze
-      @result
+      # The Writer adds the view of a helper spec to what it gets here. No
+      # contract gives that type, so it is no part of what is compared.
+      @result = types.dup
+      types
     end
 
     def withheld(stood, member, method, answer, answers = nil)
@@ -345,7 +348,10 @@ module VerifiedGeneration
 
       # Only stored columns supply write types. Lean resolves aliases
       # and the Rails touch override before constructing all arms.
-      types = write_types(model.attributes) or return
+      # This write casts no Date for a column whose reader gives a time with
+      # a zone.
+      stored = model.attributes.map { _1.reads == "::ActiveSupport::TimeWithZone" ? _1.with(writes: (_1.writes.split(" | ") - ["::Date"]).join(" | ")) : _1 }
+      types = write_types(stored) or return
       return "updateColumns #{table(types)} #{touch}"
     end
     write = ASSIGNMENTS[name] or return
@@ -522,6 +528,10 @@ module VerifiedGeneration
     # The last member that a module answers, by its class and that module.
     answered = {}
     writer.members.each { answered[[_1.owner, "#{_1.answered_by}##{_1.name}"]] = _1.method_name if _1.answered_by }
+    # A member with a thousand methods to read passes Lean's recursion limit
+    # by its own row, so such a list is a definition of its own.
+    lists = []
+    long = ->(list) { list.size <= 256 ? list.to_json : "rowKeys#{(lists << list).size - 1}" }
     rows = keys.map do |key, members|
       owner, name = members.first.owner, members.first.name
       deps = members.flat_map do |member|
@@ -534,7 +544,7 @@ module VerifiedGeneration
       entries = writer.answers.select { _1.owner == owner && _1.name == name }.flat_map do |answer|
         writer.reached(answer).map { writer.entry(_1, answer, initial) }
       end
-      "(#{key.to_json}, #{deps.to_json}, [#{entries.join(",")}], #{initial.fetch([owner, name], "").to_json})"
+      "(#{key.to_json}, #{long.(deps)}, [#{entries.join(",")}], #{initial.fetch([owner, name], "").to_json})"
     end
     states = (writer.rounds + [writer.result]).map { |table| table.keys.map { _1.join("#") } }
     checks = states.each_cons(2).with_index.map do |_, index|
@@ -543,6 +553,7 @@ module VerifiedGeneration
     output, report, seen = emission(writer, initial, states, mutations)
     source = <<~LEAN
       open Withdrawal
+      #{lists.each_with_index.map { |list, index| keys_definition("rowKeys#{index}", list) }.join}
       #{list_definition("rows", "(String × Keys × List Ahead × String)", rows)}
       -- What List.lookup gives: the first row of a key.
       def firsts {α : Type} (rows : List (String × α)) : Std.HashMap String α :=

@@ -214,7 +214,7 @@ module Sigfactory
           names = none
         when Prism::ConstantWriteNode
           value = node.value
-          block = value.block if value.is_a?(Prism::CallNode) && record_maker(value)
+          block = (value.block if value.is_a?(Prism::CallNode) && record_maker(value))
           if block.is_a?(Prism::BlockNode) && !in_block && block.body
             queue << [block.body, true, nesting, names_of(node.name.to_s, nesting)]
             next
@@ -1650,7 +1650,7 @@ module Sigfactory
             found << [nil, line]
           end
         when :method, :public_method, :instance_method, :public_instance_method, :singleton_method
-          found << [nil, line] if first && (name.nil? || name == "instance_variable_set" || FORWARDERS.include?(name))
+          found << [nil, line] if first && (name.nil? || name == "instance_variable_set" || FORWARDERS.include?(name) || ATTRIBUTE_WRITERS.include?(Literal.symbol(name)))
         when :instance_eval, :instance_exec, :class_eval, :class_exec, :module_eval, :module_exec, :eval
           block = node.block
           if block && !block.is_a?(Prism::BlockNode)
@@ -2041,11 +2041,13 @@ module Sigfactory
     # method on, or `send` and its kin, since those can mix a module in.
     # A last name stands for every class of that name, which may make a
     # plain class look mixed, never the other way. With bases: false, a
-    # class that is only the superclass of another one is left out.
+    # class that is only the superclass of another one is left out, and with
+    # below: false, one that only names a superclass is.
     # @rbs text: String
     # @rbs bases: bool
-    #: (String, ?bases: bool) -> Array[String]
-    def self.mixed(text, bases: true)
+    # @rbs below: bool
+    #: (String, ?bases: bool, ?below: bool) -> Array[String]
+    def self.mixed(text, bases: true, below: true)
       result = Trees.of(text)
       return [] unless result.success?
 
@@ -2059,7 +2061,7 @@ module Sigfactory
         when Prism::ClassNode
           name = node.constant_path.slice.split("::").last.to_s
           if (parent = node.superclass) && !%w[Object ::Object BasicObject ::BasicObject].include?(parent.slice)
-            found << name
+            found << name if below
             bases && (named = last.(parent)) && found << named
           end
           inner = name

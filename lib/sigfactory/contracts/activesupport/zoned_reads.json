@@ -39,6 +39,18 @@
         },
         {
           "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#change@0",
+          "bodies": [
+            "21e61401b4fd41fffe714a41a3160aba3cc9839bc6ec8f872e0e83f659c4018a",
+            "21eddbc62d037f7c7d6cf6c4e3223829d5ab5309230a2cd6fee92d7f5258a389",
+            "f60f57d85f4a835f0158f7d54de5afa93d8efaecd2e91d0f3ed25efa4f65d3c1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
           "path": "lib/active_support/duration.rb",
           "key": "ActiveSupport::Duration#ago@0",
           "bodies": [
@@ -226,6 +238,7 @@
             "ActiveSupport::TimeWithZone#-",
             "Time#minus_with_coercion",
             "Time#minus_with_duration",
+            "Time#change",
             "ActiveSupport::Duration#ago",
             "ActiveSupport::TimeWithZone#method_missing",
             "ActiveSupport::TimeWithZone#wrap_with_time_zone",
@@ -263,10 +276,15 @@
             "Time#in_time_zone",
             "Time#advance",
             "Time#since",
+            "Time#change",
+            "Time::<<self#new",
+            "Time::<<self#local",
+            "ActiveSupport::Duration#until",
             "Time::<<self#utc",
             "Time#+"
           ],
           "core_as": {
+            "ActiveSupport::Duration#until": "ActiveSupport::Duration#ago",
             "Time#-": "Time#minus_with_coercion",
             "ActiveSupport::TimeWithZone#getutc": "ActiveSupport::TimeWithZone#utc",
             "Time#+": "Time#plus_with_duration",

@@ -40,7 +40,8 @@ module Sigfactory
     HANDLERS: Array[Symbol]
 
     # The macros whose names run nothing before a callback has run: what runs
-    # after the action, what a view asks for, and what no longer runs.
+    # after the action, what a view asks for, and what no longer runs. The
+    # method that names a layout runs as soon as an earlier callback renders.
     AFTERWARDS: Array[Symbol]
 
     # What decides which def an action runs, and whether its callbacks run
