@@ -82,7 +82,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    timeout-minutes: 150
+    # The gem run of Lobsters took 146 minutes on 2026-12-25 and was cut at 150
+    # in the next run, with the same steps in the same order, so its numbers
+    # were lost.
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
