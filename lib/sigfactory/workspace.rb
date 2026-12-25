@@ -25,6 +25,7 @@ require_relative "block_types"
 require_relative "interfaces"
 require_relative "rails/apart_calls"
 require_relative "rails/late_changes"
+require_relative "rails/record_mails"
 require_relative "ledger"
 require_relative "names/loaded_blocks"
 require_relative "names/loaded_files"
@@ -689,9 +690,10 @@ module Sigfactory
     end
 
     # The checker's calls with the names that the texts of by_own_names have.
+    # A mail that a record of Devise sends has the mailer for its receiver.
     # @rbs calls: Array[Parameters::Call]
     #: (Array[Parameters::Call]) -> Array[Parameters::Call]
-    def calls_by_own_names(calls) = @renamed&.called(calls) || calls
+    def calls_by_own_names(calls) = RecordMails.received(GivenNames.known.mailed, @renamed&.called(calls) || calls)
 
     # Whether a file holds code by its kind.
     # @rbs path: String
@@ -2553,7 +2555,8 @@ module Sigfactory
       opened = trees.flatten.flat_map { Redefined.modules_in(_1).first.to_a }
       libraries |= opened.select { declared.library?("::#{_1}") } if declared
       every = others.merge(texts)
-      known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") }, plain: plain_names(facts))
+      known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") }, plain: plain_names(facts), mailed: {})
+      known = known.with(mailed: record_mails(every, unread, facts, known))
       certain = names.sent(every, blocks: false)
       return known if known.sent == certain
 
@@ -2562,6 +2565,71 @@ module Sigfactory
       codes = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
       GivenNames.knowing(known) { binding_writer(codes.merge(every), unread, facts) } ? known.with(sent: certain) : known
     end
+
+    # The calls by which a record of Devise sends its own mail (RecordMails),
+    # each with the classes that one may define a method on. The booted app
+    # shows which classes have Devise's `devise_mailer`, that it gives this
+    # mailer, and that no such record stands for a text. A text that may
+    # change one of these after the boot leaves every such call as it is, one
+    # that may run any method of any class. What these calls define
+    # themselves is on the mailer, so the first change would come from a
+    # definition that is not theirs.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # @rbs facts: Facts
+    # @rbs known: GivenNames::Known
+    #: (Hash[String, String], Array[String], Facts, GivenNames::Known) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def record_mails(texts, unread, facts, known)
+      none = {} #: Hash[String, [String, Hash[Integer, Array[String]]]]
+      records = facts.expansions&.fetch(RecordMails::EXPANSION, nil) || []
+      mailer = records.first&.fetch("listed") or return none
+      sent = texts.to_h { |path, text| [path, RecordMails.sends(text)] }.reject { _2.empty? }
+      return none if sent.empty? || Contracts.unforwarded(@contracts, facts.bodies, RecordMails::RECEIVER)
+      return none if RecordMails.place(texts, mailer) || unread.any? { _1.match?(RecordMails::HINT) }
+
+      models = records.map { _1.fetch("model") }
+      named, settled = known_classes(facts)
+      above = named.keys.to_h { |name| [name, ancestors_of(name, named, settled, Set.new)] } #: Hash[String, Set[String]?]
+      return none unless models.all? { above[_1] }
+
+      # A class that takes the module of such a method has a row too: another
+      # object has no `devise_mailer` to call.
+      held = sent.values.flatten.map(&:owner).uniq.select do |owner|
+        named.key?(owner) && above.all? { |name, over| named.fetch(name).kind == "module" || !(over || named.fetch(name).includes).include?(owner) || models.include?(name) }
+      end
+      mailed = lambda do |plain|
+        owners = RecordMails.owners(mailer, plain:)
+        sent.filter_map do |path, calls|
+          kept = calls.select { held.include?(_1.owner) }
+          [path, [texts.fetch(path), kept.to_h { [_1.offset, owners] }]] unless kept.empty?
+        end.to_h
+      end #: ^(bool) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+      return none if mailed.(false).empty?
+
+      around = models.flat_map { above.fetch(_1).to_a }.to_set | %w[Object Kernel BasicObject]
+      GivenNames.knowing(known.with(mailed: mailed.(false))) do
+        definitions = Redefined.definitions(texts)
+        # A computed path loads a file of the app at most, and each is a text here.
+        boot = at_boot(texts, ClosedWorld.boot(texts, hooks(facts), definitions), ran(facts))
+        later = definitions.reject { boot.(_1) || _1.label == Redefined::COMPUTED_LOAD }
+        # Whether one may give one of the names on one of the classes.
+        changes = lambda do |names, singleton, classes|
+          later.any? do |each|
+            on = each.owners&.map { _1.delete_prefix("::") }
+            each.singleton != !singleton && may_give?(each, names) && (on.nil? || on.include?(Redefined::ANY) || on.any? { classes.include?(_1) })
+          end
+        end #: ^(Array[String], bool, Set[String]) -> bool
+        next none if changes.(RecordMails::OF_THE_RECORD, false, around) || changes.(RecordMails::OF_DEVISE, true, Set["Devise"])
+
+        mailed.(records.all? { _1.fetch("told") == "plain" } && !changes.(RecordMails::OF_ITS_TEXT, false, around))
+      end
+    end
+
+    # Whether the definition may give a method of one of the names.
+    # @rbs definition: Redefined::Definition
+    # @rbs names: Array[String]
+    #: (Redefined::Definition, Array[String]) -> bool
+    def may_give?(definition, names) = definition.names.nil? || names.any? { ClosedWorld.gives?(definition, _1) }
 
     # The classes whose objects are no modules, as the booted app shows each
     # class above them.
@@ -3124,7 +3192,9 @@ module Sigfactory
     # Ruby looks at D's modules first, so a def there, or a module prepended
     # or mixed in there, answers behind it. A class whose ancestors the
     # facts do not settle, a module, and a class the facts do not name are
-    # never aside. The facts hold the mixins as the booted app made them, so
+    # never aside, but the class that the records of Devise send mails with,
+    # which may be Devise's own and which the app says all of (RecordMails).
+    # The facts hold the mixins as the booted app made them, so
     # where a checked file mixes in a module of Action Controller or
     # Abstract Controller, which may hold one of them, only the models are.
     # @rbs facts: Facts
@@ -3133,7 +3203,8 @@ module Sigfactory
     #: (Facts, Hash[String, Set[String]], Array[String]) -> Set[String]
     def aside(facts, lines, held)
       held = held.map { _1.delete_prefix("::") }
-      Set[Redefined::MADE].merge(facts.models.map { _1.name.delete_prefix("::") }).merge(lines.reject { |_, ancestors| ancestors.intersect?(held) }.keys)
+      mailers = lines.empty? ? {} : (facts.expansions&.fetch(RecordMails::EXPANSION, nil) || []).to_h { [_1.fetch("listed"), _1.fetch("above").split.to_set] } #: Hash[String, Set[String]]
+      Set[Redefined::MADE].merge(facts.models.map { _1.name.delete_prefix("::") }).merge(mailers.merge(lines).reject { |_, ancestors| ancestors.intersect?(held) }.keys)
     end
 
     # The ancestors of each class that may be aside from a closed member
@@ -4551,7 +4622,7 @@ module Sigfactory
         end
         tag = text.lines.index { _1.match?(Loaders::TAG) } if path.end_with?(".yml", ".yaml")
         any << "#{path}:#{tag + 1}" if tag
-        Outline.variable_sets(text, iterators:, responders:, formats:, owned:, kept: kept.fetch(path, none_kept)).each do |name, line|
+        Outline.variable_sets(text, iterators:, responders:, formats:, owned:, kept: kept.fetch(path, none_kept), mails: GivenNames.mails_in(path, text)).each do |name, line|
           place = "#{path}:#{line}"
           name ? names[name] ||= place : any << place
         end

@@ -1229,13 +1229,14 @@ def self.check_scripts = @check_scripts
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "statement" => %r{\A(?:[a-z_]\w*[?!]?|\*\*|[<>]=?|<<|>>|\[\]|[&|^~+\-*/%])\z}, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "connection" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
-      "routes" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
+      "routes" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "above" => /\A[A-Z]\w*(?:::[A-Z]\w*)*(?: [A-Z]\w*(?:::[A-Z]\w*)*)*\z/, "told" => /\A(?:plain|own)\z/
     }.freeze #: Hash[String, Regexp]
 
     # The keys each value of an expansion fills, which a template of it
     # may name.
     EXPANSION_FILLS = {
       "devise_mappings" => %w[model scope],
+      "devise_mailers" => %w[above listed model told],
       "delegated_types" => %w[listed model singular],
       "rich_texts" => %w[model reader text],
       "models" => %w[model],
@@ -1356,6 +1357,44 @@ def self.check_scripts = @check_scripts
           end
         end
       rescue NameError
+        [] #: Array[Hash[String, String]]
+      end,
+      # The class that sends the mails of each model of Devise's, where every
+      # object that has Devise's `devise_mailer` is a record that no method of
+      # Ruby takes for a text, a name, or a path (RecordMails): it answers
+      # none of the methods Ruby asks for that, by an attribute neither, and
+      # no method_missing but Rails' own could. One class that is not so
+      # settles nothing for any: a call names no class. The values name what
+      # stands above the mailer, whether the records have the text that Ruby
+      # gives an object (RecordMails.owners), and the
+      # mailer as `listed`, a class the app lists in its settings.
+      "devise_mailers" => lambda do
+        next [] unless Object.const_defined?(:Devise) && defined?(ActiveRecord::Base) && defined?(ActionMailer::Base)
+
+        devise = Object.const_get(:Devise) #: untyped
+        module_of = devise.const_get(:Models).const_get(:Authenticatable)
+        mailer = devise.mailer
+        name = mailer.is_a?(Class) && mailer < ActionMailer::Base ? Reflect.ask(mailer, :name) : nil
+        next [] unless name && Object.const_get(name.to_s).equal?(mailer)
+
+        texts = %i[to_str to_sym to_path]
+        records = ObjectSpace.each_object(Class).select { |each| !Reflect.ask(each, :singleton_class?) && Reflect.ask(each, :include?, module_of) }
+        sure = records.all? do |each|
+          each < ActiveRecord::Base && Reflect.ask(each, :name) &&
+            Reflect.ask(each, :instance_method, :devise_mailer).owner.equal?(module_of) &&
+            texts.none? { |text| Reflect.ask(each, :method_defined?, text) || Reflect.ask(each, :private_method_defined?, text) } &&
+            [ActiveRecord::AttributeMethods, ActiveModel::AttributeMethods].include?(Reflect.ask(each, :instance_method, :method_missing).owner) &&
+            Reflect.ask(each, :instance_method, :attribute_missing).owner == ActiveModel::AttributeMethods &&
+            (each.attribute_names + each.attribute_aliases.keys).none? { texts.include?(_1.to_sym) }
+        end
+        above = mailer.ancestors.filter_map { Reflect.ask(_1, :name) }.join(" ")
+        # A macro of a gem may make a helper of what it is given behind the record.
+        plain = !helped?(mailer) && records.all? do |each|
+          Reflect.ask(each, :instance_method, :to_s).owner.equal?(Kernel) && Reflect.ask(each, :instance_method, :to_ary).owner == ActiveRecord::Core &&
+            !(each.attribute_names + each.attribute_aliases.keys).intersect?(%w[to_s to_ary])
+        end
+        sure ? records.map { { "above" => above, "listed" => name, "model" => Reflect.ask(_1, :name), "told" => plain ? "plain" : "own" } } : []
+      rescue NameError, ActiveRecord::ConnectionNotEstablished, ActiveRecord::StatementInvalid
         [] #: Array[Hash[String, String]]
       end,
       # Active Record makes a relation class and an association proxy
@@ -1756,6 +1795,20 @@ def self.check_scripts = @check_scripts
       # @rbs mod: untyped
       #: (untyped) -> Array[Symbol]
       def self.own_names(mod) = mod.instance_methods(false) + mod.private_instance_methods(false)
+    end
+
+    # Whether a class method of the mailer that a library other than Rails
+    # writes names what makes a helper method of a mailer.
+    # @rbs mailer: untyped
+    #: (untyped) -> bool
+    def self.helped?(mailer)
+      apart = %w[actionpack actionview actionmailer activesupport].filter_map { Gem.loaded_specs[_1]&.full_gem_path } + [Rails.root.to_s]
+      methods = (mailer.singleton_class.instance_methods + mailer.singleton_class.private_instance_methods).filter_map { mailer.singleton_class.instance_method(_1).source_location&.first }
+      methods.uniq.any? do |path|
+        next false if path.start_with?("<") || apart.any? { path.start_with?("#{_1}/") }
+
+        !File.file?(path) || File.binread(path).match?(/\bhelper_method\b|\bhelper_attr\b|_helpers\b/n)
+      end
     end
 
     # Whether a model is a concrete class with a table in the app's

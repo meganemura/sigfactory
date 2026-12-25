@@ -626,8 +626,9 @@ module Sigfactory
     # block has its own self, and a call on self by a computed name, or in a
     # module's def, is left to own_variable_sets.
     # @rbs kept: Set[Integer]
-    # : (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?], ?kept: Set[Integer]) -> Array[[String?, Integer]]
-    def self.variable_sets: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?], ?kept: Set[Integer]) -> Array[[ String?, Integer ]]
+    # @rbs mails: Set[Integer] -- the calls that GivenNames.mails_in gives
+    # : (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?], ?kept: Set[Integer], ?mails: Set[Integer]) -> Array[[String?, Integer]]
+    def self.variable_sets: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?], ?kept: Set[Integer], ?mails: Set[Integer]) -> Array[[ String?, Integer ]]
 
     # The iterators that the class of a literal defines itself and that
     # call their block with `yield`, so it runs with the caller's self.
@@ -741,8 +742,9 @@ module Sigfactory
     # @rbs responded: Set[Prism::Node]
     # @rbs owned: Set[String?]
     # @rbs kept: Set[Integer]
-    # : (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?], ?kept: Set[Integer]) -> Array[[String?, Integer]]
-    def self.variable_sets_in: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?], ?kept: Set[Integer]) -> Array[[ String?, Integer ]]
+    # @rbs mails: Set[Integer] -- the calls that GivenNames.mails_in gives
+    # : (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?], ?kept: Set[Integer], ?mails: Set[Integer]) -> Array[[String?, Integer]]
+    def self.variable_sets_in: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?], ?kept: Set[Integer], ?mails: Set[Integer]) -> Array[[ String?, Integer ]]
 
     # Each instance variable a tree writes, with its line. Without bodies,
     # the class and module statements in it are left out: each opens a self

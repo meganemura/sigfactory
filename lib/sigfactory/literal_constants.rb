@@ -225,7 +225,12 @@ module Sigfactory
       unplaced.each { every << ["", _1] if _1 }
       macros = Redefined.macro_calls(every, handed).reject { |name, _| searched.any? { |text| text.b.include?(name.to_s.b) } }
       apart = OwnScripts.of(texts, placed, templates + others)
-      reader = Reader.new(placed, unplaced.compact, skipped:, linked:, handed:, macros:, apart:)
+      mails = Set.new.compare_by_identity #: Set[Prism::Node]
+      placed.each do |path, tree|
+        sent = GivenNames.mails_in(path, texts.fetch(path))
+        Trees.nodes(tree).each { mails << _1 if _1.is_a?(Prism::CallNode) && sent.include?(_1.location.start_offset) } unless sent.empty?
+      end
+      reader = Reader.new(placed, unplaced.compact, skipped:, linked:, handed:, macros:, apart:, mails:)
       templates.each { reader.template(_1) }
       rest.each { reader.search(_1) }
       reader.run
@@ -275,6 +280,7 @@ module Sigfactory
       # @rbs @program: Prism::Node?
       # @rbs @def: Prism::DefNode?
       # @rbs @handed: Hash[Prism::Node, Array[String]]
+      # @rbs @mails: Set[Prism::Node]
       # @rbs @macros: Hash[Symbol, Array[Array[Prism::Node]]]
       # @rbs @apart: Set[String]
       # @rbs @started: bool
@@ -309,8 +315,10 @@ module Sigfactory
       # @rbs handed: Hash[Prism::Node, Array[String]]
       # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
       # @rbs apart: Set[String]
-      #: (Hash[String, Prism::Node], Array[Prism::Node], skipped: Array[String], linked: bool, handed: Hash[Prism::Node, Array[String]], macros: Hash[Symbol, Array[Array[Prism::Node]]], apart: Set[String]) -> void
-      def initialize(trees, unplaced, skipped:, linked:, handed:, macros:, apart:)
+      # @rbs mails: Set[Prism::Node] -- the calls that GivenNames.mails_in gives
+      #: (Hash[String, Prism::Node], Array[Prism::Node], skipped: Array[String], linked: bool, handed: Hash[Prism::Node, Array[String]], macros: Hash[Symbol, Array[Array[Prism::Node]]], apart: Set[String], mails: Set[Prism::Node]) -> void
+      def initialize(trees, unplaced, skipped:, linked:, handed:, macros:, apart:, mails:)
+        @mails = mails
         @def = nil
         @handed = handed
         @macros = macros
@@ -625,7 +633,7 @@ module Sigfactory
         known([node.receiver]) if %w[Kernel ::Kernel Struct ::Struct].include?(node.receiver&.slice)
         known(arguments) if KINDS.include?(node.name)
         if EVALS.include?(node.name) then expanded(node, first) || evaluate(first)
-        elsif SENDS.include?(node.name)
+        elsif SENDS.include?(node.name) && !@mails.include?(node)
           sent(first, arguments.drop(1))
           # A runner with nothing to run or to set raises.
           @unknown = true if (arguments.size > 1 || hidden?(arguments)) && (hidden?(arguments.first(1)) || runner?(first))
