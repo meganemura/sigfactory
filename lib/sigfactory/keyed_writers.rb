@@ -69,6 +69,10 @@ module Sigfactory
     ABOVE_ALL = %w[Object BasicObject Module Class].freeze #: Array[String]
     LOOSE_TYPE = /(?<![\w:])(?:self|instance|class|module|top)(?!\w)|::_\w+/ #: Regexp
 
+    # A record of a model with an interface that sigfactory writes for that
+    # model, which says how the record was made: still an object of the class.
+    MADE = /(::[\w:]+) & \1::_(?:Unsaved|Record)\b/ #: Regexp
+
     # The calls that run at once the method that they are given the name of.
     RUNS = (ClosedWorld::SENDS + ClosedWorld::TRIES + ComputedNames::SENDERS.keys).to_set.freeze #: Set[Symbol]
 
@@ -621,7 +625,7 @@ module Sigfactory
     def on?(call, around, above, family)
       return own?(around, family) if [nil, "self"].include?(call.receiver)
 
-      type = call.receiver_type.to_s
+      type = call.receiver_type.to_s.gsub(MADE, '\1')
       return true if type.empty? || type.match?(/\buntyped\b/) || type.match?(LOOSE_TYPE) || type.match?(LIBRARY)
 
       names = type.scan(/[\w:]+/).map { _1.to_s.delete_prefix("::")[/\A(.+?)(?:::(?:ActiveRecord_\w+|ClassMethods))?\z/, 1].to_s }

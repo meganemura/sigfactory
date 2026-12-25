@@ -146,13 +146,15 @@ module Sigfactory
     end
 
     # The readers that Rails makes for the columns whose type casts all that
-    # it is given (CASTS), and that nothing of the app may answer instead.
+    # it is given (CASTS), and that nothing of the app may answer instead,
+    # each on the model and on the interfaces that its signature holds.
     # @rbs facts: Facts
     #: (Facts) -> Set[String]
     def self.columns(facts)
       own = facts.namespaces.flat_map { |one| one.defined_methods.reject(&:singleton).map(&:name) }.to_set #: Set[String]
       facts.models.flat_map do |model|
-        (model.attributes + model.virtual_attributes).select { |one| one.type.match?(CASTS) && Results.arms(one.reads.to_s).all? { CAST.include?(_1) } }.map(&:name).reject { own.include?(_1) || model.replaced.key?(_1) }.map { "::#{model.name}##{_1}" }
+        (model.attributes + model.virtual_attributes).select { |one| one.type.match?(CASTS) && Results.arms(one.reads.to_s).all? { CAST.include?(_1) } }.map(&:name).reject { own.include?(_1) || model.replaced.key?(_1) }
+             .flat_map { |name| ["", "::_Record", "::_Unsaved"].map { "::#{model.name}#{_1}##{name}" } }
       end.to_set
     end
 
