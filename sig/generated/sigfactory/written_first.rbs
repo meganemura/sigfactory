@@ -19,7 +19,8 @@ module Sigfactory
   # It is an allowlist over every def that a controller holds and every def
   # above those. A def starts with the variable written where
   # - it is an action that only Rails' dispatch runs, and a before_action
-  #   with no condition writes the variable for that action,
+  #   with no condition writes the variable for that action, and also ahead
+  #   of the action where that one is a before_action too,
   # - it is private, each before_action that runs it comes after such a one
   #   for each action it runs for, and each call of it comes after a write.
   # Every other def starts with it unset, and one read there of an unset

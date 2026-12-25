@@ -27,7 +27,8 @@ module Sigfactory
   # It is an allowlist over every def that a controller holds and every def
   # above those. A def starts with the variable written where
   # - it is an action that only Rails' dispatch runs, and a before_action
-  #   with no condition writes the variable for that action,
+  #   with no condition writes the variable for that action, and also ahead
+  #   of the action where that one is a before_action too,
   # - it is private, each before_action that runs it comes after such a one
   #   for each action it runs for, and each call of it comes after a write.
   # Every other def starts with it unset, and one read there of an unset
@@ -577,20 +578,23 @@ module Sigfactory
       return false unless sites.all? && !outside.include?(row.name)
       return false if (RubyCalls.may_call?(row.name) && !ACTIONS.include?(row.name)) || @library.call(controller.name, name)
 
+      runs = controller.callbacks.each_index.select { controller.callbacks.fetch(_1).method == name }
+      return false unless runs.all? { |index| actions(controller, controller.callbacks.fetch(index)).all? { |action| ready?(controller, writers, action, index) } }
+
       if @hidden.call(row.owner.to_s, name)
         return false if @texts.symbols.fetch(name, []).any? { runs?(controller.name, _1) }
 
-        runs = controller.callbacks.each_index.select { controller.callbacks.fetch(_1).method == name }
         # One that nothing here calls may be for a library, unless another
         # controller takes it for a callback.
         return false if runs.empty? && sites.empty? && !@texts.befores.include?(name)
-        return false unless runs.all? { |index| actions(controller, controller.callbacks.fetch(index)).all? { |action| ready?(controller, writers, action, index) } }
 
         found = callers(controller, row, true) or return false
         # The flow has seen each call that a def of the controller makes.
         lines = survey.rows.to_set { [_1.path, _1.line] }
         found.all? { |path, line| !line.nil? && (lines.include?([path, line]) || foreign?(controller, path, line)) }
       else
+        # A macro that names an action, as after_action does, runs it once more.
+        return false if @code.handed?(controller.name, row.name)
         return false unless controller.actions.include?(name) && ready?(controller, writers, name, controller.callbacks.size)
 
         dispatched?(controller, row)

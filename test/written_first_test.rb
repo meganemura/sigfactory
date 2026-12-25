@@ -115,6 +115,20 @@ class WrittenFirstTest < Minitest::Test
     assert_nil reason("app/controllers/concerns/order_scoped.rb" => SCOPED.sub("@order = Order.find(params[:order_id])", "params[:all] ? redirect_to(\"/\") : (@order = Order.first)")), "one that ends the request instead"
   end
 
+  # A public method that a macro names runs in a second way.
+  def test_an_action_that_a_macro_runs_as_well
+    set, open = CALLBACKS
+    show = ["show", nil, [], false]
+    path = "app/controllers/parcels_controller.rb"
+    refute_nil reason(callbacks: [show, set, open]), "ahead of the write"
+    refute_nil reason(callbacks: [["set_order", nil, [], true], show, set, open]), "after a write with a condition"
+    assert_nil reason(callbacks: [set, show, open]), "after the write"
+    assert_nil reason(path => PARCELS.sub("  def show", "  allow_everyone only: :show\n\n  def show")), "as an action that a macro is for"
+    ["after_action :show", "rescue_from KeyError, with: :show", "helper_method :show", "before_action :set_order, if: :show"].each do |macro|
+      refute_nil reason(path => PARCELS.sub("  def show", "  #{macro}\n\n  def show")), macro
+    end
+  end
+
   # The booted app says what a macro did in a body that it loaded, and
   # nothing of a class made later or of a file loaded later.
   def test_a_macro_that_the_boot_did_not_run

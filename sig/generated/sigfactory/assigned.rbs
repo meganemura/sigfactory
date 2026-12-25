@@ -201,6 +201,8 @@ module Sigfactory
 
       attr_reader named: Set[Symbol]
 
+      attr_reader handed: Set[Symbol]
+
       attr_reader loose: Array[[ String, Prism::InstanceVariableReadNode ]]
 
       attr_accessor superclass: String?
@@ -385,6 +387,11 @@ module Sigfactory
       # does.
       # : (Symbol) -> bool
       def fetches?: (Symbol) -> bool
+
+      # Whether the body of a class that shares objects with this one, or of
+      # a module, gives the name to something that may run a method.
+      # : (String, Symbol) -> bool
+      def handed?: (String, Symbol) -> bool
 
       # Dispatch runs callbacks. A Ruby send of the same name does not,
       # even through a local, an alias, or a method object. There is no
@@ -874,6 +881,16 @@ module Sigfactory
       # : (Prism::Node?, Array[String], String, String, Body) -> void
       def statements: (Prism::Node?, Array[String], String, String, Body) -> void
 
+      # The macros of a class body that run none of the methods they name, and
+      # the one whose order the facts give.
+      NAMES_ONLY: Set[Symbol]
+
+      # The names a statement of a class body gives to something that may run
+      # a method of that name. The actions of `only:` and `except:` are what
+      # a callback runs for, so nothing runs them there.
+      # : (Prism::Node) -> Array[Symbol]
+      def handed: (Prism::Node) -> Array[Symbol]
+
       # : (Prism::Node) -> Array[Symbol]
       def symbols: (Prism::Node) -> Array[Symbol]
 
@@ -1026,8 +1043,15 @@ module Sigfactory
       # : (String, Symbol, Def) -> bool
       def action?: (String, Symbol, Def) -> bool
 
-      # : (Facts::Controller, String) -> bool
-      def before?: (Facts::Controller, String) -> bool
+      # : (Facts::Controller, String, ?Array[Facts::ActionCallback]) -> bool
+      def before?: (Facts::Controller, String, ?Array[Facts::ActionCallback]) -> bool
+
+      # Whether a public def runs only after the write in its other lives too:
+      # as a before_action, each time after an earlier one that writes the
+      # variable, and by no other macro of a class body, such as after_action,
+      # rescue_from, or helper_method, since the facts do not order those.
+      # : (String, Symbol, Def) -> bool
+      def called_late?: (String, Symbol, Def) -> bool
 
       # Whether something may run the method with no call of it in the text:
       # a symbol names it, or Ruby calls a method of that name itself.

@@ -238,6 +238,35 @@ class AssignedTest < Minitest::Test
     assert_equal "::ParcelsController#destroy is an action that no before_action writes it for", parcel.reason
   end
 
+  # An action that a macro names as well runs in a second way: as a callback
+  # in the order the facts give, or by a macro whose order they do not give.
+  def test_an_action_that_also_runs_as_a_callback_reads_after_the_write_there_too
+    settled = lambda do |callbacks, macro = "public :copy"|
+      files = { "app/controllers/copies_controller.rb" => <<~RUBY }
+        class CopiesController < ActionController::Base
+          #{macro}
+          def copy = @copied = @parcel
+
+          private
+
+          def load = @parcel = Parcel.new
+        end
+      RUBY
+      copies = Sigfactory::Facts::Controller.new(name: "::CopiesController", actions: ["copy"], callbacks:, defined: defined(files, %w[copy load]))
+      verdicts(files:, controllers: [copies]).fetch("::CopiesController @parcel").settled?
+    end
+    load = callback("load")
+    copy = callback("copy")
+    assert settled.call([load])
+    assert settled.call([load, copy], "before_action :load, :copy")
+    refute settled.call([copy, load], "before_action :copy, :load")
+    refute settled.call([callback("load", conditional: true), copy, load], "before_action :copy")
+    assert settled.call([load], "before_action :load, only: %i[copy], except: :new")
+    ["after_action :copy", "around_action :copy", "helper_method :copy", "rescue_from StandardError, with: :copy", "before_action :load, if: :copy", "layout :copy"].each do |macro|
+      refute settled.call([load], macro), macro
+    end
+  end
+
   def test_a_callback_another_condition_decides_settles_nothing
     label = verdicts.fetch("::ParcelsController @label")
     refute label.settled?
