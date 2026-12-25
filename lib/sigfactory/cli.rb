@@ -1504,7 +1504,7 @@ module Sigfactory
       if found.any? { |diagnostic,| DurationSums.speaks?(diagnostic) }
         on_line = project.calls(paths).group_by { [_1.path, _1.line] }
         library = ->(name) { (declared ||= declarations(project)).library?(name) } #: ^(String) -> bool
-        found = found.reject { |diagnostic,| DurationSums.speaks?(diagnostic) && DurationSums.runs?(diagnostic, on_line.fetch([diagnostic.path, diagnostic.line], []), text_of(diagnostic.path).to_s, library:) }
+        found = found.reject { |diagnostic,| DurationSums.speaks?(diagnostic) && DurationSums.runs?(diagnostic, on_line.fetch([diagnostic.path, diagnostic.line], []), text_of(diagnostic.path).to_s, library:, times: facts.read_from != "text") }
       end
       rows = found.map(&:first)
       return found if rows.none? { ReaderTests.nil?(_1) }

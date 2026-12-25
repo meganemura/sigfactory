@@ -38,8 +38,17 @@ module Sigfactory
     LENGTHS: Regexp
 
     # What Active Support makes take a Duration: a number hands a sum to the
-    # Duration's coerce, whose Scalar has these five and no other.
+    # Duration's coerce, whose Scalar has these five and what orders it, and
+    # no other.
+    ORDERS: Array[String]
+
+    SUMS: Array[String]
+
     SIGNS: Hash[String, Array[String]]
+
+    # The times that Active Support lets a Time be ordered beside, and
+    # subtract. A Date is none: Ruby refuses the first and raises for it.
+    TIMES: Set[String]
 
     NUMBERS: Set[String]
 
@@ -233,8 +242,21 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call] -- the calls on the diagnostic's line
     # @rbs text: String -- the text of its file
     # @rbs library: ^(String) -> bool -- as scan takes it
-    # : (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool) -> bool
-    def self.runs?: (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool) -> bool
+    # @rbs times: bool -- whether the app has loaded all of Active Support's times
+    # : (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool, ?times: bool) -> bool
+    def self.runs?: (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool, ?times: bool) -> bool
+
+    # Whether the message refuses a time of another class beside a Time, as
+    # in `Time.now - Time.current` and `at < Time.current`: Active Support
+    # lets a Time order each of TIMES, and subtract it to a Float.
+    # @rbs message: String
+    # @rbs calls: Array[Parameters::Call]
+    # : (String, Array[Parameters::Call]) -> bool
+    def self.beside?: (String, Array[Parameters::Call]) -> bool
+
+    # @rbs type: String
+    # : (String) -> bool
+    def self.times?: (String) -> bool
 
     # Whether the message refuses a Duration where a method of a library asks
     # for a whole number. A number's own methods are SIGNS's to answer: they

@@ -481,7 +481,7 @@ class CheckTest < Minitest::Test
     assert_equal [
       "app/probe.rb:7:17: [error] Order has no column nte. Did you mean note? #{columns}",
       "app/probe.rb:8:15: [error] Order has no column totl. Did you mean total? #{columns}",
-      "app/probe.rb:9:30: [error] Order.placed_at takes ActiveSupport::TimeWithZone or Time, not String."
+      "app/probe.rb:9:30: [error] Order.placed_at takes ActiveSupport::TimeWithZone, Time, or Date, not String."
     ], found.map(&:to_s)
   end
 
@@ -885,7 +885,7 @@ class CheckTest < Minitest::Test
       %(app/probe.rb:14:26: [error] Order.status takes "pending", "paid", "shipped", :pending, :paid, or :shipped, not Integer.),
       "app/probe.rb:15:16: [error] Order has no column sku. #{columns}",
       "app/probe.rb:16:16: [error] Order has no association custmer. Did you mean customer? #{associations}",
-      "app/probe.rb:17:29: [error] Order.placed_at takes ActiveSupport::TimeWithZone or Time, not String.",
+      "app/probe.rb:17:29: [error] Order.placed_at takes ActiveSupport::TimeWithZone, Time, or Date, not String.",
       "app/probe.rb:18:10: [error] Type `::Order` does not have method `staus`",
       "app/probe.rb:19:4: [error] Cannot find compatible overloading of method `+` of type `::Integer`"
     ], found.map(&:to_s)
