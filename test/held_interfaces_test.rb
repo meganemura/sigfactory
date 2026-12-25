@@ -50,6 +50,28 @@ class HeldInterfacesTest < Minitest::Test
     end
   end
 
+  # `untyped` lists the name that the file has, which an agent copies next,
+  # and a caller that is refused takes the right one of two alike away.
+  def test_two_sets_that_are_spelled_alike
+    plain("class Desk\n  def show(v) = v.valid_p.to_s\n  def list(v) = v.valid_p.to_s\nend\n") do |dir|
+      written(dir)
+      Probe.write(dir, "sig/desk.rbs", "class Desk\n  def list: (::Sigfactory::_Needs_valid_p v) -> ::String\nend\n")
+      Probe.write(dir, "lib/late.rb", "class Late\n  def initialize(v)\n    v.valid?.to_s\n  end\nend\n")
+      written(dir)
+      assert_includes File.read(File.join(dir, "sig/sigfactory/late.rbs")), "(::Sigfactory::_Needs_valid_p_2 v)"
+      _, out, = Shop.sigfactory(dir, "untyped")
+      assert_match(/parameter v of method initialize.*::Sigfactory::_Needs_valid_p_2\b/, out)
+    end
+  end
+
+  def test_a_refused_caller_names_the_held_one
+    rows = [["valid?"], ["valid_p"]].map { |asks| Interfaces::Row.new(**Interfaces::Row.members.to_h { [_1, nil] }, decision: decision(asks)) }
+    line = Interfaces::Line.new(path: "lib/clerk.rb", line: 1, column: 0, message: "::Sigfactory::_Needs_valid_p_2", gone: true, plain: false)
+    no = ->(*) { false }
+    gone, = Interfaces.refuted(rows, [line], calls: [], doubted: Set.new, texts: {}, makes: Set.new, everyone: no, may: no, own: no, held: { ["valid_p"] => "_Needs_valid_p" })
+    assert_equal [["valid?"]], gone.keys.map { _1.decision.asks }
+  end
+
   def test_a_held_interface_keeps_its_name_and_its_number
     held = { ["valid_p"] => "_Needs_valid_p", ["gone"] => "_Needs_gone_2" }
     decisions = [["valid?"], ["valid_p"], ["gone"], ["name"]].map { decision(_1) }

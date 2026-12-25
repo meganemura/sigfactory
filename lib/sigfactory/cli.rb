@@ -2740,7 +2740,7 @@ module Sigfactory
         end
       end
       sorted = entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.map(&:first)
-      alone = Interfaces.alone(decisions)
+      alone = Interfaces.alone(decisions, Declarations.held_interfaces(@workspace.root))
       if json
         sorted.each { |owner, entry| @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix, library: entry.library }) }
         alone.each { |entry| @out.puts JSON.generate(entry.to_h) }
