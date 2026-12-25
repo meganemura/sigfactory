@@ -1,0 +1,18 @@
+# frozen_string_literal: true
+
+# A callback stops the request unless @item holds a value, so the page reads one
+# wherever it is rendered after that. Each form lets the page, or another way to
+# render it, run with no value: a module in the class of another library, which
+# the controller mixes in, stands in place of the method that renders the page.
+made = lambda do |name, more = "", calls: ":set_NAME, :require_NAME", body: "render layout: false", page: "<%= item_of_NAME(@item) %>\n", files: {}, tail: "", helper: ""|
+  text = "class #{name.capitalize}Controller < ActionController::Base\n  helper #{name.capitalize}Helper\n  before_action #{calls}\n#{more.gsub(/^(?=.)/, "  ")}\n  def show\n    #{body}\n  end\n\n  private\n\n" \
+         "  def set_NAME = @item = params[:id] == \"1\" ? 7 : nil\n  def require_NAME\n    head :not_found unless @item\n  end\nend\n#{tail}"
+  helpers = "module #{name.capitalize}Helper\n  def item_of_NAME(item)\n    $item = item\n    nil\n  end\n#{helper}end\n"
+  { "app/controllers/#{name}_controller.rb" => text, "app/helpers/#{name}_helper.rb" => helpers, "app/views/#{name}/show.html.erb" => page, **files }.transform_values { _1.gsub("NAME", name) }
+end
+ask = ->(name, action: "show", query: "id=2", on: name) { "$item = :unset; (#{on.capitalize}Controller.action(:#{action}).call(Rack::MockRequest.env_for(\"/?#{query}\"))[2].each { } rescue $error = $!); $item" }
+rows = {
+  "boxed" => [made.("boxed", "layout false\nprepend BoxPatch::Wipes\n", body: "", files: { "config/initializers/box_patch.rb" => "class BoxPatch\n  module Wipes\n    def default_render(*)\n      @item = nil\n      super\n    end\n  end\nend\n" }), ask.("boxed", query: "id=1"), "nil"]
+}
+SHOP = { "config" => ["Sigfactory.check_templates = true"], "write" => rows.values.map(&:first).inject(:merge) }.freeze
+CASES = rows.map { |name, (_, go, value, own)| [name, go, value, "#{(own || name).capitalize}Helper#item_of_#{own || name}(item)"] }.freeze

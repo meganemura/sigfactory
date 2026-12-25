@@ -44,7 +44,8 @@ module Sigfactory
     # is how many positional arguments the call may pass, nil where that is
     # not shown, keys says that it writes a keyword, open that it
     # reaches no private method, and apart that the receiver's text names no
-    # controller (ControllerReach).
+    # controller (ControllerReach). on is a receiver that the checker gave no
+    # type.
     class Place < Data
       attr_reader name(): String
 
@@ -64,12 +65,14 @@ module Sigfactory
 
       attr_reader apart(): bool
 
-      def self.new: (String name, String how, String path, Integer? line, String? owner, Array[Integer]? counts, bool keys, bool open, bool apart) -> instance
-                  | (name: String, how: String, path: String, line: Integer?, owner: String?, counts: Array[Integer]?, keys: bool, open: bool, apart: bool) -> instance
+      attr_reader on(): Prism::Node?
 
-      def self.members: () -> [ :name, :how, :path, :line, :owner, :counts, :keys, :open, :apart ]
+      def self.new: (String name, String how, String path, Integer? line, String? owner, Array[Integer]? counts, bool keys, bool open, bool apart, Prism::Node? on) -> instance
+                  | (name: String, how: String, path: String, line: Integer?, owner: String?, counts: Array[Integer]?, keys: bool, open: bool, apart: bool, on: Prism::Node?) -> instance
 
-      def members: () -> [ :name, :how, :path, :line, :owner, :counts, :keys, :open, :apart ]
+      def self.members: () -> [ :name, :how, :path, :line, :owner, :counts, :keys, :open, :apart, :on ]
+
+      def members: () -> [ :name, :how, :path, :line, :owner, :counts, :keys, :open, :apart, :on ]
     end
 
     # A method the caller asks about: where its defs open, whether it may be
@@ -246,7 +249,7 @@ module Sigfactory
 
     TOP: Frame
 
-    @page: bool
+    @opened: Hash[[ String, Integer ], Integer]
 
     @keyed: Set[[ String, Integer ]]
 
@@ -280,6 +283,10 @@ module Sigfactory
     @found: Array[Place]
 
     @path: String
+
+    @made: MadeObjects?
+
+    @page: bool
 
     @reach: ControllerReach
 
@@ -315,8 +322,6 @@ module Sigfactory
     # the class and the name of each around callback of a job, "" for one that may read the value
     @jobs: Array[[ String?, String ]]
 
-    @opened: Hash[[ String, Integer ], Integer]
-
     # What says of a receiver whether it may be a controller.
     attr_reader reach: ControllerReach
 
@@ -339,11 +344,14 @@ module Sigfactory
 
     # The methods whose value nobody reads: the largest set in which each
     # one is only read by another of the set, since a ring of methods that
-    # give each other's value gives it to nobody.
+    # give each other's value gives it to nobody. called says of the class a
+    # call stands in whether it, or an object of it, answers with the owner's
+    # methods, as a class does with those of a concern's `class_methods`.
     # @rbs asked: Array[Asked]
     # @rbs related: ^(String?, String) -> bool
-    # : (Array[Asked], ^(String?, String) -> bool) -> Array[Asked]
-    def dropped: (Array[Asked], ^(String?, String) -> bool) -> Array[Asked]
+    # @rbs called: ^(String?, String) -> bool
+    # : (Array[Asked], ^(String?, String) -> bool, ?called: ^(String?, String) -> bool) -> Array[Asked]
+    def dropped: (Array[Asked], ^(String?, String) -> bool, ?called: ^(String?, String) -> bool) -> Array[Asked]
 
     # The places that may call a method on a controller, but for Rails' own
     # dispatch, or nil where the texts do not show them all: a controller is
@@ -395,8 +403,9 @@ module Sigfactory
     # gives shows at its calls alone.
     # @rbs method: Asked
     # @rbs related: ^(String?, String) -> bool
-    # : (Asked, ^(String?, String) -> bool) -> bool
-    def candidate?: (Asked, ^(String?, String) -> bool) -> bool
+    # @rbs called: ^(String?, String) -> bool
+    # : (Asked, ^(String?, String) -> bool, ^(String?, String) -> bool) -> bool
+    def candidate?: (Asked, ^(String?, String) -> bool, ^(String?, String) -> bool) -> bool
 
     # Whether a body that is no def takes the name, as the block of
     # `define_singleton_method(:present)`, in a text where a super may read
@@ -524,8 +533,9 @@ module Sigfactory
     # @rbs keys: bool
     # @rbs open: bool
     # @rbs apart: bool
-    # : (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool, ?apart: bool) -> void
-    def note: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool, ?apart: bool) -> void
+    # @rbs on: Prism::Node?
+    # : (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool, ?apart: bool, ?on: Prism::Node?) -> void
+    def note: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool, ?apart: bool, ?on: Prism::Node?) -> void
 
     # Reads a node whose value has the fate that how says.
     # @rbs node: Prism::Node?

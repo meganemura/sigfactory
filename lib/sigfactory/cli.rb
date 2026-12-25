@@ -1127,7 +1127,7 @@ module Sigfactory
       guarded, = guarded_code(project, facts, declared, sources, unsaved)
       mixed_code(project, facts, declared, sources)
       held_code(project, facts, decisions, unsaved, guarded, declared, sources)
-      project.view_locals(ViewVariables.nilable(decisions.variables))
+      project.view_locals(ViewVariables.nilable(decisions.variables), @held || {})
       unsaved
     end
 
@@ -1196,8 +1196,17 @@ module Sigfactory
       others = @workspace.other_texts(files.keys + facts.templates.map(&:path))
       others = others.merge(facts.templates.filter_map { |one| (code = one.code) && [one.path, code] }.to_h) if typing
       replaced = @workspace.replaced_halts(files, facts)
+      writer = Signatures::Writer.new(facts, declared, sources, @workspace.contracts)
+      # A def at the top of a script, as `def announcing` in bin/release, is a
+      # method of Object that no library knows of.
+      object = facts.namespace("Object")&.defined_methods.to_a.to_set(&:name)
+      above = lambda do |controller, name|
+        owner = controller.delete_prefix("::")
+        object.include?(name) || declared.answers?("Object", :instance, name) || writer.library_above?(owner, false, name, but: ["Object"]) || writer.replaces?(owner, false, name, but: ["Object"])
+      end #: ^(String, String) -> bool
       noted = lambda do |texts|
-        notes = Guarded.notes(texts, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others:, replaced:, typing:, replaceable: @workspace.replaceable, made: @workspace.made_elsewhere(files, facts), published: facts.read_from == "text")
+        notes = Guarded.notes(texts, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others:, replaced:, typing:, replaceable: @workspace.replaceable, made: @workspace.made_elsewhere(files, facts), published: facts.read_from == "text", ways_known: (->(owner, name, variable) { @workspace.ways_known?(owner, name, variable) } if typing), pages: @workspace.pages(files, facts, decisions.variables), above:, raising: @workspace.raising(facts, declared, files, others, project), sets: @workspace.named_sets(files, facts, typing:), hosts: ForeignDefs.hosts(facts.controllers.map(&:name)) { |name| facts.namespace(name)&.superclass },
+                                             framed: -> { @workspace.frame_writer(texts, facts) })
         notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } }
       end #: ^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]]
       held = noted.call(files)

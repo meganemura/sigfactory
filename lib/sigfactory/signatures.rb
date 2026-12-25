@@ -1640,6 +1640,7 @@ module Sigfactory
       # @rbs @ancestors_of: Hash[[String, bool], Array[[String, Symbol]]]?
       # @rbs @namespaces_by_last: Hash[String, Array[String]]?
       # @rbs @patches_by_name: Hash[String, Facts::Patch]?
+      # @rbs @library_adds: Hash[String, Set[[String, bool]]]?
       # @rbs @class_lines: Hash[String, [Array[String], Array[String]]]?
       # @rbs @handed_on: Hash[[String, String], String?]?
       # @rbs @texts: Array[[Results::Decisions, Array[String], Hash[String, String]]]?
@@ -4340,6 +4341,16 @@ module Sigfactory
         holders.fetch([owner, kind], Set.new).intersect?(holders.fetch([other, kind], Set.new))
       end
 
+      # Whether some class or module that is the one named, or has it above
+      # it, answers itself with the methods that the other gives its objects,
+      # as a class does with those of a module that extends it.
+      # @rbs owner: String
+      # @rbs other: String
+      #: (String, String) -> bool
+      def class_answers?(owner, other)
+        holders.fetch([owner, :singleton], Set.new).intersect?(holders.fetch([other, :instance], Set.new))
+      end
+
       # Whether a class or module outside the app's code answers the method
       # on an object that runs the owner's: then a library may call it there.
       # A module has none above it, so each class that holds it is asked, the
@@ -4360,6 +4371,21 @@ module Sigfactory
         above.uniq.any? { |name, kind| !but.include?(name) && outside?(name) && answers?(name, kind, method) }
       end
 
+      # Whether a library adds the method to a class or module of Ruby's own
+      # that an object which runs the owner's answers from, as Active Support
+      # adds `as_json` and `to_param` to every object, a class included. Then
+      # the library calls it on whatever it is given.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs method: String
+      #: (String, bool, String) -> bool
+      def library_adds?(owner, singleton, method)
+        added = @library_adds ||= @facts.patches.select(&:ruby).to_h { |patch| [patch.name, patch.library_methods.to_set { [_1.name, _1.singleton] }] } #: Hash[String, Set[[String, bool]]]
+        side = singleton ? :singleton : :instance #: Symbol
+        held = [[owner, side], *holders.fetch([owner, side], Set.new)] #: Array[[String, Symbol]]
+        held.flat_map { |name, kind| ancestors_of(name, kind == :singleton) }.uniq.any? { |name, kind| added[name]&.include?([method, kind == :singleton]) }
+      end
+
       # The class named with what else its objects answer from.
       # @rbs name: String
       #: (String) -> Array[String]
@@ -4373,8 +4399,9 @@ module Sigfactory
       # @rbs owner: String
       # @rbs singleton: bool
       # @rbs method: String
-      #: (String, bool, String) -> bool
-      def replaces?(owner, singleton, method) = ancestors_of(owner, singleton).any? { |above, kind| @declared.library?(above) && answers?(above, kind, method) }
+      # @rbs but: Array[String] -- the classes and modules that do not count
+      #: (String, bool, String, ?but: Array[String]) -> bool
+      def replaces?(owner, singleton, method, but: []) = ancestors_of(owner, singleton).any? { |above, kind| !but.include?(above) && @declared.library?(above) && answers?(above, kind, method) }
 
       # The classes and modules outside the app's code that mix the module
       # in, each with the side it answers on, and the class of the views
@@ -9146,6 +9173,8 @@ module Sigfactory
         # source to name it, such as a column, keeps it.
         return nil if @written.include?([owner, singleton, name])
 
+        return behind(name) if singleton && owner == @model.name && behind?(name)
+
         # Code that runs after the boot, or a model below, may give the name
         # another body, with parameters of its own, so a call that Rails's
         # method refuses may be right.
@@ -9166,6 +9195,30 @@ module Sigfactory
         @skeleton.leave_on(owner, "method #{name}", "#{by} defines it, so the type Rails gives it does not hold") if by && !late
         @written << [owner, singleton, name]
         line
+      end
+
+      # The names that has_secure_password gives a finder by token.
+      TOKEN_FINDER = /\Afind_by_\w+_reset_token!?\z/ #: Regexp
+
+      # Whether a scope, an enum, or has_secure_password makes a class method
+      # of the name, which stands on the class itself, while a concern or a
+      # class above gives one too.
+      # @rbs name: String
+      #: (String) -> bool
+      def behind?(name)
+        return false unless scope_names.include?(name) || @model.enums.any? { _1.plural == name } || name.match?(TOKEN_FINDER)
+
+        !@skeleton.declares?(@model.name, :singleton, name) && !@skeleton.defines?(true, name) && @skeleton.inherits_class_method?(name)
+      end
+
+      # The line of such a method. A class below may put the concern's ahead
+      # again, so it has no type.
+      # @rbs name: String
+      #: (String) -> String
+      def behind(name)
+        @skeleton.leave("method self.#{name}", "a macro of the class makes it, and a concern or a class above defines it too, so sigfactory does not say which one Ruby runs")
+        @written << [@model.name, true, name]
+        "def self.#{Signatures.method_name(name)}: #{LATE_CALL}"
       end
 
       # Whether another method than Rails' own answers the name on a record,

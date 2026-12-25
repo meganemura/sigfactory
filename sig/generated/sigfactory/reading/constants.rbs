@@ -1,0 +1,89 @@
+# Generated from lib/sigfactory/reading/constants.rb with RBS::Inline
+
+module Sigfactory
+  module Reading
+    # Where a constant of a library gets its value: the one plain line of its
+    # file that writes it, in the place that the booted app names. It says
+    # nothing of a constant that another line may write, or that a text of the
+    # app names. It evaluates nothing: what the line gives is the reader's to
+    # say.
+    class Constants
+      # The value of the line, with the class and module names around it,
+      # innermost first.
+      class Line < Data
+        attr_reader value(): Prism::Node
+
+        attr_reader nesting(): Array[String]
+
+        def self.new: (Prism::Node value, Array[String] nesting) -> instance
+                    | (value: Prism::Node, nesting: Array[String]) -> instance
+
+        def self.members: () -> [ :value, :nesting ]
+
+        def members: () -> [ :value, :nesting ]
+      end
+
+      # The parts of a text that run once, in the order they are written.
+      PLAIN: Array[singleton(Prism::Node)]
+
+      WRITES: Array[singleton(Prism::Node)]
+
+      PATH_WRITES: Array[singleton(Prism::Node)]
+
+      # The calls that change a constant of another module.
+      SETS: Regexp
+
+      # The last name of a constant in a string or a symbol.
+      NAME: Regexp
+
+      @lines: Hash[String, Unknown | Line]
+
+      @named: Set[String]?
+
+      @pages: Array[String]
+
+      @own: Set[String]
+
+      @sources: Sources
+
+      @classes: Classes
+
+      # @rbs classes: Classes
+      # @rbs sources: Sources
+      # @rbs own: Set[String] -- the app's texts, by their full paths
+      # @rbs pages: Array[String] -- the code of its templates
+      # : (Classes, Sources, own: Set[String], pages: Array[String]) -> void
+      def initialize: (Classes, Sources, own: Set[String], pages: Array[String]) -> void
+
+      # @rbs path: String -- the constant's name in full
+      # : (String) -> (Unknown | Line)
+      def line: (String) -> (Unknown | Line)
+
+      # @rbs path: String
+      # : (String) -> (Unknown | Line)
+      def found: (String) -> (Unknown | Line)
+
+      # The plain writes of the name, by the constant's name in full, and
+      # whether the text writes it in another way, as in a string of code.
+      # @rbs root: Prism::Node
+      # @rbs last: Symbol
+      # : (Prism::Node, Symbol) -> [Hash[String, Array[Line]], bool]
+      def writes: (Prism::Node, Symbol) -> [ Hash[String, Array[Line]], bool ]
+
+      # The last name of the constant that the node writes.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Symbol?
+      def written: (Prism::Node) -> Symbol?
+
+      # The last names of the constants that a text of the app writes, or that
+      # it names in a string or a symbol, as `const_set` and `stub_const` take
+      # them, with those that a library names so beside such a call.
+      # : () -> Set[String]
+      def named: () -> Set[String]
+
+      # @rbs path: String
+      # : (String) -> String
+      def text: (String) -> String
+    end
+  end
+end

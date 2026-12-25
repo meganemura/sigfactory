@@ -21,6 +21,11 @@ Its compiled file holds the names of the variables and the classes as strings, s
 A file that makes such a name counts for every variable of its gem's classes.
 A compiled file that writes on an object of a class that it does not name, and that its gem does not define, is not seen.
 
+A constant of a library is read from the one plain line of its file that writes it: a literal, another constant, and arithmetic or `freeze` on them (`lib/sigfactory/reading/constants.rb`).
+The class of the value that the booted application holds must agree.
+Three ways to another value are not seen, and are taken for granted: a string of code that writes the constant with its name in parts, a file that a method loads later and that writes it again, and a method that code gives later to the object the constant holds.
+A constant that a text of the application names, in a write, a string, or a symbol, is not known, and neither is one whose line stands under a condition or calls a method, since `ENV["LIMIT"]` gives another value in another place.
+
 ## Where each could fail
 
 The places in the texts that a booted application has loaded, its gems and Ruby's library, on 2026-12-25, with what a look at each found.

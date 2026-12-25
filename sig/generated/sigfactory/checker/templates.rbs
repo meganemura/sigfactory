@@ -106,11 +106,14 @@ module Sigfactory
     # local after a test and no instance variable, so `if @user` keeps nil
     # away from the reads below it. That is true where nothing writes the
     # variable while the view renders, which the caller knows. The local is
-    # as long as the variable, so every column stays.
+    # as long as the variable, so every column stays. The held ones hold a
+    # value wherever the page renders (ViewVariables::Decision#pages), so no
+    # local of theirs is nil.
     # @rbs read: Read
     # @rbs names: Array[String]
-    # : (Read, Array[String]) -> Read
-    def self.with_locals: (Read, Array[String]) -> Read
+    # @rbs held: Array[String]
+    # : (Read, Array[String], ?Array[String]) -> Read
+    def self.with_locals: (Read, Array[String], ?Array[String]) -> Read
 
     # The local that stands for the variable in the code of a template, nil
     # where the code uses that name, or asks of the variable what a local

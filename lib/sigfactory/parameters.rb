@@ -785,8 +785,11 @@ module Sigfactory
         open = call.kind != "typed" || call.reached.empty? || call.reached.any? { _1[/\A(.+?)[#.][^#.]*\z/, 1].to_s.split("::").last.to_s.start_with?("_") }
         open ||= (call.receiver.nil? || call.receiver == "self") && moved.include?([call.path, call.line]) && !call.reached.include?(target)
         open && takes?(method, call)
-      end
+      end - reaching(method, { called_as(method) => calls })
     end
+
+    # The interfaces that Signatures writes for the records of a model.
+    RECORDS = %w[_Unsaved _Record].freeze #: Array[String]
 
     # The lines where a block that may run on another object calls the name on
     # self.
@@ -900,12 +903,17 @@ module Sigfactory
     #: (Method) -> String
     def self.word_of(method) = called_as(method).chomp("=")
 
+    # The calls that the checker says run the method. The signatures of a model
+    # write its methods once more in the interfaces of a record that may not be
+    # saved, `::Order & ::Order::_Unsaved`, and a call that reaches one of those
+    # runs the model's own def.
     # @rbs method: Method
     # @rbs by_name: Hash[String, Array[Call]]
     #: (Method, Hash[String, Array[Call]]) -> Array[Call]
     def self.reaching(method, by_name)
       target = target(method)
       targets = [target, *method.forwarders]
+      targets += RECORDS.map { "#{method.owner}::#{_1}##{method.name}" } if target.include?("#")
       by_name.fetch(called_as(method), []).select { |call| call.kind == "typed" && call.reached.any? { targets.include?(_1) } }
     end
 
