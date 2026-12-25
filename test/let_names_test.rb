@@ -51,6 +51,10 @@ class LetNamesTest < Minitest::Test
     assert_equal [["get"]], held.(right, "allow(target).to receive(method)", "it(\"y\") { row.send(name) }")
     ["fail_first(self, :verb)", "fail_first(self, name)", "fail_first(*rows)", "fail_first(Order, :create); send(:fail_first, self, name)", "fail_first(Order, \"create\")"].each { assert_empty held.(_1), _1 }
     ["method = late\n allow(target).to receive(method)", "late { 1 }\n allow(target).to receive(method)", "while late\n allow(target).to receive(method)\n end", "binding.local_variable_set(:method, 1)\n allow(target).to receive(method)", "allow(target).to receive(late)"].each { assert_empty held.(right, _1), _1 }
+    # Ruby calls it by another name, or no text does.
+    assert_empty held.("Stub.new(self, :verb)", "", "end\nclass Stub\n  def initialize(target, method) = target.instance_eval { allow(self).to receive(method) }")
+    assert_empty held.("Stub.new(self, :verb)", "", "end\nclass Stub\n  def initialize(target, method)\n    allow(target).to receive(method)\n  end")
+    assert_empty held.("late")
     ["it(\"y\") { row.send(name, self, late) }", "it(\"y\") { send(name, *rows) }", "alias other fail_first"].each { assert_empty held.(right, "allow(target).to receive(method)", _1), _1 }
   end
 

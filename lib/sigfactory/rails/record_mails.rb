@@ -257,6 +257,23 @@ module Sigfactory
       end
     end
 
+    # Whether the Ruby of a page may mix a module into something, or name a
+    # call that does.
+    #: (String) -> bool
+    def self.mixes?(text)
+      text.match?(/extend|include|prepend|const_set|send|method/) && Trees.nodes(Trees.of(text).value).any? do |node|
+        case node
+        when Prism::CallNode
+          given = node.arguments&.arguments || []
+          MIXES.include?(node.name) || (ClosedWorld::SENDS.include?(node.name) && !given.first.is_a?(Prism::SymbolNode) && !given.first.is_a?(Prism::StringNode) && (given.size > 1 || given.first.is_a?(Prism::SplatNode)))
+        when Prism::SymbolNode, Prism::StringNode then MIXES.include?(node.unescaped.to_sym)
+        else false
+        end
+      end
+    end
+
+    MIXES = %i[extend include prepend const_set append_features extend_object prepend_features].to_set.freeze #: Set[Symbol]
+
     # The modules that code may mix into a record after the boot, by their last
     # names, from what mixes in where (ClosedWorld.mixins_later): what goes into
     # a class or module above the records, into what no text names, and into one
@@ -287,11 +304,13 @@ module Sigfactory
     # The checker's calls, in which each such call has the class of its
     # receiver, which no signature says, so that it may run a method of the
     # mailer's class and of no other. A line with another send on it keeps the
-    # checker's word, since a call names its line alone.
+    # checker's word, since a call names its line alone. beside are the modules
+    # that this class, or an object of it, has (Parameters::Call).
     # @rbs known: Hash[String, [String, Hash[Integer, Array[String]]]]
     # @rbs calls: Array[Parameters::Call]
-    #: (Hash[String, [String, Hash[Integer, Array[String]]]], Array[Parameters::Call]) -> Array[Parameters::Call]
-    def self.received(known, calls)
+    # @rbs beside: Array[String]?
+    #: (Hash[String, [String, Hash[Integer, Array[String]]]], Array[Parameters::Call], ?Array[String]?) -> Array[Parameters::Call]
+    def self.received(known, calls, beside = nil)
       return calls if known.empty?
 
       lines = known.flat_map do |path, (text, owners)|
@@ -305,7 +324,7 @@ module Sigfactory
         next call unless SENDS.include?(call.name.to_sym) && (classes = lines[[call.path, call.line]])
 
         types = classes.reject { _1.end_with?("::HelperMethods") }.map { "singleton(::#{_1})" }
-        call.with(kind: "typed", receiver_type: types.one? ? types.first : "(#{types.join(" | ")})", reached: ["::Object##{call.name}"])
+        call.with(kind: "typed", receiver_type: types.one? ? types.first : "(#{types.join(" | ")})", reached: ["::Object##{call.name}"], beside:)
       end
     end
   end

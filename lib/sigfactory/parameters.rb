@@ -58,7 +58,8 @@ module Sigfactory
       :keywords, #: Hash[String, String]
       :spread, #: String?
       :placed, #: PlacedArguments::Placed?
-      :gives #: String?
+      :gives, #: String?
+      :beside #: Array[String]?
     )
 
     class Call
@@ -74,8 +75,9 @@ module Sigfactory
       # @rbs spread: String?
       # @rbs placed: PlacedArguments::Placed? -- what a splat leaves in its place, nil where that is not known
       # @rbs gives: String? -- the type of its result, nil where it holds for one overload alone or is not known
-      #: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?) -> void
-      def initialize(path:, line:, name:, kind:, receiver:, receiver_type:, reached:, arguments:, keywords:, spread:, placed: nil, gives: nil) = super
+      # @rbs beside: Array[String]? -- by their last names, the only modules whose methods the class it runs on may answer with, nil where any may be among them
+      #: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?, ?beside: Array[String]?) -> void
+      def initialize(path:, line:, name:, kind:, receiver:, receiver_type:, reached:, arguments:, keywords:, spread:, placed: nil, gives: nil, beside: nil) = super
     end
 
     # The methods a typed call reached. The checkers write the places of a
@@ -1135,7 +1137,7 @@ module Sigfactory
       unbound = builds || %w[instance_method public_instance_method].include?(call.name)
       arms.any? do |arm|
         next true if ANY.include?(arm)
-        next true if of && on_a_class?(arm, of)
+        next true if of && on_a_class?(arm, of, call.beside)
         # No public_send reaches the initialize of an object that is there.
         next true if callers.include?(arm) && !(builds && PUBLIC_BY_NAME.include?(call.name))
         next false unless unbound
@@ -1147,12 +1149,15 @@ module Sigfactory
     # Whether an object of the type runs the method though no class of the
     # callers says so. Each object runs a method of Object, and a class runs
     # those of Module and of each module it is extended with. The extend may
-    # run late or stand in a library's hook, so no class counts as free of it.
+    # run late or stand in a library's hook, so no class counts as free of it but
+    # one that the caller asked the booted app about (Call#beside).
     # @rbs arm: String
     # @rbs method: Method
-    #: (String, Method) -> bool
-    def self.on_a_class?(arm, method)
+    # @rbs beside: Array[String]?
+    #: (String, Method, ?Array[String]?) -> bool
+    def self.on_a_class?(arm, method, beside = nil)
       return true if EVERYONE.include?(method.owner)
+      return false if method.mixed && beside && !beside.include?(method.owner.split("::").last.to_s)
 
       (method.mixed || %w[::Module ::Class].include?(method.owner)) && (arm.start_with?("singleton(") || %w[::Module ::Class].include?(arm))
     end

@@ -385,14 +385,17 @@ module Sigfactory
     # the app only opens again, and the classes whose objects are no modules,
     # as the booted app holds them. mailed holds the calls by which a record of
     # Devise sends its mails, each with the classes that one may define a
-    # method on (RecordMails), and loads the ones that run files of the app
-    # that are all among the texts (ListedLoads). procs says that in the body
-    # of a class or a module `proc { }` is Ruby's own, as `lambda { }` is.
+    # method on (RecordMails), and beside the modules that the mailer's class or
+    # an object of it may have, by their last names, nil for any. loads holds
+    # the ones that run files of the app that are all among the texts
+    # (ListedLoads). procs says that in the body of a class or a module
+    # `proc { }` is Ruby's own, as `lambda { }` is.
     Known = Data.define(
       :sent, #: Hash[String, [String, Hash[Integer, Array[String]]]]
       :libraries, #: Set[String]
       :plain, #: Set[String]
       :mailed, #: Hash[String, [String, Hash[Integer, Array[String]]]]
+      :beside, #: Array[String]?
       :loads, #: Hash[String, [String, Hash[Integer, Array[String]]]]
       :procs #: bool
     )
@@ -402,13 +405,14 @@ module Sigfactory
       # @rbs libraries: Set[String]
       # @rbs plain: Set[String]
       # @rbs mailed: Hash[String, [String, Hash[Integer, Array[String]]]]
+      # @rbs beside: Array[String]?
       # @rbs loads: Hash[String, [String, Hash[Integer, Array[String]]]]
       # @rbs procs: bool
-      #: (sent: Hash[String, [String, Hash[Integer, Array[String]]]], libraries: Set[String], ?plain: Set[String], ?mailed: Hash[String, [String, Hash[Integer, Array[String]]]], ?loads: Hash[String, [String, Hash[Integer, Array[String]]]], ?procs: bool) -> void
-      def initialize(sent:, libraries:, plain: Set.new, mailed: {}, loads: {}, procs: false) = super
+      #: (sent: Hash[String, [String, Hash[Integer, Array[String]]]], libraries: Set[String], ?plain: Set[String], ?mailed: Hash[String, [String, Hash[Integer, Array[String]]]], ?beside: Array[String]?, ?loads: Hash[String, [String, Hash[Integer, Array[String]]]], ?procs: bool) -> void
+      def initialize(sent:, libraries:, plain: Set.new, mailed: {}, beside: nil, loads: {}, procs: false) = super
     end
 
-    NONE = Known.new(sent: Hash.new.freeze, libraries: Set.new.freeze, plain: Set.new.freeze, mailed: Hash.new.freeze, loads: Hash.new.freeze, procs: false) #: Known
+    NONE = Known.new(sent: Hash.new.freeze, libraries: Set.new.freeze, plain: Set.new.freeze, mailed: Hash.new.freeze, beside: nil, loads: Hash.new.freeze, procs: false) #: Known
 
     # Runs the block with what the whole app shows.
     # @rbs [T] (Known) { () -> T } -> T

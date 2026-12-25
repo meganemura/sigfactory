@@ -8,6 +8,7 @@ require_relative "../binding_uses"
 require_relative "../names/given_names"
 require_relative "../names/written_arguments"
 require_relative "../outline"
+require_relative "../redefined"
 require_relative "../trees"
 require_relative "reassigned"
 
@@ -137,7 +138,7 @@ module Sigfactory
         given = WrittenArguments.of(root, name, texts, mails, blocks: true)
         next if given.nil? || !given.all? { _1.is_a?(Prism::StringNode) || _1.is_a?(Prism::InterpolatedStringNode) }
 
-        found << node.location.start_offset if texts.each_value.none? { plus?(_1, texts) } && unread.none? { |other| other.b.match?(/\b(?:def|alias\w*)\b[^\n]*/n) || other.b.include?(around(root, name)) }
+        found << node.location.start_offset if texts.each_value.none? { plus?(_1, texts) } && Redefined.definitions(texts).none? { computed_plus?(_1) } && unread.none? { |other| other.b.match?(/\b(?:def|alias\w*)\b[^\n]*/n) || other.b.include?(around(root, name)) }
       end
       found
     end
@@ -158,6 +159,14 @@ module Sigfactory
         else false
         end
       end
+    end
+
+    # Whether a definition by a computed name may put a `+` on a String.
+    #: (Redefined::Definition) -> bool
+    def self.computed_plus?(each)
+      return false if each.singleton == true || each.names&.none?(Regexp)
+
+      each.label != Redefined::COMPUTED_LOAD && (each.owners.nil? || each.owners.any? { |owner| [Redefined::ANY, "String", "Comparable", "Object", "Kernel", "BasicObject"].include?(owner.delete_prefix("::")) })
     end
 
     # Whether a def is one of a class that no String is an object of.

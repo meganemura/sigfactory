@@ -715,7 +715,7 @@ module Sigfactory
     # A mail that a record of Devise sends has the mailer for its receiver.
     # @rbs calls: Array[Parameters::Call]
     #: (Array[Parameters::Call]) -> Array[Parameters::Call]
-    def calls_by_own_names(calls) = RecordMails.received(GivenNames.known.mailed, @renamed&.called(calls) || calls)
+    def calls_by_own_names(calls) = RecordMails.received(GivenNames.known.mailed, @renamed&.called(calls) || calls, GivenNames.known.beside)
 
     # Whether a file holds code by its kind.
     # @rbs path: String
@@ -2644,7 +2644,7 @@ module Sigfactory
       opened = trees.flatten.flat_map { Redefined.modules_in(_1).first.to_a }
       libraries |= opened.select { declared.library?("::#{_1}") } if declared
       every = others.merge(texts)
-      known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") }, plain: plain_names(facts), mailed: {}, loads: listed_loads(every), procs: false)
+      known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") }, plain: plain_names(facts), mailed: {}, beside: nil, loads: listed_loads(every), procs: false)
       lets = @library_names ? let_names(every, unread, known) : {} #: Hash[String, [String, Hash[Integer, Array[String]]]]
       known = known.with(sent: joined(known.sent, lets))
       # Which definitions there are hangs on the sends, and these on the loads.
@@ -2654,6 +2654,7 @@ module Sigfactory
         known = known.with(sent: joined(known.sent, lets))
       end
       known = known.with(mailed: record_mails(every, unread, facts, known))
+      known = known.with(beside: modules_of_mailer(every, unread, facts, known)) unless known.mailed.empty?
       known = known.with(procs: procs_of_ruby?(every, unread, known))
       certain = joined(names.sent(every, blocks: false), lets)
       return known if known.sent == certain
@@ -2861,6 +2862,32 @@ module Sigfactory
 
         read = Contracts.unforwarded(@contracts, facts.bodies, RecordMails::HELPER).nil?
         mailed.(read && told && records.all? { _1.fetch("told") == "plain" } && !changes.(RecordMails::OF_ITS_TEXT, false, around) && (joining.empty? || nowhere.(RecordMails::OF_ITS_TEXT)))
+      end
+    end
+
+    # The modules whose methods the mailer's class, or an object of it, may
+    # answer with, by their last names: the ones that the booted app shows, and
+    # each that a text may mix into one of these, whether it ran while the app
+    # booted or not, since a condition may leave it out here alone. Nil where a
+    # text mixes in a module that it does not name.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # @rbs facts: Facts
+    # @rbs known: GivenNames::Known
+    #: (Hash[String, String], Array[String], Facts, GivenNames::Known) -> Array[String]?
+    def modules_of_mailer(texts, unread, facts, known)
+      row = facts.expansions&.fetch(RecordMails::EXPANSION, nil)&.first or return
+      # A concern gives the module that its `ClassMethods` holds then.
+      return if texts.each_value.any? { _1.match?(/import_methods|const_set|\bClassMethods\s*(?:\|\|)?=(?!=)/) }
+      # What a page mixes in is in no text that these readers follow.
+      return if facts.templates.any? { |template| template.code&.then { RecordMails.mixes?(_1) } } || unread.any? { _1.b.match?(/\b(?:extend|include|prepend|const_set)\b/n) }
+
+      held = row.fetch_values("above", "beside").flat_map(&:split).to_set { _1.split("::").last.to_s }
+      GivenNames.knowing(known) do
+        booted = ClosedWorld.boot(texts, hooks(facts), Redefined.definitions(texts))
+        mixed = ClosedWorld.mixins_later(texts.transform_values { RecordMails.unconfigured(_1) }, ran: Set.new, held: booted_names(facts), boot: booted, unnamed: true) or next
+        joining = RecordMails.joining(mixed, held)
+        (held | joining).to_a.sort unless joining.include?(ClosedWorld::UNNAMED)
       end
     end
 

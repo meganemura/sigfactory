@@ -93,6 +93,21 @@ class RecordMailsTest < Minitest::Test
   end
 
   # What RSpec is set up with goes into groups of examples.
+  # A method of a module runs there only where the mailer's class has the
+  # module. Object's own runs on every class, and with no list any module may.
+  def test_only_the_modules_of_the_mailer_answer_such_a_call
+    on = ->(owner, beside, mixed: true) do
+      method = Sigfactory::Parameters::Method.new(owner:, name: "tally", parameters: [], callers: [owner], open: nil, mixed:)
+      Sigfactory::Parameters.on_a_class?("singleton(::LetterMailer)", method, beside)
+    end
+    assert on.("::Shop::Named", %w[Named])
+    refute on.("::Shop::Named", %w[Signed])
+    assert on.("::Shop::Named", nil)
+    assert on.("::Object", [], mixed: false)
+    assert on.("::Class", [], mixed: false)
+    refute on.("::Order", nil, mixed: false)
+  end
+
   def test_the_settings_of_rspec_mix_nothing_into_a_record
     text = "RSpec.configure do |config|\n  # config.include Other\n  config.include Helpers, type: :model\n  config.before { extend Late }\nend\nCustomer.include Late\n"
     kept = Mails.unconfigured(text)

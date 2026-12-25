@@ -245,6 +245,9 @@ module Sigfactory
     # it is put ahead of.
     TO_ANY: String
 
+    # What ends the label of a call by which a record of Devise sends its mail.
+    TO_MAILER: String
+
     # Where a node sits: the namespaces around it, innermost last, the
     # side, whether it runs as the text loads, and the strings a block
     # parameter can hold where a literal table settles them. instance says

@@ -106,6 +106,10 @@ module Sigfactory
     # : (String, Hash[String, String]) -> bool
     def self.plus?: (String, Hash[String, String]) -> bool
 
+    # Whether a definition by a computed name may put a `+` on a String.
+    # : (Redefined::Definition) -> bool
+    def self.computed_plus?: (Redefined::Definition) -> bool
+
     # Whether a def is one of a class that no String is an object of.
     # : (Prism::DefNode, Array[Prism::Node], Hash[String, String]) -> bool
     def self.elsewhere?: (Prism::DefNode, Array[Prism::Node], Hash[String, String]) -> bool

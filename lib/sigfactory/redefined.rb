@@ -368,6 +368,9 @@ module Sigfactory
     # it is put ahead of.
     TO_ANY = " to any class" #: String
 
+    # What ends the label of a call by which a record of Devise sends its mail.
+    TO_MAILER = " of a computed name to a mailer" #: String
+
     # Where a node sits: the namespaces around it, innermost last, the
     # side, whether it runs as the text loads, and the strings a block
     # parameter can hold where a literal table settles them. instance says
@@ -3239,7 +3242,7 @@ end
 
           # A record of Devise that sends its own mail (RecordMails).
           if (classes = @handed[node])
-            add(node, scope, classes, nil, nil, "#{name} of a computed name to a mailer")
+            add(node, scope, classes, nil, nil, "#{name}#{TO_MAILER}")
             return
           end
 
