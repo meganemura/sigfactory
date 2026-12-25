@@ -1000,18 +1000,10 @@ module Sigfactory
       @fresh = []
       @left = {}
       # A store is known by its node, so the defs are the ones it was read in.
-      @methods = stored&.methods || {}
+      @methods = stored&.methods || Needs.defs(texts)
       @replaced = replaced
       @listed = listed
       @apart = apart
-      texts.each do |path, text|
-        next if stored
-
-        result = Trees.of(text)
-        next unless result.success?
-
-        collect(result.value, path, [], false)
-      end
       @uses = {} #: Hash[[String, Integer, String], Rests::Uses]
       whole = texts.values + others
       @bound = whole.any? { Rests.binds?(_1) }
@@ -1529,37 +1521,49 @@ module Sigfactory
       found
     end
 
-    #: (Prism::node node, String path, Array[String] nesting, bool singleton) -> void
-    def collect(node, path, nesting, singleton)
+    # The defs of the texts, by the key of the method. A text that does not
+    # parse gives none.
+    #: (Hash[String, String] texts) -> Hash[String, Array[Method]]
+    def self.defs(texts)
+      found = {} #: Hash[String, Array[Method]]
+      texts.each do |path, text|
+        result = Trees.of(text)
+        collect(result.value, path, [], false, found) if result.success?
+      end
+      found
+    end
+
+    #: (Prism::node node, String path, Array[String] nesting, bool singleton, Hash[String, Array[Method]] found) -> void
+    def self.collect(node, path, nesting, singleton, found)
       case node
       when Prism::ClassNode, Prism::ModuleNode
         name = node.constant_path.slice
         inside = name.start_with?("::") ? [name.delete_prefix("::")] : nesting + [name]
-        node.body&.compact_child_nodes&.each { collect(_1, path, inside, false) }
+        node.body&.compact_child_nodes&.each { collect(_1, path, inside, false, found) }
       when Prism::SingletonClassNode
-        node.body&.compact_child_nodes&.each { collect(_1, path, nesting, true) } if node.expression.is_a?(Prism::SelfNode)
+        node.body&.compact_child_nodes&.each { collect(_1, path, nesting, true, found) } if node.expression.is_a?(Prism::SelfNode)
       when Prism::DefNode
         own = singleton || node.receiver.is_a?(Prism::SelfNode)
         return if node.receiver && !node.receiver.is_a?(Prism::SelfNode)
 
         key = "::#{nesting.join("::")}#{own ? "." : "#"}#{node.name}"
-        (@methods[key] ||= []) << Method.new(key:, path:, node:)
+        (found[key] ||= []) << Method.new(key:, path:, node:)
       when Prism::ConstantWriteNode
         # The body of a class that Data.define, Struct.new, or Class.new
         # makes and a constant names.
         made = node.value
         if made.is_a?(Prism::CallNode) && made.block.is_a?(Prism::BlockNode) && MAKERS.include?([made.receiver&.slice&.delete_prefix("::"), made.name])
-          made.block.body&.compact_child_nodes&.each { collect(_1, path, nesting + [node.name.to_s], false) }
+          made.block.body&.compact_child_nodes&.each { collect(_1, path, nesting + [node.name.to_s], false, found) }
         end
       when Prism::CallNode
-        node.arguments&.arguments&.each { collect(_1, path, nesting, singleton) }
+        node.arguments&.arguments&.each { collect(_1, path, nesting, singleton, found) }
         # Active Support puts the block's methods in a module of this name.
         # Any other block may run with another self.
         if node.receiver.nil? && node.name == :class_methods && node.block.is_a?(Prism::BlockNode)
-          node.block.body&.compact_child_nodes&.each { collect(_1, path, nesting + ["ClassMethods"], false) }
+          node.block.body&.compact_child_nodes&.each { collect(_1, path, nesting + ["ClassMethods"], false, found) }
         end
       when Prism::BlockNode, Prism::LambdaNode then nil
-      else node.compact_child_nodes.each { collect(_1, path, nesting, singleton) }
+      else node.compact_child_nodes.each { collect(_1, path, nesting, singleton, found) }
       end
     end
 

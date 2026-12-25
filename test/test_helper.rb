@@ -185,8 +185,10 @@ module Shop
   # exit status, stdout, and stderr. The command runs in a fork of this
   # process, which has sigfactory loaded: starting Ruby and loading it again
   # took 0.6 s of each of the suite's 48 runs. Shop.exe runs the file a
-  # user runs.
-  def self.sigfactory(dir, *args, contracts: Sigfactory::Contracts.shipped)
+  # user runs. The line on the types that ends a run is left out unless a
+  # test asks for it, since its counts move with every rule and few tests are
+  # about them.
+  def self.sigfactory(dir, *args, contracts: Sigfactory::Contracts.shipped, types: false)
     out, out_writer = IO.pipe
     err, err_writer = IO.pipe
     pid = fork do
@@ -212,6 +214,7 @@ module Shop
     out_writer.close
     err_writer.close
     texts = [out, err].map { |io| Thread.new { io.read.tap { io.close } } }.map(&:value)
+    texts[1] = texts.fetch(1).gsub(/^sigfactory: types of \d+ places?: .*\n/, "") unless types
     [Process.wait2(pid).last.exitstatus, *texts]
   end
 

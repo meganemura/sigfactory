@@ -180,6 +180,18 @@ module Sigfactory
     # : (Array[String]) -> Set[String]
     def self.typed_method_keys: (Array[String]) -> Set[String]
 
+    # The methods that the members of a class declare, each with whether an
+    # object and whether the class answers it, and its overloads. A reader or
+    # a writer that a person writes as an attribute, and an alias of a method
+    # of the same body, are methods as a `def` is.
+    # @rbs members: Array[untyped]
+    # : (Array[untyped]) -> Array[[String, bool, bool, Array[untyped]]]
+    def self.declared_methods: (Array[untyped]) -> Array[[ String, bool, bool, Array[untyped] ]]
+
+    # @rbs function: RBS::Types::Function
+    # : (RBS::Types::Function) -> RBS::MethodType
+    def self.method_type: (RBS::Types::Function) -> RBS::MethodType
+
     # @rbs declarations: Array[untyped]
     # @rbs nesting: Array[String]
     # @rbs typed: Set[String]

@@ -56,6 +56,8 @@ require_relative "required_constants"
 require_relative "refusals/saved_records"
 require_relative "scarp_project"
 require_relative "stats"
+require_relative "trees"
+require_relative "type_breakdown"
 require_relative "unsaved"
 require_relative "refusals/wrapped_lists"
 
@@ -266,6 +268,8 @@ module Sigfactory
         @out.puts "#{File.file?(File.join(@workspace.root, path)) ? "wrote" : "removed"} #{path}"
       end
       said.each { @out.puts _1 }
+      @out.flush
+      say_types(project, facts)
       0
     end
 
@@ -582,6 +586,7 @@ module Sigfactory
         left = @left_to_tests.size
         @err.puts "sigfactory: left #{left == 1 ? "1 call that may be on nil to the test" : "#{left} calls that may be on nil to the tests"} that #{left == 1 ? "makes it" : "make them"}; sigfactory assumed lists #{left == 1 ? "it" : "them"}" if left.positive?
         @unanswered.sort.each { |path, raised| @err.puts "sigfactory: #{unanswered(path, raised)}" }
+        say_types(project, facts, wanted)
       end
       return 2 if frozen && result.stale.positive?
 
@@ -603,6 +608,7 @@ module Sigfactory
       wrote, result = shelve(project, facts, denied, unsaved)
       @err.puts "sigfactory: #{wrote ? "wrote #{Workspace::BASELINE}" : "#{Workspace::BASELINE} is up to date"}"
       report(result, json: false, shelf: true)
+      say_types(project, facts)
       0
     end
 
@@ -732,10 +738,12 @@ module Sigfactory
       elsif (shelf = @workspace.baseline)
         @out.puts "#{Workspace::BASELINE} is already there"
         report(shelf.apply(NilReads.new(diagnose(project, facts, denied, unsaved, [], untyped: true)).firsts), json: false, shelf: true)
+        say_types(project, facts)
       else
         _, result = shelve(project, facts, denied, unsaved)
         @out.puts "wrote #{Workspace::BASELINE}"
         report(result, json: false, shelf: true)
+        say_types(project, facts)
       end
 
       commit = [Init::STEEPFILE, Init::CONFIG, ".sigfactory/", "#{Workspace::SIGNATURES}/"]
@@ -893,6 +901,36 @@ module Sigfactory
       @err.puts "#{count(places.size, "send")} read for the names that the app's callers pass; up to #{count(typed, "type")} from the code of methods may stand on #{places.size == 1 ? "it" : "them"}"
     end
 
+    # How many places of the app's code have which kind of type, in the
+    # signatures as they are on disk. With no files given it counts the
+    # folders that the public page counts, so the two cannot say different
+    # numbers of one app; what a setting has the check read beside them, such
+    # as db/, is left out there. A file that is no whole Ruby is left out,
+    # since the check names it.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs files: Array[String]
+    #: (Project, Facts, Array[String]) -> Hash[Symbol, untyped]
+    def types(project, facts, files)
+      folders = TypeBreakdown.folders(facts.inputs.patterns).map { "#{_1}/" }
+      counted = project.checked_files.select { |path| files.empty? ? path.end_with?(".rb") && path.start_with?(*folders) : files.include?(path) && Project.ruby?(path) }
+      read = ->(path) { Inputs.text(File.join(@workspace.root, path)) } #: ^(String) -> String
+      texts = counted.to_h { [_1, read.call(_1)] }.select { |_, text| Trees.of(text).success? }
+      TypeBreakdown.new(texts).measure(Dir.glob("sig/**/*.rbs", base: @workspace.root).sort.map { read.call(_1) })
+    end
+
+    # Ends a run with what is known of the app's values, since a count of
+    # diagnostics alone says nothing of the places nobody checks. It goes to
+    # stderr, as the count does.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs files: Array[String]
+    #: (Project, Facts, ?Array[String]) -> void
+    def say_types(project, facts, files = [])
+      line = TypeBreakdown.line(types(project, facts, files)) or return
+      @err.puts "sigfactory: #{line}"
+    end
+
     # Type, call, and verification coverage over the checked files.
     # @rbs paths: Array[String]
     # @rbs json: bool
@@ -920,10 +958,11 @@ module Sigfactory
         sigfactory_revision: own_revision(File.expand_path("../..", __dir__ || "."))
       )
       report = Stats::Report.new(type_coverage: type_cov, call_coverage: call_cov, verified_coverage: verified_cov, scope: wanted)
+      types = types(project, facts, files)
       if json
-        @out.puts JSON.pretty_generate(Stats.to_h(report))
+        @out.puts JSON.pretty_generate({ "scope" => wanted, "types" => TypeBreakdown.to_h(types) }.merge(Stats.to_h(report)))
       else
-        @out.print Stats.format_text(report)
+        @out.print TypeBreakdown.table(types), Stats.format_text(report)
       end
       0
     end

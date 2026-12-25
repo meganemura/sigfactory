@@ -702,8 +702,13 @@ module Sigfactory
     # : (Prism::CallNode call, ^(Prism::node) -> bool holds) -> Array[place]
     def self.handed: (Prism::CallNode call, ^(Prism::node) -> bool holds) -> Array[place]
 
-    # : (Prism::node node, String path, Array[String] nesting, bool singleton) -> void
-    def collect: (Prism::node node, String path, Array[String] nesting, bool singleton) -> void
+    # The defs of the texts, by the key of the method. A text that does not
+    # parse gives none.
+    # : (Hash[String, String] texts) -> Hash[String, Array[Method]]
+    def self.defs: (Hash[String, String] texts) -> Hash[String, Array[Method]]
+
+    # : (Prism::node node, String path, Array[String] nesting, bool singleton, Hash[String, Array[Method]] found) -> void
+    def self.collect: (Prism::node node, String path, Array[String] nesting, bool singleton, Hash[String, Array[Method]] found) -> void
 
     MAKERS: Array[[ String, Symbol ]]
   end
