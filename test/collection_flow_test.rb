@@ -381,12 +381,13 @@ class CollectionFlowTest < Minitest::Test
   # A collection that no name of the def holds.
   def test_a_collection_changed_in_the_block_that_has_it
     changed = ["{ a: 1 }.tap { |h| h.default = \"s\" }[:c]", "{ a: 1 }.tap { it.default = \"s\" }[:c]", "[1].tap { |l| l.send(:push, \"s\") }.last",
-               "[1].tap(&method(:fill)).last", "[1].instance_eval { push(\"s\"); self }.last"]
-    kept = ["[1].tap { |l| l.size }.last", "[1].tap(&:size).last"]
+               "[1].tap(&method(:fill)).last", "[1].instance_eval { push(\"s\"); self }.last", "[1, 2].first(limit).tap { it.push(\"s\") }.last"]
+    # An argument that holds no list leads to none.
+    kept = ["[1].tap { |l| l.size }.last", "[1].tap(&:size).last", "(limit if rand > 2)"]
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "lib"))
       File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
-      File.write(File.join(root, "lib/sample.rb"), "class Sample\n#{[*changed, *kept].each_with_index.map { |code, at| "  def at#{at} = #{code}\n" }.join}\n  private\n\n  def fill(list) = list.push(\"s\")\nend\n")
+      File.write(File.join(root, "lib/sample.rb"), "class Sample\n#{[*changed, *kept].each_with_index.map { |code, at| "  def at#{at} = #{code}\n" }.join}\n  def limit = 2\n  private\n\n  def fill(list) = list.push(\"s\")\nend\n")
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
       File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
@@ -637,7 +638,7 @@ end
     assert_includes held, "@seen"
     assert_empty Sigfactory::CollectionFlow.reflected([text])
   end
-  def test_a_result_that_cannot_carry_the_collection_keeps_its_type_with_the_switch
+  def test_a_result_that_cannot_carry_the_collection_keeps_its_type
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "lib"))
       File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
@@ -668,19 +669,12 @@ end
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
       File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
-      types = lambda do |switch|
-        ENV["SIGFACTORY_RESULT_FLOW"] = switch
-        status, _, err = Shop.sigfactory(root, "rbs")
-        assert_equal 0, status, err
-        methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
-        %w[first counted through_local through_block returned].to_h { |name| [name, methods.find { _1["owner"] == "::Box" && _1["name"] == name }&.fetch("type")] }
-      ensure
-        ENV.delete("SIGFACTORY_RESULT_FLOW")
-      end
-      # The changed list keeps its class with and without the switch.
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
+      types = %w[first counted through_local through_block returned].to_h { |name| [name, methods.find { _1["owner"] == "::Box" && _1["name"] == name }&.fetch("type")] }
       kept = { "first" => nil, "counted" => "::Integer", "through_local" => nil, "through_block" => "::Array[untyped]", "returned" => nil }
-      assert_equal kept, types.(nil), "off by default"
-      assert_equal kept, types.("1")
+      assert_equal kept, types
     end
   end
 
@@ -711,14 +705,14 @@ end
       assert_equal 0, status, err
       variables = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("variables").to_h { [_1["name"], _1["type"]] }
 
-      assert_equal({ "@open" => "bool", "@rows" => "::Hash[untyped, untyped]", "@names" => "::Hash[untyped, untyped]", "@both" => nil, "@given" => nil, "@last" => nil },
+      assert_equal({ "@open" => "bool", "@rows" => "::Hash[untyped, untyped]", "@names" => "::Hash[untyped, untyped]", "@both" => nil, "@given" => "::Hash[untyped, untyped]", "@last" => nil },
                    variables.slice("@open", "@rows", "@names", "@both", "@given", "@last"))
     end
   end
 
-  # SIGFACTORY_COLLECTION_WRITES: a def that changes a collection no longer
-  # holds the variables it writes from values the collection cannot reach.
-  def test_a_write_apart_from_the_collection_keeps_its_type_with_the_switch
+  # A def that changes a collection does not hold the variables it writes
+  # from values that the collection cannot reach.
+  def test_a_write_apart_from_the_collection_keeps_its_type
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "lib"))
       FileUtils.mkdir_p(File.join(root, "sig"))
@@ -732,31 +726,35 @@ end
             @first = first
             first += 1
             @pushed = pushed
+            @shelf = Shelf.new(first)
             @seen = []
             @seen << pushed
+            @newest = @seen.last
+            @built = built
           end
+
+          def built = [1].dup
+
+          def fill = @built.instance_exec { push("s") }
 
           def add(x)
             @seen << x
           end
         end
+
+        class Shelf
+          def initialize(size) = @size = size
+        end
       APP
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
       File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
-      types = lambda do |switch|
-        ENV["SIGFACTORY_COLLECTION_WRITES"] = switch
-        status, _, err = Shop.sigfactory(root, "rbs")
-        assert_equal 0, status, err
-        variables = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("variables")
-        %w[@title @open @first @pushed @seen].to_h { |name| [name, variables.find { _1["name"] == name }&.fetch("type")] }
-      ensure
-        ENV.delete("SIGFACTORY_COLLECTION_WRITES")
-      end
-      # The changed list keeps its class with and without the switch.
-      kept = { "@title" => "::String", "@open" => "bool", "@first" => "::Integer", "@pushed" => "::Integer", "@seen" => "::Array[untyped]" }
-      assert_equal kept, types.(nil), "off by default"
-      assert_equal kept, types.("1")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      variables = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("variables")
+      types = %w[@title @open @first @pushed @seen @shelf @newest @built @size].to_h { |name| [name, variables.find { _1["name"] == name }&.fetch("type")] }
+      kept = { "@title" => "::String", "@open" => "bool", "@first" => "::Integer", "@pushed" => "::Integer", "@seen" => "::Array[untyped]", "@shelf" => "::Shelf", "@newest" => nil, "@built" => nil, "@size" => "::Integer" }
+      assert_equal kept, types
     end
   end
 end

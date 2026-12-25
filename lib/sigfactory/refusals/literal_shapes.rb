@@ -114,6 +114,7 @@ module Sigfactory
     # @rbs @edits: Array[Edit]
     # @rbs @queries: FilteredReaders::Queries
     # @rbs @saved: Set[String]
+    # @rbs @rewriting: ^(Symbol) -> Set[Symbol]?
 
     # Whether the diagnostic may stand on such a call.
     # @rbs diagnostic: Diagnostic
@@ -130,11 +131,13 @@ module Sigfactory
     # @rbs saved: Set[String]
     # @rbs more: Array[FilteredLists::place]
     # @rbs defines: ^(String) -> bool
-    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool) -> void
-    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], defines: ->(_) { false })
+    # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
+    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
+    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], defines: ->(_) { false }, rewriting: SavedRecords::ANY)
       @text = text
       @queries = queries
       @saved = saved
+      @rewriting = rewriting
       @program = Trees.parse(text).value
       # A call has no column, so every one of the name in a line must agree.
       reached = {} #: Hash[[Integer, Symbol], Array[String]]
@@ -213,7 +216,7 @@ module Sigfactory
       waiting = [@program] #: Array[Prism::Node]
       while (node = waiting.shift)
         waiting.concat(node.compact_child_nodes)
-        SavedRecords.edits(node, @saved) { reached_by(_1, reached) }.each { found << placed(_1) } unless @saved.empty?
+        SavedRecords.edits(node, @saved, @rewriting) { reached_by(_1, reached) }.each { found << placed(_1) } unless @saved.empty?
         RescuedLocals.edits(node, scope_of(@program, node.location.start_line)).each { found << placed(_1) } if node.is_a?(Prism::BeginNode)
         AskedNils.edits(node, @program).each { found << placed(_1) } if node.is_a?(Prism::CallNode)
         LeadingSlices.edits(node, scope_of(@program, node.location.start_line), @program) { reached_by(_1, reached) }.each { found << placed(_1) } if node.is_a?(Prism::CallNode)

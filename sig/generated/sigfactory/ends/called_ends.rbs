@@ -42,6 +42,25 @@ module Sigfactory
     # : (Prism::DefNode, Results::Result, Array[Parameters::Call], Hash[String, Array[String]], DeclaredOverloads) -> bool
     def self.stands?: (Prism::DefNode, Results::Result, Array[Parameters::Call], Hash[String, Array[String]], DeclaredOverloads) -> bool
 
+    # The writes of instance variables in the def whose value no element
+    # decides, as line and name: `@held = Search.new` beside a list that the
+    # same def changes. Each has one value on its line, and the checker says
+    # of it what the text and the signatures give.
+    # @rbs node: Prism::DefNode
+    # @rbs rows: Array[Results::Assignment] -- the writes of the def's file
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs given: Hash[String, Array[String]]
+    # @rbs declared: DeclaredOverloads
+    # : (Prism::DefNode, Array[Results::Assignment], Array[Parameters::Call], Hash[String, Array[String]], DeclaredOverloads) -> Array[[Integer, String]]
+    def self.writes: (Prism::DefNode, Array[Results::Assignment], Array[Parameters::Call], Hash[String, Array[String]], DeclaredOverloads) -> Array[[ Integer, String ]]
+
+    # Whether the text gives what the checker says, where the text knows a
+    # constant by its last name alone.
+    # @rbs found: Array[String]
+    # @rbs said: Array[String]
+    # : (Array[String], Array[String]) -> bool
+    def self.same?: (Array[String], Array[String]) -> bool
+
     # The arms of a type, with nothing said of what a collection holds and a
     # literal as its class. nil among them for one that says no class.
     # @rbs text: String?
@@ -83,6 +102,12 @@ module Sigfactory
       # What the ways out give, nil where one of them is no such form.
       # : () -> Array[String]?
       def types: () -> Array[String]?
+
+      # What each write of an instance variable stores, by its line and the
+      # name, nil for a value that is no such form and for a line that writes
+      # the variable twice.
+      # : () -> Hash[[Integer, String], Array[String]?]
+      def values: () -> Hash[[ Integer, String ], Array[String]?]
 
       private
 

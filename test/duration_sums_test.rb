@@ -96,7 +96,8 @@ class DurationSumsTest < Minitest::Test
     assert_empty given.([call("open_timeout=", "::Crate", LENGTH, reached: ["::Crate#open_timeout="])])
     assert_equal %w[port], given.([], "v.port, rest = 1.hour, 2")
     assert_equal %w[port], given.([], "v.port, v.host = 1.hour, 2")
-    assert_equal %w[port host], given.([], "v.port, v.host = 1.hour, name")
+    assert_equal %w[port], given.([], "v.port, v.host = 1.hour, name")
+    assert_equal %w[port host], given.([], "name = 1.hour\nv.port, v.host = 1.hour, name")
     assert_equal %w[port host], given.([], "v.port, v.host = *lengths, 1.hour")
     assert_empty given.([], "v.version, v.start = 2, 1.minute.ago")
     assert_empty given.([], "v.port, rest = 1, 2")
@@ -112,12 +113,51 @@ class DurationSumsTest < Minitest::Test
     assert_empty given.([], "1.hour\nv.port += other")
     assert_equal %w[port], given.([], "for v.port in [1.hour] do v.start end")
     assert_equal %w[port], given.([], "v.public_send(:port=, 1.hour)")
+    # The value, not what stands in it.
+    [
+      "x ? 1.hour : 2", "x && 1.hour", "x || 1.hour", "(x; 1.hour)", "[1, 1.hour].max", "x.fetch(:a, 1.hour)", "x.fetch(:a) { 1.hour }", "x.then { next 1.hour if _1; 2 }", "[1.hour].first",
+      "case x when 1 then 1.hour end", "begin; x; rescue; 1.hour end", "[5].map(&:minutes).first", "Time.now - 1.hour", "OpenStruct.new(a: 1.hour).a", "ActiveSupport::Duration.build(1)", "wait * 2"
+    ].each { assert_equal %w[port], given.([], "def wait\n  return 1.hour if a\n  2\nend\nv.port ||= #{_1}"), _1 }
+    [
+      "1.hour ? 1 : 2", "1.hour && 2", "(1.hour; 2)", "1.hour > x", '"#{1.hour}"', "1.hour.to_i", "1.hour.ago", "Crate.new(name)", "x.fetch(:a, expires_in: 1.hour) { 2 }", "list[wait]", "waits", "x.wait?",
+      "if 1.hour then 2 end", "begin; 2; ensure 1.hour end"
+    ].each { assert_empty given.([], "def wait\n  return 1.hour if a\n  2\nend\nv.port ||= #{_1}"), _1 }
+    assert_equal %w[port], given.([], "[1.hour].each { |wait| v.port ||= wait }")
+    assert_equal %w[port], given.([], "1.hour.then { v.port ||= _1 }")
+    # A local is that of its def.
+    assert_empty given.([], "def a\n  wait = 1.hour\nend\ndef b(wait) = v.port ||= wait")
+    assert_equal %w[port], given.([], "def a\n  wait = 1.hour\n  tap { v.port ||= wait }\nend")
+    assert_equal %w[port], given.([], "a, wait = 2, 1.hour\nv.port ||= wait")
+    assert_equal %w[port], Sums.given([], { "a.rb" => "WAIT = 1.hour", "b.rb" => "def wait = Line::WAIT", "c.rb" => "v.port ||= wait" }, library: ->(_) { false }).to_a
     assert_empty given.([], "v.public_send(:port=, 1)\n1.hour")
     assert_equal %w[port], given.([call("bump", "::Line", LENGTH, reached: ["::Line#bump"])], "class Line\n  def bump(by)\n    v.port += by\n  end\nend")
     ["alias limit open_timeout\nalias wait limit", "alias_method :limit, :open_timeout\nalias_method \"wait\", \"limit\""].each { assert_equal %w[open_timeout limit wait], given.([write], _1) }
     assert_equal %w[open_timeout http_open_timeout], given.([write], "delegate :port, :open_timeout, to: :http, prefix: true")
     assert_equal %w[open_timeout net_open_timeout], given.([write], "delegate :open_timeout, to: :http, prefix: :net")
     assert_equal %w[open_timeout], given.([write], "delegate :open_timeout, to: :http")
+  end
+
+  # What the text does not show to be a length may still be one: only a
+  # number, a string, or nothing at all shows that the value is none.
+  def test_a_write_that_no_call_shows_counts_for_the_numbers_of_a_library
+    given = ->(text) { Sums.given([], { "a.rb" => text }, library: ->(_) { true }, numbers: Set["port"]).to_a }
+    ["span.length", "span.until", "list.first", "wait", "@wait", "yield", "send(:wait)", "opts[:wait]", "Wait::LONG", "wait || 2", "b.call"].each do |value|
+      assert_equal %w[port], given.("v.port, rest = #{value}, 2"), value
+      assert_equal %w[port], given.("v.port ||= #{value}"), value
+      assert_equal %w[port], given.("v.public_send(:port=, #{value})"), value
+      assert_equal %w[port], given.("v&.port += #{value}"), value
+      assert_empty given.("v.host, rest = #{value}, 2"), value
+    end
+    ["untyped", "::Array[untyped]", "::Object", "top", "(::Integer | untyped)"].each do |type|
+      asked = ->(on, reached, name = "port") { Sums.given([call("#{name}=", on, type, reached:)], {}, library: ->(owner) { owner == "Net::HTTP" }, numbers: Set["port"]).to_a }
+      assert_equal %w[port], asked.("::Net::HTTP", ["::Net::HTTP#port="]), type
+      assert_equal %w[port], asked.("untyped", []), type
+      assert_empty asked.("::Crate", ["::Crate#port="]), type
+      assert_empty asked.("::Net::HTTP", ["::Net::HTTP#host="], "host"), type
+    end
+    assert_empty Sums.given([call("port=", "untyped", "::Integer", reached: [])], {}, library: ->(_) { true }, numbers: Set["port"])
+    ["rest, v.port = pair", "v.port, rest = *pair", "for v.port in list do v.start end", "(v.port, a), b = pair", "a, *v.port = pair"].each { assert_equal %w[port], given.(_1), _1 }
+    ["v.port, rest = 1, wait", "v.port ||= 2", "v.port, rest = nil, wait", "v.port", "v.port == wait", "rest, v.port = [wait]"].each { assert_empty given.(_1), _1 }
   end
 
   def test_a_refused_number_that_a_length_gives

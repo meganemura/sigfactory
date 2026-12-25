@@ -1015,7 +1015,7 @@ module Sigfactory
       all.each do |read|
         path = File.join(folder, read.checked.delete_prefix(Templates::ROUTES))
         FileUtils.mkdir_p(File.dirname(path))
-        File.write(path, read.text)
+        File.write(path, project.template_text(read.checked))
       end
       noted_entries = noted.map do |path, (original, text)|
         written = File.join(folder, NOTED, path)
@@ -1097,6 +1097,7 @@ module Sigfactory
       # is written pure, and changes nothing. One that is pure by its body
       # is not among the readers whose changes ChangedReads names.
       @decisions = decisions
+      project.lending(decisions.parameters)
       steady, others = decisions.methods.reject(&:singleton).partition(&:steady)
       @pure_results = others.select { _1.pure && _1.type }.map { "#{_1.owner}##{_1.name}" }
       @steady_results = steady.to_h { ["#{_1.owner}##{_1.name}", _1.pure] }
@@ -1121,6 +1122,7 @@ module Sigfactory
       guarded, = guarded_code(project, facts, declared, sources, unsaved)
       mixed_code(project, facts, declared, sources)
       held_code(project, facts, decisions, unsaved, guarded, declared, sources)
+      project.view_locals(ViewVariables.nilable(decisions.variables))
       unsaved
     end
 
@@ -1870,7 +1872,8 @@ module Sigfactory
       defines = ->(name) { writers.call(name, nil) } #: ^(String) -> bool
       queries = queries(ruby_texts(project), facts, defines)
       tested = tested_values(project, facts, calls) { |path| files[path] || text_of(path) }
-      files.to_h { |path, text| [path, LiteralShapes.new(text, found.fetch(path, []), queries, saved, reads.fetch(path, []) + tested.edits(path), defines:)] }
+      rewriting = SavedRecords.rewriting(saved.empty? ? [] : [*ruby_texts(project).values, *@workspace.other_texts([]).values])
+      files.to_h { |path, text| [path, LiteralShapes.new(text, found.fetch(path, []), queries, saved, reads.fetch(path, []) + tested.edits(path), defines:, rewriting:)] }
     end
 
     # What FilteredReaders asks of the models. A class method that a module or

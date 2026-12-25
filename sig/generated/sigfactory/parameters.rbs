@@ -199,8 +199,10 @@ module Sigfactory
     # where it does neither: a type of each value then says nothing of what
     # the body reads. unasked names what may run the method with no argument
     # where no call says so, and the method then leaves each value to its
-    # default. mixed says that the owner is a module, which any class or object
-    # may be extended with, so that the class itself runs the method too.
+    # default. stops says of a parameter whether no code sees a nil that a
+    # call passes for it.
+    # mixed says that the owner is a module, which any class or object may be
+    # extended with, so that the class itself runs the method too.
     class Method < Data
       attr_reader owner(): String
 
@@ -220,14 +222,16 @@ module Sigfactory
 
       attr_reader unasked(): String?
 
+      attr_reader stops(): NilStops?
+
       attr_reader mixed(): bool
 
-      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open, Array[String] forwarders, Array[String] above, Hash[String, String] unfollowed, String? unasked, bool mixed) -> instance
-                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, forwarders: Array[String], above: Array[String], unfollowed: Hash[String, String], unasked: String?, mixed: bool) -> instance
+      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open, Array[String] forwarders, Array[String] above, Hash[String, String] unfollowed, String? unasked, NilStops? stops, bool mixed) -> instance
+                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, forwarders: Array[String], above: Array[String], unfollowed: Hash[String, String], unasked: String?, stops: NilStops?, mixed: bool) -> instance
 
-      def self.members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed, :unasked, :mixed ]
+      def self.members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed, :unasked, :stops, :mixed ]
 
-      def members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed, :unasked, :mixed ]
+      def members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed, :unasked, :stops, :mixed ]
     end
 
     class Method
@@ -240,9 +244,10 @@ module Sigfactory
       # @rbs above: Array[String]
       # @rbs unfollowed: Hash[String, String]
       # @rbs unasked: String?
+      # @rbs stops: NilStops?
       # @rbs mixed: bool
-      # : (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?, ?mixed: bool) -> void
-      def initialize: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?, ?mixed: bool) -> void
+      # : (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?, ?stops: NilStops?, ?mixed: bool) -> void
+      def initialize: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?, ?stops: NilStops?, ?mixed: bool) -> void
     end
 
     # Where a node is written: the kind of the body around it, and the def
@@ -800,6 +805,11 @@ module Sigfactory
     # : (Method, Array[Call], ?loose: Array[Call], ?defaults: Hash[[String, String, String], String], ?public: bool) -> Array[[String, [String?, String?]]]
     def self.types: (Method, Array[Call], ?loose: Array[Call], ?defaults: Hash[[ String, String, String ], String], ?public: bool) -> Array[[ String, [ String?, String? ] ]]
 
+    # The type of a value with no nil. One that is nil alone keeps it.
+    # @rbs type: String
+    # : (String) -> String
+    def self.without_nil: (String) -> String
+
     # The call as a method with no keyword parameter gets it: Ruby hands it the
     # keywords as one hash behind the other arguments. What that hash holds
     # is left open (fresh), as for a literal.
@@ -1017,6 +1027,12 @@ module Sigfactory
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
     def self.evaluates?: (Prism::Node?) -> bool
+
+    # The name of a macro that `define_model_callbacks :ship` makes. Active
+    # Support puts the name of the callbacks in the middle of methods that it
+    # writes as text, so none ends in `?` or `!`: `before_noon?(order)` is a
+    # call of the app's own method.
+    MODEL_CALLBACK: Regexp
 
     # The names that Rails makes of what a class macro takes and calls with
     # a value of its own: `before_ship STAMP` calls STAMP.before_ship(record)
