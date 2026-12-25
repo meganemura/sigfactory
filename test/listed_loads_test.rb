@@ -28,8 +28,9 @@ class ListedLoadsTest < Minitest::Test
 
   def test_a_class_beside_the_one_of_the_load
     related = ->(text) { Sigfactory::ListedLoads.related?(Sigfactory::Trees.of(text).value, Set["Engine"]) }
-    ["class Low < Engine\nend\n", "class Low < Tally::Engine\nend\n", "class Engine < Base\nend\n", "class Low < build(1)\nend\n", "Low = Class.new(Tally::Engine)\n", "Low = Class.new(base)\n"].each { assert related.(_1), _1 }
-    ["class Engine < ::Rails::Engine\nend\n", "class Engine < Rails::Engine\nend\n", "class Engine\nend\n", "class Low < Base\nend\n", "Low = Class.new(Base) { 1 }\n", "Low = Class.new\n"].each { refute related.(_1), _1 }
+    ["class Low < Engine\nend\n", "class Low < Tally::Engine\nend\n", "class Engine < Base\nend\n", "class Low < build(1)\nend\n", "class Low < Base[1]\nend\n", "Low = Class.new(Tally::Engine)\n", "Low = Class.new(base)\n"].each { assert related.(_1), _1 }
+    ["class Engine < ::Rails::Engine\nend\n", "class Engine < Rails::Engine\nend\n", "class Engine\nend\n", "class Low < Base\nend\n", "Low = Class.new(Base) { 1 }\n", "Low = Class.new\n",
+     "class Low < ActiveRecord::Migration[6.1]\n  def up = say(\"Engine\")\nend\n"].each { refute related.(_1), _1 }
   end
 
   def test_what_a_text_may_change

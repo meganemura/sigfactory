@@ -2717,7 +2717,7 @@ module Sigfactory
     #: (Hash[String, String], GivenNames::Known) -> bool
     def loads_of_ruby?(texts, known)
       around = known.loads.flat_map { |_, (text, found)| found.keys.filter_map { Redefined.nesting_at(Trees.of(text).value, _1)&.split("::")&.last } }.to_set
-      return false if texts.each_value.any? { |text| around.any? { text.include?(_1) } && ListedLoads.related?(Trees.of(text).value, around) }
+      return false if texts.each_value.any? { |text| around.any? { text.match?(/\b#{_1}\b/) } && ListedLoads.related?(Trees.of(text).value, around) }
 
       GivenNames.knowing(known) do
         Redefined.definitions(texts).none? do |each|
