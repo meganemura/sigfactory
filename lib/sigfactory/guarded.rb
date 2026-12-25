@@ -8,6 +8,7 @@ require_relative "facts"
 require_relative "assigned"
 require_relative "away_modules"
 require_relative "closed_world"
+require_relative "doubts/foreign_defs"
 require_relative "held_blocks"
 require_relative "helper_self"
 require_relative "results"
@@ -109,14 +110,15 @@ module Sigfactory
     # @rbs above: ^(String, String) -> bool -- whether a library answers the method on the controller, under the def of the app; true for each where nobody can say
     # @rbs raising: ^(String) -> bool -- whether a call of the name on nil raises, whatever runs
     # @rbs sets: Hash[[Integer, Array[String]], Array[String]] -- the variables that a call of instance_variable_set by a computed name writes (ClassNamed), by its offset and the lines of its text
-    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool, ?sets: Hash[[Integer, Array[String]], Array[String]]) -> Array[Note]
-    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false, ways_known: nil, pages: nil, above: ->(_, _) { true }, raising: ->(_) { false }, sets: {})
+    # @rbs hosts: Set[String]? -- the last names of the controllers and of every class above them (ForeignDefs), nil where one is not known
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool, ?sets: Hash[[Integer, Array[String]], Array[String]], ?hosts: Set[String]?) -> Array[Note]
+    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false, ways_known: nil, pages: nil, above: ->(_, _) { true }, raising: ->(_) { false }, sets: {}, hosts: nil)
       code = Assigned::Code.new(files, replaced:)
       outside = OutsideWrites.new(code, files, others, controllers.to_set(&:name), written, published:) if typing
       kin = KinDefs.new([*files.values, *Assigned.run(others).values]) if typing
       truths = library_only(truths, files, others)
       modules = module_defs(files)
-      strays = strays(files, others, code, modules, controllers)
+      strays = strays(files, others, code, modules, controllers, hosts)
       unwalked = unwalked(files, others)
       # What can run a def of a controller, for an owner whose objects are all
       # controllers.
@@ -348,15 +350,18 @@ module Sigfactory
     # @rbs code: Assigned::Code
     # @rbs modules: Hash[Symbol, Array[[String, Prism::DefNode]]]
     # @rbs controllers: Array[Facts::Controller]
-    #: (Hash[String, String], Hash[String, String], Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller]) -> Strays
-    def self.strays(files, others, code, modules, controllers)
+    # @rbs hosts: Set[String]?
+    #: (Hash[String, String], Hash[String, String], Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], Set[String]?) -> Strays
+    def self.strays(files, others, code, modules, controllers, hosts)
       above = controllers.flat_map { code.chain(_1.name) }.to_set { _1.split("::").last.to_s } #: Set[String]
       known = code.classes.each_value.flat_map { |body| body.defs.each_value.map { [_1.path, _1.node.location.start_offset] } }.to_set #: Set[[String, Integer]]
       modules.each_value { |rows| rows.each { |path, node| known << [path, node.location.start_offset] } }
       defs = {} #: Hash[Symbol, Array[Prism::DefNode]]
       aliases = {} #: Hash[Symbol?, Array[Symbol]]
-      files.merge(Assigned.run(others)).each do |path, text|
-        pending = [Trees.parse(text).value] #: Array[Prism::Node]
+      trees = files.merge(Assigned.run(others)).transform_values { Trees.parse(_1).value } #: Hash[String, Prism::Node]
+      known.merge(ForeignDefs.places(trees, hosts))
+      trees.each do |path, tree|
+        pending = [tree] #: Array[Prism::Node]
         while (node = pending.pop)
           case node
           when Prism::DefNode then (defs[node.name] ||= []) << node unless known.include?([path, node.location.start_offset])
