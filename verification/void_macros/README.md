@@ -12,3 +12,5 @@ At f7121f063 the method of the control is `void`, and 11 more:
 - a call by a computed name (`send("page_#{name}")`), 5 forms. `void` says that no call by a name reads the value, so these are no fault.
 
 Untyped, as it should be: a read in a method of the class, of the concern, of a module extended beside it, or of an action; by `super`, a test, a modifier, `private`, a string, a symbol, or a block.
+
+At 589f3e3a8 the methods that every object answers and the value of a class are untyped. What is `void` there is the control, the calls by a computed name, and `init_with`. `object_methods.rb` holds 15 forms more: `inspect`, `to_yaml`, `to_json`, `in?`, `duplicable?`, `presence`, `instance_values`, `html_safe?`, and a class in a condition are untyped; `encode_with` and `psych_to_yaml`, whose value Psych drops or never asks of a class, and three classes with a dropped value are `void`. `try` is `void` though Active Support calls it on what it is given: it comes to Object by a module (`ActiveSupport::Tryable`), which the question about Ruby's own classes does not follow.

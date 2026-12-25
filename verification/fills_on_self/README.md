@@ -12,3 +12,5 @@ At fda096c2e, with no such rule, one shop is wrong: `Lid = Box; class Lid; def s
 At 17ff115d6, and at 671b2b3a7, three shops on an association are wrong: `build_box(row)` on self, with a row from `JSON.parse`, and in a block. The checker types the call with the class of the caller, so the guard says that it fills no `Box`. `boxes.build(row)`, `boxes.new(row)`, and `first_or_initialize(row)` are right.
 
 At 269615ef8 these three are untyped. `association_texts.rb` asks the guard of 33 more texts there. Of those typed, these are wrong: `with_options(class_name: "Box") { has_one :lid }` with no block parameter, a `has_one` with a computed name beside a plain one of that name in another class, and `has_one` by `send`, a method object, or a text, and `alias_association`. Options in braces or from a constant are no forms: Rails takes them for a scope. A class below is asked with its own family by the command.
+
+At 0e7e8311f `with_options` without a parameter and the computed name are held too.
