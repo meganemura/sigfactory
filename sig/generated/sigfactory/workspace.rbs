@@ -66,6 +66,9 @@ module Sigfactory
     # def halts says nothing of the one that takes its place.
     attr_reader replaceable: Set[[ String, Integer ]]
 
+    # the pages, as the last rounds read them
+    @page_views: ViewVariables::Decision?
+
     # what the last rounds read of the controllers
     @written_first: WrittenFirst?
 
@@ -3044,6 +3047,14 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Array[Results::Decision], Array[Results::Result], Hash[[String, Integer, String], SuperReads::Found], Facts) -> Array[Results::Decision]
     def with_supers: (Array[Results::Decision], Array[Results::Result], Hash[[ String, Integer, String ], SuperReads::Found], Facts) -> Array[Results::Decision]
+
+    # What the places are that render a template, for each that reads one of
+    # the variables in the view's class, nil for a template that another place
+    # may render, or whose view a helper may write the variable on.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> ^(String, String) -> Hash[String, Array[ViewVariables::Page]?]
+    def pages: (Hash[String, String], Facts) -> ^(String, String) -> Hash[String, Array[ViewVariables::Page]?]
 
     # The variables of the view classes: what the controllers that render
     # a template wrote before each render. A controller hands its

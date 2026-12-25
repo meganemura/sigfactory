@@ -148,6 +148,29 @@ module Sigfactory
       def members: () -> [ :call, :path, :owner, :def_node, :target ]
     end
 
+    # A place that renders a template: an action of a controller, with the
+    # calls in it that render the template and whether its end does.
+    class Page < Data
+      attr_reader controller(): String
+
+      attr_reader owner(): String
+
+      attr_reader action(): Symbol
+
+      attr_reader found(): Assigned::Def
+
+      attr_reader calls(): Array[Prism::CallNode]
+
+      attr_reader ends(): bool
+
+      def self.new: (String controller, String owner, Symbol action, Assigned::Def found, Array[Prism::CallNode] calls, bool ends) -> instance
+                  | (controller: String, owner: String, action: Symbol, found: Assigned::Def, calls: Array[Prism::CallNode], ends: bool) -> instance
+
+      def self.members: () -> [ :controller, :owner, :action, :found, :calls, :ends ]
+
+      def members: () -> [ :controller, :owner, :action, :found, :calls, :ends ]
+    end
+
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs templates: Array[Facts::Template]
@@ -286,6 +309,9 @@ module Sigfactory
 
       @places: PartialPlaces?
 
+      # the places that render a template, by its path
+      @pages: Hash[String, Array[Page]?]
+
       # what each open render may render
       @rendered: Hash[PartialPlaces::Place, Array[String]?]
 
@@ -326,7 +352,38 @@ module Sigfactory
       # : (Array[Results::Variable], Array[Results::Assignment], ?lands: (^(String, String) -> bool)?, ?mixed: (^(String, String) -> bool)?, ?settled: (^(Results::Variable) -> Results::Variable)?) -> Array[Results::Variable]
       def variables: (Array[Results::Variable], Array[Results::Assignment], ?lands: (^(String, String) -> bool)?, ?mixed: (^(String, String) -> bool)?, ?settled: (^(Results::Variable) -> Results::Variable)?) -> Array[Results::Variable]
 
+      # The places that render each template of the view that reads the
+      # variable, by its path, nil where one may be a place that is no action:
+      # another method, a layout, or a render whose template the text does not
+      # name. The variable has to be one that `variables` typed, so no template
+      # writes it, and none is given where a helper of the view does.
+      # @rbs view: String
+      # @rbs name: String
+      # : (String, String) -> Hash[String, Array[Page]?]
+      def pages: (String, String) -> Hash[String, Array[Page]?]
+
       private
+
+      # @rbs members: Array[Facts::Template]
+      # : (Array[Facts::Template]) -> Array[untyped]
+      def helpers_of: (Array[Facts::Template]) -> Array[untyped]
+
+      # @rbs template: Facts::Template
+      # @rbs seen: Set[String]
+      # : (Facts::Template, Set[String]) -> Array[Page]?
+      def pages_of: (Facts::Template, Set[String]) -> Array[Page]?
+
+      # @rbs template: Facts::Template
+      # : (Facts::Template) -> Array[Page]?
+      def pages_of_page: (Facts::Template) -> Array[Page]?
+
+      # The actions of the controller that render the page, nil where one has
+      # no def in the texts, or renders a page its text does not name.
+      # @rbs controller: Facts::Controller
+      # @rbs full: String
+      # @rbs action: String
+      # : (Facts::Controller, String, String) -> Array[Page]?
+      def pages_in: (Facts::Controller, String, String) -> Array[Page]?
 
       # The renders that no action and no method on self runs, each in no def,
       # so that no write comes before it. It counts as a render of every page
