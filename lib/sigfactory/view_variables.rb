@@ -575,6 +575,7 @@ module Sigfactory
         @mixed = mixed
         @settled = settled
         @rows = rows.to_h { [[_1.owner, _1.name], _1] }
+        @writes = assignments.group_by(&:name)
         # What a render of a record renders hangs on the types of the round.
         before = @rendered
         @rendered = {}
@@ -582,8 +583,8 @@ module Sigfactory
         unless @rendered == before
           @safe = {}
           @may_run = {}
+          @pages = {}
         end
-        @writes = assignments.group_by(&:name)
         classes = @templates.group_by { Templates.view_class(_1.owners, @facts.views) }
         classes.delete(Templates::ANY)
         classes.sort.flat_map do |view, members|
@@ -593,6 +594,19 @@ module Sigfactory
             Results::Variable.new(owner: view, name: name, type: type, reason: reason)
           end
         end
+      end
+
+      # Takes the rows as an earlier run decided them, where no round gives
+      # any: what `render @books` renders hangs on the type of @books. A row
+      # with no type may hold what a write by its name gives.
+      # @rbs rows: Array[Results::Variable]
+      #: (Array[Results::Variable]) -> void
+      def decided(rows)
+        return if @settled
+
+        @rows = rows.to_h { [[_1.owner, _1.name], _1] }
+        @settled = ->(one) { row(one.owner, one.name).then { |held| held && held.type.nil? } ? one.with(type: nil) : one }
+        @writes = @texts.flat_map { |path, text| text.include?("@") ? writes_in(path, Trees.of(text).value, nil) : [] }.group_by(&:name)
       end
 
       # The places that render each template of the view that reads the
@@ -1111,7 +1125,16 @@ module Sigfactory
         # A class may name another partial, or an inflection its own words.
         return if @texts.each_value.any? { _1.match?(/to_partial_path|\bacronym\b/) }
 
-        types = owners.map { |owner| row(owner, name)&.type or return }
+        types = owners.filter_map do |owner|
+          row = row(owner, name)
+          # A class above the one that writes the variable holds nil there,
+          # and a render of nil raises.
+          next if row.nil? && written_unseen(owner, name).nil?
+
+          row&.type or return
+        end
+        return if types.empty?
+
         types.flat_map { Results.arms(_1) }.uniq.reject { _1 == "nil" }.flat_map do |arm|
           model = arm[/\A(?:::Array\[)?::([\w:]+?)(?:::ActiveRecord_(?:Relation|AssociationRelation|Associations_CollectionProxy))?\]?\z/, 1]
           return unless model && @facts.models.any? { _1.name.delete_prefix("::") == model }
@@ -1171,6 +1194,23 @@ module Sigfactory
         return @controllers.keys unless owner && @controllers.key?(owner)
 
         family(owner).select { @controllers.key?(_1) }.to_a
+      end
+
+      # The writes a text shows, each with the class around it, or none where
+      # a block may run on another object, as one of class_eval does.
+      # @rbs path: String
+      # @rbs node: Prism::Node
+      # @rbs owner: String?
+      #: (String, Prism::Node, String?) -> Array[Results::Assignment]
+      def writes_in(path, node, owner)
+        inside = owner
+        if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+          own = node.constant_path.slice
+          inside = own.start_with?("::") ? own : "#{owner}::#{own}"
+        elsif node.is_a?(Prism::SingletonClassNode) || (node.is_a?(Prism::CallNode) && node.block && node.name.match?(/eval|exec|\Anew\z|define/)) then inside = nil
+        end
+        found = Assigned::Code.written_names([node]).map { Results::Assignment.new(path:, line: node.location.start_line, owner:, name: _1.to_s, type: "untyped", input: nil, within: nil, singleton: false, built: false) }
+        node.compact_child_nodes.reduce(found) { |all, child| all + writes_in(path, child, inside) }
       end
 
       # What may write the variable on a controller that has no row for it,
