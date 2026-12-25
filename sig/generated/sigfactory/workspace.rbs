@@ -1057,6 +1057,13 @@ module Sigfactory
     # : (Project, Array[String], Facts, Declarations) -> Array[[String, Integer]]
     def named_sends: (Project, Array[String], Facts, Declarations) -> Array[[ String, Integer ]]
 
+    # The first place that may write the locals of a frame by their names
+    # (FrameWrites), for a caller that holds no rounds.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> FrameWrites::Place?
+    def frame_writer: (Hash[String, String], Facts) -> FrameWrites::Place?
+
     # What SettledSends finds in the app, for a caller that holds no rounds.
     # @rbs project: Project
     # @rbs checked: Array[String]

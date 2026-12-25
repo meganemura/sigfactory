@@ -99,8 +99,16 @@ module Sigfactory
     # @rbs replaceable: Set[[String, Integer]] -- the defs that other code may put another in the place of, by path and line
     # @rbs made: ^(String, Symbol) -> bool -- whether a controller, or a class below it, may get a method of the name in another way than by a def
     # @rbs published: bool -- whether code that the texts do not show calls the public methods
-    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool) -> Array[Note]
-    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[ String, String ]], ?typing: bool, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?published: bool) -> Array[Note]
+    # @rbs framed: (^() -> FrameWrites::Place?)? -- where code may write the locals of a frame by their names, asked only when a guard stands on a local
+    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?framed: (^() -> FrameWrites::Place?)?) -> Array[Note]
+    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[ String, String ]], ?typing: bool, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?framed: (^() -> FrameWrites::Place?)?) -> Array[Note]
+
+    # What gives, for a path, the first lines of the defs whose locals code
+    # may write by their names. It reads the texts when it is first asked.
+    # @rbs files: Hash[String, String]
+    # @rbs framed: ^() -> FrameWrites::Place?
+    # : (Hash[String, String], ^() -> FrameWrites::Place?) -> ^(String) -> Array[Integer]
+    def self.named_frames: (Hash[String, String], ^() -> FrameWrites::Place?) -> ^(String) -> Array[Integer]
 
     # What the defs of the class that no walk reads call on self, as those of
     # a class below a constant that holds the class.
@@ -298,6 +306,8 @@ module Sigfactory
 
       @passes: Hash[[ String, Symbol, Integer ], bool]
 
+      @by_name: ^(String) -> Array[Integer]
+
       @writers: Hash[[ String, Symbol ], bool]
 
       @seen: Set[[ String, Symbol ]]
@@ -324,8 +334,8 @@ module Sigfactory
       # (OutsideWrites), so that whatever may run other code ends a guard.
       attr_reader open: bool
 
-      # : (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?) -> void
-      def initialize: (Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?) -> void
+      # : (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?by_name: ^(String) -> Array[Integer]) -> void
+      def initialize: (Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?by_name: ^(String) -> Array[Integer]) -> void
 
       # The defs that read the variable where it needs a value, each read
       # guarded.
@@ -433,8 +443,9 @@ module Sigfactory
 
       # Whether the def that a call on self runs lets the request go on only
       # where its parameter at the place holds a value, as `refuse(client)`
-      # does that renders unless the client is one. No line of the def may
-      # give the parameter another value.
+      # does that renders unless the client is one. Nothing in the def, a
+      # default of another parameter among it, may give the parameter another
+      # value, and no code that takes a Binding of it.
       # : (String, Symbol, Integer) -> bool
       def passes_held?: (String, Symbol, Integer) -> bool
 

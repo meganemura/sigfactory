@@ -8,6 +8,7 @@ require_relative "facts"
 require_relative "assigned"
 require_relative "away_modules"
 require_relative "closed_world"
+require_relative "doubts/frame_writes"
 require_relative "held_blocks"
 require_relative "results"
 require_relative "names/ruby_calls"
@@ -103,8 +104,9 @@ module Sigfactory
     # @rbs replaceable: Set[[String, Integer]] -- the defs that other code may put another in the place of, by path and line
     # @rbs made: ^(String, Symbol) -> bool -- whether a controller, or a class below it, may get a method of the name in another way than by a def
     # @rbs published: bool -- whether code that the texts do not show calls the public methods
-    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool) -> Array[Note]
-    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false)
+    # @rbs framed: (^() -> FrameWrites::Place?)? -- where code may write the locals of a frame by their names, asked only when a guard stands on a local
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?framed: (^() -> FrameWrites::Place?)?) -> Array[Note]
+    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false, framed: nil)
       code = Assigned::Code.new(files, replaced:)
       outside = OutsideWrites.new(code, files, others, controllers.to_set(&:name), written, published:) if typing
       kin = KinDefs.new([*files.values, *Assigned.run(others).values]) if typing
@@ -116,6 +118,7 @@ module Sigfactory
       running = controllers.empty? ? unwalked : unwalked(files, others, controllers:)
       named = controllers.to_set(&:name)
       callbacks = controllers.empty? ? Set.new : callback_names([*files.values, *others.values]) #: Set[Symbol]
+      by_name = named_frames(files, framed || -> { FrameWrites.anywhere(others.merge(files)) })
       used = taken.transform_values(&:dup)
       groups = writes.group_by { [_1.owner.to_s, _1.name] }
       blocks = HeldBlocks.new([*files.values, *Assigned.run(others).values])
@@ -129,7 +132,7 @@ module Sigfactory
 
         ways = code.family(owner).all? { named.include?(_1) } ? running : unwalked
         ways |= unread(code, kin, owner) if kin
-        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:)
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:, by_name:)
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
@@ -137,6 +140,21 @@ module Sigfactory
           place = place(found, files.fetch(found.path, ""), used[found.path] ||= Set.new) or next
           Note.new(path: found.path, line: place, owner: owner, name: name, type: chosen)
         end
+      end
+    end
+
+    # What gives, for a path, the first lines of the defs whose locals code
+    # may write by their names. It reads the texts when it is first asked.
+    # @rbs files: Hash[String, String]
+    # @rbs framed: ^() -> FrameWrites::Place?
+    #: (Hash[String, String], ^() -> FrameWrites::Place?) -> ^(String) -> Array[Integer]
+    def self.named_frames(files, framed)
+      asked = [] #: Array[FrameWrites::Place?]
+      kept = {} #: Hash[String, Array[Integer]]
+      lambda do |path|
+        asked << framed.call if asked.empty?
+        text = files.fetch(path, "")
+        kept[path] ||= FrameWrites.scan(text, asked.first, GivenNames.names_in(path, text)).defs.keys
       end
     end
 
@@ -561,6 +579,7 @@ module Sigfactory
       # @rbs @calls: Hash[[String, Symbol], Array[bool]]
       # @rbs @ends: Hash[[String, Symbol], bool]
       # @rbs @passes: Hash[[String, Symbol, Integer], bool]
+      # @rbs @by_name: ^(String) -> Array[Integer]
       # @rbs @writers: Hash[[String, Symbol], bool]
       # @rbs @seen: Set[[String, Symbol]]
       # @rbs @written: Set[[String, Integer, String]]
@@ -578,8 +597,9 @@ module Sigfactory
       attr_reader :open #: bool
 
 
-      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?) -> void
-      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil)
+      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?by_name: ^(String) -> Array[Integer]) -> void
+      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil, by_name: ->(_) { [] })
+        @by_name = by_name
         @outside = outside
         @typing = !outside.nil?
         @open = outside&.open?(owner, name.to_s) || false
@@ -871,8 +891,9 @@ module Sigfactory
 
       # Whether the def that a call on self runs lets the request go on only
       # where its parameter at the place holds a value, as `refuse(client)`
-      # does that renders unless the client is one. No line of the def may
-      # give the parameter another value.
+      # does that renders unless the client is one. Nothing in the def, a
+      # default of another parameter among it, may give the parameter another
+      # value, and no code that takes a Binding of it.
       #: (String, Symbol, Integer) -> bool
       def passes_held?(klass, name, at)
         key = [klass, name, at] #: [String, Symbol, Integer]
@@ -883,7 +904,11 @@ module Sigfactory
         return false if path.nil? || node.nil? || @replaceable.include?([path, node.location.start_line]) || @made.(klass, name)
 
         parameter = node.parameters&.requireds.to_a[at]
-        return false unless parameter.is_a?(Prism::RequiredParameterNode) && !rewritten?(node.body, parameter.name)
+        return false unless parameter.is_a?(Prism::RequiredParameterNode)
+
+        # Ruby lets two parameters share a name such as `_`.
+        others = (node.parameters&.compact_child_nodes || []).reject { _1.equal?(parameter) }
+        return false if [node.body, *others].any? { rewritten?(_1, parameter.name) } || @by_name.(path).include?(node.location.start_line)
 
         @passes[key] = PassedPath.new(self, klass, parameter.name, path, halts: true).run(node.body, false) != false
       end
