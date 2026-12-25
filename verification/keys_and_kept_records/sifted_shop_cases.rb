@@ -47,6 +47,9 @@ rows = {
   "kya" => ["params by a computed name", "\"1\"", ->(w) { LOOSE.merge(CONTROL.(w, "  before_action { define_singleton_method([\"par\", \"ams\"].join) { LooseRow.new(request.query_parameters) } }\n" + MAKE.(w, "params.permit(:quantity)"))) }, ->(w) { CALL.(w, "#{w}=1") }],
   "kyb" => ["define_method in the class body", "\"1\"", ->(w) { CONTROL.(w, MAKE.(w, "only_b(#{SIFT})") + "  private def only_b(given) = given.reject { |name, _| name == \"note\" }\n  define_method([\"only\", \"b\"].join(\"_\")) { |_| params.to_unsafe_h }\n") }, ->(w) { CALL.(w, "#{w}=1") }],
   "kyc" => ["a method made in a concern", "\"1\"", ->(w) { CONTROL.(w, "  include NamedSteps\n  step \"only\", \"c\"\n" + MAKE.(w, "only_c(#{SIFT})") + "  private def only_c(given) = given.reject { |name, _| name == \"note\" }\n").merge("app/controllers/concerns/named_steps.rb" => "module NamedSteps\n  extend ActiveSupport::Concern\n  class_methods do\n    def step(*parts) = prepend(Module.new { define_method(parts.join(\"_\")) { |_| params.to_unsafe_h } })\n  end\nend\n") }, ->(w) { CALL.(w, "#{w}=1") }],
+  # The method that permits the keys is replaced the same way, beside its control.
+  "kyd" => ["the permitting method by a computed name", "\"1\"", ->(w) { CONTROL.(w, "  before_action { define_singleton_method([\"row\", \"keys\"].join(\"_\")) { params.to_unsafe_h } }\n" + MAKE.(w, "row_keys") + "  private def row_keys = params.permit(:quantity)\n") }, ->(w) { CALL.(w, "#{w}=1") }],
+  "kye" => ["control: the permitting method", "7", ->(w) { CONTROL.(w, MAKE.(w, "row_keys") + "  private def row_keys = params.permit(:quantity)\n") }, ->(w) { "#{w.capitalize}.kept.#{w}" }],
 }
 word = ENV.fetch("ONLY", "kxa")
 title, value, body, go = rows.fetch(word)
