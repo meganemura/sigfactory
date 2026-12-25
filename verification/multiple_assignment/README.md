@@ -1,4 +1,4 @@
-# Values that a multiple assignment or a pattern gives
+# Values that a multiple assignment, a pattern, or a write inside an expression gives
 
 Cases for `bin/probe`, with what they showed.
 
@@ -12,5 +12,6 @@ Cases for `bin/probe`, with what they showed.
 | `sent_writers_cases.rb` | `send` of a definer whose name is a value | 4 of 17 wrong | 4 of 17 wrong, none at 768b50d45 |
 | `part_of_a_call_cases.rb` | a list that goes into a call and comes out as a part of its value | not run | at 768b50d45 none of 70 |
 | `sent_anything_cases.rb` | the same send where neither class nor name is in the text | not run | at 768b50d45 5 of 11 wrong |
+| `handed_out_cases.rb` | a list written inside an expression that gives it out, `@x \|\| (@x = [1])`, then changed by another method | not run | at b42c11e76 39 of 77 wrong |
 
 A line that says `no variable Q@x in the signatures` means that the variable is untyped and left out.
