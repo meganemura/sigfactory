@@ -22,10 +22,11 @@ class ZonedReadsTest < Minitest::Test
     }, results)
   end
 
-  # With an argument the checker does not know
-  # it takes the first overload. So the first one of `-` takes no value.
-  def test_a_difference_has_a_type_for_a_known_argument_alone
-    assert_equal ["(bot) -> untyped", "(::Time | ::ActiveSupport::TimeWithZone) -> (::Float | ::Rational)", "(::ActiveSupport::Duration | ::Integer | ::Float | ::Rational) -> ::ActiveSupport::TimeWithZone", "(untyped) -> untyped"],
+  # A duration has no type, and with an argument the checker does not know
+  # it takes the first overload. So the first one of `-` takes no value, and
+  # the others that give a time for a number and a duration have no type.
+  def test_a_difference_has_a_type_for_a_known_time_alone
+    assert_equal ["(bot) -> untyped", "(::Time | ::ActiveSupport::TimeWithZone) -> (::Float | ::Rational)", "(untyped) -> untyped"],
                  given.fetch("-").fetch(:type).split(/ \| (?=\()/)
     assert_empty given.keys & %w[+ since in ago advance]
   end

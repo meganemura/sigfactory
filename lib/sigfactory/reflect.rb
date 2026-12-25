@@ -1677,7 +1677,7 @@ def self.check_scripts = @check_scripts
       # A class below TimeWithZone may make its objects hold another value
       # than a Time. The value is a gate.
       "zoned_times" => lambda do
-        Subclasses.none?("ActiveSupport::TimeWithZone") && Subclasses.plain_moves? ? [{}] : [] #: Array[Hash[String, String]]
+        Subclasses.none?("ActiveSupport::TimeWithZone") ? [{}] : [] #: Array[Hash[String, String]]
       end,
       # What the bodies of Active Support's and Action Text's own methods
       # read at run time (LibraryTexts). Each value is a gate.
@@ -3049,53 +3049,6 @@ def self.check_scripts = @check_scripts
       rescue StandardError, ScriptError
         false
       end
-
-      # What a move of a Time or a Date by the calendar runs on it, beside
-      # the methods of DateAndTime::Calculations.
-      MOVES = %w[+ - acts_like? advance ago change since in to_date day month year wday beginning_of_day middle_of_day end_of_day beginning_of_hour end_of_hour
-                 beginning_of_minute end_of_minute midnight at_midnight at_beginning_of_day midday noon at_midday at_noon at_middle_of_day at_end_of_day at_beginning_of_hour
-                 at_end_of_hour at_beginning_of_minute at_end_of_minute prev_day next_day prev_month next_month prev_year next_year
-                 seconds_since_midnight seconds_until_end_of_day].freeze #: Array[String]
-
-      # Whether each class below Time and Date moves as the library's own
-      # does: none in the booted app answers a move itself, as Zip::DOSTime
-      # does not, and no text of the app makes another class, which may be
-      # loaded after the boot. A text that gives one of these classes another
-      # name counts as one that makes it.
-      #: () -> bool
-      def self.plain_moves?
-        return false unless defined?(Rails.root)
-
-        names = below(%w[Time Date DateTime].map { Object.const_get(_1) }, MOVES.map(&:to_sym) | Object.const_get("DateAndTime::Calculations").instance_methods(false)) or return false
-        lasts = names.map { Regexp.escape(_1.split("::").last.to_s) }.join("|")
-        texts.none? { |text| text.b.match?(/[A-Z]\w*\s*=\s*(?:\w*::)*(?:#{lasts})\b(?!\s*[.:(])/n) || makes?(text, names) }
-      rescue StandardError, ScriptError
-        false
-      end
-
-      # The names of the classes and of each one below them, or nil where one
-      # below them answers one of the methods itself.
-      # @rbs bases: Array[untyped]
-      # @rbs methods: Array[Symbol]
-      #: (Array[untyped], Array[Symbol]) -> Array[String]?
-      def self.below(bases, methods)
-        names = [] #: Array[String]
-        left = bases.dup #: Array[untyped]
-        while (klass = left.shift)
-          left.concat(klass.subclasses - bases)
-          base = klass.ancestors.find { bases.include?(_1) } #: untyped
-          return unless methods.all? { answered_by(klass, _1) == answered_by(base, _1) }
-
-          names << Module.instance_method(:name).bind_call(klass).to_s
-        end
-        names - [""]
-      end
-
-      # The class or module that answers the name on an object of the class.
-      # @rbs klass: untyped
-      # @rbs name: Symbol
-      #: (untyped, Symbol) -> untyped
-      def self.answered_by(klass, name) = (Module.instance_method(:instance_method).bind_call(klass, name).owner if klass.method_defined?(name) || klass.private_method_defined?(name))
 
       # Whether no text of the app holds what the pattern matches.
       # With comments false, a comment may hold it.
