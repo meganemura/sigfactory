@@ -169,21 +169,33 @@ module Sigfactory
 
     # The interface that each set of methods gets. Two sets that would be
     # spelled alike are told apart by a number.
+    #
+    # held are the interfaces that a signature of the app's own names, which
+    # someone copied from a line that sigfactory showed or wrote. Each keeps
+    # its name and its methods, also where no parameter asks for them any
+    # more, since the copied line would mean another thing or nothing.
     # @rbs decisions: Array[Decision]
-    #: (Array[Decision]) -> Hash[Array[String], String]
-    def self.names(decisions)
+    # @rbs held: Hash[Array[String], String]
+    #: (Array[Decision], ?Hash[Array[String], String]) -> Hash[Array[String], String]
+    def self.names(decisions, held = {})
       taken = {} #: Hash[String, Integer]
       ways = decisions.flat_map { |each| [each.asks, *each.given.map(&:asks)] }
       # A library that takes a class or what answers one method has no name
       # for the second, so its row uses the one that is given here.
       single = ways.flatten.flat_map { |ask| ask.scan(/::#{NAMESPACE}::#{PREFIX}([a-z]\w*)/).map { |found| [found.fetch(0).to_s] } }
-      (ways.map { _1 - taken(_1) } + single).reject(&:empty?).uniq.sort.to_h do |asks|
+      asked = (ways.map { _1 - taken(_1) } + single).reject(&:empty?).uniq
+      made = (asked - held.keys).sort.to_h do |asks|
         words = asks.first(SPELLED).map { word(_1) }
         words << "#{asks.size - SPELLED}_more" if asks.size > SPELLED
-        name = "#{PREFIX}#{words.join("_and_")}"
-        count = taken[name] = taken.fetch(name, 0) + 1
-        [asks, count == 1 ? name : "#{name}_#{count}"]
+        spelled = "#{PREFIX}#{words.join("_and_")}"
+        name = "" #: String
+        while name.empty? || held.value?(name)
+          count = taken[spelled] = taken.fetch(spelled, 0) + 1
+          name = count == 1 ? spelled : "#{spelled}_#{count}"
+        end
+        [asks, name]
       end
+      held.merge(made)
     end
 
     # The types among what a parameter is asked for: the classes that a
@@ -251,9 +263,10 @@ module Sigfactory
     # a type with a flag and another without has both. The reason says why no
     # class is known, without the end that calls the parameter untyped.
     # @rbs decisions: Results::Decisions
-    #: (Results::Decisions) -> Array[Alone]
-    def self.alone(decisions)
-      names = names(decisions.interfaces)
+    # @rbs held: Hash[Array[String], String] -- see names
+    #: (Results::Decisions, Hash[Array[String], String]) -> Array[Alone]
+    def self.alone(decisions, held)
+      names = names(decisions.interfaces, held)
       reasons = decisions.parameters.to_h { [[_1.owner, _1.method, _1.parameter], _1.reason] } #: Hash[[String, String, String], String?]
       decisions.interfaces.filter_map do |decision|
         next if !at_every_call?(decision) || taken?(decision) || handed_on?(decision)
@@ -1083,13 +1096,14 @@ module Sigfactory
     # @rbs everyone: ^(String) -> bool -- whether every object answers the name
     # @rbs may: ^(String arm, String name) -> bool -- whether a value of the arm may answer the name in a way that no signature shows
     # @rbs own: ^(String) -> bool -- whether the app defines the class or module
-    #: (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[String, Integer]], texts: Hash[String, String], makes: Set[String], everyone: ^(String) -> bool, may: ^(String, String) -> bool, own: ^(String) -> bool) -> [Hash[Row, String], Hash[Row, String]]
-    def self.refuted(rows, lines, calls:, doubted:, texts:, makes:, everyone:, may:, own:)
+    # @rbs held: Hash[Array[String], String] -- see names
+    #: (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[String, Integer]], texts: Hash[String, String], makes: Set[String], everyone: ^(String) -> bool, may: ^(String, String) -> bool, own: ^(String) -> bool, ?held: Hash[Array[String], String]) -> [Hash[Row, String], Hash[Row, String]]
+    def self.refuted(rows, lines, calls:, doubted:, texts:, makes:, everyone:, may:, own:, held: {})
       found = {} #: Hash[Row, String]
       looser = {} #: Hash[Row, String]
       return [found, looser] if lines.empty?
 
-      names = names(rows.map(&:decision))
+      names = names(rows.map(&:decision), held)
       asked = ->(row, text) { text.to_s.match?(mark(row.decision.asks, names)) } #: ^(Row, String?) -> bool
       definitions = Redefined.definitions(texts)
       # An iterator that the app writes too may do anything with its block.

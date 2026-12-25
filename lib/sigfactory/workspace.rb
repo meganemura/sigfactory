@@ -7985,7 +7985,7 @@ module Sigfactory
         # Where sigfactory's check says nothing, it knows more of the code.
         places = lines.to_a.to_set { [_1.path, _1.line, _1.column] }
         lines = lines.to_a + plain.to_a.reject { places.include?([_1.path, _1.line, _1.column]) }.map { _1.with(plain: true) }
-        gone, looser = Interfaces.refuted(rows, lines, calls: placed, doubted:, texts: written, makes: known.makes, everyone: known.everyone, may:, own: ->(name) { writer.own?(name) })
+        gone, looser = Interfaces.refuted(rows, lines, calls: placed, doubted:, texts: written, makes: known.makes, everyone: known.everyone, may:, own: ->(name) { writer.own?(name) }, held: writer.declared.held_interfaces)
         break if gone.empty? && looser.empty?
 
         rows, taken = Interfaces.settle(rows, gone, looser)
@@ -8912,6 +8912,8 @@ module Sigfactory
       files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", RSPEC_OPTIONS, *checked].uniq
       files.each { |path| digest << path << "\0" << (File.file?(File.join(@root, path)) ? File.read(File.join(@root, path), mode: "rb") : "") << "\0" }
       own.each { |path| digest << File.read(path, mode: "rb") << "\0" }
+      # What the app's own files name of the generated interfaces.
+      digest << JSON.generate(Declarations.held_interfaces(@root).sort) << "\0"
       digest.hexdigest
     end
 
@@ -8930,7 +8932,7 @@ module Sigfactory
     def write_decisions(key, decisions)
       path = File.join(@root, RESULTS)
       FileUtils.mkdir_p(File.dirname(path))
-      names = Interfaces.names(decisions.interfaces)
+      names = Interfaces.names(decisions.interfaces, Declarations.held_interfaces(@root))
       needed = decisions.interfaces.select { Interfaces.at_every_call?(_1) }.filter_map { |each| (type = Interfaces.type(each, names)) && [[each.owner, each.method, each.parameter], type] }.to_h #: Hash[[String, String, String], String?]
       free = decisions.interfaces.select { Interfaces.any?(_1) }.to_set { [_1.owner, _1.method, _1.parameter] } #: Set[[String, String, String]]
       # What is written for a parameter that takes any value.

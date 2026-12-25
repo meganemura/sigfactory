@@ -30,9 +30,10 @@ module Sigfactory
     # @rbs @taken: bool
 
     # @rbs decisions: Array[Interfaces::Decision]
-    #: (Array[Interfaces::Decision]) -> void
-    def initialize(decisions)
-      @names = Interfaces.names(decisions)
+    # @rbs held: Hash[Array[String], String] -- see Interfaces.names
+    #: (Array[Interfaces::Decision], ?Hash[Array[String], String]) -> void
+    def initialize(decisions, held = {})
+      @names = Interfaces.names(decisions, held)
       @taken = decisions.any? { |each| [each.asks, *each.given.map(&:asks)].any? { Interfaces.taken(_1).any? } }
       # Where one truth of a flag takes any value, it asks nothing.
       told = decisions.reject { _1.asks.empty? || Interfaces.top?(_1) }.map { |each| each.with(given: each.given.map { |given| given.asks.include?(Interfaces::TOP) ? given.with(asks: []) : given }) }

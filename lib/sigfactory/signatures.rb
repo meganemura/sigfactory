@@ -1929,7 +1929,7 @@ module Sigfactory
       # @rbs decisions: Array[Interfaces::Decision]
       #: (Array[Interfaces::Decision]) -> void
       def needing(decisions)
-        @needs = Interfaces.names(decisions) #: Hash[Array[String], String]
+        @needs = Interfaces.names(decisions, @declared.held_interfaces) #: Hash[Array[String], String]
         @overloads = decisions.group_by { [_1.owner, _1.method] }.transform_values { Interfaces.overloads(_1, @needs) } #: Hash[[String, String], Array[Interfaces::Overload]]
         decisions.each do |decision|
           type = Interfaces.type(decision, @needs) or next

@@ -55,6 +55,38 @@ module Sigfactory
       Dir.glob(Inputs::APP_SIGNATURES, base: root).reject { _1.start_with?(Inputs::OUTPUT) }.sort
     end
 
+    # The generated interfaces that the app's own signature files name, each
+    # by its methods, as the file of the interfaces has them now. The name
+    # does not say the methods for sure ("_Needs_index" may be `[]` or
+    # `index`), so where that file is gone or does not parse, there is none,
+    # and the checker says that the name is unknown.
+    # @rbs root: String
+    #: (String) -> Hash[Array[String], String]
+    def self.held_interfaces(root)
+      path = File.join(root, Inputs::OUTPUT, Signatures::NEEDS_PATH)
+      return {} unless File.file?(path)
+
+      texts = app_files(root).map { Inputs.text(File.join(root, _1)) }
+      named = texts.flat_map { _1.scan(/\b#{Interfaces::PREFIX}\w+/) }.to_set(&:to_s)
+      # One that the app declares itself is not generated.
+      named -= texts.flat_map { _1.scan(/\binterface\s+(?:\S*::)?\K#{Interfaces::PREFIX}\w+/) }.map(&:to_s)
+      return {} if named.empty?
+
+      held = {} #: Hash[Array[String], String]
+      parse(RBS::Buffer.new(name: Pathname(path), content: Inputs.text(path))).last.each do |outer|
+        next unless outer.is_a?(RBS::AST::Declarations::Module)
+
+        outer.members.each do |each|
+          next unless each.is_a?(RBS::AST::Declarations::Interface) && named.include?(each.name.name.to_s)
+
+          held[each.members.filter_map { _1.name.to_s if _1.is_a?(RBS::AST::Members::MethodDefinition) }] = each.name.name.to_s
+        end
+      end
+      held
+    rescue Invalid
+      {}
+    end
+
     # Parses the app's own signature files first, so that one that does not
     # parse stops sigfactory before it reads the libraries. Parsing the library
     # files is most of the time a read takes, so with a cache path the
@@ -71,8 +103,12 @@ module Sigfactory
         directives, decls = parse(buffer)
         declarations.add(decls, app: true, directives: !directives.empty?)
       end
+      declarations.held_interfaces = held_interfaces(root)
       declarations.absorb(library(libraries, cache))
     end
+
+    # The interfaces that Signatures writes whatever the parameters ask for.
+    attr_accessor :held_interfaces #: Hash[Array[String], String]
 
     # What the library files declare, from the cache when the files are the
     # ones it was written from.
@@ -411,6 +447,7 @@ module Sigfactory
     def initialize #: void
       @entries = {} #: Hash[String, Hash[Symbol, untyped]]
       @library = Set.new #: Set[String]
+      @held_interfaces = {}
       @namespaces = [] #: Array[FalseSignatures::Claims::Namespace]
       @constants = [] #: Array[FalseSignatures::Claims::Constant]
       @methods = [] #: Array[FalseSignatures::Claims::Method]

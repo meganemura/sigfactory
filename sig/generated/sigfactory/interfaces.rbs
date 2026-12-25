@@ -226,9 +226,15 @@ module Sigfactory
 
     # The interface that each set of methods gets. Two sets that would be
     # spelled alike are told apart by a number.
+    #
+    # held are the interfaces that a signature of the app's own names, which
+    # someone copied from a line that sigfactory showed or wrote. Each keeps
+    # its name and its methods, also where no parameter asks for them any
+    # more, since the copied line would mean another thing or nothing.
     # @rbs decisions: Array[Decision]
-    # : (Array[Decision]) -> Hash[Array[String], String]
-    def self.names: (Array[Decision]) -> Hash[Array[String], String]
+    # @rbs held: Hash[Array[String], String]
+    # : (Array[Decision], ?Hash[Array[String], String]) -> Hash[Array[String], String]
+    def self.names: (Array[Decision], ?Hash[Array[String], String]) -> Hash[Array[String], String]
 
     # The types among what a parameter is asked for: the classes that a
     # library raises without, and the types of the places it is handed on to
@@ -280,8 +286,9 @@ module Sigfactory
     # a type with a flag and another without has both. The reason says why no
     # class is known, without the end that calls the parameter untyped.
     # @rbs decisions: Results::Decisions
-    # : (Results::Decisions) -> Array[Alone]
-    def self.alone: (Results::Decisions) -> Array[Alone]
+    # @rbs held: Hash[Array[String], String] -- see names
+    # : (Results::Decisions, Hash[Array[String], String]) -> Array[Alone]
+    def self.alone: (Results::Decisions, Hash[Array[String], String]) -> Array[Alone]
 
     # Whether a type names classes and no interface.
     # @rbs type: String
@@ -725,8 +732,9 @@ module Sigfactory
     # @rbs everyone: ^(String) -> bool -- whether every object answers the name
     # @rbs may: ^(String arm, String name) -> bool -- whether a value of the arm may answer the name in a way that no signature shows
     # @rbs own: ^(String) -> bool -- whether the app defines the class or module
-    # : (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[String, Integer]], texts: Hash[String, String], makes: Set[String], everyone: ^(String) -> bool, may: ^(String, String) -> bool, own: ^(String) -> bool) -> [Hash[Row, String], Hash[Row, String]]
-    def self.refuted: (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[ String, Integer ]], texts: Hash[String, String], makes: Set[String], everyone: ^(String) -> bool, may: ^(String, String) -> bool, own: ^(String) -> bool) -> [ Hash[Row, String], Hash[Row, String] ]
+    # @rbs held: Hash[Array[String], String] -- see names
+    # : (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[String, Integer]], texts: Hash[String, String], makes: Set[String], everyone: ^(String) -> bool, may: ^(String, String) -> bool, own: ^(String) -> bool, ?held: Hash[Array[String], String]) -> [Hash[Row, String], Hash[Row, String]]
+    def self.refuted: (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[ String, Integer ]], texts: Hash[String, String], makes: Set[String], everyone: ^(String) -> bool, may: ^(String, String) -> bool, own: ^(String) -> bool, ?held: Hash[Array[String], String]) -> [ Hash[Row, String], Hash[Row, String] ]
 
     # The rows to ask the checker about next, and the decisions on those that
     # it took away.
