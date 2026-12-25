@@ -206,7 +206,7 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @scripts: bool
+    @overloads: DeclaredOverloads?
 
     @beside: Set[String]
 
@@ -240,7 +240,7 @@ module Sigfactory
 
     @mixed_at: Hash[String, Hash[Integer, String]]
 
-    @overloads: DeclaredOverloads?
+    @modules_at: Hash[String, Hash[Integer, String]]
 
     @library_texts: [ untyped, Hash[String, String] ]?
 
@@ -274,7 +274,7 @@ module Sigfactory
 
     @db: bool
 
-    @modules_at: Hash[String, Hash[Integer, String]]
+    @scripts: bool
 
     @raking: bool
 
