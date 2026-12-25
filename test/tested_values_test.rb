@@ -167,6 +167,7 @@ class TestedValuesTest < Minitest::Test
     ["::Array[(::String | nil)]", "::Array[::String?]", "::Array[untyped]", "::Hash[::String, ::String]", nil].each { refute settled.call(_1), _1 }
     refute settled.call("::Array[::String]", "puts list.first.size if list.empty?\n")
     refute settled.call("::Array[::String]", "list.clear && list.first.size if list.any?\n")
+    refute settled.call("::Array[::String]", "return if list.first&.!\nputs list.first.size\n")
     refute settled.call("::Array[::String]", defines: true)
     top = ->(type, text) { settled.call(type, "return if list.empty?; #{text}", name: "max", reached: "::Enumerable#max") } #: ^(String?, String) -> bool
     assert top.call("::Array[::String]", "top = list.max; top.size")

@@ -118,7 +118,7 @@ module Sigfactory
     # : (Prism::Node, Guard) -> bool
     def self.unless_holds?: (Prism::Node, Guard) -> bool
 
-    # `if <reader>.nil?`.
+    # `if <reader>.nil?`. With `&.` it is nil for nil, and stops nothing.
     # : (Prism::Node, Guard) -> bool
     def self.if_empty?: (Prism::Node, Guard) -> bool
 

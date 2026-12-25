@@ -32,6 +32,9 @@ class FilteredReadersTest < Minitest::Test
     Order.all.select(&:placed_at).map { |order| order.note.upcase }
     Order.all.select(&:note).map { |order| order.note.upcaes }
     Order.all.select { |one| one.note.blank? }.map { |order| order.note.upcase }
+    Order.all.reject { |one| one.note&.blank? }.map { |order| order.note.upcase }
+    Order.all.reject { |one| one.note&.nil? }.map { |order| order.note.upcase }
+    Order.all.reject { |one| one.note&.! }.map { |order| order.note.upcase }
     Order.all.select { |one| one.note || one.placed_at }.map { |order| order.note.upcase }
     Order.all.select(&:note).map(&:customer).compact.flat_map(&:orders).map { |order| order.note.upcase }
     Order.where(status: "paid").map { |order| order.note.upcase }
