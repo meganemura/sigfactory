@@ -353,14 +353,17 @@ module Sigfactory
     # is the module of the method where the text settles which one a prepend of
     # its name takes: what such a prepend puts ahead is the method itself.
     # values says that a class or module below mixes in what no text names.
+    # member is the class whose own member the method is, which the call that
+    # makes the class gives.
     # @rbs name: String
     # @rbs singleton: bool
     # @rbs listed: ^(String) -> bool
     # @rbs below: ^(String) -> bool
     # @rbs own: String?
     # @rbs values: bool
-    #: (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?, ?values: bool) -> String?
-    def place(name, singleton, listed, below, own: nil, values: false)
+    # @rbs member: String?
+    #: (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?, ?values: bool, ?member: String?) -> String?
+    def place(name, singleton, listed, below, own: nil, values: false, member: nil)
       mine = own && /\Aprepend of (?:::)?(?:\w+::)*#{Regexp.escape(last(own))}\z/
       found = [*@named[name], *@first_open].find do |each|
         # A module that a call makes (`Module.new { def title = 1 }`) has no
@@ -374,7 +377,7 @@ module Sigfactory
       end
       return "#{found.label} at #{found.path}:#{found.line}" if found
 
-      made = @made.find { |each| !each.above && (each.names.nil? || each.names.include?(name)) && (each.owner.nil? || below.(each.owner)) } unless singleton
+      made = @made.find { |each| !each.above && (each.names.nil? || each.names.include?(name)) && (each.owner.nil? || (each.owner != member && below.(each.owner))) } unless singleton
       return "the member #{name} of the class made at #{made.place}" if made
 
       space = @unread.find { |each| each.defined.include?([name, singleton]) && below.(each.name) }

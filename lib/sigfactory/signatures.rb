@@ -3294,7 +3294,7 @@ module Sigfactory
       # The instance variables the checker's answers type in the class named.
       # @rbs owner: String
       #: (String) -> Array[Results::Variable]
-      def typed_variables(owner) = (@variables.fetch("::#{owner}", nil) || []).select(&:type)
+      def typed_variables(owner) = namespace_named(owner)&.record&.kind == "data" ? [] : (@variables.fetch("::#{owner}", nil) || []).select(&:type)
 
       # The type of each parameter of the method that the checker's answers
       # give, by name.
@@ -3626,6 +3626,65 @@ module Sigfactory
         { jobs:, mailers:, jobs_of: family(queued), mailers_of: family(senders), lent:, wrapped: queued.to_h { |name| ["::#{name}", namespace_of(name).runs_around] } }
       end
 
+      # The classes that Data.define makes, each as the initialize that takes a
+      # keyword for every member, with the reason that the calls of `new`, `[]`,
+      # and `with` do not say what a member holds, nil where they may; and
+      # whether the class has an initialize of its own (DataMembers).
+      #: () -> Array[[Parameters::Method, bool]]
+      def own_data
+        own = @facts.namespaces.reject { outside?(_1.name) }.map(&:name)
+        found = own.sort.filter_map { |name| (record = namespace_of(name).record) && record.kind == "data" && [name, record] }
+        found.filter_map do |name, record|
+          # A class below one has the members of the one above.
+          next if superclasses(name).any? { namespace_named(_1)&.record }
+
+          callers = own.select { lineage([_1]).include?(name) }
+          above = callers.flat_map { lineage([_1]) }.uniq - callers
+          [Parameters::Method.new(owner: "::#{name}", name: "initialize", parameters: record.fields.map { Facts::Parameter.new(kind: "keyreq", name: _1) },
+                                  callers: callers.sort.map { "::#{_1}" }, open: remade(name, callers), forwarders: [], above: above.sort.map { "::#{_1}" }, unfollowed: {}, unasked: nil, stops: nil, mixed: false),
+           defines?(name, false, "initialize")]
+        end
+      end
+
+      # Whether the class is a Data that gives the method for a member, and
+      # writes none of the name itself.
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> bool
+      def data_member?(owner, name)
+        record = namespace_named(owner)&.record
+        !!record && record.kind == "data" && record.fields.include?(name) && !defines?(owner, false, name)
+      end
+
+      # Why another method than Data's own may make or fill the objects of the
+      # class, nil where none does.
+      # @rbs owner: String
+      # @rbs callers: Array[String]
+      #: (String, Array[String]) -> String?
+      def remade(owner, callers)
+        outside = superclasses(owner).find { _1 != "Data" }
+        return "#{owner} inherits from #{outside}" if outside
+
+        maker = callers.find { |name| namespace_of(name).defined_methods.any? { _1.singleton && %w[new allocate [] members].include?(_1.name) } }
+        return "#{maker} defines its own new, allocate, [], or members" if maker
+
+        extended = callers.find { !namespace_of(_1).extends.empty? }
+        return "#{extended} extends #{namespace_of(extended).extends.first}, whose new may hand initialize other values" if extended
+
+        below = callers.find { _1 != owner && defines?(_1, false, "initialize") }
+        return "the initialize of #{below} may hand on other values than it takes" if below
+
+        copier = callers.find { defines?(_1, false, "with") }
+        return "#{copier} defines its own with" if copier
+
+        plain = OBJECT_ANCESTORS + ["Data"]
+        mixed = callers.each do |name|
+          found = ancestors_of(name, false).map(&:first).find { |each| !plain.include?(each) && !callers.include?(each) && %w[initialize with].any? { |method| answers?(each, :instance, method) } }
+          break found if found
+        end
+        "#{mixed} has an initialize or a with of its own" if mixed.is_a?(String)
+      end
+
       # The type of self in an instance method of each class and module of the
       # app's own: the class, or the classes that mix the module in, the
       # highest of each family. A module that a class extends, or that no
@@ -3781,7 +3840,7 @@ module Sigfactory
           around = apart[[owner, singleton]] ||= {} #: Hash[String, bool]
           below = ->(other) { around.fetch(other) { around[other] = !above.include?([other, kind]) && (loose.include?(other) || meet?(owner, other, kind)) } }
           values = given.any? { |other| other != owner && (overrides&.rootless&.include?(other) || meet?(owner, other, kind)) }
-          replaced = overrides&.place(name, singleton, listed, below, own: ((@prepended || Set.new).one? { last_name(_1) == last_name(owner) } ? owner : nil), values:)
+          replaced = overrides&.place(name, singleton, listed, below, own: ((@prepended || Set.new).one? { last_name(_1) == last_name(owner) } ? owner : nil), values:, member: (owner if !singleton && data_member?(owner, name)))
           # A module that a class extends answers for a class method.
           extended = named.fetch([false, name], []).find { |other, _, _| (loose.include?(other) || holders.fetch([owner, :singleton], Set.new).intersect?(holders.fetch([other, :instance], Set.new))) } if singleton
           replaced ||= "#{extended.first}##{name}" if extended
@@ -7947,6 +8006,7 @@ module Sigfactory
             "def #{spelled}: #{parameters} #{BLOCK} -> untyped"
           end
         end
+        readers = member_readers(record) if record.kind == "data" && !@writer.outside?(@name)
         overloads = constructors(record).map { "#{_1} #{BLOCK} -> instance" }
         constructors = %w[new []].filter_map do |name|
           next if defines?(true, name) || declared?(:singleton, name)
@@ -7956,6 +8016,22 @@ module Sigfactory
         end
         # RBS declares self.members for a Struct class and not for a Data one.
         readers + constructors + (record.kind == "data" && !defines?(true, "members") && !declared?(:singleton, "members") ? ["def self.members: () -> ::Array[::Symbol]"] : [])
+      end
+
+      # The members of a Data class, each with the type that the calls which
+      # make its objects decide (DataMembers).
+      # @rbs record: Facts::Record
+      #: (Facts::Record) -> Array[String]
+      def member_readers(record)
+        record.fields.filter_map do |member|
+          next if defines?(false, member) || declared?(:instance, member)
+
+          spelled = spell(member) or next
+          method = Facts::Method.new(name: member, singleton: false, visibility: "public", parameters: [])
+          @writer.from_body(@name, method)
+          written = "def #{spelled}: () #{BLOCK} -> #{@writer.result_type(@name, method) || "untyped"}"
+          "#{@writer.hypotheses_of(@name, method)}#{@writer.pure_result?(@name, method) ? Signatures.pure(written) : written}"
+        end
       end
 
       # @rbs record: Facts::Record

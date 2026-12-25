@@ -14,6 +14,7 @@ require_relative "ends/call_shapes"
 require_relative "ends/called_ends"
 require_relative "doubts/collection_flow"
 require_relative "contracts"
+require_relative "data_members"
 require_relative "declarations"
 require_relative "facts"
 require_relative "false_signatures"
@@ -5270,6 +5271,9 @@ module Sigfactory
       read_there = read_pages + default_values.pages
       project.templating(read_there) unless read_there.empty?
       takers = writer.own_parameters(templates: project.reads_templates?)
+      data_found = DataMembers.of(sources)
+      data_classes = writer.own_data.map { |method, own| DataMembers.settled(data_found, method, own:) }
+      data_defaults = DataMembers.defaults(data_found, data_classes)
       deliveries = writer.own_deliveries if @closed_world
       # What delivers a job or a mail decides for its parameters.
       delivered = deliveries ? (deliveries[:jobs] + deliveries[:mailers]).to_set { [_1.owner, _1.name] } : Set.new #: Set[[String, String]]
@@ -5327,6 +5331,7 @@ module Sigfactory
       readers_written = written_readers(facts, declared, writer)
       readers = checked.flat_map { |path| Outline.attribute_readers(code_text(path), hooks: HOOKS) }
                        .to_h { |owner, name, variable| [[owner, name], variable] } #: Hash[[String, String], String]
+      data_classes.each { |method| method.parameters.each { |member| readers[[method.owner, member.name.to_s]] = DataMembers.variable(member.name.to_s) } }
       in_blocks = checked.flat_map { |path| Outline.block_defs(code_text(path), once: RUNS_ONCE).map { "#{path}:#{_1}" } }
       ending = raising_defs(checked, facts, writer)
       module_supers = checked.flat_map { |path| Outline.module_supers(code_text(path)).map { "#{path}:#{_1}" } }
@@ -5513,6 +5518,7 @@ module Sigfactory
         redefined = OtherBodies.reasons(every_text, plain? ? late : Redefined.definitions(every_text), elsewhere.given, made: ->(name) { overrides.made_with(name) }).merge(redefined)
       end
       @replaceable = redefined.keys.to_set
+      data_replaced = DataMembers.replaced(data_found, data_classes, late)
       keyed_writers = KeyedWriters.new(checked.to_h { [_1, code_text(_1)] }.merge(unseen, read_pages.to_h { [_1.path, _1.text] }), mixed: writer.mixed, answers: facts.controllers.to_h { |one| [one.name.delete_prefix("::"), one.defined.keys.to_set] }, lasting: ->(path, line) { texts.key?(path) && !redefined.key?([path, line]) }) if (generated + publics).any? { _1.name.end_with?("=") }
       aliases = lasting_aliases(texts, late, redefined)
       responding = responders(texts, facts)
@@ -5621,6 +5627,7 @@ module Sigfactory
       bodies = Needs.new(texts, ->(_, _) { [] }, others: apart.values)
       classes_handed = HandedClasses.new(every)
       takers = Workspace.following(bodies, takers).map { classes_handed.opening(_1) }
+      data_classes = data_classes.map { classes_handed.opening(_1) }
       # The names that raise on nil (NilCalls), which the rounds alone
       # declare so: the files written at the end hold no such line.
       nil_calls = nil_calls(facts, declared, texts, apart, elsewhere.mixed, project)
@@ -6045,6 +6052,8 @@ module Sigfactory
         stores = generated.empty? ? [] : Parameters.decide_public(open_writers.(generated, reached + paged), reached + paged, names + page_names, unread_words.merge(unchecked)) #: Array[Parameters::Decision]
         attributes, stored = Workspace.stored(stores, attribute_places)
         assignments += stored
+        members = DataMembers.decide(data_classes, reached + paged, names + page_names, elsewhere: unread_calls, unchecked:, unread: unseen.merge(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, code_text(_1)] }), defaults: data_defaults, found: data_found, replaced: data_replaced)
+        assignments += DataMembers.writes(members, data_found)
         seen = [results, reached, assignments, paged]
         last_variables = Results.waiting_rows(decisions.variables, assignments, reads, related)
         variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, reads: reads, before: last_variables, unchecked: unchecked,
@@ -6078,6 +6087,7 @@ module Sigfactory
         variables = Placed.agreed(Placed.settle(variables, shown_writes, reached_hosts, placed), reached_hosts)
         variables = ClassState.reached(variables, assignments, reached_hosts)
         variables = ClassState.decide(variables, assignments, class_state, sets: [sets, ClassState.landing(reached_hosts, unshown)], any_writer:, hierarchy: reached_hosts)
+        variables = DataMembers.explained(variables, members)
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, away: away, in_blocks: in_blocks, raising: ending, supers: module_supers, under: under, early: called_early, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
@@ -6374,6 +6384,9 @@ module Sigfactory
         decisions = with_block_answers(decisions, ruled, methods, opened, texts, facts, writer, doubted | held_back, exits, &hinted)
       end
       decisions = steadied(decisions, methods, opened, called, texts, readers, declared, facts) if seen
+      # Ruby gives a Data no such variables: only the rounds read them.
+      standing = data_classes.to_set(&:owner)
+      decisions = decisions.with(variables: decisions.variables.reject { standing.include?(_1.owner) && _1.name.start_with?("@") }) unless standing.empty?
       decisions = Workspace.clear_current(decisions) unless current.empty?
       decisions = Workspace.answering_views(decisions, asked_of_views)
       decisions = decisions.with(read: Workspace.read_places(decisions, bodied))
