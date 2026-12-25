@@ -88,7 +88,9 @@ module Sigfactory
     private_class_method :asks
 
     # What the first call of a block asks of its one parameter. The receiver
-    # of a call runs before its arguments. `|made, |` takes the first of a list.
+    # of a call runs before its arguments, and those before the call, so one
+    # of them may leave the block with the list (`made.note((return made))`).
+    # `|made, |` takes the first of a list.
     # @rbs block: Prism::BlockNode
     #: (Prism::BlockNode) -> String?
     def self.first_asked(block)
@@ -102,7 +104,7 @@ module Sigfactory
 
       node = body.body.first #: Prism::Node?
       node = node.receiver while node.is_a?(Prism::CallNode) && node.receiver.is_a?(Prism::CallNode)
-      return unless node.is_a?(Prism::CallNode) && !node.safe_navigation?
+      return unless node.is_a?(Prism::CallNode) && !node.safe_navigation? && node.arguments.nil? && !node.block.is_a?(Prism::BlockArgumentNode)
 
       on = node.receiver
       node.name.name if on.is_a?(Prism::LocalVariableReadNode) && on.name == parameter.name && on.depth.zero?
