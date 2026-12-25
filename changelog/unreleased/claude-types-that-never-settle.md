@@ -1,0 +1,1 @@
+- Where the types of a project never settle, the types that still change are taken away, and what was read from them is now read again. Before, a type could stay that left out what such a value gives.
