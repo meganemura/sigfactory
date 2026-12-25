@@ -76,6 +76,8 @@ module Sigfactory
 
     @unheld: String?
 
+    @raising_calls: [ Hash[String, String], Hash[String, String], NilCalls? ]?
+
     @written_out: Hash[String, String]
 
     @closed_world: bool
@@ -1742,6 +1744,18 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     # : (Results::Decisions) -> Results::Decisions
     def self.clear_current: (Results::Decisions) -> Results::Decisions
+
+    # Whether a call of a name on nil raises whatever runs, as the checked
+    # texts and the others leave it (NilCalls): never where no boot says what
+    # nil has. It asks no list of the modules that code mixes in later, so a
+    # name that any module defines counts as one that nil may answer.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs texts: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs project: Project | ScarpProject
+    # : (Facts, Declarations, Hash[String, String], Hash[String, String], Project | ScarpProject) -> ^(String) -> bool
+    def raising: (Facts, Declarations, Hash[String, String], Hash[String, String], Project | ScarpProject) -> ^(String) -> bool
 
     # What says which calls raise on nil, nil where nothing does: only the
     # booted app says every method that nil has.
