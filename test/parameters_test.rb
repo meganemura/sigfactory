@@ -238,6 +238,19 @@ class ParametersTest < Minitest::Test
     assert_equal({ "item" => "::Integer" }, decide(method, [call, sent.with(arguments: [["sym", "::Symbol"], ["int", "::Integer"]])]), "a literal name is read from the text")
   end
 
+  # A class that is extended with the module runs the method itself.
+  def test_a_send_on_a_class_opens_the_methods_of_a_module_and_no_other
+    sent = call("send", [["lvar", "::Symbol"], ["int", "::Integer"]], line: 6, reached: ["::BasicObject#__send__"], receiver: "const", receiver_type: "singleton(::Shelf)")
+    reason = "a call of send at app/models/crate.rb:6 on a receiver that may be any object names its method at run time, so sigfactory leaves its parameters untyped"
+    counting = method(owner: "::Counting", callers: ["::Counting", "::Crate"])
+    own = call(reached: ["::Counting#stow"])
+    assert_equal({ "item" => "::Integer" }, decide(method, [call, sent]))
+    assert_equal({ "item" => reason }, decide(counting.with(mixed: true), [own, sent]))
+    assert_equal({ "item" => reason }, decide(counting.with(mixed: true), [own, sent.with(receiver_type: "::Class")]))
+    assert_equal({ "item" => "::Integer" }, decide(counting.with(mixed: true), [own, sent.with(receiver_type: "::Shelf")]))
+    ["::Object", "::Module"].each { |owner| assert_equal({ "item" => reason }, decide(method(owner:, callers: [owner]), [call(reached: ["#{owner}#stow"]), sent]), owner) }
+  end
+
   # A def in a module, a singleton, or a class made at run time may stand
   # in front of the method, and its super hands over what it likes. A def
   # of a named class overrides only what the hierarchy says.

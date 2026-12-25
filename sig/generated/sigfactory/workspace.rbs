@@ -334,6 +334,7 @@ module Sigfactory
     def by_own_names: (Hash[String, String], ?lists: bool) -> Hash[String, String]
 
     # The checker's calls with the names that the texts of by_own_names have.
+    # A mail that a record of Devise sends has the mailer for its receiver.
     # @rbs calls: Array[Parameters::Call]
     # : (Array[Parameters::Call]) -> Array[Parameters::Call]
     def calls_by_own_names: (Array[Parameters::Call]) -> Array[Parameters::Call]
@@ -1090,6 +1091,27 @@ module Sigfactory
     # : (Array[String], Facts, Declarations?) -> GivenNames::Known
     def known_names: (Array[String], Facts, Declarations?) -> GivenNames::Known
 
+    # The calls by which a record of Devise sends its own mail (RecordMails),
+    # each with the classes that one may define a method on. The booted app
+    # shows which classes have Devise's `devise_mailer`, that it gives this
+    # mailer, and that no such record stands for a text. A text that may
+    # change one of these after the boot leaves every such call as it is, one
+    # that may run any method of any class. What these calls define
+    # themselves is on the mailer, so the first change would come from a
+    # definition that is not theirs.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # @rbs facts: Facts
+    # @rbs known: GivenNames::Known
+    # : (Hash[String, String], Array[String], Facts, GivenNames::Known) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def record_mails: (Hash[String, String], Array[String], Facts, GivenNames::Known) -> Hash[String, [ String, Hash[Integer, Array[String]] ]]
+
+    # Whether the definition may give a method of one of the names.
+    # @rbs definition: Redefined::Definition
+    # @rbs names: Array[String]
+    # : (Redefined::Definition, Array[String]) -> bool
+    def may_give?: (Redefined::Definition, Array[String]) -> bool
+
     # The classes whose objects are no modules, as the booted app shows each
     # class above them.
     # @rbs facts: Facts
@@ -1393,7 +1415,9 @@ module Sigfactory
     # Ruby looks at D's modules first, so a def there, or a module prepended
     # or mixed in there, answers behind it. A class whose ancestors the
     # facts do not settle, a module, and a class the facts do not name are
-    # never aside. The facts hold the mixins as the booted app made them, so
+    # never aside, but the class that the records of Devise send mails with,
+    # which may be Devise's own and which the app says all of (RecordMails).
+    # The facts hold the mixins as the booted app made them, so
     # where a checked file mixes in a module of Action Controller or
     # Abstract Controller, which may hold one of them, only the models are.
     # @rbs facts: Facts
