@@ -5603,7 +5603,8 @@ module Sigfactory
       # Tests for a class that an object of another one passes (ClassTests).
       whole = apart.merge(texts)
       held_names = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
-      class_tests = ClassTests.new(whole, facts.stand_ins, Interfaces.replaced(Redefined.definitions(whole), whole, held_names))
+      definitions = Redefined.definitions(whole)
+      class_tests = ClassTests.new(whole, facts.stand_ins, Interfaces.replaced(definitions, whole, held_names))
       tested = texts.select { |_, text| class_tests.may?(text) || text.scrub.match?(MisreadForms::TAKES_APART) }.keys
       nil_writers = NilReaders.written(whole.values)
       record_classes = facts.models.to_set { "::#{_1.name}" }
@@ -5611,7 +5612,9 @@ module Sigfactory
       # Files that may hold an enumerator of two values (YieldedValues).
       paired = texts.select { |_, text| text.match?(YieldedValues::MAY) }
       with_types = nil #: Set[String]?
-      blocks = BlockSelves.new(texts, apart, ->(method) { (with_types ||= typed_blocks(writer, declared)).include?(method) }, changers)
+      groups = outlines.map(&:name).select { _1.start_with?("#{Specs::NAMESPACE}::") }.to_set #: Set[String]
+      classes = (outlines + facts.namespaces).select { _1.kind == "class" }.to_set { |one| one.name.delete_prefix("::") } #: Set[String]
+      blocks = BlockSelves.new(texts, apart, ->(method) { (with_types ||= typed_blocks(writer, declared)).include?(method) }, changers, groups: Specs.opened_apart?(definitions) || (groups.any? && Specs.written_again?(definitions, whole, classes)) ? Set.new : groups)
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
                                     booted: (booted_app(facts) unless plain?),
@@ -5670,7 +5673,7 @@ module Sigfactory
       end #: ^(String, String, Hash[[String, String, bool], Results::Decision]) -> Results::ViewAnswer?
       asked_of_views = writer.view_calls.flat_map { |helper, names| names.filter_map { |name| (answering.(helper, name) unless beside_views.(name))&.then { [helper, name, _1] } } } #: Array[[String, String, Array[String]]]
       overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, ahead,
-                                       groups: facts.namespaces.map(&:name).select { _1.start_with?("#{Specs::NAMESPACE}::") }.to_set, hosted: writer.answering_classes(ahead), written: writer.written_for(overrides, at_boot))
+                                       groups:, hosted: writer.answering_classes(ahead), written: writer.written_for(overrides, at_boot))
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition. A
       # file that the check leaves out may define it again after the boot.

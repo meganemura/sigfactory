@@ -56,6 +56,27 @@ class BlockSelvesTest < Minitest::Test
     assert held.("stub", receiver: "const", reached: ["::Shop#stub"])
   end
 
+  # RSpec runs the body of a group on the group's class, and a note tells the
+  # checkers so. A block in it that is not one of a group is asked for itself.
+  def test_the_body_of_an_example_group
+    text = "RSpec.describe Order do\n  context \"new\" do\n    before { go(user) }\n  end\nend\n"
+    group = ->(line) { Sigfactory::Specs.name("spec/a_spec.rb", line) }
+    known = Set[group.(1), group.(2)]
+    calls = [[1, "describe", ["::RSpec.describe"]], [2, "context", ["::#{group.(1)}.context"]], [3, "before", ["::#{group.(2)}.before"]]].map { |line, name, reached| call(name, line, "spec/a_spec.rb").with(kind: "typed", reached:) }
+    held = lambda do |groups: known, others: {}, typed: ["::#{group.(2)}.before"], source: text|
+      BlockSelves.new({ "spec/a_spec.rb" => source }, others, ->(method) { typed.include?(method) }, groups:).affected(calls).last.to_a
+    end
+
+    assert_empty held.call
+    assert_equal [["spec/a_spec.rb", 3]], held.call(groups: Set.new)
+    assert_equal [["spec/a_spec.rb", 3]], held.call(groups: Set[group.(1)])
+    assert_equal [["spec/a_spec.rb", 3]], held.call(typed: [])
+    # A project's own `context` may run the block on anything.
+    assert_equal [["spec/a_spec.rb", 3]], held.call(others: { "b.rb" => "def context(*, &run) = other.instance_exec(&run)\n" })
+    assert_empty held.call(others: { "b.rb" => "def context(name) = name\n" })
+    assert_equal [["spec/a_spec.rb", 3]], held.call(source: text.sub("context", "around"))
+  end
+
   # The defs and the lines held for a def with the body, whose block the
   # method gets on line 3.
   def held(body, name, typed = ["::Array#each"])
