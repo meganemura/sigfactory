@@ -52,7 +52,8 @@ module Sigfactory
     # takes one value, which merges a hash written out into another, or the
     # record is asked for what no Array answers before anything else sees it.
     # Two calls of one name on a line are told apart by nothing, so both have
-    # to.
+    # to. What Active Record gives for a list is what the list's own `collect`
+    # gives, which is an Array only where no code gives a list another one.
     # @rbs text: String?
     # @rbs given: ^(String) -> bool
     # @rbs listed: ^(String) -> bool
@@ -62,7 +63,7 @@ module Sigfactory
 
       plain = MERGES.reject { given.call(_1.name) }
       found = Trees.nodes(Trees.of(text).value).grep(Prism::CallNode) #: Array[Prism::CallNode]
-      asked = found.filter_map { |node| node.receiver if (name = asks(node, given)) && !listed.call(name) } #: Array[Prism::Node]
+      asked = given.call("collect") ? [] : found.filter_map { |node| node.receiver if (name = asks(node, given)) && !listed.call(name) } #: Array[Prism::Node]
       one, other = found.select { ON_RELATION.include?(_1.name.name) }.partition { |node| asked.any? { _1.equal?(node) } || merges?(node.arguments&.arguments || [], plain) }
       one.flat_map { places(_1) }.to_set - other.flat_map { places(_1) }
     end
