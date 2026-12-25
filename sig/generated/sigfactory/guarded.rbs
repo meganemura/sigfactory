@@ -242,13 +242,20 @@ module Sigfactory
     # : (Hash[String, String], Hash[String, String], Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], Set[String]?) -> Strays
     def self.strays: (Hash[String, String], Hash[String, String], Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller], Set[String]?) -> Strays
 
-    # The names that the texts call on another object, by a call, a send that
-    # spells the name, or a block made of it. An initializer may open a class
-    # of Rails that has the controller at hand, and run `controller.wipe`
-    # there between the action and its page.
+    # The names that the defs of the texts call on another object, by a call, a
+    # send that spells the name, or a block made of it. An initializer may open
+    # a class of Rails that has the controller at hand, and run
+    # `controller.wipe` there between the action and its page. The rest of a
+    # script or an initializer has run before any request.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Hash[Symbol, bool]
     def self.called_elsewhere: (Hash[String, String]) -> Hash[Symbol, bool]
+
+    # What a call runs on an object other than self, each with whether it may
+    # pass no argument.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[[Symbol, bool]]
+    def self.called_on: (Prism::CallNode) -> Array[[ Symbol, bool ]]
 
     # The variables that the blocks of a text outside its defs write, and the
     # calls they make on self: a library may run one on an object at any time,
