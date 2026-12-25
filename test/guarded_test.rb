@@ -425,6 +425,23 @@ end
 
   # A local that is called may hold an object of the app, or a block. No
   # block of the texts writes the variable, so the call leaves it alone.
+  def test_a_guard_in_a_concern_holds_where_the_booted_app_says_it_answers
+    gate = "module Gate\n  def require_item\n    if @item\n      true\n    else\n      head :not_found\n    end\n  end\n\n  def require_big\n    require_item\n    nil\n  end\n\n  def ask_item = logger.info(@item)\nend\n"
+    pages = "class Pages\n  include Gate\n  def show\n    @item.x\n  end\n\n  def set_item = @item = Item.find(1)\nend\n"
+    at = ->(path, line) { Sigfactory::Facts::Place.new(path:, line:) }
+    noted = lambda do |callback, line, path = "gate.rb", own = ""|
+      callbacks = ["set_item", callback].map { Sigfactory::Facts::ActionCallback.new(method: _1, only: nil, except: [], conditional: false) }
+      defined = { "show" => at.("pages.rb", 3), "set_item" => at.("pages.rb", 7), "require_item" => at.("gate.rb", 2), callback => at.(path, line) }
+      controller = Sigfactory::Facts::Controller.new(name: "::Pages", actions: ["show"], callbacks:, defined:)
+      Sigfactory::Guarded.notes({ "gate.rb" => gate, "pages.rb" => pages.sub(/end\n\z/, "#{own}end\n") }, [controller], [["::Pages", "@item", "::Item | nil"]]).map { [_1.path, _1.line] }
+    end
+    assert_equal [["pages.rb", 3]], noted.("require_item", 2)
+    assert_equal [["pages.rb", 3]], noted.("require_big", 10)
+    assert_empty noted.("ask_item", 15)
+    assert_empty noted.("require_item", 9, "gem.rb")
+    assert_empty noted.("require_item", 8, "pages.rb", "  def require_item = nil\n")
+  end
+
   def test_a_call_of_a_local_keeps_the_guard_where_no_block_writes
     text = "class Fetch\n  def run(page)\n    @page = page\n    load(page)\n  end\n\n  private\n\n  def load(source)\n    source.call(1)\n    @page.x\n  end\nend\n"
     noted = ->(other) { Sigfactory::Guarded.notes({ "a.rb" => text, "b.rb" => other }, [], [["::Fetch", "@page", "::Page | nil"]], written: Set[["a.rb", 3, "@page"]]).map(&:line) }

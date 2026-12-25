@@ -1,0 +1,1 @@
+- Where a guard keeps an instance variable from being nil, as `before_action :load_story` with `head :not_found unless @story` does, `sigfactory rbs` now types what is made of the variable behind the guard without the nil: the parameter of a method that gets `@story`, and the result of one that returns `@story.title`. Before, only `sigfactory check` read the guard.
