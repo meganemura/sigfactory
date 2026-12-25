@@ -5121,7 +5121,7 @@ module Sigfactory
       attributes = attribute_places.keys
       generated, publics = publics.partition { writer.stores?(_1) && attribute_places.key?([_1.owner, "@#{_1.name.delete_suffix("=")}"]) }
       generated.map! { _1.with(parameters: [Facts::Parameter.new(kind: "req", name: STORED)]) }
-      keyed_writers = KeyedWriters.new(checked.to_h { [_1, code_text(_1)] }.merge(unseen, read_pages.to_h { [_1.path, _1.text] }), mixed: writer.mixed) if (generated + publics).any? { _1.name.end_with?("=") }
+      keyed_writers = KeyedWriters.new(checked.to_h { [_1, code_text(_1)] }.merge(unseen, read_pages.to_h { [_1.path, _1.text] }), mixed: writer.mixed, answers: facts.controllers.to_h { |one| [one.name.delete_prefix("::"), one.defined.keys.to_set] }) if (generated + publics).any? { _1.name.end_with?("=") }
       around = (generated + publics).select { _1.name.end_with?("=") }.to_h do |method|
         holders = method.name.start_with?("self.") ? [] : [method.owner, *method.callers].map { _1.delete_prefix("::") }.uniq #: Array[String]
         [[method.owner, method.name], writer.around(holders)]
