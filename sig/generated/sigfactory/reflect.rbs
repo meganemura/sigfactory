@@ -2153,10 +2153,23 @@ module Sigfactory
     # runs many of the relation's methods, private ones too, and a replaced
     # `find_with_ids` changes what `find` gives. A method of the class is
     # named with `self.` in front. The app's own class methods are left out,
-    # since the model's namespace has them.
+    # since the model's namespace has them, but for the ones that make the
+    # records of every query. What a query is read from is named with its class.
     # @rbs klass: untyped
     # : (untyped) -> Hash[String, String]
     def self.replaced_queries: (untyped) -> Hash[String, String]
+
+    # The class methods of a model that make each record of a query.
+    RECORD_MAKERS: Array[Symbol]
+
+    # What holds the rows that a query reads its records and values from.
+    ROWS: Array[String]
+
+    self.@replaced_rows: Hash[String, String]?
+
+    # The methods of those classes that something else answers.
+    # : () -> Hash[String, String]
+    def self.replaced_rows: () -> Hash[String, String]
 
     self.@query_names: Hash[untyped, Array[Symbol]]?
 

@@ -142,6 +142,7 @@ require_relative "doubts/condition_values"
 require_relative "doubts/misread_forms"
 require_relative "doubts/spread_blocks"
 require_relative "doubts/spec_views"
+require_relative "doubts/unsure_callbacks"
 require_relative "doubts/view_assigns"
 require_relative "class_state"
 require_relative "placed"
@@ -914,6 +915,8 @@ module Sigfactory
     #: (Facts, Array[String], Declarations) -> Facts
     def with_checked(facts, checked, declared)
       facts = without_filters(facts, checked)
+      texts = checked.select { Project.ruby?(_1) }.to_h { [_1, Inputs.text(File.join(@root, _1))] } #: Hash[String, String]
+      facts = UnsureCallbacks.apply(facts, texts.merge(other_texts(checked))) unless facts.controllers.empty?
       before = facts
       facts = facts.with(held_constants: knowing(checked, facts, declared) { without_same_named(literal_constants(facts), facts) })
       local = SpecConstants.new if facts.reads_tests?
@@ -7207,10 +7210,14 @@ module Sigfactory
       return nil if program.nil?
 
       @program = program
+      # A mailer's action is written to return its mail, and one that calls no
+      # `mail` gives an ActionMailer::Base::NullMail, which answers every name
+      # with nil. So no body of the mail's class says what a call on it gives.
+      mails = facts.namespaces.any? { !_1.mailer_actions.empty? }
       reader = nil #: Reading::Reader?
       reader = program.reader(env, signatures: signatures, held: held, held_variables: kept) do |entry, on|
         classes = reader&.classes
-        next :late if classes.nil? || late.answers?(entry, on, classes)
+        next :late if classes.nil? || late.answers?(entry, on, classes) || (mails && on.any? { !_1.itself && _1.name == Signatures::MESSAGE })
 
         :signed if libraries && entry.place.is_a?(Array) && (own.include?(entry.place[0]) || entry.place[0].start_with?("#{root}/"))
       end

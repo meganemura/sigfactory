@@ -258,8 +258,11 @@ module Sigfactory
 
       @moved: bool
 
-      # whether a text names the folder of a mail's page
+      # whether a text names the folder of a mail's page, or builds the options of a mail by keys that it computes
       @folder_named: bool
+
+      # whether a mail that names no folder may look in another one than its mailer's
+      @folder_moved: bool
 
       @actions: Hash[String, Set[[ String, Integer ]]]
 
@@ -395,7 +398,8 @@ module Sigfactory
       # Whether a mail may take the page for its text. A mailer looks in its
       # own folder unless `template_path:` names another, so a mail given a
       # hash that the text does not show counts only in an app that writes
-      # that name somewhere.
+      # that name somewhere, and one that names no folder only where a text
+      # moves a mailer's pages for all its mails (MailFolders).
       # @rbs site: Site
       # @rbs full: String
       # : (Site, String) -> bool

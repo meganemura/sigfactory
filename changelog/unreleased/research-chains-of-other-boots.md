@@ -1,0 +1,7 @@
+- Types that did not hold are gone, in a controller, its views, a mail, or a query:
+  - a callback that a line adds or drops under a condition (`prepend_before_action :copy if Rails.env.production?`), or on a controller while the app runs, may run first or not at all
+  - the method that `layout :copy` names may run before a later callback, when an earlier one renders
+  - a mailer that `default template_path:` or its own `mailer_name` sends to another folder renders the pages there
+  - a text that names `_protected_ivars` may keep a variable from the view
+  - a query gives untyped where something else makes its records (`instantiate_instance_of`) or reads its rows (`ActiveRecord::Result#cast_values`)
+  - a call on a mail, such as `NotesMailer.note(user).multipart?`, answers nil where the action ends before `mail`
