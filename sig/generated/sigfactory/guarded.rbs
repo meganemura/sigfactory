@@ -246,8 +246,8 @@ module Sigfactory
     # send that spells the name, or a block made of it. An initializer may open
     # a class of Rails that has the controller at hand, and run
     # `controller.wipe` there between the action and its page. The rest of an
-    # initializer has run before any request, and a script that a shell starts
-    # answers none, unless another text names its file.
+    # initializer has run before any request, and a script that a shell starts,
+    # or a Rake file, answers none, unless another text names the file.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Hash[Symbol, bool]
     def self.called_elsewhere: (Hash[String, String]) -> Hash[Symbol, bool]
