@@ -297,7 +297,7 @@ module Sigfactory
         return inner.is_a?(Prism::StatementsNode) && inner.body.one? && (only = inner.body.first) ? asked(only, name, yes) : []
       when Prism::CallNode
         inner = test.receiver
-        return asked(inner, name, !yes) if test.name == :! && inner
+        return asked(inner, name, !yes) if test.name == :! && !test.safe_navigation? && inner
 
         # `note&.blank?` is nil for nil, so its no says nothing.
         return [] if test.safe_navigation? && !yes && reader(inner, name)
