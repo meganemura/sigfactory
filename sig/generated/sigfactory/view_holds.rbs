@@ -28,6 +28,8 @@ module Sigfactory
   class ViewHolds < ViewVariables::Decision
     @later: Set[Symbol]?
 
+    @sent: Set[Symbol?]?
+
     @open: bool?
 
     @run: Hash[String, String]
@@ -105,6 +107,13 @@ module Sigfactory
     # @rbs name: String
     # : (Facts::Controller, String, String) -> bool
     def entered?: (Facts::Controller, String, String) -> bool
+
+    # Whether some text sends the action's name to an object, which may run the
+    # action with no callback before it. A send on self that spells no name is
+    # what the walk asks of the controller's own defs.
+    # @rbs action: String
+    # : (String) -> bool
+    def sent?: (String) -> bool
 
     # Whether a request can run an action that the controller has a page for
     # and no method, as Rails lets it: a route names it, or one takes its

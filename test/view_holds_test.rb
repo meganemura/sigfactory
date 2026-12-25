@@ -111,6 +111,19 @@ class ViewHoldsTest < Minitest::Test
     assert_equal [], held(files: { "app/controllers/concerns/sets.rb" => around })
   end
 
+  # A send runs an action with no callback before it: one that spells the name,
+  # on any object, or one on self that spells none. Another object's send of a
+  # name that the text does not give is no way into a controller.
+  def test_a_send_of_the_action_keeps_the_nil
+    text = "class ParcelsController < ApplicationController\n  before_action :find_parcel\n  def edit; end\n  private\n" \
+           "  def find_parcel\n    @parcel = Parcel.find_by(code: 1)\n    head(:not_found) unless @parcel\n  end\nend\n"
+    kept = ->(code) { held(text, files: { "app/models/other.rb" => "class Other\n  def go(one, name) = #{code}\nend\n" }, pages: %w[edit], actions: %w[edit]) }
+
+    assert_equal %w[edit], kept.("one.send(name)")
+    assert_equal [], kept.("one.send(:edit)")
+    assert_equal [], held(text.sub("  private\n", "  def go = send(params[:name])\n  private\n"), pages: %w[edit], actions: %w[edit go])
+  end
+
   # A before callback that goes on only with a value holds for the actions it
   # runs for, and not for a call of one that nothing guards.
   def test_a_callback_that_stops_the_request_leads_to_the_page

@@ -42,6 +42,7 @@ module Sigfactory
     # @rbs @making: ^(String, Symbol) -> Walk
     # @rbs @run: Hash[String, String]
     # @rbs @open: bool?
+    # @rbs @sent: Set[Symbol?]?
     # @rbs @later: Set[Symbol]?
 
     # making gives the walk of Guarded for a class and a variable. others holds
@@ -154,13 +155,21 @@ module Sigfactory
     # @rbs name: String
     #: (Facts::Controller, String, String) -> bool
     def entered?(controller, action, name)
-      return false if @code.bypasses_callbacks?(action)
-
       walk = walk(controller, name) or return false
       found = @code.find(controller.name, action.to_sym)
-      return walk.starts?(found.first, action.to_sym) if found
+      return !sent?(action) && walk.starts?(found.first, action.to_sym) if found
 
       !routed?(controller, action) || walk.leaves?(controller, action)
+    end
+
+    # Whether some text sends the action's name to an object, which may run the
+    # action with no callback before it. A send on self that spells no name is
+    # what the walk asks of the controller's own defs.
+    # @rbs action: String
+    #: (String) -> bool
+    def sent?(action)
+      sent = @sent ||= @run.each_value.with_object(Set.new) { |text, found| Guarded.sent_on_self(Trees.parse(text).value, found) } #: Set[Symbol?]
+      sent.include?(action.to_sym)
     end
 
     # Whether a request can run an action that the controller has a page for
