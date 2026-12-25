@@ -134,7 +134,7 @@ module Sigfactory
       when RBS::Types::Record then ["::Hash[untyped, untyped]"]
       when RBS::Types::Intersection
         # What a mailer's action gives is of two classes at once.
-        each = type.types.map { closed(_1, bare:, own:) }
+        each = type.types.map { _1.is_a?(RBS::Types::ClassInstance) ? closed(_1, bare:, own:) : [] }
         [each.all? { _1.size == 1 && _1.first } ? each.flatten.sort.join(" & ") : nil]
       when RBS::Types::ClassSingleton then [type.name.absolute? ? "singleton(#{type.name})" : nil]
       when RBS::Types::ClassInstance

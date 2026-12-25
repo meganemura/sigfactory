@@ -29,6 +29,9 @@ class CalledEndsTest < Minitest::Test
       def letter: () -> (::Letter & ::Post)
       def mixed: () -> (::Letter & _Odd)
     end
+    class ::Letter
+      def sent: () -> ::Integer
+    end
     module Kernel
       def raise: (*untyped) -> bot
     end
@@ -66,6 +69,11 @@ class CalledEndsTest < Minitest::Test
     assert stands?("rows << 1; batch.letter", "(::Post & ::Letter)", rows: [["letter", "::Batch", "::Batch#letter", "(::Letter & ::Post)"]])
     assert stands?("rows << 1; batch.letter if rows", "(::Post & ::Letter) | nil", rows: [["letter", "::Batch", "::Batch#letter", "(::Letter & ::Post)"]])
     refute stands?("rows << 1; batch.letter", "::Letter", rows: [["letter", "::Batch", "::Batch#letter", "(::Letter & ::Post)"]])
+    # A call on it.
+    assert stands?("rows << 1; batch.letter&.sent", "::Integer", rows: [["letter", "::Batch", "::Batch#letter", "(::Letter & ::Post)"], ["sent", "(::Letter & ::Post)", "::Letter#sent", "::Integer"]])
+    %w[singleton(::Post) ::Post? untyped].each do |other|
+      refute stands?("rows << 1; batch.letter", "(::Letter & #{other})", rows: [["letter", "::Batch", "::Batch#letter", "(::Letter & #{other})"]]), other
+    end
     refute stands?("rows << 1; batch.mixed", "(::Letter & ::_Odd)", rows: [["mixed", "::Batch", "::Batch#mixed", "(::Letter & ::_Odd)"]])
   end
 
