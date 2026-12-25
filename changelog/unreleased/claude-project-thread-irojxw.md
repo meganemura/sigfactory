@@ -45,3 +45,4 @@
 - With `Sigfactory.infer_types = true`, a public method of an app that a test hands an instance variable which may be `nil`, as `ReminderJob.new.perform(@customer)` with `@customer = Customer.first`, gives the parameter the class without the `nil` where a `nil` would end in a `NoMethodError` before any code reads it. It stayed untyped before, and so did each parameter behind it.
 - With `Sigfactory.infer_types = true`, `Printer::Runner.new("a", "b")` on a constant that nothing declares and no class of the app has no longer holds back the `initialize` of the app's classes.
 - With `Sigfactory.infer_types = true`, a method of the app named as `before_noon?(order)` keeps the type of its parameter. Its call was taken for one of a macro that `define_model_callbacks` makes, whose names never end in `?`.
+- With `Sigfactory.infer_types = true`, `sigfactory untyped` lists each parameter of a method that `delegate` makes once, with the reason. It listed some of them twice.
