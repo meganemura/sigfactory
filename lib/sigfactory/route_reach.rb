@@ -766,7 +766,7 @@ module Sigfactory
         rows = entry.fetch("reads").map do |read|
           key, method = read.values_at("key", "method")
           routes = every #: Array[Hash[String, untyped]]
-          routes = every.select { ran?(dispatched.fetch(_1.fetch("class")), method, _1.fetch("action")) } if (observed["by_callback"] || []).include?(method)
+          routes = every.select { _1.fetch("action") == method || ran?(dispatched.fetch(_1.fetch("class")), method, _1.fetch("action")) } if (observed["by_callback"] || []).include?(method)
           missing = routes.find { !_1.fetch("required").include?(key) }
           reason = everywhere ||
             if key.nil? then "the key is no literal"
@@ -796,15 +796,19 @@ module Sigfactory
     # The macros above and the two of Active Support that they stand on.
     MACROS = [*CALLBACKS, :set_callback, :skip_callback].freeze #: Array[Symbol]
 
+    # The macros that take the name a def gives and run nothing by it.
+    VISIBILITIES = %i[private protected public].freeze #: Array[Symbol]
+
     # Which of the names nothing but a callback runs: over all the texts, the
-    # word stands in the one def of the name and as a symbol straight among
-    # the arguments of a macro of callbacks, and nowhere else, a comment or a
-    # page included. The actions come from the booted app, which runs in one
-    # environment, so each of those calls stands straight in the body of a
-    # class or a module, or in an `included` block, and writes its actions
-    # out: no condition around it and no name in it says another thing in
-    # production. A macro of the app that takes a computed name may name any
-    # method. `others` are the texts of libraries and views, where the word is
+    # word stands in the defs of the name, of whatever class or module, since
+    # a `super` in one of them runs in the same callback, and as a symbol
+    # straight among the arguments of a macro of callbacks, and nowhere else,
+    # a comment or a page included. The actions come from the booted app,
+    # which runs in one environment, so each of those calls stands straight in
+    # the body of a class or a module, or in an `included` block, and writes
+    # its actions out: no condition around it and no name in it says another
+    # thing in production. A macro of the app that takes a computed name may
+    # name any method. `others` are the texts of libraries and views, where the word is
     # asked for alone. A method that no callback names is not one of them: it
     # asks the routes of every action, as any other method does.
     #: (Array[String], Array[String], ?Array[String]) -> Array[String]
@@ -817,7 +821,6 @@ module Sigfactory
 
       names.select do |name|
         word = /(?<!\w)#{Regexp.escape(name)}(?!\w)/
-        defs = 0
         named = 0
         [*own, *others].all? do |text|
           count = text.scan(word).size
@@ -826,17 +829,17 @@ module Sigfactory
           result = Trees.parse(text)
           next false unless result.success?
 
+          handed = false
           nodes = [[result.value, true]] #: Array[[Prism::Node, bool]]
           nodes.each do |node, plain|
             inner = plain && bare_body?(node)
             nodes.concat(node.compact_child_nodes.map { [_1, inner] })
             case node
             when Prism::DefNode
-              next unless node.name.to_s == name
-
-              defs += 1
-              count -= 1
+              count -= 1 if node.name.to_s == name
             when Prism::CallNode
+              # The value of a def is its name, which `helper_method def ...` hands on.
+              handed ||= !VISIBILITIES.include?(node.name) && !node.arguments.nil? && hands_def?(node.arguments, name)
               next unless plain && node.receiver.nil? && CALLBACKS.include?(node.name) && written_out?(node)
 
               here = (node.arguments&.arguments || []).count { _1.is_a?(Prism::SymbolNode) && _1.unescaped == name }
@@ -844,8 +847,18 @@ module Sigfactory
               count -= here
             end
           end
-          count.zero? && defs < 2
+          count.zero? && !handed
         end && named.positive?
+      end
+    end
+
+    # Whether a def of the name stands anywhere in the arguments of a call.
+    #: (Prism::ArgumentsNode, String) -> bool
+    def self.hands_def?(arguments, name)
+      nodes = [arguments] #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        node.is_a?(Prism::DefNode) && node.name.to_s == name
       end
     end
 
@@ -1088,6 +1101,11 @@ module Sigfactory
     # Where the caller gives `above`, it says for each class and module where
     # Ruby looks for a method after it, modules included, so a module's params
     # may stand before the superclass's.
+    #
+    # The checker reads a module on the controllers that hold it, whose own
+    # params then answer a read in the module. So a class takes the keys of
+    # its modules too, and has no key that a module of it reads and may not
+    # give a type.
     #: (Hash[String, Array[Hash[String, untyped]]], Hash[String, String?], Array[String], ?above: Hash[String, Array[String]]?) -> Hash[String, Array[String]]
     def self.typed(reads, parents, writable, above: nil)
       own = reads.to_h do |owner, list|
@@ -1103,12 +1121,17 @@ module Sigfactory
         end
         found
       end
+      # Which of them are modules: `parents` names the classes.
+      held = parents.keys.to_h { |owner| [owner, above ? ancestors.(owner).reject { parents.key?(_1) } : []] } #: Hash[String, Array[String]]
+      asked = reads.transform_values { |list| list.map { _1.fetch("key") }.uniq } #: Hash[String, Array[String?]]
+      held.each { |owner, modules| own[owner] = [*own[owner], *modules.flat_map { own.fetch(_1, []) }].uniq.sort if writable.include?(owner) }
       keys = own.select { _2.any? }
       loop do
         holder = ->(owner) { [owner, *ancestors.(owner)].find { keys.key?(_1) } }
         narrowed = keys.to_h do |owner, typed|
           kept = typed.select do |key|
-            reads.all? { |other, list| holder.(other) != owner || list.none? { _1.fetch("key") == key && _1.fetch("reason") } }
+            held.fetch(owner, []).none? { |mod| asked.fetch(mod, []).include?(key) && !keys.fetch(mod, []).include?(key) } &&
+              reads.all? { |other, list| holder.(other) != owner || list.none? { _1.fetch("key") == key && _1.fetch("reason") } }
           end
           [owner, kept]
         end.select { _2.any? }

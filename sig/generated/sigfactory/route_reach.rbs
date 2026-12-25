@@ -309,19 +309,27 @@ module Sigfactory
     # The macros above and the two of Active Support that they stand on.
     MACROS: Array[Symbol]
 
+    # The macros that take the name a def gives and run nothing by it.
+    VISIBILITIES: Array[Symbol]
+
     # Which of the names nothing but a callback runs: over all the texts, the
-    # word stands in the one def of the name and as a symbol straight among
-    # the arguments of a macro of callbacks, and nowhere else, a comment or a
-    # page included. The actions come from the booted app, which runs in one
-    # environment, so each of those calls stands straight in the body of a
-    # class or a module, or in an `included` block, and writes its actions
-    # out: no condition around it and no name in it says another thing in
-    # production. A macro of the app that takes a computed name may name any
-    # method. `others` are the texts of libraries and views, where the word is
+    # word stands in the defs of the name, of whatever class or module, since
+    # a `super` in one of them runs in the same callback, and as a symbol
+    # straight among the arguments of a macro of callbacks, and nowhere else,
+    # a comment or a page included. The actions come from the booted app,
+    # which runs in one environment, so each of those calls stands straight in
+    # the body of a class or a module, or in an `included` block, and writes
+    # its actions out: no condition around it and no name in it says another
+    # thing in production. A macro of the app that takes a computed name may
+    # name any method. `others` are the texts of libraries and views, where the word is
     # asked for alone. A method that no callback names is not one of them: it
     # asks the routes of every action, as any other method does.
     # : (Array[String], Array[String], ?Array[String]) -> Array[String]
     def self.by_callback: (Array[String], Array[String], ?Array[String]) -> Array[String]
+
+    # Whether a def of the name stands anywhere in the arguments of a call.
+    # : (Prism::ArgumentsNode, String) -> bool
+    def self.hands_def?: (Prism::ArgumentsNode, String) -> bool
 
     # Whether what stands straight in the node runs once wherever the file is
     # loaded: the body of a class or a module, or an `included` block.
@@ -401,6 +409,11 @@ module Sigfactory
     # Where the caller gives `above`, it says for each class and module where
     # Ruby looks for a method after it, modules included, so a module's params
     # may stand before the superclass's.
+    #
+    # The checker reads a module on the controllers that hold it, whose own
+    # params then answer a read in the module. So a class takes the keys of
+    # its modules too, and has no key that a module of it reads and may not
+    # give a type.
     # : (Hash[String, Array[Hash[String, untyped]]], Hash[String, String?], Array[String], ?above: Hash[String, Array[String]]?) -> Hash[String, Array[String]]
     def self.typed: (Hash[String, Array[Hash[String, untyped]]], Hash[String, String?], Array[String], ?above: Hash[String, Array[String]]?) -> Hash[String, Array[String]]
 

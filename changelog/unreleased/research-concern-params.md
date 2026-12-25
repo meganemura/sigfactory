@@ -1,0 +1,2 @@
+- `params[:id]` in a method of a concern is no longer a String where an action whose path has no `:id` runs the method and the one controller that holds the concern has `:id` in its own reads
+- `params[:page_id]` is a String in a concern whose controller reads another key of the path, and in a concern's callback whose method has the name of another concern's
