@@ -10,3 +10,5 @@ At fda096c2e, 8 of the 51 are wrong, and two seeds of `at_random.rb` print 6 wro
 - a return in the target of a multiple write, `list[(return if one; 0)], @top = 1, 2`, in its receiver, or in a nested target (`b1`, `b2`, `b13`);
 - a return in the class list or the target of a rescue (`b3`, `b4`);
 - `super { break }` out of a constructor that yields before it writes (`b12`).
+
+`targets_cases.rb` holds 23 more bodies, with the leaving place in a target, a class list, a pattern, or a block given to `super`. At 69360b366 none of the 51 and none of the 23 is wrong, nor any reader of seeds 5 and 6. `super { next }` loses its type there, though `next` leaves the block alone.
