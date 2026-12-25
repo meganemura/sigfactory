@@ -40,6 +40,9 @@ module Sigfactory
     REFLECTS = %i[method public_method singleton_method define_singleton_method instance_eval instance_exec
                   instance_variable_get extend singleton_class].freeze #: Array[Symbol]
 
+    # The calls that read or write a variable of self by its name.
+    BY_NAME = %i[instance_variable_get instance_variable_set].freeze #: Array[Symbol]
+
     # The calls that read or write the locals of the frame they run in,
     # through a binding or a string.
     FRAMES = %i[binding eval instance_eval class_eval module_eval].freeze #: Array[Symbol]
@@ -907,6 +910,11 @@ module Sigfactory
                Prism::OptionalKeywordParameterNode
             changed.merge(kept_elsewhere(fn, node.value))
           when Prism::CallNode
+            if BY_NAME.include?(node.name) && (held_as = reference(fn.name, node)) && held_as.start_with?("@")
+              references(fn.name, node.arguments&.arguments&.[](1)).each { edges << [held_as, _1] }
+              arrays << held_as
+              reads << held_as
+            end
             formals = params[node.name]
             flats = flat_arguments(entry.path, node)
             plain.merge(flats)
@@ -1990,7 +1998,9 @@ module Sigfactory
         return if CONVERSIONS.include?(node.name) && !@code.defines?(node.name)
 
         if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
-          node.name.to_s
+          # `instance_variable_set(:@rows, list)` gives the list back, and
+          # `instance_variable_get(:@rows)` gives it again.
+          (CollectionFlow.literal_name(node.arguments&.arguments&.first) if BY_NAME.include?(node.name))&.to_s || node.name.to_s
         else
           reference(method, node.receiver)
         end

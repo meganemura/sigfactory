@@ -1650,7 +1650,7 @@ module Sigfactory
             found << [nil, line]
           end
         when :method, :public_method, :instance_method, :public_instance_method, :singleton_method
-          found << [nil, line] if first && (name.nil? || name == "instance_variable_set" || FORWARDERS.include?(name))
+          found << [nil, line] if first && (name.nil? || name == "instance_variable_set" || FORWARDERS.include?(name) || ATTRIBUTE_WRITERS.include?(Literal.symbol(name)))
         when :instance_eval, :instance_exec, :class_eval, :class_exec, :module_eval, :module_exec, :eval
           block = node.block
           if block && !block.is_a?(Prism::BlockNode)
