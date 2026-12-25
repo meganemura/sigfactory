@@ -16,6 +16,7 @@ SHOW = ->(more, tail = "", file: nil) { [{ "app/controllers/parcels_controller.r
 ACTION = ->(body, more = "", **o) { SHOW.("  def show\n#{FIND}#{body}  end\n#{more}", **o) }
 KEPT = ->(more, find: STOP, head: "", **o) { files, = SHOW.("  before_action :find_parcel, only: :show\n#{head}  def show; end\n#{more}  private\n  def find_parcel\n#{FIND}#{find}  end\n", **o); [files, %w[show], [["find_parcel", ["show"]]]] }
 OTHER = ->(text, path = "app/models/other.rb") { { file: { path => text } } }
+FOREIGN = ->(files, more = "", line = "") { ACTION.("    return head(:not_found) unless @parcel\n#{line}", more, file: files) }
 require_relative "forms"
 
 root = Dir.mktmpdir
@@ -30,9 +31,9 @@ names.each do |name|
   word = own.fetch(name)
   files.each do |path, text|
     text = text.gsub("ParcelsController", "#{word.capitalize}Controller").gsub("Parcel.find_by(code:", "Customer.find_by(email:").gsub(/\bParcel\b/, "Customer").gsub("parcels/", "#{word}/").gsub(/(?<=@parcel)\.name/, ".email")
-    text = text.gsub("ApplicationController", "ActionController::Base").gsub(/\b(Wipe|Loose|Other|Crates|Tool|Sweeper|Low)(?=\b|Controller)/) { "#{$1}#{word}" }.gsub("PARCEL", "Parcel")
+    text = text.gsub("ApplicationController", "ActionController::Base").gsub(/\b(Wipe|Loose|Other|Crates|Tool|Sweeper|Low)(?=\b|Controller)/) { "#{$1}#{word}" }.gsub("announce_all", "announce_all#{word}").gsub(/StorePARCELS\b/, "Store#{word.capitalize}").gsub("PARCEL", "Parcel")
     text = text.gsub(/(?<=def )name|(?<=nil\.)name|(?<=:)name|(?<=\[)name(?=\])/, "email") if name.start_with?("nil_answers")
-    write.(path.sub("parcels_controller", "#{word}_controller").sub("parcels_plain", "parcels").sub(/(wipe|loose|other|crates|tool|sweeper|parcels_low)/) { "#{$1.sub("parcels_", "")}#{word}" }, text)
+    write.(path.sub("parcels_controller", "#{word}_controller").sub("parcels_plain", "parcels").sub(/(wipe|loose|other|crates|tool|sweeper|parcels_low|announce_all|announce|store)/) { "#{$1.sub("parcels_", "")}#{word}" }, text)
   end
   write.("app/views/#{word}/show.html.erb", "<%= @parcel.email %>\n<%= shown#{word}(@parcel) %>\n")
   # What the page hands to a helper has the type that the rounds give the variable there.

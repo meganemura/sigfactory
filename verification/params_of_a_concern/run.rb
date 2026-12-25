@@ -18,6 +18,8 @@ Form = Data.define(:concern, :inner, :index, :files, :base, :routes, :head) do
 end
 FIND = "def find_NAME\n  #{READ}\nend"
 IN_MODULE = "module HasName\n  #{FIND.gsub("\n", "\n  ")}\nend\n"
+ON_SHOW = "module HasName\n  extend ActiveSupport::Concern\n  included { before_action :set_NAME, only: :show }\n  def set_NAME\n    #{READ}\n  end\nend\n"
+TWO = { "app/controllers/concerns/inner_NAME.rb" => "module InnerName\n  extend ActiveSupport::Concern\n  def set_NAME = 1\nend\n" }.freeze
 FORMS = {
   "righta" => Form.new(concern: IN_MODULE, routes: "resources :NAMEs, only: :show", index: "1"),
   "rightb" => Form.new(head: "", inner: "def unused = 1", index: "1", routes: "resources :NAMEs, only: :show"),
@@ -59,6 +61,16 @@ FORMS = {
                                   inner: "FOUND = def set_NAME = super\ndef go_NAME = send(FOUND)"),
   "bycallbackself" => Form.new(concern: "module HasName\n  extend ActiveSupport::Concern\n  included { before_action :set_NAME, only: :show }\n  def set_NAME\n    #{READ}\n  end\nend\n", index: "go_NAME",
                                files: { "app/models/goes_NAME.rb" => "module GoesName\n  def set_NAME = super\n  def go_NAME = method(GoesName.instance_methods(false).min_by(&:size) == :go_NAME ? GoesName.instance_methods(false).max_by(&:size) : :to_s).call\nend\n" }, inner: "include GoesName"),
+  # Two concerns have a def of the callback's name (Has reads the key, Inner does not), and Has's runs for `index` all the same.
+  "righttwo" => Form.new(concern: ON_SHOW, head: "include InnerName\n  include HasName", files: TWO, index: "1", routes: "resources :NAMEs, only: %i[index show]"),
+  "twoown" => Form.new(concern: ON_SHOW, head: "include InnerName\n  include HasName\n  before_action :set_NAME", files: TWO, index: "1"),
+  "twolater" => Form.new(concern: ON_SHOW, head: "include InnerName\n  include HasName\n  after_action :set_NAME, only: :index", files: TWO, index: "1"),
+  "twosuper" => Form.new(concern: ON_SHOW, inner: "include InnerName", files: TWO.transform_values { _1.sub("= 1", "= super") }, index: "1"),
+  "twobelow" => Form.new(concern: ON_SHOW, files: TWO.merge("app/controllers/below_NAME_controller.rb" => "class BelowNameController < NameController\n  skip_before_action :set_NAME\n  before_action :set_NAME, only: :index\nend\n"), index: "1", routes: "resources :NAMEs, only: %i[index show]\n  get \"/below_NAME\" => \"below_NAME#index\""),
+  "twoset" => Form.new(concern: ON_SHOW, head: "include InnerName\n  include HasName\n  set_callback :process_action, :before, :set_NAME", files: TWO, index: "1"),
+  "twoahead" => Form.new(concern: ON_SHOW, head: "prepend HasName\n  include InnerName\n  prepend_before_action :set_NAME", files: TWO, index: "1"),
+  "twoaction" => Form.new(concern: ON_SHOW.sub("HasName", "HasName"), head: "include InnerName\n  include HasName", files: TWO, index: "1", routes: "resources :NAMEs, only: %i[index show]\n  get \"/set_NAME\" => \"NAMEs#set_NAME\""),
+  "twomodel" => Form.new(concern: ON_SHOW, files: { "app/models/holds_NAME.rb" => "class HoldsName\n  include HasName rescue nil\n  attr_accessor :params\n  def set_NAME = super\nend\n" }, index: "1"),
   "extended" => Form.new(concern: IN_MODULE, head: "", index: "extend(HasName)\nfind_NAME"),
   "extendedelsewhere" => Form.new(concern: IN_MODULE, files: { "app/models/holds_NAME.rb" => "class HoldsName\n  attr_accessor :params\n  def self.make(row) = new.tap { |one| one.params = row }.extend(HasName)\n  def go = find_NAME\nend\n" }, routes: "resources :NAMEs, only: :show", index: "1"),
   "structhold" => Form.new(concern: IN_MODULE, files: { "app/models/holds_NAME.rb" => "HoldsName = Struct.new(:params) { include HasName }\n" }, routes: "resources :NAMEs, only: :show", index: "1"),
@@ -98,6 +110,7 @@ names.each do |name|
   # A query gives a path with no :id any value under the key, and nil where there is none.
   wrong = found.any? { _1["type"].to_s.match?(/String/) }
   verdict = name.start_with?("right") ? (wrong || own&.fetch("type", nil) ? "ok   " : "LOST ") : (wrong ? "TYPED" : "ok   ")
+  puts "      #{(found.first || own).to_h["reason"].to_s[0, 230]}" if verdict == "LOST "
   puts "#{verdict} #{name}: #{types.empty? ? "no row" : types}; own #{own && own["type"] || "untyped"}; #{held.join(", ")}"
 end
 FileUtils.rm_rf(root) unless ENV["KEEP"]

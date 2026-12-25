@@ -25,6 +25,7 @@ TWICE = "item_of_NAME(@item)\n@item = nil\nraise \"again\" unless @again\nhead :
 WIPE = "public def wipe = @item = nil"
 CLEARS = { "app/models/clears.rb" => "class Clears\n  def clear(one) = one.wipe\n  def before(one) = one.wipe\n  def keep(one)\n    @one = one\n    self\n  end\n  def wipe_it = @one.wipe\nend\n" }.freeze
 DENY = "def deny(item) = (head(:not_found) unless item)"
+ARG = "before_action :set_item, :require_item"
 FORMS = {
   "plain" => Form.new(go: "ask.(:show, 1)"),
   # The action runs again after it cleared the variable.
@@ -112,6 +113,27 @@ FORMS = {
   "safe_by_env" => Form.new(top: "#{GUARD}\nENV[\"OPEN\"]&.then { skip_before_action :require_item }", go: "again.(:show, 2)"),
   "test_env" => Form.new(top: "#{GUARD}\nskip_before_action :require_item, only: Rails.env.local? ? [] : [:show]", go: "again.(:show, 2)"),
   "raises_by_env" => Form.new(top: "before_action :set_item\nbegin\n  Integer(ENV.fetch(\"OPEN\"))\nrescue KeyError\n  before_action :require_item\nend", go: "again.(:show, 2)"),
+  # The guard hands the variable to a method that refuses by its argument.
+  "arg_right" => Form.new(gate: "refuse(@item)", top: ARG, hidden: "def refuse(one) = (head(:not_found) unless one)"),
+  "arg_block" => Form.new(gate: "refuse(@item)", top: "before_action :set_item\nbefore_action { refuse(@item) }", hidden: "def refuse(one) = (head(:not_found) unless one)"),
+  "arg_default_call" => Form.new(top: ARG, gate: "refuse", hidden: "def refuse(one = 1) = (head(:not_found) unless one)"),
+  "arg_loose" => Form.new(gate: "refuse(@item)", top: ARG, hidden: "def refuse(one) = (head(:not_found) unless one || params[:id] == \"2\")"),
+  "arg_other" => Form.new(top: ARG, gate: "refuse(@other, @item)", hidden: "def refuse(item, one) = (head(:not_found) if one && item)"),
+  "arg_early" => Form.new(top: "before_action :require_item, :set_item", gate: "refuse(@item || 1)", hidden: "def refuse(one) = (head(:not_found) unless one)"),
+  "arg_cleared" => Form.new(top: ARG, gate: "refuse(@item)\n@item = nil if params[:id] == \"1\"", hidden: "def refuse(one) = (head(:not_found) unless one)", go: "ask.(:show, 1)"),
+  "arg_clears" => Form.new(gate: "refuse(@item)", top: ARG, hidden: "def refuse(one)\n  head(:not_found) unless one\n  @item = nil\nend", go: "ask.(:show, 1)"),
+  "arg_low" => Form.new(gate: "refuse(@item)", top: ARG, hidden: "def refuse(one) = (head(:not_found) unless one)", files: { "app/controllers/low_controller.rb" => "class LowController < ArgLowController\n  private def refuse(one) = nil\nend\n" }, go: "klass = LowController; ask = ->(action, id) { rack.(klass, action, id) }; ask.(:show, 2)"),
+  "arg_prepended" => Form.new(gate: "refuse(@item)", top: "prepend LooseGate\n#{ARG}", hidden: "def refuse(one) = (head(:not_found) unless one)", files: { "app/controllers/concerns/loose_gate.rb" => "module LooseGate\n  private def refuse(one) = (super unless params[:id] == \"2\")\nend\n" }),
+  "arg_concern_env" => Form.new(gate: "refuse(@item)", top: "include LooseGate\n#{ARG}", files: { "app/controllers/concerns/loose_gate.rb" => "module LooseGate\n  private def refuse(one) = (head(:not_found) unless one || ENV[\"HOME\"])\nend\n" }),
+  "arg_concern_right" => Form.new(gate: "refuse(@item)", top: "include FirmGate\n#{ARG}", files: { "app/controllers/concerns/firm_gate.rb" => "module FirmGate\n  private def refuse(one) = (head(:not_found) unless one)\nend\n" }),
+  "arg_rescued" => Form.new(top: ARG, gate: "refuse(@item) rescue nil", hidden: "def refuse(one) = (raise(\"no\") unless one)"),
+  "arg_raises" => Form.new(gate: "refuse(@item)", top: ARG, hidden: "def refuse(one) = (raise(\"no\") unless one)", show: "item_of_NAME(@item)\nhead :ok", more: "rescue_from(RuntimeError) { show }"),
+  "arg_guard_if" => Form.new(top: ARG, gate: "refuse(@item) if params[:id] == \"1\"", hidden: "def refuse(one) = (head(:not_found) unless one)"),
+  "arg_in_block" => Form.new(top: ARG, gate: "later { refuse(@item) }", hidden: "def later = @later = 1\ndef refuse(one) = (head(:not_found) unless one)"),
+  "arg_head_own" => Form.new(gate: "refuse(@item)", top: ARG, more: "def head(*) = (self.status = 200)", hidden: "def refuse(one) = (head(:not_found) unless one)"),
+  "arg_twice" => Form.new(gate: "refuse(@item)", top: "#{ARG}\naround_action :two", show: "item_of_NAME(@item)\n@item = nil\nhead :ok unless performed?", hidden: "def two = 2.times { yield }\ndef refuse(one) = (head(:not_found) unless one)", go: "ask.(:show, 1)"),
+  "arg_page" => Form.new(gate: "refuse(@item)", top: ARG, show: "item_of_NAME(@item)\nrender inline: \"<% controller.send(:wipe) %>\"\nitem_of_NAME(@item)", hidden: "def wipe = @item = nil\ndef refuse(one) = (head(:not_found) unless one)", go: "ask.(:show, 1)"),
+  "arg_changed_list" => Form.new(top: "OPEN = %i[index]\nOPEN << :show if ENV[\"OPEN\"]\nbefore_action :set_item\nbefore_action :require_item, except: OPEN", gate: "refuse(@item)", hidden: "def refuse(one) = (head(:not_found) unless one)", go: "again.(:show, 2)"),
   "by_day" => Form.new(top: "before_action :set_item\nbefore_action :require_item, unless: -> { ENV[\"OPEN\"] }", go: "again.(:show, 2)")
 }.freeze
 abort FORMS.keys.join("\n") if names.empty?

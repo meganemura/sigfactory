@@ -11,3 +11,5 @@ A variable with an attribute writer has no type at all, so the methods here clea
 
 `questions.rb` asks each short question about a variable (`@top&.nil?`, `!@top.blank?`, 1,200 in all) as the test ahead of a read, and Ruby answers each with nil and with a value.
 At e71564fcb `return 0 if @top&.!` lost the nil in 7 of them. At 36311234a none does but `(@top&.to_s) and return 0`, which main has too: the checker takes the rest for the case where the method gave nil.
+
+`copied.rb` is for `check`: the tested variable is copied into a second one (`@low = @top`, `@low = [@top].first`, a lambda that copies later), with random code before and after, and the last line calls `succ` on the copy. Where Ruby met nil there, the check must report the line. It asks the notes that stand on other notes.

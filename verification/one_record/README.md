@@ -8,3 +8,6 @@
 
 At c20df8de9 the list gets out where the test of an instance variable counts for a second one (`found = Customer.find(key) if @sure` and later `found.name if @sure`) and other code clears the variable between: another object, a block or a method kept in a local, `self.sure, other = nil, 1`, `self.sure &&= nil`. It is 18 of 3,990 random defs, and no other cause is among them. A key that writes a local (`find(id = key)`) hides that write.
 `for one in lists do one << "a" end` leaves `lists` its type, on main too.
+
+- `controller_cases.rb` is a shop file for bin/probe (`ONLY=tap,itself`): the record's own `after_find` reaches the controller through a `CurrentAttributes` and clears the tested variable. At 7b40eeb3c a record is kept where Rails gives a list, for `tap` and `subscribed`; the ways through `view_context`, `request`, `method(:x)`, a kept block, `to_enum`, and `binding` have the same type and were read, not run in Rails.
+- `handed_controller_cases.rb` is the same for a commit before the rule. Its control has nil there, so it says nothing.
