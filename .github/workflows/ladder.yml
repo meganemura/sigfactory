@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ladder-ceiling-2
+  group: ladder-ceiling-3
   cancel-in-progress: false
 
 jobs:
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [lobsters, campfire, codetriage, writebook]
+        target: [campfire, writebook, codetriage]
     services:
       postgres:
         image: ${{ matrix.target == 'codetriage' && 'postgres:16' || '' }}
