@@ -825,6 +825,18 @@ module Sigfactory
             sets << to if @typed.sets.include?([entry.path, node.location.start_line, at])
             arrays << to if made || container?(node.value)
             references(fn.name, node.value).each { edges << [to, _1] } if @unsure.include?(node) || !@typed.flat.include?([entry.path, node.location.start_line, at])
+          when Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::InstanceVariableAndWriteNode
+            local = !node.is_a?(Prism::InstanceVariableAndWriteNode)
+            to = local ? "#{fn.name}:#{node.name}" : node.name.to_s
+            at = local ? node.location.start_character_column : node.name.to_s
+            reads << to
+            edges << [to, to.delete_prefix("@")] unless local
+            literal << to if container?(node.value)
+            # The checkers do not say of every such write what it stores.
+            unless !container?(node.value) && @typed.flat.include?([entry.path, node.location.start_line, at])
+              arrays << to
+              references(fn.name, node.value).each { edges << [to, _1] }
+            end
           when Prism::LocalVariableOperatorWriteNode, Prism::InstanceVariableOperatorWriteNode
             if @typed.refused.include?([entry.path, node.location.start_line, "#{node.binary_operator}="])
               to = node.is_a?(Prism::LocalVariableOperatorWriteNode) ? "#{fn.name}:#{node.name}" : node.name.to_s
