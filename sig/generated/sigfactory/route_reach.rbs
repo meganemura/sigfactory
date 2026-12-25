@@ -141,9 +141,10 @@ module Sigfactory
     # : (Prism::Node?) -> Array[[String?, Integer]]
     def self.reads: (Prism::Node?) -> Array[[ String?, Integer ]]
 
-    # The lines under a node where a call takes params itself among its
-    # arguments. What runs then may read any key of it, under another name,
-    # so each counts as a read of every key that a text reads (`summary`).
+    # The lines under a node where params itself goes on: to an argument, a
+    # variable, a block, or a result. What then holds it may read any key,
+    # under another name, so each counts as a read of every key that a text
+    # reads (`summary`). A read of params, or a write, hands nothing on.
     # : (Prism::Node) -> Array[Integer]
     def self.handed_params: (Prism::Node) -> Array[Integer]
 

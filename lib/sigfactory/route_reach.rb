@@ -368,18 +368,18 @@ module Sigfactory
       found.sort_by(&:last)
     end
 
-    # The lines under a node where a call takes params itself among its
-    # arguments. What runs then may read any key of it, under another name,
-    # so each counts as a read of every key that a text reads (`summary`).
+    # The lines under a node where params itself goes on: to an argument, a
+    # variable, a block, or a result. What then holds it may read any key,
+    # under another name, so each counts as a read of every key that a text
+    # reads (`summary`). A read of params, or a write, hands nothing on.
     #: (Prism::Node) -> Array[Integer]
     def self.handed_params(node)
       found = [] #: Array[Integer]
-      stack = [[node, nil, false]] #: Array[[Prism::Node, Prism::Node?, bool]]
+      stack = [[node, nil]] #: Array[[Prism::Node, Prism::Node?]]
       while (entry = stack.pop)
-        current, parent, argument = entry
-        found << current.location.start_line if argument && params_call?(current) && !receiver_of?(current, parent)
-        argument ||= current.is_a?(Prism::ArgumentsNode)
-        current.compact_child_nodes.each { stack << [_1, current, argument] }
+        current, parent = entry
+        found << current.location.start_line if params_call?(current) && !(receiver_of?(current, parent) && (PARAMS_READS + WRITERS).include?(parent_name(parent)))
+        current.compact_child_nodes.each { stack << [_1, current] }
       end
       found.uniq.sort
     end
