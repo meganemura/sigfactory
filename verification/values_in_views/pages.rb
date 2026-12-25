@@ -47,7 +47,7 @@ only = ARGV
       ApplicationController.prepend_view_path(pages) if defined?(ApplicationController)
       failed = nil
       ordered.each do |path, text|
-        eval(text, TOPLEVEL_BINDING, path) # rubocop:disable Security/Eval
+        eval(text.gsub("PARCELS", "Lower").gsub("PARCELC", "ParcelC"), TOPLEVEL_BINDING, path) # rubocop:disable Security/Eval
       rescue Exception => e # rubocop:disable Lint/RescueException
         failed = "#{path}: #{e.class} #{e.message.lines.first}"
       end

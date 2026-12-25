@@ -30,8 +30,9 @@ names.each do |name|
   word = own.fetch(name)
   files.each do |path, text|
     text = text.gsub("ParcelsController", "#{word.capitalize}Controller").gsub("Parcel.find_by(code:", "Customer.find_by(email:").gsub(/\bParcel\b/, "Customer").gsub("parcels/", "#{word}/").gsub(/(?<=@parcel)\.name/, ".email")
-    text = text.gsub("ApplicationController", "ActionController::Base").gsub(/\b(Wipe|Loose|Other|Crates)/) { "#{$1}#{word}" }
-    write.(path.sub("parcels_controller", "#{word}_controller").sub(/(wipe|loose|other|crates)/) { "#{$1}#{word}" }, text)
+    text = text.gsub("ApplicationController", "ActionController::Base").gsub(/\b(Wipe|Loose|Other|Crates|Tool|Sweeper|Low)(?=\b|Controller)/) { "#{$1}#{word}" }.gsub("PARCEL", "Parcel")
+    text = text.gsub(/(?<=def )name|(?<=nil\.)name|(?<=:)name|(?<=\[)name(?=\])/, "email") if name.start_with?("nil_answers")
+    write.(path.sub("parcels_controller", "#{word}_controller").sub("parcels_plain", "parcels").sub(/(wipe|loose|other|crates|tool|sweeper|parcels_low)/) { "#{$1.sub("parcels_", "")}#{word}" }, text)
   end
   write.("app/views/#{word}/show.html.erb", "<%= @parcel.email %>\n<%= shown#{word}(@parcel) %>\n")
   # What the page hands to a helper has the type that the rounds give the variable there.
@@ -49,4 +50,5 @@ own.each do |name, word|
   puts "#{name}: shown #{given ? given["type"] || "untyped" : "nothing"}, #{type == "untyped" ? "untyped" : said.any? { _1.include?("app/views/#{word}/show") } ? "refused" : "taken"}"
 end
 puts said.grep(/views/).first(3) if ENV["SAY"]
+puts JSON.parse(File.read("#{root}/.sigfactory/results.json"))["variables"].select { _1["name"] == "@parcel" }.map(&:inspect) if ENV["SAY"]
 FileUtils.rm_rf(root)
