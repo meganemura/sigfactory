@@ -172,8 +172,8 @@ class ::LineItem < ::ApplicationRecord
              | (::Hash[::String, untyped] attributes) -> true?
              | (::ActionController::Parameters attributes) -> true?
   def update_column: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String name, untyped value, ?touch: untyped) -> bool
-  def update_columns: (?id: ::Integer, ?order_id: (::Order::Id | ::Integer | ::String), ?sku: ::String, ?quantity: ::Integer, ?unit_price: (::Money | ::Integer), ?created_at: (::ActiveSupport::TimeWithZone | ::Time | ::Date), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time | ::Date), ?touch: untyped) -> bool
-                    | ({ ?id: ::Integer, ?order_id: (::Order::Id | ::Integer | ::String), ?sku: ::String, ?quantity: ::Integer, ?unit_price: (::Money | ::Integer), ?created_at: (::ActiveSupport::TimeWithZone | ::Time | ::Date), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time | ::Date), ?touch: untyped } attributes) -> bool
+  def update_columns: (?id: ::Integer, ?order_id: (::Order::Id | ::Integer | ::String), ?sku: ::String, ?quantity: ::Integer, ?unit_price: (::Money | ::Integer), ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?touch: untyped) -> bool
+                    | ({ ?id: ::Integer, ?order_id: (::Order::Id | ::Integer | ::String), ?sku: ::String, ?quantity: ::Integer, ?unit_price: (::Money | ::Integer), ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?touch: untyped } attributes) -> bool
                     | (::Hash[::String, untyped] attributes) -> bool
   def destroy: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def destroy!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped

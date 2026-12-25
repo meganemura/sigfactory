@@ -8143,10 +8143,13 @@ module Sigfactory
 
     # Each keyword a write of columns past the writers takes. The touch
     # option accepts flags, timestamp names and options, like increment!.
+    # Such a write leaves a Date in a column of times as it is, and the reader
+    # gives it back, where every other write makes a time of it.
     #: (Facts::Model model, Facts facts) -> Hash[String, String]
     def self.column_values(model, facts)
       values = queried(model).to_h do |attribute|
         writes = attribute.writes || "untyped"
+        writes = writes.split(" | ").reject { _1 == "::Date" }.join(" | ") if attribute.reads == "::ActiveSupport::TimeWithZone"
         [attribute.name, attribute.null ? Signatures.optional(writes) : Signatures.group(writes)]
       end
       values["touch"] = "untyped" if column_touch?(facts)

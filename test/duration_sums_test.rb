@@ -190,6 +190,7 @@ class DurationSumsTest < Minitest::Test
     assert runs?(passed("::DateTime", "::Time"), [call("<", "::Time", "::DateTime")])
     assert runs?(passed(LENGTH), [call("<", "::Integer", LENGTH)])
     assert runs?(passed(LENGTH), [call(">", "(::Float | ::Rational)", LENGTH)])
+    assert runs?(passed(LENGTH, "(::real | ::BigDecimal)"), [call("<=", "::BigDecimal", LENGTH)])
   end
 
   def test_a_time_beside_another_value
@@ -203,6 +204,7 @@ class DurationSumsTest < Minitest::Test
     refute runs?(passed("(#{ZONED} | nil)", "::Time"), [call("<", "::Time", "(#{ZONED} | nil)")])
     refute runs?(passed(ZONED, "::Time"), [])
     refute runs?(passed(LENGTH), [call("<", "::String", LENGTH)])
+    refute runs?(passed("::String", "(::real | ::BigDecimal)"), [call("<=", "::BigDecimal", "::String")])
   end
 
   def test_a_refused_call_that_raises

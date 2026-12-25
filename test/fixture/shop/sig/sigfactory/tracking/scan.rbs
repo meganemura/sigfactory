@@ -114,8 +114,8 @@ class ::Tracking::Scan < ::Tracking::Record
              | (::Hash[::String, untyped] attributes) -> true?
              | (::ActionController::Parameters attributes) -> true?
   def update_column: (:id | :shipment_id | :place | :scanned_at | ::String name, untyped value, ?touch: untyped) -> bool
-  def update_columns: (?id: ::Integer, ?shipment_id: ::Integer, ?place: ::String, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time | ::Date)?, ?touch: untyped) -> bool
-                    | ({ ?id: ::Integer, ?shipment_id: ::Integer, ?place: ::String, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time | ::Date)?, ?touch: untyped } attributes) -> bool
+  def update_columns: (?id: ::Integer, ?shipment_id: ::Integer, ?place: ::String, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?touch: untyped) -> bool
+                    | ({ ?id: ::Integer, ?shipment_id: ::Integer, ?place: ::String, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?touch: untyped } attributes) -> bool
                     | (::Hash[::String, untyped] attributes) -> bool
   def dup: () -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
   def _run_save_callbacks: () ?{ (untyped) -> untyped } -> untyped

@@ -59,7 +59,7 @@ module Sigfactory
     TIMES = %w[Time DateTime ActiveSupport::TimeWithZone].to_set.freeze #: Set[String]
     NUMBERS = %w[Integer Float Rational BigDecimal].to_set.freeze #: Set[String]
 
-    PASSED = /\ACannot pass a value of type `(.+)` as an argument of type `(?:::Numeric|\(::Numeric & ::_ToR\))`/ #: Regexp
+    PASSED = /\ACannot pass a value of type `(.+)` as an argument of type `(?:::Numeric|\(::Numeric & ::_ToR\)|\(::real \| ::BigDecimal\))`/ #: Regexp
     # A method of Ruby's own that asks for a whole number gets one from a
     # Duration, which hands to_int on to its value: `[1, 2].first(1.second)`.
     # One that takes a Float alone, as Math.sqrt, raises. The signature of

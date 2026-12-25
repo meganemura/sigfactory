@@ -209,8 +209,8 @@ class ::Customer < ::ApplicationRecord
              | (::Hash[::String, untyped] attributes) -> true?
              | (::ActionController::Parameters attributes) -> true?
   def update_column: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String name, untyped value, ?touch: untyped) -> bool
-  def update_columns: (?id: (::Customer::Id | ::Integer | ::String), ?name: ::String, ?email: ::String?, ?preferences: untyped, ?settings: untyped, ?invite_token: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time | ::Date), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time | ::Date), ?touch: untyped) -> bool
-                    | ({ ?id: (::Customer::Id | ::Integer | ::String), ?name: ::String, ?email: ::String?, ?preferences: untyped, ?settings: untyped, ?invite_token: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time | ::Date), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time | ::Date), ?touch: untyped } attributes) -> bool
+  def update_columns: (?id: (::Customer::Id | ::Integer | ::String), ?name: ::String, ?email: ::String?, ?preferences: untyped, ?settings: untyped, ?invite_token: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?touch: untyped) -> bool
+                    | ({ ?id: (::Customer::Id | ::Integer | ::String), ?name: ::String, ?email: ::String?, ?preferences: untyped, ?settings: untyped, ?invite_token: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?touch: untyped } attributes) -> bool
                     | (::Hash[::String, untyped] attributes) -> bool
   def regenerate_invite_token: () ?{ (?) -> untyped } -> untyped
   def saved_change_to_theme: () ?{ (?) -> untyped } -> untyped

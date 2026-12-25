@@ -4280,6 +4280,8 @@ module Sigfactory
 
     # Each keyword a write of columns past the writers takes. The touch
     # option accepts flags, timestamp names and options, like increment!.
+    # Such a write leaves a Date in a column of times as it is, and the reader
+    # gives it back, where every other write makes a time of it.
     # : (Facts::Model model, Facts facts) -> Hash[String, String]
     def self.column_values: (Facts::Model model, Facts facts) -> Hash[String, String]
 
