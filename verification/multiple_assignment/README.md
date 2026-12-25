@@ -9,6 +9,8 @@ Cases for `bin/probe`, with what they showed.
 | `ruby_values_cases.rb` | what Ruby's own calls give, through a local, a variable, a target | 1 wrong at 2a6471d54 | none |
 | `patterns_cases.rb` | variables and returns in `case` with `in`, and short names of modules | 7 of 20 wrong | none |
 | `near_cases.rb` | forms near those: folds that make a writer, modules mixed in, returns in branches | not run | 1 of 35 wrong |
-| `sent_writers_cases.rb` | `send` of a definer whose name is a value | 4 of 17 wrong | 4 of 17 wrong |
+| `sent_writers_cases.rb` | `send` of a definer whose name is a value | 4 of 17 wrong | 4 of 17 wrong, none at 768b50d45 |
+| `part_of_a_call_cases.rb` | a list that goes into a call and comes out as a part of its value | not run | at 768b50d45 none of 70 |
+| `sent_anything_cases.rb` | the same send where neither class nor name is in the text | not run | at 768b50d45 5 of 11 wrong |
 
 A line that says `no variable Q@x in the signatures` means that the variable is untyped and left out.
