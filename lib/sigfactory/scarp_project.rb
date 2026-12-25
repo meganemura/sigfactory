@@ -483,7 +483,7 @@ module Sigfactory
             end
           end
         end
-        rows = without_loose_splats(file, rows, root, parents) if root
+        rows = with_unsaid_returns(without_loose_splats(file, rows, root, parents), root) if root
         root && replaced ? with_format_arms(file, rows, root, parents, replaced) : rows
       end
     end
@@ -985,6 +985,31 @@ module Sigfactory
     def raising_entry?(entry)
       decls = entry.fetch("method_decls", nil) || [] #: Array[String]
       !decls.empty? && decls.all? { Project::RAISING.include?(_1) }
+    end
+
+    # scarp gives one row for each `return` it reads and says nothing of one
+    # in a form that it takes as untyped, as in a branch of `case ... in`.
+    # So a def that holds more of them gives an untyped value too.
+    # @rbs rows: Array[Results::Result]
+    # @rbs root: untyped
+    #: (Array[Results::Result], untyped) -> Array[Results::Result]
+    def with_unsaid_returns(rows, root)
+      counts = Hash.new(0) #: Hash[[Integer, String, bool], Integer]
+      nodes = [[root, nil]] #: Array[[untyped, [Integer, String, bool]?]]
+      nodes.each do |node, place|
+        case node.type
+        when :def then place = [node.location.line, node.children[0].to_s, false]
+        when :defs then place = [node.location.line, node.children[1].to_s, true]
+        when :class, :module, :sclass then place = nil
+        when :block, :numblock, :itblock
+          call = node.children.first
+          place = nil if call.type == :lambda || (call.type == :send && call.children[0].nil? && call.children[1] == :lambda)
+        when :return then counts[place] += 1 if place
+        end
+        inner = place #: [Integer, String, bool]?
+        node.children.each { nodes << [_1, inner] if _1.is_a?(Parser::AST::Node) }
+      end
+      rows.map { |row| counts[[row.line, row.name, row.singleton]] > row.returns.size ? row.with(returns: [*row.returns, "untyped"]) : row }
     end
 
     # The write entry of ||= or &&= describes the target, so its flags

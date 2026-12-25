@@ -1,0 +1,38 @@
+# Generated from lib/sigfactory/doubts/unsaid_writes.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the app's Ruby texts and the writes of instance variables that
+  # the checker reported in them in, the writes that it did not report out.
+  # The checkers read some forms of Ruby as untyped and say nothing of a
+  # write in one, as in a branch of `case ... in` or in `x&.count ||= (@a = 1)`,
+  # so the other writes of the variable would give a type that this one
+  # breaks. Which forms those are changes with a checker, so the rows are
+  # compared with the text, and no form is named here. It knows Prism and
+  # nothing of Steep, files, or Rails.
+  class UnsaidWrites
+    # The nodes that write an instance variable.
+    WRITES: Array[singleton(Prism::Node)]
+
+    @writes: Hash[String, Array[[ Integer, String, String? ]]]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def initialize: (Hash[String, String]) -> void
+
+    # The first place of each write that no row speaks of, by the name of the
+    # variable alone where the text does not show whose it is, and by the
+    # class and the name elsewhere, as Workspace.set_writes takes them. A file
+    # that the checker gave no answer for says nothing here.
+    # @rbs assignments: Array[Results::Assignment]
+    # @rbs unread: Array[String]
+    # : (Array[Results::Assignment], Array[String]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
+    def sets: (Array[Results::Assignment], Array[String]) -> [ Hash[String, String], String?, Hash[[ String, String? ], String] ]
+
+    # Each write with its line and the class whose object it is on, nil where
+    # the text does not say it: in a block, in a class method, and in a class
+    # that is not opened by its plain name.
+    # @rbs text: String
+    # : (String) -> Array[[Integer, String, String?]]
+    def self.in_text: (String) -> Array[[ Integer, String, String? ]]
+  end
+end

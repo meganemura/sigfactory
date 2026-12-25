@@ -85,6 +85,7 @@ require_relative "self_arguments"
 require_relative "same_named"
 require_relative "names/settled_sends"
 require_relative "doubts/local_notes"
+require_relative "doubts/unsaid_writes"
 require_relative "written_out"
 require_relative "concerns"
 require_relative "checker/library_files"
@@ -5295,6 +5296,7 @@ module Sigfactory
       # The locals that no type can settle have their note from the first
       # round on.
       local_notes = LocalNotes::Rounds.new(texts)
+      unsaid_writes = UnsaidWrites.new(texts.slice(*typed))
       open = reassigned.slice(*typed).to_h { |path, each| [path, each.checks.select { _1.first.nil? }] } #: Hash[String, Array[Reassigned::Check]]
       local_notes.take(Workspace.noted_locals(open, {}))
       project.locals_at(local_notes.notes)
@@ -5372,6 +5374,7 @@ module Sigfactory
         # Which names hold a collection is the checker's to say, and each
         # round may type more of them.
         assigned = project.assignments(typed)
+        unsaid = unsaid_writes.sets(assigned, project.failed.keys)
         assigned = on_tests(assigned, observed, test_writes, test_calls) unless test_calls.empty?
         written = project.local_writes(typed)
         # A record that a call takes where it is made has no other name, so
@@ -5573,12 +5576,14 @@ module Sigfactory
         # checker does not see withhold the controllers' rows first.
         variables = Workspace.set_writes(variables, sets, related, hierarchy: reached_hosts, unread: written_apart)
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
+        variables = Workspace.set_writes(variables, unsaid, related, by: "code that the checker does not read", hierarchy: reached_hosts)
         variables = Workspace.set_writes(variables, rooted, by: "a method of every object")
         views ||= view_variables(texts, facts, ahead)
         variables += views.variables(variables, assignments) if views
         variables = foreign_writes(variables)
         variables = Workspace.set_writes(variables, sets, related, hierarchy: reached_hosts, unread: written_apart)
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
+        variables = Workspace.set_writes(variables, unsaid, related, by: "code that the checker does not read", hierarchy: reached_hosts)
         variables = Workspace.set_writes(variables, rooted, by: "a method of every object")
         variables = Workspace.mixed_writes(variables, assignments, mixins, modules, writers: attributes)
         open_why = Workspace.open_writers(stores)
