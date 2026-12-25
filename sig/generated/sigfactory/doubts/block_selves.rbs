@@ -18,7 +18,10 @@ module Sigfactory
   #   defines, on any receiver, as for the names a block calls;
   # - a helper of a test by one of the names of Parameters::YIELDERS, called
   #   on self, that no text defines, or a method of STUBS: each yields to the
-  #   block or calls it.
+  #   block or calls it;
+  # - a call that opens an example group of RSpec with a class of its own
+  #   (Specs): the block runs on that class, and a note in the text says so to
+  #   the checkers.
   #
   # The value may leave the block by `return` or `break`, by a local from
   # outside it, by an instance variable, or as an argument of a call.
@@ -33,13 +36,16 @@ module Sigfactory
 
     @kept: Hash[String, bool]
 
+    @groups: Set[String]
+
     @blocks: Array[Block]
 
     @changes: Set[Symbol]
 
     # One block with a value of self that leaves it: the call that gets it,
     # by its line and its name, the line of the def around it, nil where the
-    # value stays on lines of its own, and those lines.
+    # value stays on lines of its own, those lines, and whether the block is
+    # the body of an example group.
     class Block < Data
       attr_reader path(): String
 
@@ -51,12 +57,14 @@ module Sigfactory
 
       attr_reader lines(): Set[Integer]
 
-      def self.new: (String path, Integer line, String name, Integer? scope, Set[Integer] lines) -> instance
-                  | (path: String, line: Integer, name: String, scope: Integer?, lines: Set[Integer]) -> instance
+      attr_reader grouped(): bool
 
-      def self.members: () -> [ :path, :line, :name, :scope, :lines ]
+      def self.new: (String path, Integer line, String name, Integer? scope, Set[Integer] lines, bool grouped) -> instance
+                  | (path: String, line: Integer, name: String, scope: Integer?, lines: Set[Integer], grouped: bool) -> instance
 
-      def members: () -> [ :path, :line, :name, :scope, :lines ]
+      def self.members: () -> [ :path, :line, :name, :scope, :lines, :grouped ]
+
+      def members: () -> [ :path, :line, :name, :scope, :lines, :grouped ]
     end
 
     # The calls on a block parameter that run the block as it is, or ask
@@ -75,8 +83,9 @@ module Sigfactory
     # @rbs others: Hash[String, String]
     # @rbs typed: ^(String) -> bool
     # @rbs changes: Set[Symbol] -- the methods whose signature gives their block another self
-    # : (Hash[String, String], Hash[String, String], ^(String) -> bool, ?Set[Symbol]) -> void
-    def initialize: (Hash[String, String], Hash[String, String], ^(String) -> bool, ?Set[Symbol]) -> void
+    # @rbs groups: Set[String] -- the example groups that a note names, by their class
+    # : (Hash[String, String], Hash[String, String], ^(String) -> bool, ?Set[Symbol], ?groups: Set[String]) -> void
+    def initialize: (Hash[String, String], Hash[String, String], ^(String) -> bool, ?Set[Symbol], ?groups: Set[String]) -> void
 
     # The defs whose result may stand on such a block, each with the reason,
     # and the lines of the calls and the instance variable writes whose
@@ -93,8 +102,9 @@ module Sigfactory
     # @rbs line: Integer
     # @rbs name: String
     # @rbs passed: bool -- whether the call gets a block that was made elsewhere
-    # : (String, Integer, String, ?passed: bool) -> bool
-    def keeps?: (String, Integer, String, ?passed: bool) -> bool
+    # @rbs grouped: bool
+    # : (String, Integer, String, ?passed: bool, ?grouped: bool) -> bool
+    def keeps?: (String, Integer, String, ?passed: bool, ?grouped: bool) -> bool
 
     # Whether the texts define the method that the checker named. A def
     # stands for its class here by its name alone, since every def of the
@@ -140,6 +150,11 @@ module Sigfactory
     # @rbs path: String
     # : (Prism::Node, String) -> void
     def scan: (Prism::Node, String) -> void
+
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # : (Prism::Node, String) -> bool
+    def grouped?: (Prism::Node, String) -> bool
 
     # Whether a value of self leaves the block of a scope by `return`,
     # `break`, or a local from outside it, and the lines of the calls and
