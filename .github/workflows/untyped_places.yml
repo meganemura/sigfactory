@@ -21,7 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [campfire, writebook]
+        target: [writebook, campfire, codetriage, lobsters]
+        arm: [base, nofakes, notests]
     services:
       postgres:
         image: ${{ matrix.target == 'codetriage' && 'postgres:16' || '' }}
@@ -51,10 +52,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/out"
           bash verification/targets/run.sh "$TARGET" "$RUNNER_TEMP/prep" --prepare-only > "$RUNNER_TEMP/out/prep.log" 2>&1
           bash verification/targets/gem_app.sh "$TARGET" "$app" > "$RUNNER_TEMP/out/init.log" 2>&1
-          bash verification/research/untyped_places/trial.sh "$app" "$RUNNER_TEMP/out"
+          bash verification/research/untyped_places/trial.sh "$app" "$RUNNER_TEMP/out" "${{ matrix.arm }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: places-${{ matrix.target }}
+          name: places-${{ matrix.target }}-${{ matrix.arm }}
           path: ${{ runner.temp }}/out
           retention-days: 7
