@@ -506,8 +506,9 @@ module Sigfactory
     CONVERSIONS: Array[String]
 
     # Whether a record's method_missing gives Rails' own each name that Ruby
-    # asks for: each one in front of it hands them on (PassesOn), as that of a
-    # gem which answers `is_admin?` does.
+    # asks for, and what Rails' own hands them to does not answer: each other
+    # one, in front of it or behind it on Object, hands them on (PassesOn), as
+    # that of a gem which answers `is_admin?` does.
     # @rbs klass: untyped
     # : (untyped) -> bool
     def self.missing_to_rails?: (untyped) -> bool

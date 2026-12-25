@@ -2707,8 +2707,17 @@ module Sigfactory
 
         # A module that code mixes into a record later brings its methods with no
         # definition in a text where a library wrote it.
-        mixed = ClosedWorld.mixins_later(texts.transform_values { RecordMails.unconfigured(_1) }, ran: ran(facts), held: booted_names(facts), boot: booted) or next none
-        joining = RecordMails.joining(mixed, around.to_set { _1.split("::").last.to_s }) - records.fetch(0).fetch("apart").split
+        mixed = ClosedWorld.mixins_later(texts.transform_values { RecordMails.unconfigured(_1) }, ran: ran(facts), held: booted_names(facts), boot: booted, unnamed: true) or next none
+        joining = RecordMails.joining(mixed, around.to_set { _1.split("::").last.to_s })
+        # The boot shows what a module holds then, so one that a later text gives
+        # one of the names is no longer the module the app was asked about.
+        since = lambda do |names|
+          later.any? { |each| each.singleton != true && may_give?(each, names) && each.owners&.any? { joining.include?(_1.split("::").last.to_s) } }
+        end #: ^(Array[String]) -> bool
+        next none if since.(RecordMails::OF_THE_RECORD)
+
+        told = !since.(RecordMails::OF_ITS_TEXT)
+        joining -= records.fetch(0).fetch("apart").split
         joining.delete("Concern") if texts.each_value.all? { RecordMails.plain_concern?(_1) }
         # Whether no text gives one of these modules one of the names.
         nowhere = lambda do |names|
@@ -2726,7 +2735,7 @@ module Sigfactory
         end
 
         read = Contracts.unforwarded(@contracts, facts.bodies, RecordMails::HELPER).nil?
-        mailed.(read && records.all? { _1.fetch("told") == "plain" } && !changes.(RecordMails::OF_ITS_TEXT, false, around) && (joining.empty? || nowhere.(RecordMails::OF_ITS_TEXT)))
+        mailed.(read && told && records.all? { _1.fetch("told") == "plain" } && !changes.(RecordMails::OF_ITS_TEXT, false, around) && (joining.empty? || nowhere.(RecordMails::OF_ITS_TEXT)))
       end
     end
 

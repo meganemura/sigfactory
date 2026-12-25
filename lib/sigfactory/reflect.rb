@@ -1812,14 +1812,21 @@ def self.check_scripts = @check_scripts
     CONVERSIONS = %w[to_str to_sym to_path to_open to_io to_ary to_a to_hash to_h to_proc to_int to_i to_f to_r to_c to_regexp to_s coerce].freeze #: Array[String]
 
     # Whether a record's method_missing gives Rails' own each name that Ruby
-    # asks for: each one in front of it hands them on (PassesOn), as that of a
-    # gem which answers `is_admin?` does.
+    # asks for, and what Rails' own hands them to does not answer: each other
+    # one, in front of it or behind it on Object, hands them on (PassesOn), as
+    # that of a gem which answers `is_admin?` does.
     # @rbs klass: untyped
     #: (untyped) -> bool
     def self.missing_to_rails?(klass)
       require_relative "booted/passes_on"
       method = Reflect.ask(klass, :instance_method, :method_missing) #: untyped
-      until [ActiveRecord::AttributeMethods, ActiveModel::AttributeMethods].include?(method.owner)
+      rails = false
+      until method.owner == BasicObject
+        if [ActiveRecord::AttributeMethods, ActiveModel::AttributeMethods].include?(method.owner)
+          rails = true
+          method = method.super_method or return false
+          next
+        end
         file, line = method.source_location
         path = file && real(file)
         # Under another first name the def's text is another method's.
@@ -1827,7 +1834,7 @@ def self.check_scripts = @check_scripts
 
         method = method.super_method or return false
       end
-      true
+      rails
     end
 
     # The methods that decide what a record of Devise stands for

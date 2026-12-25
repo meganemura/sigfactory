@@ -331,12 +331,16 @@ module Sigfactory
     # The same with what each module goes into, by its last name too: the
     # class or module whose body mixes it in, or the constant that the mixer
     # is called on, and nil where the text does not show which one it is.
+    # With unnamed, a module that the text does not name (`include
+    # Retry.new(limit: 6)`) is UNNAMED beside what it goes into, for a caller
+    # who asks about some classes alone, and the answer is not nil for it.
     # @rbs texts: Hash[String, String]
     # @rbs ran: Set[String]
     # @rbs held: Set[String]
     # @rbs boot: Boot
-    #: (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot) -> Array[[String?, String]]?
-    def self.mixins_later(texts, ran:, held:, boot:)
+    # @rbs unnamed: bool
+    #: (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot, ?unnamed: bool) -> Array[[String?, String]]?
+    def self.mixins_later(texts, ran:, held:, boot:, unnamed: false)
       found = Set.new #: Set[String]
       into = Set.new #: Set[[String?, String]]
       once = Set.new #: Set[String]
@@ -349,7 +353,12 @@ module Sigfactory
 
           (handed_modules(node) || []).each do |each|
             constant = each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode)
-            return nil unless constant || (!later && one_module?(each, boot, each.is_a?(Prism::LocalVariableReadNode) ? locals(text) : {}))
+            unless constant || (!later && one_module?(each, boot, each.is_a?(Prism::LocalVariableReadNode) ? locals(text) : {}))
+              return nil unless unnamed
+
+              into << [(hosts ||= hosts(text))[[node.location.start_offset, node.location.end_offset]], UNNAMED]
+              next
+            end
 
             next unless constant && each
 
@@ -367,6 +376,9 @@ module Sigfactory
       renamed = into.empty? ? Set.new : texts.each_value.flat_map { Outline.constant_writes(_1) }.to_set(&:to_s) #: Set[String]
       into.map { |host, name| [(host unless renamed.include?(host.to_s)), name] }
     end
+
+    # Stands for a module that a text mixes in without its name.
+    UNNAMED = "*" #: String
 
     # What each call of the text would mix into, by its last name, where the
     # text shows it: at its top, into Object. A call is known by its place: a short text is parsed

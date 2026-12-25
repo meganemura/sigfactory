@@ -293,6 +293,16 @@ end
     assert_equal [[nil, "Loud"]], Sigfactory::ClosedWorld.mixins_later({ "lib/late.rb" => text }, ran: Set["lib/late.rb"], held: Set["Low"], boot: boot)&.uniq
   end
 
+  # A module that no name in the text stands for, where the caller asks what it goes into.
+  def test_what_a_module_with_no_name_goes_into
+    { "class Low\n  include Retry.new(limit: 6)\nend\n" => [%w[Low *]], "class Low\n  def self.go(any) = include(any)\nend\n" => [[nil, "*"]],
+      "Low.include(Module.new { def to_str = name })\n" => [%w[Low *]], "Other = Low\nOther.include(Retry.new)\n" => [[nil, "*"]] }.each do |text, wanted|
+      boot = Sigfactory::ClosedWorld.boot({ "lib/late.rb" => text }, {}, [])
+      asked = ->(**more) { Sigfactory::ClosedWorld.mixins_later({ "lib/late.rb" => text }, ran: Set.new, held: Set["Low", "Object"], boot: boot, **more) }
+      assert_equal [wanted, nil], [asked.(unnamed: true)&.uniq, asked.()], text
+    end
+  end
+
   def test_the_classes_that_a_text_joins_to_others
     text = "class Low < Other\nend\nclass Own\n  def one = 1\nend\nclass Script\n  include Loud\nend\nShop::Late.extend(Loud)\n"
     assert_equal Set["Low", "Script", "Late"], Sigfactory::ClosedWorld.joined({ "lib/late.rb" => text })

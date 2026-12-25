@@ -110,5 +110,7 @@ class RecordMailsTest < Minitest::Test
   def test_a_module_joins_a_record_by_another_one
     mixed = [[nil, "Broad"], ["Broad", "Wide"], ["Shelf", "Sorted"], ["Kernel", "Loud"]]
     assert_equal Set["Broad", "Wide", "Loud"], Mails.joining(mixed, Set["Customer", "Kernel"])
+    # A module without a name counts where it reaches a record, also through another.
+    assert_equal [Set[], Set["*"], Set["Broad", "*"]], [[%w[Shelf *]], [%w[Customer *]], [%w[Customer Broad], %w[Broad *]]].map { Mails.joining(_1, Set["Customer"]) }
   end
 end
