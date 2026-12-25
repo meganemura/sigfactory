@@ -51,12 +51,14 @@ module Sigfactory
 
       attr_reader gives(): String?
 
-      def self.new: (String path, Integer line, String name, String kind, String? receiver, String? receiver_type, Array[String] reached, Array[[ String, String ]] arguments, Hash[String, String] keywords, String? spread, PlacedArguments::Placed? placed, String? gives) -> instance
-                  | (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, placed: PlacedArguments::Placed?, gives: String?) -> instance
+      attr_reader beside(): Array[String]?
 
-      def self.members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed, :gives ]
+      def self.new: (String path, Integer line, String name, String kind, String? receiver, String? receiver_type, Array[String] reached, Array[[ String, String ]] arguments, Hash[String, String] keywords, String? spread, PlacedArguments::Placed? placed, String? gives, Array[String]? beside) -> instance
+                  | (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, placed: PlacedArguments::Placed?, gives: String?, beside: Array[String]?) -> instance
 
-      def members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed, :gives ]
+      def self.members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed, :gives, :beside ]
+
+      def members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed, :gives, :beside ]
     end
 
     class Call
@@ -72,8 +74,9 @@ module Sigfactory
       # @rbs spread: String?
       # @rbs placed: PlacedArguments::Placed? -- what a splat leaves in its place, nil where that is not known
       # @rbs gives: String? -- the type of its result, nil where it holds for one overload alone or is not known
-      # : (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?) -> void
-      def initialize: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?) -> void
+      # @rbs beside: Array[String]? -- by their last names, the only modules whose methods the class it runs on may answer with, nil where any may be among them
+      # : (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?, ?beside: Array[String]?) -> void
+      def initialize: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?, ?beside: Array[String]?) -> void
     end
 
     # The methods a typed call reached. The checkers write the places of a
@@ -97,7 +100,9 @@ module Sigfactory
     # A "published" name is one a `public` or `protected` names, so a call on
     # any receiver may reach the method it makes callable there, nil where
     # the text does not give it. A "hides" name is a def of the app's own
-    # that takes the place of `private` or its kind. A "block" name is one a call with no
+    # that takes the place of `private` or its kind. A "published by each" name
+    # says that the ones beside it are the symbols of a list whose `each` is
+    # Ruby's own, and an "iterates" one where a text may have changed that. A "block" name is one a call with no
     # receiver, or on self, writes in a block: the checker reads it on the
     # self of the code around, and instance_eval may run it on another. It
     # is "iterated" where only calls of KEEPERS take the blocks around it,
@@ -268,12 +273,14 @@ module Sigfactory
 
       attr_reader data(): Hash[Prism::Node, Array[String]]
 
-      def self.new: (String kind, String? name, bool sure, Hash[Prism::Node, Array[String]] data) -> instance
-                  | (kind: String, name: String?, sure: bool, data: Hash[Prism::Node, Array[String]]) -> instance
+      attr_reader tree(): Prism::Node?
 
-      def self.members: () -> [ :kind, :name, :sure, :data ]
+      def self.new: (String kind, String? name, bool sure, Hash[Prism::Node, Array[String]] data, Prism::Node? tree) -> instance
+                  | (kind: String, name: String?, sure: bool, data: Hash[Prism::Node, Array[String]], tree: Prism::Node?) -> instance
 
-      def members: () -> [ :kind, :name, :sure, :data ]
+      def self.members: () -> [ :kind, :name, :sure, :data, :tree ]
+
+      def members: () -> [ :kind, :name, :sure, :data, :tree ]
     end
 
     # What was decided for one parameter: its type, or nil with the reason.
@@ -759,11 +766,13 @@ module Sigfactory
     # Whether an object of the type runs the method though no class of the
     # callers says so. Each object runs a method of Object, and a class runs
     # those of Module and of each module it is extended with. The extend may
-    # run late or stand in a library's hook, so no class counts as free of it.
+    # run late or stand in a library's hook, so no class counts as free of it but
+    # one that the caller asked the booted app about (Call#beside).
     # @rbs arm: String
     # @rbs method: Method
-    # : (String, Method) -> bool
-    def self.on_a_class?: (String, Method) -> bool
+    # @rbs beside: Array[String]?
+    # : (String, Method, ?Array[String]?) -> bool
+    def self.on_a_class?: (String, Method, ?Array[String]?) -> bool
 
     # Whether the call may make an instance of one of the callers other
     # than through their new: `Class.new(C)` makes a class that inherits
@@ -1078,7 +1087,8 @@ module Sigfactory
     # and a call around one (`public attr_reader :price`) give the names
     # they define, which are no private method's.
     # @rbs node: Prism::CallNode
-    # : (Prism::CallNode) -> Array[String?]
-    def self.publishes: (Prism::CallNode) -> Array[String?]
+    # @rbs listed: Hash[Integer, Array[String]] -- what ListedNames says of a read
+    # : (Prism::CallNode, ?Hash[Integer, Array[String]]) -> Array[String?]
+    def self.publishes: (Prism::CallNode, ?Hash[Integer, Array[String]]) -> Array[String?]
   end
 end

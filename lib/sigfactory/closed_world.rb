@@ -172,6 +172,8 @@ module Sigfactory
     #: (Hash[String, String]) -> String?
     def self.directive(texts)
       places = Redefined.definitions(texts).select do |definition|
+        # On the class of a mailer, whose own bodies ran while the app booted.
+        next false if definition.label.end_with?(Redefined::TO_MAILER)
         next !definition.label.start_with?("prepend", Redefined::COMPUTED_LOAD) if definition.names.nil?
 
         DIRECTIVES.any? { gives?(definition, _1) }
@@ -1263,7 +1265,7 @@ module Sigfactory
       return MIXERS.include?(node.name) unless SENDS.include?(node.name) || METHOD_OBJECTS.include?(node.name)
       return MIXERS.any? { _1.name == named } if named
 
-      names = given[first.location.start_offset] if first.is_a?(Prism::LocalVariableReadNode)
+      names = given[first.location.start_offset] if first && GivenNames.read?(first)
       return MIXERS.any? { names.include?(_1.name) } if names
 
       METHOD_OBJECTS.include?(node.name) || arguments.size > 1 || arguments.any?(Prism::SplatNode)

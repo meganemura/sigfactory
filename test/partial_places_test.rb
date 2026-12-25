@@ -61,7 +61,9 @@ class PartialPlacesTest < Minitest::Test
       assert_equal IN_ROWS, places("row", helper("(Sheet.new(self) && #{body})")), body
       assert_equal IN_ROWS, places("row", helper("(Sheet.new(view_context) && #{body})")), body
       assert_equal IN_ROWS, places("row", helper("(Sheet.to_json(resolver: helpers) && #{body})")), body
-      assert_empty places("row", helper("(Rails.application.importmap.to_json(resolver: helpers) && #{body})")), body
+      assert_empty places("row", helper("(Rails.application.importmap.to_json(resolver: self) && #{body})")), body
+      # The word `helpers` in the def may be what the object it asks holds.
+      assert_equal IN_ROWS, places("row", helper("(Rails.application.importmap.to_json(resolver: helpers) && #{body})")), body
       assert_equal IN_ROWS, places("row", helper("(Rails.application.importmap.to_json(resolver: 1, other: helpers) && #{body})")), body
       assert_empty places("row", "json||=JbuilderTemplate.new(self); #{body}", path: "app/views/rows/show.json.jbuilder"), body
       assert_equal [[nil, nil, false]], places("row", "json||=Sheet.new(self); #{body}", path: "app/views/rows/show.json.jbuilder"), body

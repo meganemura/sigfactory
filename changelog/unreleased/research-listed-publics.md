@@ -1,0 +1,1 @@
+- `%i[open close].each { |name| public name }` counts for the methods of the list alone. Before, it left the parameters of every private method of the app untyped, since any of them could be the one made public. A list with anything but symbols in it, a block that writes the name, and an app that gives Array an `each` of its own still count for any name.

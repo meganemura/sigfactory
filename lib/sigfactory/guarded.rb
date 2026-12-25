@@ -607,7 +607,7 @@ module Sigfactory
       # guarded.
       #: () -> Array[Assigned::Def]
       def guarded
-        defs = @code.family(@owner).flat_map { |klass| @code.classes.fetch(klass).defs.map { |name, found| [klass, name, found] } } #: Array[[String, Symbol, Assigned::Def]]
+        defs = all_defs
         entries = settle(defs)
         defs.filter_map do |klass, name, found|
           walk = Path.new(self, klass, @name, found.path, halts: false)
@@ -615,6 +615,10 @@ module Sigfactory
           found if walk.needed.positive? && walk.bare.empty?
         end
       end
+
+      # The defs of the class and its subclasses, each with its class and name.
+      #: () -> Array[[String, Symbol, Assigned::Def]]
+      def all_defs = @code.family(@owner).flat_map { |klass| @code.classes.fetch(klass).defs.map { |name, found| [klass, name, found] } }
 
       # The defs of the class and its subclasses that read the variable.
       #: () -> Array[Assigned::Def]
@@ -715,8 +719,8 @@ module Sigfactory
       end
 
       # Whether a call on self from the class can write the variable: the
-      # def it reaches in the class or in a module of the app clears the
-      # guard, or it is the writer attr_writer makes. A name no text of
+      # def it reaches in the class, in a subclass, or in a module of the app
+      # clears the guard, or it is the writer attr_writer makes. A name no text of
       # the app defines is a library's, and a library writes no variable
       # that the app names but through instance_variable_set, which clears
       # wherever it is called on self.
@@ -727,8 +731,8 @@ module Sigfactory
 
         @writers[key] = true
         kin = @kin
-        nodes = kin ? kin.answering(klass, name) : [@code.find(klass, name)&.last&.node].compact #: Array[Prism::DefNode]
-        nodes |= @modules.fetch(name, []).map(&:last) if nodes.empty? || @typing
+        nodes = kin ? kin.answering(klass, name) : [@code.find(klass, name)&.last&.node, *@code.family(klass).map { @code.classes.fetch(_1).defs[name]&.node }].compact #: Array[Prism::DefNode]
+        nodes |= @modules.fetch(name, []).map(&:last)
         @writers[key] = (@typing && @made.(klass, name)) || (nodes.empty? ? name.to_s == "#{@name.to_s.delete_prefix("@")}=" : nodes.any? { clears?(klass, _1) })
       end
 
@@ -763,6 +767,7 @@ module Sigfactory
           when Prism::YieldNode then return true if yields
           when Prism::SuperNode, Prism::ForwardingSuperNode then return true
           when Prism::CallNode then return true if clearing?(klass, child)
+          else return true if assigning?(klass, child)
           end
           return true if @open && IMPLICIT.any? { child.is_a?(_1) }
           pending.concat(child.compact_child_nodes)
@@ -797,6 +802,21 @@ module Sigfactory
         case first
         when Prism::SymbolNode, Prism::StringNode then writes?(klass, Literal.symbol(first.unescaped))
         else true
+        end
+      end
+
+      # Whether the node alone writes through a method of self's, as
+      # `self.parcel, found = nil, true` and `self.parcel &&= nil` do.
+      #: (String, Prism::Node) -> bool
+      def assigning?(klass, node)
+        case node
+        when Prism::CallTargetNode, Prism::IndexTargetNode
+          node.receiver.is_a?(Prism::SelfNode) && writes?(klass, node.is_a?(Prism::IndexTargetNode) ? :[]= : node.name)
+        when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode
+          node.receiver.is_a?(Prism::SelfNode) && [node.read_name, node.write_name].any? { writes?(klass, _1) }
+        when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode
+          node.receiver.is_a?(Prism::SelfNode) && %i[[] []=].any? { writes?(klass, _1) }
+        else false
         end
       end
 
@@ -897,16 +917,17 @@ module Sigfactory
       def unwalked?(name) = [@unwalked, @sent].any? { _1.include?(name) || _1.include?(nil) }
 
       # An action that each controller running it reaches only through
-      # before_actions that leave the variable guarded. nil when no controller
-      # runs it.
+      # before_actions that leave the variable guarded, under each name that an
+      # alias gives it. nil when no controller runs it.
       #: (String, Symbol, Assigned::Def) -> bool?
       def action?(klass, name, found)
         place = Facts::Place.new(path: found.path, line: found.node.location.start_line)
-        running = @controllers.select { _1.actions.include?(name.to_s) && _1.defined[name.to_s] == place }
-        return if running.empty?
-        return false if @outside&.runs?(klass, name.to_s)
+        ways = @controllers.flat_map do |controller|
+          controller.actions.select { controller.defined[_1] == place }.map { guards?(controller, _1) }
+        end #: Array[bool]
+        return if ways.empty?
 
-        running.all? { guards?(_1, name.to_s) }
+        !@outside&.runs?(klass, name.to_s) && ways.all?
       end
 
       # Whether each chain that runs the def as a before callback has left
@@ -943,9 +964,18 @@ module Sigfactory
         return false if wrapped?(controller, action)
 
         # A block's callback has no name, so it guards nothing.
-        guarding = running.select { |callback| (method = callback.method) && ends_guarded?(controller.name, method.to_sym) }
+        guarding = running.select { |callback| (method = callback.method) && answered?(controller, method) && ends_guarded?(controller.name, method.to_sym) }
         last = running.rindex { !_1.conditional && guarding.include?(_1) } or return false
-        running.drop(last + 1).all? { |callback| guarding.include?(callback) || ((method = callback.method) && !writes?(controller.name, method.to_sym)) }
+        running.drop(last + 1).all? { |callback| guarding.include?(callback) || ((method = callback.method) && answered?(controller, method) && !writes?(controller.name, method.to_sym)) }
+      end
+
+      # Whether the def that the classes' texts give the callback's name is the
+      # one that the booted app runs: a module put in front of the class may
+      # have its own.
+      #: (Facts::Controller, String) -> bool
+      def answered?(controller, method)
+        found = @code.find(controller.name, method.to_sym)&.last or return true
+        !controller.defined.key?(method) || controller.defined[method] == Facts::Place.new(path: found.path, line: found.node.location.start_line)
       end
 
       # Whether an around callback of the action can write the variable
@@ -984,6 +1014,15 @@ module Sigfactory
     class Path
       # @rbs!
       #   type state = bool | :gone
+
+      # The nodes, beside the ones that step names, whose every part runs
+      # once. Any other, as `x ||= value` or a `for`, may leave a part out.
+      RUNS = [
+        Prism::ArgumentsNode, Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode, Prism::AssocSplatNode, Prism::SplatNode,
+        Prism::ImplicitNode, Prism::RangeNode, Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedXStringNode,
+        Prism::EmbeddedStatementsNode, Prism::EmbeddedVariableNode, Prism::BlockArgumentNode, Prism::LocalVariableWriteNode, Prism::GlobalVariableWriteNode,
+        Prism::ClassVariableWriteNode, Prism::ConstantWriteNode
+      ].freeze #: Array[singleton(Prism::Node)]
 
       # The reads that need a value and are not guarded.
       attr_reader :bare #: Array[Prism::Location]
@@ -1029,13 +1068,15 @@ module Sigfactory
       end
 
       # The state after a part that may not run, or may run more than
-      # once: a write there, or a call that can write, ends the guard.
+      # once: a write there, or a call that can write, ends the guard, and
+      # the part itself may find what its own write left.
       #: (Prism::Node?, state) -> state
       def maybe(node, state)
         return state if node.nil? || state == :gone
 
-        step(node, state)
-        writes?(node) ? false : state
+        wrote = writes?(node)
+        step(node, wrote ? false : state)
+        wrote ? false : state
       end
 
       # The state after a call with a block. A block that runs again comes
@@ -1048,11 +1089,6 @@ module Sigfactory
         step(block, state && @walk.in_place?(node) && (ONCE.include?(node.name) || !writes?(block)))
         writes?(block) ? false : state
       end
-
-      # Whether the rounds ask of a part that may leave another value, as a
-      # loop does for its first line.
-      #: (Prism::Node?) -> bool
-      def again?(node) = @walk.typing && !node.nil? && writes?(node)
 
       #: (Prism::Node) -> bool
       def writes?(node) = @walk.clears?(@klass, node)
@@ -1071,12 +1107,16 @@ module Sigfactory
         return :held if node.is_a?(Prism::InstanceVariableWriteNode) && node.name == @name
         return nil unless node.is_a?(Prism::CallNode)
 
+        # `@parcel&.!` is nil for nil and false for a value, so it says nothing.
         if node.name == :! && node.arguments.nil?
+          return nil if node.safe_navigation?
+
           inner = test(node.receiver)
           return { held: :empty, empty: :held }[inner] if inner
         end
         return nil unless ours?(node.receiver) && node.arguments.nil?
-        return :empty if EMPTY.include?(node.name)
+        # `@parcel&.nil?` is nil for nil, so its no says nothing.
+        return node.safe_navigation? ? nil : :empty if EMPTY.include?(node.name)
 
         HELD.include?(node.name) ? :held : nil
       end
@@ -1090,7 +1130,7 @@ module Sigfactory
 
       #: (Prism::Node?) -> Prism::Node?
       def negated(node)
-        return node unless node.is_a?(Prism::CallNode) && node.name == :! && node.arguments.nil?
+        return node unless node.is_a?(Prism::CallNode) && node.name == :! && node.arguments.nil? && !node.safe_navigation?
 
         negated(inner(node.receiver))
       end
@@ -1161,25 +1201,30 @@ module Sigfactory
           after = step(node.value, state)
           after == :gone || node.name != @name ? after : @walk.holds?(@path, node.location.start_line)
         when Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
-          after = step(node.value, state)
+          after = node.is_a?(Prism::InstanceVariableOperatorWriteNode) ? step(node.value, state) : maybe(node.value, state)
           after == :gone || node.name != @name ? after : false
         when Prism::MultiWriteNode
           after = step(node.value, state)
           targets = [*node.lefts, node.rest, *node.rights].compact
-          after != :gone && targets.any? { _1.is_a?(Prism::InstanceVariableTargetNode) && _1.name == @name } ? false : after
+          after != :gone && targets.any? { writes?(_1) } ? false : after
         when Prism::StatementsNode
           node.body.inject(state) { |at, child| step(child, at) }
         when Prism::ParenthesesNode then step(node.body, state)
         when Prism::BeginNode
+          # A retry finds what the first run left.
+          state = false if state != :gone && retried?(node.rescue_clause) && writes?(node)
           body = step(node.else_clause, step(node.statements, state))
           rescued = rescues(node.rescue_clause, (state == true && !writes?(node)) || made?(node))
-          # The body may end anywhere before the ensure clause runs.
+          # The body may end anywhere before the ensure clause runs, and the
+          # clause runs after every way out of it, a return among them.
           cut = @walk.typing && [node.statements, node.rescue_clause, node.else_clause].any? { |part| part && writes?(part) }
-          ensured = maybe(node.ensure_clause&.statements, state && !cut)
-          return :gone if ensured == :gone
-
+          ensured = node.ensure_clause&.statements
+          maybe(ensured, state && !cut)
           met = meet(body, rescued)
-          met != :gone && again?(node.ensure_clause) ? false : met
+          return met unless ensured && writes?(ensured)
+
+          @returns = meet(@returns, false)
+          met == :gone ? :gone : false
         when Prism::RescueModifierNode then meet(step(node.expression, state), step(node.rescue_expression, false))
         when Prism::IfNode then branch(node.predicate, state, node.statements, node.subsequent)
         when Prism::UnlessNode then branch(node.predicate, state, node.else_clause, node.statements)
@@ -1188,17 +1233,29 @@ module Sigfactory
           at = step(node.predicate, state)
           branches = node.conditions.map do |branch|
             case branch
-            when Prism::WhenNode then step(branch.statements, branch.conditions.inject(at) { |each, condition| step(condition, each) })
+            # A condition runs only where the ones before it said no.
+            when Prism::WhenNode
+              at = branch.conditions.inject(at) { |each, condition| maybe(condition, each) }
+              step(branch.statements, at)
             else step(branch.statements, step(branch.pattern, at))
             end
           end #: Array[state]
           branches.inject(node.else_clause ? step(node.else_clause, at) : at) { |left, right| meet(left, right) }
         when Prism::WhileNode, Prism::UntilNode
-          at = step(node.predicate, state && !again?(node))
+          first = state && !writes?(node)
+          # `begin ... end while` runs its body before the first test.
+          if node.begin_modifier?
+            at = step(node.predicate, maybe(node.statements, state))
+            return broken?(node.statements) || broken?(node.predicate) ? meet(at, first) : at
+          end
+
+          at = step(node.predicate, first)
           maybe(node.statements, at)
+          # A break in the test leaves the loop past the rest of the test.
+          broken?(node.predicate) ? meet(at, first) : at
         when Prism::ForNode
           at = step(node.collection, state)
-          at == :gone ? at : (step(node.statements, at && !again?(node)); writes?(node) ? false : at)
+          at == :gone ? at : (step(node.statements, at && !writes?(node)); writes?(node) ? false : at)
         when Prism::AndNode, Prism::OrNode
           truthy, falsey = paths(node, state)
           meet(truthy, falsey)
@@ -1222,7 +1279,10 @@ module Sigfactory
           @walk.called(above, after == true) if above
           false
         when Prism::CallNode then call(node, state)
-        else node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
+        else
+          sure = RUNS.any? { _1 === node }
+          after = node.compact_child_nodes.inject(state) { |at, child| sure ? step(child, at) : maybe(child, at) }
+          after != :gone && @walk.assigning?(@klass, node) ? false : after
         end
       end
 
@@ -1252,6 +1312,19 @@ module Sigfactory
         stores_only?(node.rescue_clause)
       end
 
+      # Whether a break may leave the loop from the part. One of a loop in it
+      # counts too, and one of a block or a def does not.
+      #: (Prism::Node?) -> bool
+      def broken?(node)
+        return false if node.nil? || node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::DefNode)
+
+        node.is_a?(Prism::BreakNode) || node.compact_child_nodes.any? { broken?(_1) }
+      end
+
+      # Whether a clause runs the body again.
+      #: (Prism::Node?) -> bool
+      def retried?(node) = node.is_a?(Prism::RetryNode) || (node&.compact_child_nodes || []).any? { retried?(_1) }
+
       # Whether each clause names errors that only a store raises.
       #: (Prism::RescueNode?) -> bool
       def stores_only?(clause)
@@ -1275,7 +1348,8 @@ module Sigfactory
              else
                step(receiver, state)
              end
-        at = step(node.arguments, at)
+        # A safe call on nil runs none of what it is given.
+        at = node.safe_navigation? ? maybe(node.arguments, at) : step(node.arguments, at)
         block = node.block
         at = blocked(node, block, at) if block
         return at if at == :gone

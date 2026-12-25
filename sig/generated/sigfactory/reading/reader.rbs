@@ -14,6 +14,10 @@ module Sigfactory
       # More bodies than these at one call, or in one answer, are not read.
       BODIES: Integer
 
+      # A method that more classes than these below the receiver answer with is
+      # read with the whole receiver as self.
+      SELVES: Integer
+
       READINGS: Integer
 
       ROUNDS: Integer
@@ -37,25 +41,25 @@ module Sigfactory
 
       attr_reader signed: Signed
 
-      @bodies: Hash[untyped, Body]
-
-      @withdrawn: Set[Symbol]
-
-      @standard: String
-
-      @replaced: ^(Entry, Set[Atom]) -> (:late | :signed)?
-
-      @held_variables: Set[[ String, Symbol ]]
-
-      @held: Set[[ String, bool, Symbol ]]
-
-      @writes: Writes
-
-      @sources: Sources
+      @classes: Classes
 
       @signed: Signed
 
-      @classes: Classes
+      @sources: Sources
+
+      @writes: Writes
+
+      @held: Set[[ String, bool, Symbol ]]
+
+      @held_variables: Set[[ String, Symbol ]]
+
+      @replaced: ^(Entry, Set[Atom]) -> (:late | :signed)?
+
+      @standard: String
+
+      @withdrawn: Set[Symbol]
+
+      @bodies: Hash[untyped, Body]
 
       @seen: Set[untyped]
 
@@ -79,7 +83,7 @@ module Sigfactory
 
       @lost_writes: Hash[Prism::Node, Unknown]
 
-      @answers: Hash[[ Atom, Symbol, String? ], Unknown | Array[Entry]]
+      @answers: Hash[[ Atom, Symbol, String? ], Unknown | Hash[Entry, Set[Atom]]]
 
       # @rbs classes: Classes
       # @rbs signed: Signed
@@ -130,25 +134,39 @@ module Sigfactory
       # : (Unknown | Set[Atom], Symbol, Given?, (Block | :any)?, ?after: String?) -> (Unknown | Set[Atom])
       def call: (Unknown | Set[Atom], Symbol, Given?, (Block | :any)?, ?after: String?) -> (Unknown | Set[Atom])
 
-      # The methods that a call may reach, each with the receivers it runs on.
+      # The methods that a call may reach, each with the receivers whose call
+      # reaches it and what self is in it.
       # @rbs on: Set[Atom]
       # @rbs name: Symbol
       # @rbs after: String?
-      # : (Set[Atom], Symbol, String?) -> (Unknown | Hash[Entry, Set[Atom]])
-      def reached: (Set[Atom], Symbol, String?) -> (Unknown | Hash[Entry, Set[Atom]])
+      # : (Set[Atom], Symbol, String?) -> (Unknown | Hash[Entry, [Set[Atom], Set[Atom]]])
+      def reached: (Set[Atom], Symbol, String?) -> (Unknown | Hash[Entry, [ Set[Atom], Set[Atom] ]])
 
+      # The methods that a call on the atom may reach, each with what self is
+      # in it.
       # @rbs atom: Atom
       # @rbs name: Symbol
       # @rbs after: String?
-      # : (Atom, Symbol, String?) -> (Unknown | Array[Entry])
-      def answers: (Atom, Symbol, String?) -> (Unknown | Array[Entry])
+      # : (Atom, Symbol, String?) -> (Unknown | Hash[Entry, Set[Atom]])
+      def answers: (Atom, Symbol, String?) -> (Unknown | Hash[Entry, Set[Atom]])
+
+      # What self is in a method that a call on the atom reaches: the atom,
+      # where the method stands above it, and else the classes below it whose
+      # objects answer with the method. A body of SafeBuffer that a String may
+      # reach calls what SafeBuffer alone has.
+      # @rbs atom: Atom
+      # @rbs entry: Entry
+      # @rbs holders: Array[[String, bool]] -- the classes below the atom that answer with it
+      # : (Atom, Entry, Array[[String, bool]]) -> Set[Atom]
+      def narrowed: (Atom, Entry, Array[[ String, bool ]]) -> Set[Atom]
 
       # @rbs entry: Entry
-      # @rbs on: Set[Atom]
+      # @rbs asked: Set[Atom] -- the receivers of the call
       # @rbs given: Given?
       # @rbs block: Block | :any | nil
-      # : (Entry, Set[Atom], Given?, (Block | :any)?) -> (Unknown | Set[Atom])
-      def run: (Entry, Set[Atom], Given?, (Block | :any)?) -> (Unknown | Set[Atom])
+      # @rbs self_of: Set[Atom] -- those of them that the method runs on
+      # : (Entry, Set[Atom], Given?, (Block | :any)?, ?self_of: Set[Atom]) -> (Unknown | Set[Atom])
+      def run: (Entry, Set[Atom], Given?, (Block | :any)?, ?self_of: Set[Atom]) -> (Unknown | Set[Atom])
 
       # Whether the method has a text that shows what it does.
       # @rbs entry: Entry

@@ -30,7 +30,7 @@ module Sigfactory
     # The macros that give a method of that name to another object.
     HANDS = %i[delegate alias_method def_delegator def_delegators def_instance_delegator def_instance_delegators instance_delegate].freeze #: Array[Symbol]
     # A receiver whose words say that it may render a page.
-    NAMING = /controller|mailer\b|Mailer|ActionView|\bview_context\b|\bself\.class\b|constantize|const_get/i #: Regexp
+    NAMING = /controller|mailer\b|Mailer|ActionView|\bview_context\b|\bhelpers\b|\bself\.class\b|constantize|const_get/i #: Regexp
     # A constant that names such a class, or one that they all come from.
     CLASS = /(?:Controller|Mailer)\z|\A(?:::)?Action(?:Controller|View|Mailer)::(?:Base|API|Metal|Renderer)\z/ #: Regexp
     # The calls on the class that give the class, an object of it, or its

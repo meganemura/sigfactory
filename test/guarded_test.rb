@@ -344,6 +344,18 @@ end
     assert_includes notes(taken: { "parcels.rb" => Set[4] }), ["parcels.rb", 5, "@parcel", "::Parcel"]
   end
 
+  # `@folder&.nil?` and `@folder&.!` are nil for nil and false for a value, so
+  # their no says nothing of the folder.
+  def test_a_safe_question_whose_no_nil_gives_too_guards_nothing
+    lines = lambda do |test|
+      text = "class Courier\n  def path\n    if #{test}\n      1\n    else\n      @folder.size\n    end\n  end\nend\n"
+      Sigfactory::Guarded.notes({ "courier.rb" => text }, [], VARIABLES).map(&:line)
+    end
+
+    %w[@folder.nil? @folder.blank? !@folder&.present? !@folder].each { refute_empty lines.call(_1), _1 }
+    %w[@folder&.nil? @folder&.blank? !!@folder&.nil? @folder&.! !@folder&.! !@folder&.!.! !(@folder&.present?)&.!].each { assert_empty lines.call(_1), _1 }
+  end
+
   def test_a_type_without_nil_needs_no_note
     assert_empty Sigfactory::Guarded.notes(FILES, [PARCELS_CONTROLLER], [["::Courier", "@folder", "::String"], ["::Courier", "@other", "nil"]])
   end
@@ -448,5 +460,19 @@ end
     assert_equal [9], noted.("class Other\n  def go = @page = 1\nend\n")
     assert_empty noted.("class Other\n  def go = keep { @page = nil }\nend\n")
     assert_empty noted.("class Other\n  def go(job) = job.instance_exec { keep { run(nil) } }\nend\n")
+  end
+
+  # A test that may not run guards nothing after it, and a body that runs
+  # again finds what its own write left.
+  def test_code_that_may_not_run_or_runs_again_does_not_guard
+    noted = ->(body) { Sigfactory::Guarded.notes({ "shop.rb" => "class Shelf\n  attr_writer :box\n  def pack\n    #{body}\n  end\nend\n" }, [], [["::Shelf", "@box", "::Box | nil"]]).any? }
+    stop = "return unless @box"
+
+    ["#{stop}\n    @box.size", "#{stop}\n    names.each { @box.size }", "#{stop}\n    begin\n      @box.size\n    rescue KeyError\n      retry\n    end",
+     "while (#{stop}; names.each { break }; false) do 1 end\n    @box.size"].each { assert noted.(_1), _1 }
+    ["for one in names do #{stop} end\n    @box.size", "title ||= (#{stop})\n    @box.size", "#{stop}\n    names.each { @box.size; @box = nil }", "#{stop}\n    (@one, @box), = names\n    @box.size",
+     "#{stop}\n    self.box, @one = names\n    @box.size", "#{stop}\n    self.box &&= nil\n    @box.size", "#{stop}\n    begin\n      @one = 1\n    ensure\n      @box = nil\n    end\n    @box.size",
+     "#{stop}\n    begin\n      @box.size\n      @box = nil\n      load\n    rescue KeyError\n      retry\n    end", "begin\n      @box.size\n    end while @box",
+     "while (break if full?; #{stop}; false) do 1 end\n    @box.size", "until (break if full?; #{stop}; true) do 1 end\n    @box.size", "begin\n      break if full?\n    end while (#{stop}; false)\n    @box.size"].each { refute noted.(_1), _1 }
   end
 end

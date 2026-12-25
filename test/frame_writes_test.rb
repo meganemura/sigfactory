@@ -103,6 +103,27 @@ class FrameWritesTest < Minitest::Test
     refute_nil anywhere("a.send(\"\#{key}ing\")\na.send(\"local_\#{key}\", :x, 1)\n")
   end
 
+  # `row.send(name + "=", nil)`, where each caller writes a string.
+  def test_a_name_with_a_text_behind_it_that_every_caller_writes
+    of = ->(line = "row.send(name + \"=\", nil)", call = "clear(rows, \"size\")", more = "", unread = []) do
+      Sigfactory::FrameWrites.anywhere({ "a.rb" => "box.send(kind)\n", "b.rake" => "def clear(rows, name)\n  rows.each { |row| #{line} }\nend\n#{call}\n", "c.rb" => more }, unread)&.label
+    end
+    assert_nil of.()
+    assert_nil of.("row.public_send(name + '=', nil)", "clear(rows, \"a\#{b}\")\nclear([], \"x\")", "box.send(kind, late: 1)\n[1].inject(:+)\nclear(1, \"y\") { late }\n")
+    assert_nil of.("row.send(name + \"=\", nil)", "clear(rows, \"size\")", "class Shelf\n  def +(other) = Shelf.new\nend\n")
+    ["row.send(name + other, nil)", "row.send(name + \"et\", nil)", "row.send(name + \"\", nil)", "row.send(name, nil)", "row.send(row + \"=\", nil)", "row.send(name.+(\"=\", 1), nil)", "name = late; row.send(name + \"=\", nil)"].each { assert of.(_1), _1 }
+    ["clear(rows, late)", "clear(rows, :size)", "clear(*rows)", "clear(*rows, \"size\")", "clear(rows)", "send(:clear, rows, late)", "method(:clear).call(rows, late)", "send(kind, rows, late)", "send(kind, *rows)", "method(kind).call(rows, late)", "alias other clear", "clear(1, \"y\", &late)",
+     "eval(\"clear(rows, late)\")"].each { assert of.("row.send(name + \"=\", nil)", "clear(rows, \"size\")\n#{_1}"), _1 }
+    ["String.define_method(late) { |x| late }\n", "module Shelf\n  def +(other) = :binding\nend\n", "class Shelf\n  included { def +(other) = :binding }\nend\n", "Shelf = String\nclass Shelf\n  def +(other) = :binding\nend\n", "class Object\n  def +(other) = :binding\nend\n", "def +(other) = :binding\n", "class String\n  alias + late\nend\n", "String.define_method(:+) { |x| late }\n", "class Low\n  def clear(rows, name) = super(rows, late)\nend\n"].each { assert of.("row.send(name + \"=\", nil)", "clear(rows, \"size\")", _1), _1 }
+    assert of.("row.send(name + \"=\", nil)", "clear(rows, \"size\")", "", ["clear(rows, late)\n<%"])
+    # Where no text calls the def, or Ruby itself may, the texts show no caller.
+    assert of.("row.send(name + \"=\", nil)", "")
+    %w[initialize method_missing []= coerce].each do |word|
+      text = "class Row\n  def #{word}(rows, name)\n    rows.each { |row| row.send(name + \"=\", nil) }\n  end\nend\nRow.new.#{word}([], \"size\")\n"
+      assert Sigfactory::FrameWrites.anywhere({ "a.rb" => "box.send(kind)\n", "b.rb" => text }), word
+    end
+  end
+
   def test_a_text_that_prism_refuses_is_searched_for_the_names
     assert_equal "app/models/a.rb", anywhere("%p= fill(blk.binding)\n- if\n")
     assert_nil anywhere("#!/bin/sh\neval \"$(tool env)\" )\n")

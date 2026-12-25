@@ -252,6 +252,9 @@ module Sigfactory
     # it is put ahead of.
     TO_ANY: String
 
+    # What ends the label of a call by which a record of Devise sends its mail.
+    TO_MAILER: String
+
     # Where a node sits: the namespaces around it, innermost last, the
     # side, whether it runs as the text loads, and the strings a block
     # parameter can hold where a literal table settles them. instance says
@@ -506,8 +509,9 @@ module Sigfactory
     # @rbs procs: bool
     # @rbs gem_bin: bool
     # @rbs own: ^(String) -> bool
-    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool, ?own: ^(String) -> bool) -> Array[Definition]
-    def self.runners: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool, ?own: ^(String) -> bool) -> Array[Definition]
+    # @rbs listed: Set[Prism::Node] -- the loads whose files are all among the texts (ListedLoads)
+    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool, ?own: ^(String) -> bool, ?listed: Set[Prism::Node]) -> Array[Definition]
+    def self.runners: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool, ?own: ^(String) -> bool, ?listed: Set[Prism::Node]) -> Array[Definition]
 
     # The places that make a proc of a value whose name the texts do not
     # show (BlockSymbols), each a definition of any name on any owner, since
