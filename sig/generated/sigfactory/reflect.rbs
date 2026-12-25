@@ -123,9 +123,15 @@ module Sigfactory
   def self.check_scripts: () -> bool
 
   module Reflect
+    # What a date column's cast asks for its day.
+    DAY: String
+
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
     # looked up through its parent: an app's subclass can cast to anything.
+    # An assignment accepts each class that the cast turns into what a read
+    # gives and that code writes on purpose. A Float for an Integer column
+    # loses its fraction, and a text may name no date, so neither is here.
     BUILT_IN: Hash[String, [ String, String ]]
 
     DECIMAL: String
@@ -138,6 +144,10 @@ module Sigfactory
     ZONED: Array[String]
 
     IN_ZONE: [ String, String ]
+
+    # The converter puts a Date, and so a DateTime, at that day's or its own
+    # time in the app's zone. For a time of day a Date says nothing.
+    DATED: Array[String]
 
     # Built-in types whose values have no shape sigfactory can name.
     SHAPELESS: Hash[String, String]

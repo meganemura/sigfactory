@@ -63,9 +63,9 @@ class DurationSumsTest < Minitest::Test
     refute held?([], body: "v[:at] += w")
   end
 
-  def runs?(message, calls, text: "\nv + w\n", column: 4)
+  def runs?(message, calls, text: "\nv + w\n", column: 4, times: true)
     diagnostic = Sigfactory::Diagnostic.new(path: "a.rb", line: 2, column:, severity: "error", id: "Ruby::X", message:, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
-    Sums.speaks?(diagnostic) && Sums.runs?(diagnostic, calls, text, library: ->(name) { %w[Net::HTTP Array Timeout Math].include?(name) })
+    Sums.speaks?(diagnostic) && Sums.runs?(diagnostic, calls, text, library: ->(name) { %w[Net::HTTP Array Timeout Math].include?(name) }, times:)
   end
 
   def passed(type, as = "::Numeric") = "Cannot pass a value of type `#{type}` as an argument of type `#{as}`"
@@ -205,6 +205,32 @@ class DurationSumsTest < Minitest::Test
     assert runs?(refused("*", "::Integer"), [call("*", "::Integer", LENGTH)])
     assert runs?(refused("-", "::Time"), [call("-", "::Time", LENGTH), call("-", "untyped", "::Integer")])
     assert runs?(refused("/", "(::Integer | ::Float)"), [call("/", "(::Integer | ::Float)", LENGTH)])
+  end
+
+  ZONED = "::ActiveSupport::TimeWithZone"
+
+  def test_a_time_beside_a_time_of_another_class
+    assert runs?(refused("-", "::Time"), [call("-", "::Time", ZONED)])
+    assert runs?(refused("-", "::Time"), [call("-", "::Time", LENGTH), call("-", "::Time", "(::DateTime | ::Time)")])
+    %w[< <= > >=].each { assert runs?(passed(ZONED, "::Time"), [call(_1, "::Time", ZONED)]), _1 }
+    assert runs?(passed("::DateTime", "::Time"), [call("<", "::Time", "::DateTime")])
+    assert runs?(passed(LENGTH), [call("<", "::Integer", LENGTH)])
+    assert runs?(passed(LENGTH), [call(">", "(::Float | ::Rational)", LENGTH)])
+    assert runs?(passed(LENGTH, "(::real | ::BigDecimal)"), [call("<=", "::BigDecimal", LENGTH)])
+  end
+
+  def test_a_time_beside_another_value
+    refute runs?(refused("-", "::Time"), [call("-", "::Time", ZONED)], times: false)
+    refute runs?(refused("-", "::Time"), [call("-", "::Time", "(#{ZONED} | nil)")])
+    refute runs?(refused("-", "::Time"), [call("-", "::Time", "::Date")])
+    refute runs?(refused("-", "::Time"), [call("-", "::Time", ZONED), call("-", "::Time", "::String")])
+    refute runs?(refused("+", "::Time"), [call("+", "::Time", ZONED)])
+    refute runs?(passed(ZONED, "::Time"), [call("wait", "::Crate", ZONED)])
+    refute runs?(passed("::Date", "::Time"), [call("<", "::Time", "::Date")])
+    refute runs?(passed("(#{ZONED} | nil)", "::Time"), [call("<", "::Time", "(#{ZONED} | nil)")])
+    refute runs?(passed(ZONED, "::Time"), [])
+    refute runs?(passed(LENGTH), [call("<", "::String", LENGTH)])
+    refute runs?(passed("::String", "(::real | ::BigDecimal)"), [call("<=", "::BigDecimal", "::String")])
   end
 
   def test_a_refused_call_that_raises
