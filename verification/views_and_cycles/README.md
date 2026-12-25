@@ -53,3 +53,9 @@ A spec that is taken to render nothing (quiet_spec_shop_cases.rb, values from rs
 At 80159f2bb no spec's `assign` is read, so `attributes`, `own_view`, and `parent_test` are wrong there too (the other eight were not run there). At 75f436462 every spec's `assign` counts.
 
 ../chain_arguments/named_list_cases.rb: a list named by a symbol, a string, an index, or a value kept in the argument of a chain. The control is typed, and all 29 other forms are untyped.
+
+## eb839a876
+
+The three points at 581e0f1ed are closed: all of quiet_spec_shop_cases.rb and layout_shop_cases.rb give no wrong type, and their controls keep theirs.
+
+A value of two classes at once (`A & B`): the checker takes a name that both define from the last member, so the order of the members is part of the type. The rule sorts them only to compare, and the written type keeps the order. two_classes_shop_cases.rb (7 forms, an association's extension that defines `size`) and two_classes_end_shop_cases.rb (10 forms that change a list first) give no wrong type. The second file prints the class of the value, so read the type beside it: bin/probe says HOLE for the text.
