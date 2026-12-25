@@ -871,6 +871,12 @@ module Sigfactory
     # : (Facts) -> Hash[String, Array[String]]
     def self.mixins_of: (Facts) -> Hash[String, Array[String]]
 
+    # What each class or module of the facts has right above it, nearest
+    # first, as Ruby looks for a constant there.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, Array[String]]
+    def self.above_each: (Facts) -> Hash[String, Array[String]]
+
     # Whether one of the modules includes the named one, itself or through
     # the modules it includes, as the facts give them.
     # @rbs includes: Array[String]

@@ -3356,6 +3356,7 @@ module Sigfactory
       outlines = with_concerns(outlines) if plain?
       names = booted | outlines.map(&:name)
       known = ->(name) { names.include?(name) }
+      outlines = InheritedNames.written(outlines, known, Signatures.above_each(facts))
       stated = {} #: Hash[String, Array[String?]]
       outlines.each do |outline|
         next if booted.include?(outline.name)
@@ -4754,7 +4755,8 @@ module Sigfactory
     #: (Array[Outline::Namespace]) -> Array[Outline::Namespace]
     def with_concerns(outlines)
       names = outlines.to_set(&:name)
-      Concerns.applied(outlines, ->(name) { names.include?(name) }, ->(reference, known) { Signatures.resolve(reference, known) })
+      known = ->(name) { names.include?(name) } #: ^(String) -> bool
+      Concerns.applied(InheritedNames.written(outlines, known), known, ->(reference, among) { Signatures.resolve(reference, among) })
     end
 
     # Yields while the checker and every reader of the app's code here read

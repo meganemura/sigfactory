@@ -24,6 +24,7 @@ require_relative "outline"
 require_relative "parameters"
 require_relative "raises"
 require_relative "registry"
+require_relative "names/inherited_names"
 require_relative "names/ruby_calls"
 require_relative "results"
 require_relative "scope_bodies"
@@ -1089,6 +1090,7 @@ module Sigfactory
       namespaces = facts.namespaces.to_h { [_1.name, _1] }
       outside = outside(facts, declared).select(&:library).to_h { [_1.namespace.name, _1] }
       mixins = mixins_of(facts)
+      outlines = InheritedNames.written(outlines, known, above_each(facts))
       # A module of the checked code may mix in another as well.
       outlines.each { mixins[_1.name] = mixins.fetch(_1.name, []) | _1.includes.map { |found| resolve(found, known) } }
       outlines.group_by(&:name).each do |name, parts|
@@ -1294,6 +1296,14 @@ module Sigfactory
       found = facts.namespaces.to_h { [_1.name, _1.includes] }
       (facts.outside || []).each { found[_1.namespace.name] ||= _1.namespace.includes }
       found
+    end
+
+    # What each class or module of the facts has right above it, nearest
+    # first, as Ruby looks for a constant there.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, Array[String]]
+    def self.above_each(facts)
+      [*(facts.outside || []).map(&:namespace), *facts.namespaces].to_h { |space| [space.name, [*space.prepends, *space.includes, space.superclass].compact] }
     end
 
     # Whether one of the modules includes the named one, itself or through
