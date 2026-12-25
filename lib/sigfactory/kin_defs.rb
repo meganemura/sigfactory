@@ -10,7 +10,8 @@ module Sigfactory
   # where its name stands in the text. A type that a method keeps its hands off
   # a variable needs the others too: the class below a constant that holds the
   # class (`Twin = Deck; class Low < Twin`), or below an expression, the class
-  # opened by such a constant, and the first of two defs under a condition.
+  # opened by such a constant, the first of two defs under a condition, and a
+  # def on one object (`def ONE.tick`).
   #
   # Pure: texts in, defs out. It goes by the last part of each name, so two
   # classes of one last name count as one. It reads no def in a block or in
@@ -26,6 +27,8 @@ module Sigfactory
     # @rbs @defs: Hash[Symbol, Array[[String?, Prism::DefNode]]]
     # @rbs @reached: Hash[String, Set[String]]
     # @rbs @unnamed: bool
+    # @rbs @indexed: Hash[String, Set[String]]
+    # @rbs @opened: Set[String]
 
     # @rbs texts: Enumerable[String]
     #: (Enumerable[String]) -> void
@@ -34,10 +37,14 @@ module Sigfactory
       @defs = Hash.new { |kept, name| kept[name] = [] }
       @reached = {}
       @unnamed = false
+      @indexed = Hash.new { |kept, name| kept[name] = Set.new }
+      @opened = Set.new
       texts.each do |text|
         parsed = Trees.parse(text)
         read(parsed.value, nil) if parsed.success?
       end
+      # What the app sets or opens may answer `[]` with any class.
+      @indexed.each { |on, names| names.each { |name| @above[name] << (@opened.include?(on) || @above.key?(on) ? ODD : on) } }
     end
 
     # The defs of the name that may run on an object of the class.
@@ -79,15 +86,24 @@ module Sigfactory
       case node
       when Prism::ClassNode
         name = last(node.constant_path.slice)
+        @opened << name
         holds(name, node.superclass) if node.superclass
         node.body&.then { read(_1, name) }
         return
       when Prism::ModuleNode
+        @opened << last(node.constant_path.slice)
         node.body&.then { read(_1, nil) }
         return
-      when Prism::SingletonClassNode, Prism::BlockNode, Prism::LambdaNode then return constants(node)
+      when Prism::BlockNode, Prism::LambdaNode then return constants(node)
+      when Prism::SingletonClassNode
+        # The one object may be of any class.
+        return constants(node) if node.expression.is_a?(Prism::SelfNode)
+
+        constants(node.expression)
+        node.body&.then { read(_1, nil) }
+        return
       when Prism::DefNode
-        @defs[node.name] << [klass, node] if node.receiver.nil?
+        @defs[node.name] << [node.receiver ? nil : klass, node] unless node.receiver.is_a?(Prism::SelfNode)
         return constants(node)
       end
       constant(node)
@@ -125,6 +141,12 @@ module Sigfactory
     # @rbs value: Prism::Node?
     #: (String, Prism::Node?) -> void
     def holds(name, value)
+      # `ActiveRecord::Migration[8.1]` gives a class of the constant.
+      if value.is_a?(Prism::CallNode) && value.name == :[] && (on = value.receiver).is_a?(Prism::ConstantPathNode) &&
+         (given = value.arguments&.arguments) && given.one? && (given.first.is_a?(Prism::FloatNode) || given.first.is_a?(Prism::IntegerNode))
+        @indexed[last(on.slice)] << name
+        return
+      end
       found = below(value)
       @above[name] << found unless found.nil?
     end
@@ -145,8 +167,6 @@ module Sigfactory
         if node.name == :freeze then below(on)
         elsif MAKERS.include?(made) then nil
         elsif made == "Class.new" then given && below(given)
-        # `ActiveRecord::Migration[8.1]` gives a class of the constant.
-        elsif node.name == :[] && on.is_a?(Prism::ConstantPathNode) then last(on.slice)
         else ODD
         end
       else ODD

@@ -6,7 +6,8 @@ module Sigfactory
   # where its name stands in the text. A type that a method keeps its hands off
   # a variable needs the others too: the class below a constant that holds the
   # class (`Twin = Deck; class Low < Twin`), or below an expression, the class
-  # opened by such a constant, and the first of two defs under a condition.
+  # opened by such a constant, the first of two defs under a condition, and a
+  # def on one object (`def ONE.tick`).
   #
   # Pure: texts in, defs out. It goes by the last part of each name, so two
   # classes of one last name count as one. It reads no def in a block or in
@@ -17,6 +18,10 @@ module Sigfactory
 
     # The calls that make a class of their own kind, below no class of the app.
     MAKERS: Array[String]
+
+    @opened: Set[String]
+
+    @indexed: Hash[String, Set[String]]
 
     @unnamed: bool
 

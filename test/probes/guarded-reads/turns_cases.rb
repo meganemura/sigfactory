@@ -79,4 +79,9 @@ add.("h4", "opened by a constant that holds it", back % "tick", more: still, res
 add.("h5", "the first of two defs", back % "tick", more: "if ENV[\"NO\"].nil?\n  def tick = drop\nelse\n  def tick = nil\nend")
 add.("h6", "a method below calls the reader unguarded", "def go\n  return 0 unless @top\n  show_top\nend", "LowH6.new.other", more: "private def show_top = [@top].last", rest: "TwinH6 = DeckH6\nclass LowH6 < TwinH6\n  def other = show_top\nend\n", target: "show_top")
 add.("h7", "right: a def of the name in another class", back % "calm", more: "def calm = nil", rest: "class ApartH7\n  def fill = @top = 1\n  def calm = @top = nil\nend\n")
+one = "d = ONE%s; d.fill; d.go"
+add.("h8", "a def on one object", back % "tick", one % "H8", more: still, rest: "ONEH8 = DeckH8.new\ndef ONEH8.tick = drop\n")
+add.("h9", "a def in the class of one object", back % "tick", one % "H9", more: still, rest: "ONEH9 = DeckH9.new\nclass << ONEH9\n  def tick = drop\nend\n")
+add.("i1", "below a list's class", back % "tick", "d = LowI1.new; d.fill; d.go", more: still, rest: below.("I1", "KindsI1::ALL[0]", "module KindsI1\n  ALL = [DeckI1].freeze\nend\n"))
+add.("i2", "below a class that its own [] gives", back % "tick", "d = LowI2.new; d.fill; d.go", more: still, rest: below.("I2", "KindsI2::Any[1]", "module KindsI2\n  class Any\n    def self.[](_) = DeckI2\n  end\nend\n"))
 CASES = rows.freeze
