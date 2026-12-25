@@ -190,6 +190,9 @@ module Sigfactory
 
     type place = [ String, Integer, String ]
 
+    # a place that hands on the name of a call of FILLS
+    @handed: String?
+
     # what the keys that a call joins from parts look like, where it has no other unspelled key
     @shaped: Hash[place, Array[Regexp]]
 
@@ -254,6 +257,9 @@ module Sigfactory
     # those calls, each with the class and the method around it
     @open: Array[[ place, String?, Prism::CallNode, Prism::Node? ]]
 
+    # those of them that a method of the class around them calls on self
+    @homes: Set[Prism::Node]
+
     # the classes, each with a module that it mixes in
     @mixes: Array[[ String, String ]]
 
@@ -300,6 +306,9 @@ module Sigfactory
 
     @scope: Prism::Node?
 
+    # those of them that are written on self in a method of that class
+    @selves: Set[place]
+
     # the constant that the call is written on
     @asked: Hash[place, String]
 
@@ -321,9 +330,6 @@ module Sigfactory
 
     # a call of Object#with whose keys no text spells
     @swaps: String?
-
-    # a place that hands on the name of a call of FILLS
-    @handed: String?
 
     # mixed names each module that the booted app mixes into something. A
     # module that is not one of them may still be put into any class. answers
@@ -375,6 +381,13 @@ module Sigfactory
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def into?: (Prism::Node) -> bool
+
+    # Whether the call is on the class around it, on an object of it, or on
+    # one of a class below: it stands in a method of the class, and in no block
+    # that another method may run on another object.
+    # @rbs receiver: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def home?: (Prism::Node?) -> bool
 
     # @rbs argument: Prism::Node
     # @rbs runs: bool -- whether the call may run a method of the reader

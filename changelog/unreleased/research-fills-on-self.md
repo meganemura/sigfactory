@@ -1,0 +1,1 @@
+- A `new(**row)` or an `update(row)` on self in a method of one class no longer keeps the attribute writers of other models untyped.

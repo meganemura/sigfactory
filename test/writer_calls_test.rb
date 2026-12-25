@@ -224,6 +224,26 @@ class WriterCallsTest < Minitest::Test
                  why("def make; row = Lid.connection.exec_query(\"select 1 as size\").first; Box.new(row); end")
   end
 
+  # A call on self in a method of a class makes or fills an object of that
+  # class or of one below it, also where the checker does not know the call.
+  def test_a_call_on_self_fills_the_class_around_it
+    base = "class Desk; end; class ApplicationRecord < ActiveRecord::Base; end; class Box < ApplicationRecord; end; "
+    ["class Desk; def self.build(all) = all.map { |row| new(**row) }; end", "class Desk; class << self; def make(row) = self.new(row); end; end",
+     "class Shop; class Desk; def self.make(row) = new(row); end; end", "class Lid < ApplicationRecord; def fill(row) = update(row); end"].each do |text|
+      assert_nil why(base + text), text
+    end
+    ["class Box; def self.make(row) = new(row); end", "class ApplicationRecord; def self.make(row) = new(row); end", "class Desk; def Box.make(row) = new(row); end",
+     "class Desk; def self.make(row) = Box.instance_eval { new(row) }; end", "class Desk; def self.make(row) = Box.then_on { new(row) }; end", "class Desk; class << Box; def make(row) = new(row); end; end",
+     "module Makes; def make(row) = new(row); end", "Class.new(Box) { def self.make(row) = new(row) }", "class Desk; Class.new(Box) { def self.make(row) = new(row) }; end", "def make(row) = new(row)",
+     "class Object; def make(row) = new(row); end", "class Desk; RUN = ->(row) { new(row) }; end", "class Desk; def self.make(row) = new(row); Box.go { def self.make(row) = new(row) }; end",
+     "class Desk; class << self; delegate :new, to: :Box; def make(row) = new(row); end; end", "class Desk; extend Gem::Makes; def self.make(row) = new(row); end",
+     "class Desk; def self.make(row) = [new(row), Box.new(row)]; end"].each do |text|
+      assert_equal HELD, why(base + text), text
+    end
+    below = "class Low < ApplicationRecord; def self.make(row) = new(row); end; class Box < Low; end"
+    assert_equal HELD, why("class ApplicationRecord < ActiveRecord::Base; end; #{below}")
+  end
+
   # The constant that a call is written on says the class, also where the
   # checker reads no such file.
   def test_a_call_on_the_constant_of_another_class_fills_no_record_of_this_one
