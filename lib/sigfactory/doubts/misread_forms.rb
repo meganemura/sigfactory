@@ -32,12 +32,14 @@ module Sigfactory
   #   are such.
   # - `c = (a, b = value)`. The value of the assignment is what stands on its
   #   right, nil too, and the checkers say the Array they made of it.
+  # - `@a, @b = value`. Ruby takes an object with no `to_ary` whole, as a
+  #   Hash or a Range, and the checkers call `to_a` on it.
   module MisreadForms
     # A text that may hold one.
     MAY = /\|[^|]*[=:*][^|]*\||\|\s*\([^|,]*\)|&[\s(]*(?:->|(?:Kernel\.)?lambda\b)/ #: Regexp
 
     # A text that may hold a multiple assignment.
-    TAKES_APART = /[,*)][^=\n]*=(?![=~>])/ #: Regexp
+    TAKES_APART = /[,*)]\s*[^=\n]*=(?![=~>])/ #: Regexp
 
     # The calls of Ruby's own that take no value from their block.
     DROPS = %i[each each_with_index each_with_object each_pair each_key each_value each_slice each_cons each_char each_line reverse_each times upto downto step loop tap].freeze #: Array[Symbol]
@@ -71,6 +73,55 @@ module Sigfactory
       return NextValues::NONE if on.empty?
 
       found(text) { |node| "it calls `Hash[]` with one value" if node.is_a?(Prism::CallNode) && node.name == :[] && on.include?(node.location.start_line) && one_value?(node) }
+    end
+
+    # The lines of the targets of a multiple assignment that no text or call
+    # shows to take the elements of an Array. A local among them is held by
+    # Reassigned.
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    #: (String, Array[Parameters::Call]) -> NextValues::Found
+    def self.spread(text, calls)
+      return NextValues::NONE unless text.scrub.match?(TAKES_APART)
+
+      result = Trees.of(text)
+      return NextValues::NONE unless result.success?
+
+      rows = calls.group_by { [_1.line, _1.name] } #: Hash[[Integer, String], Array[Parameters::Call]]
+      lines = Set.new #: Set[Integer]
+      nodes = [result.value] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        whole(node, node.value, rows, lines) if node.is_a?(Prism::MultiWriteNode)
+      end
+      lines.empty? ? NextValues::NONE : NextValues::Found.new(defs: {}, lines:)
+    end
+
+    # @rbs node: Prism::MultiWriteNode | Prism::MultiTargetNode
+    # @rbs value: Prism::Node?
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    # @rbs lines: Set[Integer]
+    #: (Prism::MultiWriteNode | Prism::MultiTargetNode, Prism::Node?, Hash[[Integer, String], Array[Parameters::Call]], Set[Integer]) -> void
+    def self.whole(node, value, rows, lines)
+      elements = value.elements if value.is_a?(Prism::ArrayNode)
+      shown = elements || (value.is_a?(Prism::CallNode) && list?(value, rows))
+      paired = elements && node.rest.nil? && elements.grep(Prism::SplatNode).empty?
+      [*node.lefts, node.rest, *node.rights].compact.each_with_index do |part, index|
+        target = part.is_a?(Prism::SplatNode) ? part.expression : part
+        if target.is_a?(Prism::MultiTargetNode) then whole(target, paired ? elements&.at(index) : nil, rows, lines)
+        elsif target && !shown && !target.is_a?(Prism::LocalVariableTargetNode) then lines << target.location.start_line
+        end
+      end
+    end
+
+    # Whether the checker says that a call gives an Array, or a nil, which a
+    # target takes as it is.
+    # @rbs call: Prism::CallNode
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    #: (Prism::CallNode, Hash[[Integer, String], Array[Parameters::Call]]) -> bool
+    def self.list?(call, rows)
+      found = [call.location.start_line, (call.message_loc || call.location).start_line].uniq.flat_map { rows.fetch([_1, call.name.to_s], []) }
+      found.any? && found.all? { |row| (given = row.gives) && Results.arms(given).all? { |arm| arm == "nil" || arm.start_with?("::Array[", "[") } }
     end
 
     # The defs and lines of the nodes that the block gives a reason for.
@@ -179,6 +230,6 @@ module Sigfactory
     #: (Prism::Node?) -> Prism::ParametersNode?
     def self.listed(node) = node.is_a?(Prism::BlockParametersNode) ? node.parameters : nil
 
-    private_class_method :misread, :first_alone?, :taken, :one_value?, :takes_values?, :listed
+    private_class_method :misread, :first_alone?, :whole, :list?, :taken, :one_value?, :takes_values?, :listed
   end
 end

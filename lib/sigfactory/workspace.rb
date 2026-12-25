@@ -4993,7 +4993,7 @@ module Sigfactory
       whole = apart.merge(texts)
       held_names = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
       class_tests = ClassTests.new(whole, facts.stand_ins, Interfaces.replaced(Redefined.definitions(whole), whole, held_names))
-      tested = texts.select { |_, text| class_tests.may?(text) }.keys
+      tested = texts.select { |_, text| class_tests.may?(text) || text.scrub.match?(MisreadForms::TAKES_APART) }.keys
       declared_library = ->(name) { declared.library?(name) } #: ^(String) -> bool
       # Files that may hold an enumerator of two values (YieldedValues).
       paired = texts.select { |_, text| text.match?(YieldedValues::MAY) }
@@ -5453,7 +5453,7 @@ module Sigfactory
           found_there = by_file.fetch(path) { [] } #: Array[Parameters::Call]
           text = texts[path] or next
           defs, on = paired.key?(path) ? YieldedValues.new(text, found_there).misread : [{}, Set.new]
-          [MisreadForms.hashes(text, found_there), SpreadBlocks.scan(text, found_there, mixed), class_tests.scan(text, found_there),
+          [MisreadForms.hashes(text, found_there), MisreadForms.spread(text, found_there), SpreadBlocks.scan(text, found_there, mixed), class_tests.scan(text, found_there),
            DurationSums.scan(text, found_there, dated.fetch(path, Set.new), timed: class_tests.timed?, library: declared_library, given: lengths)].each do |found|
             defs = found.defs.merge(defs)
             on |= found.lines
