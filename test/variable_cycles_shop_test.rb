@@ -46,7 +46,9 @@ class VariableCyclesShopTest < Minitest::Test
         [["signs_in", "@member"], ["members_controller", "@copy"]].map { |file, name| File.read(File.join(dir, "sig/sigfactory/#{file}.rbs"))[/^  #{name}: (.*)$/, 1] }
       end
       type = "::Customer | ::Customer & ::Customer::_Unsaved | nil"
-      assert_equal [type, type], held.(MEMBERS)
+      # In update the copy is the record that find gave, so no unsaved one
+      # reaches the member.
+      assert_equal ["::Customer | nil", type], held.(MEMBERS)
       assert_equal [nil, nil], held.(MEMBERS.sub("Customer.find(@member.id)", "JSON.parse(params[:copy])"))
     end
   end
