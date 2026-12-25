@@ -21,6 +21,8 @@ module Sigfactory
       # The functions that make a name from a value, and a format that makes
       # one: a file that has one of these may write a variable that it does not spell.
       MAKES = /rb_(?:intern_str|intern3|to_id|check_id|to_symbol|str_intern|check_symbol)\b|@%/n #: Regexp
+      # The functions that build an object without `initialize`, and the method.
+      BUILDS = /rb_obj_alloc|rb_data_|rb_newobj|allocate/n #: Regexp
       # Rust keeps its strings with nothing between them, so there a name may
       # stand in the middle of a word.
       RUNS_ON = "RUST_BACKTRACE" #: String
@@ -35,6 +37,7 @@ module Sigfactory
         :root, #: String?
         :writes, #: bool
         :makes, #: bool
+        :builds, #: bool
         :words, #: Set[String]?
         :text #: String?
       )
@@ -68,7 +71,7 @@ module Sigfactory
       # above it, and so run no `initialize`.
       # @rbs name: String
       #: (String) -> bool
-      def builds?(name) = @classes.ancestors(name, false).any? { reaching(_1).any? }
+      def builds?(name) = @classes.ancestors(name, false).any? { |on| reaching(on).any?(&:builds) }
 
       private
 
@@ -114,9 +117,9 @@ module Sigfactory
         text = File.binread(path)
         runs_on = text.include?(RUNS_ON)
         words = text.scan(/@?[A-Za-z_]\w*/n).flatten.to_set unless runs_on
-        Library.new(root: path[GEM, 1], writes: text.match?(WRITES), makes: text.match?(MAKES), words: words, text: (text if runs_on))
+        Library.new(root: path[GEM, 1], writes: text.match?(WRITES), makes: text.match?(MAKES), builds: text.match?(BUILDS), words: words, text: (text if runs_on))
       rescue SystemCallError
-        Library.new(root: path[GEM, 1], writes: true, makes: true, words: nil, text: nil)
+        Library.new(root: path[GEM, 1], writes: true, makes: true, builds: true, words: nil, text: nil)
       end
     end
   end

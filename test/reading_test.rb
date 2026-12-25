@@ -163,19 +163,19 @@ class ReadingTest < Minitest::Test
   # Rust does: it names them by strings.
   def test_what_compiled_code_may_write_is_unknown
     plain = { "Page#number" => ["NilClass"], "Page#title" => ["NilClass"], "Page#lines" => ["Array"], "Page.sheets" => ["NilClass"], "Page.count" => ["NilClass"], "Other#number" => ["NilClass"] }
-    unborn = plain.merge("Page#lines" => %w[Array NilClass], "Other#number" => ["NilClass"])
+    unborn = plain.merge("Page#lines" => %w[Array NilClass])
     # The file of another gem that names none of it says nothing.
-    assert_equal plain, beside_compiled("rb_iv_set", "@number", "Page", gem: "other-1.0")
+    assert_equal plain, beside_compiled("rb_iv_set", "rb_obj_alloc", "@number", "Page", gem: "other-1.0")
     # One that builds the objects may leave a variable of initialize unset.
-    assert_equal unborn, beside_compiled("Ledger", "Page", gem: "other-1.0")
-    assert_equal unborn.merge("Page#number" => nil, "Page.sheets" => nil, "Other#number" => nil), beside_compiled("rb_iv_set", "@number", "@sheets")
-    assert_equal unborn.merge("Page#number" => nil), beside_compiled("rb_ivar_set", "Ledger", "Page", "@number", gem: "other-1.0")
+    assert_equal unborn, beside_compiled("rb_obj_alloc", "Ledger", "Page", gem: "other-1.0")
+    assert_equal plain.merge("Page#number" => nil, "Page.sheets" => nil, "Other#number" => nil), beside_compiled("rb_iv_set", "@number", "@sheets")
+    assert_equal unborn.merge("Page#number" => nil), beside_compiled("rb_ivar_set", "rb_data_typed_object_wrap", "Ledger", "Page", "@number", gem: "other-1.0")
     # A name that the file makes may be any.
     all = plain.transform_values { nil }
     assert_equal all, beside_compiled("rb_ivar_set", "rb_intern_str")
     assert_equal all, beside_compiled("rb_iv_set", "@%s")
     # Rust keeps its strings with nothing between them.
-    assert_equal unborn.merge("Page#number" => nil, "Other#number" => nil), beside_compiled("RUST_BACKTRACE", "rb_ivar_set", "@number", between: "x")
+    assert_equal plain.merge("Page#number" => nil, "Other#number" => nil), beside_compiled("RUST_BACKTRACE", "rb_ivar_set", "@number", between: "x")
   end
 
   # What code that no boot ran may put ahead of a method, with what is left of

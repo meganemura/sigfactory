@@ -19,6 +19,9 @@ module Sigfactory
       # one: a file that has one of these may write a variable that it does not spell.
       MAKES: Regexp
 
+      # The functions that build an object without `initialize`, and the method.
+      BUILDS: Regexp
+
       # Rust keeps its strings with nothing between them, so there a name may
       # stand in the middle of a word.
       RUNS_ON: String
@@ -37,16 +40,18 @@ module Sigfactory
 
         attr_reader makes(): bool
 
+        attr_reader builds(): bool
+
         attr_reader words(): Set[String]?
 
         attr_reader text(): String?
 
-        def self.new: (String? root, bool writes, bool makes, Set[String]? words, String? text) -> instance
-                    | (root: String?, writes: bool, makes: bool, words: Set[String]?, text: String?) -> instance
+        def self.new: (String? root, bool writes, bool makes, bool builds, Set[String]? words, String? text) -> instance
+                    | (root: String?, writes: bool, makes: bool, builds: bool, words: Set[String]?, text: String?) -> instance
 
-        def self.members: () -> [ :root, :writes, :makes, :words, :text ]
+        def self.members: () -> [ :root, :writes, :makes, :builds, :words, :text ]
 
-        def members: () -> [ :root, :writes, :makes, :words, :text ]
+        def members: () -> [ :root, :writes, :makes, :builds, :words, :text ]
       end
 
       @reached: Hash[String, Array[Library]]
