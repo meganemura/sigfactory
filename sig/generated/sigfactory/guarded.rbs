@@ -106,6 +106,12 @@ module Sigfactory
     # the call that builds one never does.
     STORE_ERRORS: Set[String]
 
+    # The calls of Ruby and Rails that run their block before they end: the
+    # ones that run it once at most, and the ones that may run it again.
+    ONCE: Set[Symbol]
+
+    IN_PLACE: Set[Symbol]
+
     # The calls that take the names of before callbacks, or take one away.
     CALLBACKS: Array[Symbol]
 
@@ -259,6 +265,9 @@ module Sigfactory
     # The defs of one variable of one class and its subclasses, and which
     # of them read it only where it is guarded.
     class Walk
+      # Whether the rounds ask, and types stand on the answer.
+      attr_reader typing: bool
+
       @code: Assigned::Code
 
       @modules: Hash[Symbol, Array[[ String, Prism::DefNode ]]]
@@ -292,8 +301,6 @@ module Sigfactory
       @callbacks: Set[Symbol]
 
       @blocks: HeldBlocks?
-
-      @typing: bool
 
       @moved: bool
 
@@ -345,6 +352,12 @@ module Sigfactory
       # wherever it is called on self.
       # : (String, Symbol) -> bool
       def writes?: (String, Symbol) -> bool
+
+      # Whether a call runs the block it is given before it ends, and keeps
+      # it nowhere. A lazy list runs a block when something reads it, and a
+      # variable may hold one, so a text that makes one ends this for all.
+      # : (Prism::CallNode) -> bool
+      def in_place?: (Prism::CallNode) -> bool
 
       # Whether the value of a call with no receiver is never nil or false.
       # A block can end the call with a break, whatever the method returns.
@@ -501,6 +514,17 @@ module Sigfactory
       # once: a write there, or a call that can write, ends the guard.
       # : (Prism::Node?, state) -> state
       def maybe: (Prism::Node?, state) -> state
+
+      # The state after a call with a block. A block that runs again comes
+      # back to its first line with what its last one left, and one that the
+      # call may keep runs after any other method of the object.
+      # : (Prism::CallNode, Prism::Node, state) -> state
+      def blocked: (Prism::CallNode, Prism::Node, state) -> state
+
+      # Whether the rounds ask of a part that may leave another value, as a
+      # loop does for its first line.
+      # : (Prism::Node?) -> bool
+      def again?: (Prism::Node?) -> bool
 
       # : (Prism::Node) -> bool
       def writes?: (Prism::Node) -> bool

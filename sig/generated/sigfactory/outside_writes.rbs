@@ -26,6 +26,8 @@ module Sigfactory
     # The calls that only read the variable whose name they are given.
     READS: Array[Symbol]
 
+    @code: Assigned::Code
+
     @controllers: Set[String]
 
     @written: Set[[ String, Integer, String ]]
@@ -56,8 +58,6 @@ module Sigfactory
 
     @revived: bool
 
-    @code: Assigned::Code
-
     # @rbs code: Assigned::Code
     # @rbs files: Hash[String, String] -- the texts that code was made of
     # @rbs others: Hash[String, String] -- the app's other texts, and the Ruby of its templates
@@ -85,6 +85,11 @@ module Sigfactory
     # @rbs name: String
     # : (String) -> bool
     def block?: (String) -> bool
+
+    # Whether a text calls a method of the name on a receiver.
+    # @rbs name: String
+    # : (String) -> bool
+    def spoken?: (String) -> bool
 
     # Whether other code may run an action of a controller by a call of its
     # name, with no callback ahead of it. A name such as `create` is called

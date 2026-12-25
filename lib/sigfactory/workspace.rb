@@ -235,7 +235,7 @@ module Sigfactory
     # @rbs @linked: bool
     # @rbs @all_definitions: [Hash[String, String], Array[Redefined::Definition]]?
     # @rbs @replaced_halts: [Facts, Hash[String, String], Set[Symbol]]?
-    # @rbs @made_for_controllers: Array[Redefined::Definition]
+    # @rbs @made: Array[Redefined::Definition]
     # @rbs @written_variables: [Facts, Hash[String, String], Hash[String, String]]?
     # @rbs @known_names: [Facts, Array[String], bool, GivenNames::Known]?
     # @rbs @foreign: [Hash[String, String], String?]?
@@ -259,7 +259,7 @@ module Sigfactory
       # The hypotheses the types of a run stand on, recorded with them.
       @hypotheses = [] #: Array[String]
       @replaceable = Set.new
-      @made_for_controllers = []
+      @made = []
       # Whether every caller of a public method is known, so that its
       # parameters are decided (Parameters.decide_public). A gem has callers
       # that nobody reads.
@@ -3256,14 +3256,13 @@ module Sigfactory
     end
 
     # Whether something other than a def in a class or a module, such as a
-    # define_method, may give a method of the name to a controller or to a
-    # class below it. One on a class beside it does not.
+    # define_method, may give a method of the name to a class or to one
+    # below it. One on a class beside it does not.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     #: (Hash[String, String], Facts) -> ^(String, Symbol) -> bool
     def made_elsewhere(texts, facts)
       replaced_halts(texts, facts)
-      made = @made_for_controllers
       classes = facts.namespaces.select { _1.kind == "class" }.to_h { [_1.name.delete_prefix("::"), _1.superclass&.delete_prefix("::")] } #: Hash[String, String?]
       lines = Hash.new do |all, name|
         line = [name] #: Array[String]
@@ -3272,7 +3271,7 @@ module Sigfactory
       end #: Hash[String, Array[String]]
       lambda do |klass, name|
         klass = klass.delete_prefix("::")
-        near = made.select do |one|
+        near = @made.select do |one|
           one.owners.nil? || one.owners.any? do |owner|
             owner = owner.delete_prefix("::")
             !classes.key?(owner) || lines[klass].include?(owner) || lines[owner].include?(klass)
@@ -3304,7 +3303,7 @@ module Sigfactory
       end
       answering = definitions.reject { |definition| (owners = definition.owners) && !owners.empty? && owners.all? { apart.include?(_1.delete_prefix("::")) } }
       names = Assigned::HALTS.select { |name| ClosedWorld.may_define?(every, name.to_s, definitions: Assigned::ENDS.include?(name) ? definitions : answering) }.to_set
-      @made_for_controllers = answering.reject { _1.label == "def" }
+      @made = definitions.reject { _1.label == "def" }
       @replaced_halts = [facts, texts, names]
       names
     end

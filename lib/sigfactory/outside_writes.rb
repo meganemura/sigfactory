@@ -99,6 +99,11 @@ module Sigfactory
     #: (String) -> bool
     def block?(name) = @blocks.include?(name)
 
+    # Whether a text calls a method of the name on a receiver.
+    # @rbs name: String
+    #: (String) -> bool
+    def spoken?(name) = @spoken.include?(name)
+
     # Whether other code may run an action of a controller by a call of its
     # name, with no callback ahead of it. A name such as `create` is called
     # on records all over an app, so a call counts only where other code can

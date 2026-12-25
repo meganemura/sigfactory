@@ -120,6 +120,10 @@ module Sigfactory
       variables.sort.flat_map do |owner, name, type|
         held = held(type)
         next [] unless code.classes.key?(owner)
+        # A type needs more than a finding does. An action also runs by an
+        # alias, by rescue_from, and after a callback was taken away, and
+        # the booted app shows none of these, so no type stands on one.
+        next [] if typing && code.family(owner).any? { named.include?(_1) }
 
         ways = code.family(owner).all? { named.include?(_1) } ? running : unwalked
         walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false })
@@ -136,6 +140,16 @@ module Sigfactory
     # The errors of Active Record that only a store of a record raises, so
     # the call that builds one never does.
     STORE_ERRORS = %w[RecordNotUnique RecordInvalid RecordNotSaved RecordNotDestroyed StaleObjectError].map { "ActiveRecord::#{_1}" }.to_set.freeze #: Set[String]
+
+    # The calls of Ruby and Rails that run their block before they end: the
+    # ones that run it once at most, and the ones that may run it again.
+    ONCE = %i[tap transaction with_lock synchronize silence benchmark instrument measure respond_to html json js xml rss atom text turbo_stream
+              create create! find_or_create_by find_or_create_by! find_or_initialize_by first_or_create first_or_create! first_or_initialize fetch].to_set.freeze #: Set[Symbol]
+    IN_PLACE = (ONCE + %i[each map flat_map collect select filter filter_map reject find detect each_with_index each_with_object each_slice each_cons each_entry
+                          each_key each_value each_pair each_index each_line each_char reverse_each sort_by min_by max_by sum any? all? none? one? count partition group_by
+                          times upto downto step find_index index take_while drop_while to_h inject reduce zip cycle loop find_each find_in_batches in_batches
+                          index_by index_with sort uniq with_index with_object gsub sub scan delete_if keep_if select! filter! reject! map! collect! sort_by! uniq!
+                          transform_values transform_keys transform_values! transform_keys!]).freeze #: Set[Symbol]
 
     # The calls that take the names of before callbacks, or take one away.
     CALLBACKS = %i[before_action prepend_before_action append_before_action skip_before_action].freeze #: Array[Symbol]
@@ -517,6 +531,9 @@ module Sigfactory
     # The defs of one variable of one class and its subclasses, and which
     # of them read it only where it is guarded.
     class Walk
+      # Whether the rounds ask, and types stand on the answer.
+      attr_reader :typing #: bool
+
       # @rbs @code: Assigned::Code
       # @rbs @modules: Hash[Symbol, Array[[String, Prism::DefNode]]]
       # @rbs @replaceable: Set[[String, Integer]]
@@ -534,7 +551,6 @@ module Sigfactory
       # @rbs @sent: Set[Symbol?]
       # @rbs @callbacks: Set[Symbol]
       # @rbs @blocks: HeldBlocks?
-      # @rbs @typing: bool
       # @rbs @moved: bool
       # @rbs @loose: bool
       # @rbs @outside: OutsideWrites?
@@ -695,8 +711,14 @@ module Sigfactory
         found = @typing ? @code.family(klass).filter_map { @code.find(_1, name) } : [@code.find(klass, name)].compact
         nodes = found.map { _1.last.node }.uniq #: Array[Prism::DefNode]
         nodes |= @modules.fetch(name, []).map(&:last) if nodes.empty? || @typing
-        @writers[key] = nodes.empty? ? name.to_s == "#{@name.to_s.delete_prefix("@")}=" : nodes.any? { clears?(klass, _1) }
+        @writers[key] = (@typing && @made.(klass, name)) || (nodes.empty? ? name.to_s == "#{@name.to_s.delete_prefix("@")}=" : nodes.any? { clears?(klass, _1) })
       end
+
+      # Whether a call runs the block it is given before it ends, and keeps
+      # it nowhere. A lazy list runs a block when something reads it, and a
+      # variable may hold one, so a text that makes one ends this for all.
+      #: (Prism::CallNode) -> bool
+      def in_place?(node) = IN_PLACE.include?(node.name) && !@code.defines?(node.name) && !@outside&.spoken?("lazy")
 
       # Whether the value of a call with no receiver is never nil or false.
       # A block can end the call with a break, whatever the method returns.
@@ -995,6 +1017,22 @@ module Sigfactory
         writes?(node) ? false : state
       end
 
+      # The state after a call with a block. A block that runs again comes
+      # back to its first line with what its last one left, and one that the
+      # call may keep runs after any other method of the object.
+      #: (Prism::CallNode, Prism::Node, state) -> state
+      def blocked(node, block, state)
+        return maybe(block, state) if state == :gone || !@walk.typing || !block.is_a?(Prism::BlockNode)
+
+        step(block, state && @walk.in_place?(node) && (ONCE.include?(node.name) || !writes?(block)))
+        writes?(block) ? false : state
+      end
+
+      # Whether the rounds ask of a part that may leave another value, as a
+      # loop does for its first line.
+      #: (Prism::Node?) -> bool
+      def again?(node) = @walk.typing && !node.nil? && writes?(node)
+
       #: (Prism::Node) -> bool
       def writes?(node) = @walk.clears?(@klass, node)
 
@@ -1114,8 +1152,13 @@ module Sigfactory
         when Prism::BeginNode
           body = step(node.else_clause, step(node.statements, state))
           rescued = rescues(node.rescue_clause, (state == true && !writes?(node)) || made?(node))
-          ensured = maybe(node.ensure_clause&.statements, state)
-          ensured == :gone ? :gone : meet(body, rescued)
+          # The body may end anywhere before the ensure clause runs.
+          cut = @walk.typing && [node.statements, node.rescue_clause, node.else_clause].any? { |part| part && writes?(part) }
+          ensured = maybe(node.ensure_clause&.statements, state && !cut)
+          return :gone if ensured == :gone
+
+          met = meet(body, rescued)
+          met != :gone && again?(node.ensure_clause) ? false : met
         when Prism::RescueModifierNode then meet(step(node.expression, state), step(node.rescue_expression, false))
         when Prism::IfNode then branch(node.predicate, state, node.statements, node.subsequent)
         when Prism::UnlessNode then branch(node.predicate, state, node.else_clause, node.statements)
@@ -1130,8 +1173,11 @@ module Sigfactory
           end #: Array[state]
           branches.inject(node.else_clause ? step(node.else_clause, at) : at) { |left, right| meet(left, right) }
         when Prism::WhileNode, Prism::UntilNode
-          at = step(node.predicate, state)
+          at = step(node.predicate, state && !again?(node))
           maybe(node.statements, at)
+        when Prism::ForNode
+          at = step(node.collection, state)
+          at == :gone ? at : (step(node.statements, at && !again?(node)); writes?(node) ? false : at)
         when Prism::AndNode, Prism::OrNode
           truthy, falsey = paths(node, state)
           meet(truthy, falsey)
@@ -1141,7 +1187,10 @@ module Sigfactory
           after = step(node.arguments, state)
           @returns = meet(@returns, after) if @halts && node.is_a?(Prism::ReturnNode)
           :gone
-        when Prism::BlockNode, Prism::LambdaNode then maybe(node.body, state)
+        when Prism::BlockNode then maybe(node.body, state)
+        when Prism::LambdaNode
+          step(node.body, state && !@walk.typing)
+          writes?(node) ? false : state
         when Prism::DefNode then state
         when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode
           after = node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
@@ -1207,7 +1256,7 @@ module Sigfactory
              end
         at = step(node.arguments, at)
         block = node.block
-        at = maybe(block, at) if block
+        at = blocked(node, block, at) if block
         return at if at == :gone
 
         on_self = receiver.nil? || receiver.is_a?(Prism::SelfNode)

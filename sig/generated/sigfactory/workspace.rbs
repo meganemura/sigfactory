@@ -109,7 +109,7 @@ module Sigfactory
 
     @replaced_halts: [ Facts, Hash[String, String], Set[Symbol] ]?
 
-    @made_for_controllers: Array[Redefined::Definition]
+    @made: Array[Redefined::Definition]
 
     @written_variables: [ Facts, Hash[String, String], Hash[String, String] ]?
 
@@ -1409,8 +1409,8 @@ module Sigfactory
     def replaced_halts: (Hash[String, String], Facts) -> Set[Symbol]
 
     # Whether something other than a def in a class or a module, such as a
-    # define_method, may give a method of the name to a controller or to a
-    # class below it. One on a class beside it does not.
+    # define_method, may give a method of the name to a class or to one
+    # below it. One on a class beside it does not.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # : (Hash[String, String], Facts) -> ^(String, Symbol) -> bool
