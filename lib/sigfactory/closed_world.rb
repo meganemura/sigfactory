@@ -1216,7 +1216,7 @@ module Sigfactory
       return MIXERS.include?(node.name) unless SENDS.include?(node.name) || METHOD_OBJECTS.include?(node.name)
       return MIXERS.any? { _1.name == named } if named
 
-      names = given[first.location.start_offset] if first.is_a?(Prism::LocalVariableReadNode)
+      names = given[first.location.start_offset] if first && GivenNames.read?(first)
       return MIXERS.any? { names.include?(_1.name) } if names
 
       METHOD_OBJECTS.include?(node.name) || arguments.size > 1 || arguments.any?(Prism::SplatNode)

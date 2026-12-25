@@ -1,1 +1,2 @@
 - A `load` in a block over a list of the app's own files, as `Dir[File.join(__dir__, "tasks/**/*.rake")].each { |file| load file }` in an engine, no longer leaves every method of the app untyped: each file that the list gives is read. A list that names a file sigfactory does not read, that finds none, or that lies in a folder tools write still counts as code that may do anything.
+- `send(verb, path)` in a spec, where every `let(:verb)` gives one literal name, counts for those names alone and no longer leaves the app's methods untyped.

@@ -3477,6 +3477,7 @@ end
       def names(node, scope)
         case node
         when Prism::SymbolNode, Prism::StringNode then [node.unescaped]
+        when Prism::CallNode then @handed[node] if node.variable_call?
         when Prism::LocalVariableReadNode
           return @handed[node] if @handed.key?(node)
 

@@ -466,6 +466,11 @@ module Sigfactory
       known.empty? ? [] : Trees.nodes(tree).select { _1.is_a?(Prism::CallNode) && _1.name == :load && known.key?(_1.location.start_offset) }
     end
 
+    # Whether the node reads a local, or calls a method by its bare name as a
+    # read of a `let` does (LetNames).
+    #: (Prism::Node?) -> bool
+    def self.read?(node) = node.is_a?(Prism::LocalVariableReadNode) || (node.is_a?(Prism::CallNode) && node.variable_call?)
+
     # The same by the read's node in the text's tree.
     #: (String, String, Prism::Node) -> Hash[Prism::Node, Array[String]]
     def self.reads(path, text, tree)
@@ -475,7 +480,7 @@ module Sigfactory
       found = {} #: Hash[Prism::Node, Array[String]]
       pending = [tree] #: Array[Prism::Node]
       while (node = pending.pop)
-        found[node] = names.fetch(node.location.start_offset) if node.is_a?(Prism::LocalVariableReadNode) && names.key?(node.location.start_offset)
+        found[node] = names.fetch(node.location.start_offset) if read?(node) && names.key?(node.location.start_offset)
         pending.concat(node.compact_child_nodes)
       end
       found

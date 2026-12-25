@@ -345,7 +345,7 @@ module Sigfactory
     def self.computed?(name, known = {})
       return false if name.nil? || name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
 
-      names = known[name.location.start_offset] if name.is_a?(Prism::LocalVariableReadNode)
+      names = known[name.location.start_offset] if name && GivenNames.read?(name)
       names ? names.any? { HELD.include?(_1) } : !Assigned::Code.affixed?(name, HELD)
     end
 

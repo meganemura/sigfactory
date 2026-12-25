@@ -315,6 +315,11 @@ module Sigfactory
     # : (String, String, Prism::Node) -> Array[Prism::Node]
     def self.loads: (String, String, Prism::Node) -> Array[Prism::Node]
 
+    # Whether the node reads a local, or calls a method by its bare name as a
+    # read of a `let` does (LetNames).
+    # : (Prism::Node?) -> bool
+    def self.read?: (Prism::Node?) -> bool
+
     # The same by the read's node in the text's tree.
     # : (String, String, Prism::Node) -> Hash[Prism::Node, Array[String]]
     def self.reads: (String, String, Prism::Node) -> Hash[Prism::Node, Array[String]]

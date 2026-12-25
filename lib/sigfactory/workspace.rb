@@ -27,6 +27,7 @@ require_relative "rails/apart_calls"
 require_relative "rails/late_changes"
 require_relative "rails/record_mails"
 require_relative "ledger"
+require_relative "names/let_names"
 require_relative "names/listed_loads"
 require_relative "names/loaded_blocks"
 require_relative "names/loaded_files"
@@ -2645,8 +2646,10 @@ module Sigfactory
       libraries |= opened.select { declared.library?("::#{_1}") } if declared
       every = others.merge(texts)
       known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") }, plain: plain_names(facts), mailed: {}, loads: listed_loads(every))
+      lets = @library_names ? let_names(every, unread, known) : {} #: Hash[String, [String, Hash[Integer, Array[String]]]]
+      known = known.with(sent: joined(known.sent, lets))
       known = known.with(mailed: record_mails(every, unread, facts, known))
-      certain = names.sent(every, blocks: false)
+      certain = joined(names.sent(every, blocks: false), lets)
       return known if known.sent == certain
 
       # A block's Binding can write the parameter before the send reads it.
@@ -2654,6 +2657,34 @@ module Sigfactory
       codes = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
       GivenNames.knowing(known) { binding_writer(codes.merge(every), unread, facts) } ? known.with(sent: certain) : known
     end
+
+    # The sends of the specs by a name that `let` writes (LetNames). A
+    # definition that may put another method of one of the names on an example
+    # leaves them all: one on a class whose objects are no examples, as the
+    # booted app shows it, does not. What the sends define themselves is read
+    # by the names they are given here.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # @rbs known: GivenNames::Known
+    #: (Hash[String, String], Array[String], GivenNames::Known) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def let_names(texts, unread, known)
+      none = {} #: Hash[String, [String, Hash[Integer, Array[String]]]]
+      found = LetNames.of(texts, unread)
+      return none if found.sent.empty?
+
+      sent = found.sent.to_h { |path, names| [path, [texts.fetch(path), names]] } #: Hash[String, [String, Hash[Integer, Array[String]]]]
+      apart = known.plain - Redefined::Hierarchy::OBJECTS
+      GivenNames.knowing(known.with(sent: joined(known.sent, sent))) do
+        given = Redefined.definitions(texts).any? do |each|
+          each.label != Redefined::COMPUTED_LOAD && may_give?(each, found.asked) && !each.owners&.all? { apart.include?(_1.delete_prefix("::")) }
+        end
+        given ? none : sent
+      end
+    end
+
+    # The names of two readings, by path.
+    #: (Hash[String, [String, Hash[Integer, Array[String]]]], Hash[String, [String, Hash[Integer, Array[String]]]]) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def joined(one, other) = one.merge(other) { |_, (text, names), (_, more)| [text, names.merge(more)] }
 
     # The loads of a list (ListedLoads) that find files now and each of them
     # among the texts, with those files. A folder that tools write may hold

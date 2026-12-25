@@ -1091,6 +1091,21 @@ module Sigfactory
     # : (Array[String], Facts, Declarations?) -> GivenNames::Known
     def known_names: (Array[String], Facts, Declarations?) -> GivenNames::Known
 
+    # The sends of the specs by a name that `let` writes (LetNames). A
+    # definition that may put another method of one of the names on an example
+    # leaves them all: one on a class whose objects are no examples, as the
+    # booted app shows it, does not. What the sends define themselves is read
+    # by the names they are given here.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # @rbs known: GivenNames::Known
+    # : (Hash[String, String], Array[String], GivenNames::Known) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def let_names: (Hash[String, String], Array[String], GivenNames::Known) -> Hash[String, [ String, Hash[Integer, Array[String]] ]]
+
+    # The names of two readings, by path.
+    # : (Hash[String, [String, Hash[Integer, Array[String]]]], Hash[String, [String, Hash[Integer, Array[String]]]]) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def joined: (Hash[String, [ String, Hash[Integer, Array[String]] ]], Hash[String, [ String, Hash[Integer, Array[String]] ]]) -> Hash[String, [ String, Hash[Integer, Array[String]] ]]
+
     # The loads of a list (ListedLoads) that find files now and each of them
     # among the texts, with those files. A folder that tools write may hold
     # another one tomorrow, and one that a link leads to has a second name.
