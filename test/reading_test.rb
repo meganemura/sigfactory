@@ -189,6 +189,59 @@ class ReadingTest < Minitest::Test
     assert_nil names(reader(replaced: [:replaced]).result("Cart", false, :replaced))
   end
 
+  COMPILED_GEM = <<~RUBY
+    module Ledger
+      class Page
+        attr_reader :number, :title, :lines
+        def initialize = @lines = []
+        def self.sheets = @sheets
+        def self.count = @count
+      end
+      class Other
+        attr_reader :number
+      end
+    end
+  RUBY
+
+  # What a gem with this text reads from its variables, beside a compiled file
+  # that holds these strings.
+  def beside_compiled(*strings, gem: "ledger-1.0", between: "\0")
+    Dir.mktmpdir do |made|
+      dir = File.realpath(made)
+      text, file = "#{dir}/gems/ledger-1.0/lib/ledger.rb", "#{dir}/gems/#{gem}/lib/ledger.so"
+      [text, file].each { FileUtils.mkdir_p(File.dirname(_1)) }
+      File.write(text, COMPILED_GEM)
+      File.binwrite(file, "\x7FELF\0\xFF".b + strings.join(between).b + "\0")
+      booted = File.expand_path("../lib/sigfactory/booted/lookup.rb", __dir__)
+      assert system(RbConfig.ruby, "-r", booted, "-r", text, "-e", "Sigfactory::Lookup.write(ARGV.fetch(0))", "#{dir}/lookup.json")
+      answers = JSON.parse(File.read("#{dir}/lookup.json"))
+      File.write("#{dir}/lookup.json", JSON.generate(answers.merge("compiled" => [file])))
+      env = RBS::Environment.from_loader(RBS::EnvironmentLoader.new).resolve_type_names
+      read = Sigfactory::Reading.open("#{dir}/lookup.json", own: []).reader(env, signatures: "#{dir}/sig") {}
+      [["Page", false, :number], ["Page", false, :title], ["Page", false, :lines], ["Page", true, :sheets], ["Page", true, :count], ["Other", false, :number]]
+        .to_h { |on, itself, name| ["#{on}#{itself ? "." : "#"}#{name}", names(read.result("Ledger::#{on}", itself, name))] }
+    end
+  end
+
+  # No text writes these variables, so they are nil unless the gem's own C or
+  # Rust does: it names them by strings.
+  def test_what_compiled_code_may_write_is_unknown
+    plain = { "Page#number" => ["NilClass"], "Page#title" => ["NilClass"], "Page#lines" => ["Array"], "Page.sheets" => ["NilClass"], "Page.count" => ["NilClass"], "Other#number" => ["NilClass"] }
+    unborn = plain.merge("Page#lines" => %w[Array NilClass])
+    # The file of another gem that names none of it says nothing.
+    assert_equal plain, beside_compiled("rb_iv_set", "rb_obj_alloc", "@number", "Page", gem: "other-1.0")
+    # One that builds the objects may leave a variable of initialize unset.
+    assert_equal unborn, beside_compiled("rb_obj_alloc", "Ledger", "Page", gem: "other-1.0")
+    assert_equal plain.merge("Page#number" => nil, "Page.sheets" => nil, "Other#number" => nil), beside_compiled("rb_iv_set", "@number", "@sheets")
+    assert_equal unborn.merge("Page#number" => nil), beside_compiled("rb_ivar_set", "rb_data_typed_object_wrap", "Ledger", "Page", "@number", gem: "other-1.0")
+    # A name that the file makes may be any.
+    all = plain.transform_values { nil }
+    assert_equal all, beside_compiled("rb_ivar_set", "rb_intern_str")
+    assert_equal all, beside_compiled("rb_iv_set", "@%s")
+    # Rust keeps its strings with nothing between them.
+    assert_equal plain.merge("Page#number" => nil, "Other#number" => nil), beside_compiled("RUST_BACKTRACE", "rb_ivar_set", "@number", between: "x")
+  end
+
   # What code that no boot ran may put ahead of a method, with what is left of
   # the types that the bodies give: text, a value of the library's; pick, an
   # object that new of a class of the library makes; none, a call on nil.

@@ -409,6 +409,7 @@ module Sigfactory
 
         # The text of such a writer need not show the name.
         return Values.unknown("#{name} has a writer") if line.any? { @classes.writer?(_1, name) }
+        return Values.unknown("compiled code may write #{name}") if @writes.compiled?(name, line)
         return Values.unknown("a loader may write #{name}") if @withdrawn.include?(:restored) || @writes.revived?
         return Values.unknown("a library may write #{name} by a name of the app's") if @writes.handed?(name, line)
 
