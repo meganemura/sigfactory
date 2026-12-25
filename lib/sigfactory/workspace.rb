@@ -6044,6 +6044,8 @@ module Sigfactory
       end
       restarted = Set.new #: Set[[String, String]]
       never_typed = Set.new #: Set[[String, String]]
+      # The rows whose types kept changing, untyped from then on.
+      moving = Set.new #: Set[Array[String | bool]]
       # The lines that say which variables hold a value there (Guarded), the
       # rounds' own answers without them, and how often they were asked for.
       guarded = {} #: Hash[String, Hash[Integer, [String, String]]]
@@ -6412,6 +6414,7 @@ module Sigfactory
         end
         found = Workspace.answering_views(found, asked_of_views)
         found = Workspace.bodied(found, bodied) unless bodied.empty?
+        found = Workspace.without_moving(found, moving) unless moving.empty?
         named_same = raising_next == raising
         raising = raising_next
         if named_same && had_notes == local_notes.notes && Results.settled?(decisions, found) && !again
@@ -6475,7 +6478,7 @@ module Sigfactory
           # type a call that the rounds then follow. It stands on their
           # types and they on it, so it is read again until it gives the
           # same.
-          if ahead_later
+          if ahead_later && asking
             unbodied ||= decisions
             stripped = Workspace.unbodied(decisions, bodied)
             read_now = read_from_bodies(stripped, methods, texts, apart, writer, project, facts, ahead_later)
@@ -6586,9 +6589,17 @@ module Sigfactory
         if ends
           # The types that still moved are not ones the checker accepted
           # the code at, so only the ones two rounds agree on stand.
-          decisions = unsettled(decisions, found)
+          # The rest may stand on a type that goes away here, so the rounds
+          # go on without it until they settle.
           bounded = true
-          break
+          more = Workspace.moving(decisions, found) - moving
+          decisions = Workspace.without_moving(found, moving.merge(more)).with(blocks: [], library: decisions.library)
+          break if more.empty?
+
+          project.locals_at(local_notes.notes)
+          earlier = nil
+          last = rounds + ROUNDS
+          next
         end
         earlier = decisions
         decisions = found
@@ -9130,25 +9141,27 @@ module Sigfactory
       File.write(File.join(@root, LEDGER_ROOTS), Ledger.roots_tsv(Ledger.roots(rows)))
     end
 
-    # The decisions two rounds agree on; each other one stays untyped,
-    # with the reason.
+    # The reason of a row whose type kept changing.
+    MOVING = "its type still changed after rounds of writing and checking, so sigfactory leaves it untyped" #: String
+
+    # The rows that differ between two rounds, each by its kind and names.
     # @rbs before: Results::Decisions
     # @rbs after: Results::Decisions
-    #: (Results::Decisions, Results::Decisions) -> Results::Decisions
-    def unsettled(before, after)
-      reason = "its type still changed after rounds of writing and checking, so sigfactory leaves it untyped"
-      kept = before.methods.to_set
-      held = before.variables.to_set
-      taken = before.parameters.to_set
-      Results::Decisions.new(
-        methods: after.methods.map { kept.include?(_1) ? _1 : _1.with(type: nil, reason: reason) },
-        variables: after.variables.map { held.include?(_1) ? _1 : _1.with(type: nil, reason: reason) },
-        parameters: after.parameters.map { taken.include?(_1) ? _1 : _1.with(type: nil, reason: reason) },
-        interfaces: [],
-        blocks: [],
-        answers: [],
-        library: before.library,
-        read: []
+    #: (Results::Decisions, Results::Decisions) -> Set[Array[String | bool]]
+    def self.moving(before, after)
+      old = moving_rows(before)
+      moving_rows(after).reject { |key, row| old.fetch(key, nil) == row }.keys.to_set
+    end
+
+    # The decisions with the rows untyped, for the reason above.
+    # @rbs found: Results::Decisions
+    # @rbs rows: Set[Array[String | bool]]
+    #: (Results::Decisions, Set[Array[String | bool]]) -> Results::Decisions
+    def self.without_moving(found, rows)
+      found.with(
+        methods: found.methods.map { rows.include?([_1.owner, _1.name, _1.singleton]) ? _1.with(type: nil, reason: MOVING, pure: false) : _1 },
+        variables: found.variables.map { rows.include?([_1.owner, _1.name]) ? _1.with(type: nil, reason: MOVING) : _1 },
+        parameters: found.parameters.map { rows.include?([_1.owner, _1.method, _1.parameter]) ? _1.with(type: nil, reason: MOVING) : _1 }
       )
     end
 
@@ -9187,6 +9200,16 @@ module Sigfactory
         Dir.rmdir(full) if Dir.empty?(full)
       end
     end
+
+    #: (Results::Decisions) -> Hash[Array[String | bool], Results::Decision | Results::Variable | Parameters::Decision]
+    def self.moving_rows(found)
+      rows = {} #: Hash[Array[String | bool], Results::Decision | Results::Variable | Parameters::Decision]
+      found.methods.each { rows[[_1.owner, _1.name, _1.singleton]] = _1 }
+      found.variables.each { rows[[_1.owner, _1.name]] = _1 }
+      found.parameters.each { rows[[_1.owner, _1.method, _1.parameter]] = _1 }
+      rows
+    end
+    private_class_method :moving_rows
 
     # The app boots with its own bundle, not with the one sigfactory runs in:
     # the environment from before Bundler, less the Gemfile it may name,
