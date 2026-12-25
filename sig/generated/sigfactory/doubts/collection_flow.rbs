@@ -420,6 +420,12 @@ module Sigfactory
     # : (Array[String]) -> Set[String]
     def self.reflected: (Array[String]) -> Set[String]
 
+    # Whether a send by a name the text does not give may read a variable by
+    # name. instance_variable_get, and each call that runs a text, asks for an
+    # argument, so `send(name)` alone is none of them: Ruby raises there.
+    # : (Array[Prism::Node]) -> bool
+    def self.hands_name?: (Array[Prism::Node]) -> bool
+
     # The variables that the text a call runs may read. A class_eval mostly
     # defines methods, and one that only fills in their names reads the
     # variables it spells.

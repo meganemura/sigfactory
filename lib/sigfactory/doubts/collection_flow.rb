@@ -716,8 +716,7 @@ module Sigfactory
           # instance_variable_get, and one by a literal name is a mention of
           # that name, read above.
           if SENDS.include?(node.name)
-            name = node.arguments&.arguments&.first
-            found << ANY_VARIABLE unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+            found << ANY_VARIABLE if hands_name?(node.arguments&.arguments || [])
             next
           end
           next unless node.name == :instance_variable_get
@@ -727,6 +726,17 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # Whether a send by a name the text does not give may read a variable by
+    # name. instance_variable_get, and each call that runs a text, asks for an
+    # argument, so `send(name)` alone is none of them: Ruby raises there.
+    #: (Array[Prism::Node]) -> bool
+    def self.hands_name?(given)
+      name = given.first
+      return false if name.nil? || name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+
+      given.size > 1 || name.is_a?(Prism::SplatNode) || name.is_a?(Prism::ForwardingArgumentsNode)
     end
 
     # The variables that the text a call runs may read. A class_eval mostly

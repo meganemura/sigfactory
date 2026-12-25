@@ -2035,7 +2035,8 @@ module Sigfactory
       return {} if keys.empty?
 
       columns = facts.models.flat_map { _1.attributes }.group_by(&:name)
-      strings = columns.select { |_, same| same.all? { _1.type == "string" || _1.type == "text" } }.keys.to_set
+      # The facts name a column's type by its class, which an adapter may make its own.
+      strings = columns.select { |_, same| same.all? { _1.reads == "::String" } }.keys.to_set
       places = RequestWrites.places(texts, keys.values.flatten.to_set, strings, listed: facts.models.any? { _1.primary_key.is_a?(Array) })
       library = RequestWrites.beside(facts.library_writes || { RequestWrites::ANY => "a library that the booted app does not show" }, texts)
       keys.filter_map { |name, own| (library[RequestWrites::ANY] || own.filter_map { places[_1] || library[_1] }.first)&.then { [name, _1] } }.to_h
