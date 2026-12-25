@@ -16,7 +16,10 @@ FORMS = {
   "kprd" => ["params is a member of a Data", "\"s\"", "app/models/kprd_maker.rb", ->(w) { "KprdMaker = Data.define(:params) do\n  #{MAKE.(w)}\nend\n" }],
   "kpre" => ["params is an attribute", "\"s\"", "app/models/kpre_maker.rb", ->(w) { "class KpreMaker\n  include ActiveModel::Model\n  include ActiveModel::Attributes\n  attribute :params\n  #{MAKE.(w)}\nend\n" }],
   "kprf" => ["params is handed on", "\"s\"", "app/models/kprf_maker.rb", ->(w) { "class KprfMaker\n  delegate :params, to: :@one\n  def initialize(one) = @one = one\n  #{MAKE.(w)}\nend\n" }],
-  "kprg" => ["a reader of a controller", "\"s\"", "app/controllers/kprgs_controller.rb", ->(w) { "class KprgsController < ActionController::Base\n  attr_reader :params\n  #{MAKE.(w)}\nend\n" }]
+  "kprg" => ["a reader of a controller", "\"s\"", "app/controllers/kprgs_controller.rb", ->(w) { "class KprgsController < ActionController::Base\n  attr_reader :params\n  #{MAKE.(w)}\nend\n" }],
+  "kprh" => ["a class made in a method of a controller", "\"s\"", "app/controllers/kprhs_controller.rb", lambda { |w|
+    "class KprhsController < ActionController::Base\n  def show\n    row = Class.new do\n      attr_reader :params\n      def initialize(params) = @params = params\n      #{MAKE.(w)}\n    end\n    row.new(params[:row]).make\n    head :ok\n  end\nend\n"
+  }]
 }.freeze
 SHOP = { "config" => "\nSigfactory.infer_types = true\n", "write" => FORMS.reduce({ "app/models/loose_row.rb" => LOOSE }) { |files, (word, (_, _, path, body))| files.merge("app/models/#{word}.rb" => RECORD.(word), path => body.(word)) } }.freeze
 CASES = FORMS.map { |word, (name, value, _, _)| [name, nil, value, "#{word.capitalize}##{word}"] }.freeze

@@ -11,6 +11,7 @@ require_relative "closed_world"
 require_relative "held_blocks"
 require_relative "results"
 require_relative "names/ruby_calls"
+require_relative "kin_defs"
 require_relative "outside_writes"
 require_relative "trees"
 
@@ -106,6 +107,7 @@ module Sigfactory
     def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false)
       code = Assigned::Code.new(files, replaced:)
       outside = OutsideWrites.new(code, files, others, controllers.to_set(&:name), written, published:) if typing
+      kin = KinDefs.new([*files.values, *Assigned.run(others).values]) if typing
       truths = library_only(truths, files, others)
       modules = module_defs(files)
       unwalked = unwalked(files, others)
@@ -126,7 +128,8 @@ module Sigfactory
         next [] if typing && code.family(owner).any? { named.include?(_1) }
 
         ways = code.family(owner).all? { named.include?(_1) } ? running : unwalked
-        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false })
+        ways |= unread(code, kin, owner) if kin
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:)
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
@@ -135,6 +138,20 @@ module Sigfactory
           Note.new(path: found.path, line: place, owner: owner, name: name, type: chosen)
         end
       end
+    end
+
+    # What the defs of the class that no walk reads call on self, as those of
+    # a class below a constant that holds the class.
+    # @rbs code: Assigned::Code
+    # @rbs kin: KinDefs
+    # @rbs owner: String
+    #: (Assigned::Code, KinDefs, String) -> Set[Symbol?]
+    def self.unread(code, kin, owner)
+      known = (code.family(owner) | code.chain(owner)).flat_map { |name| code.classes[name]&.defs&.values || [] } #: Array[Assigned::Def]
+      read = known.to_set { [_1.node.location.start_offset, _1.node.slice] }
+      found = Set.new #: Set[Symbol?]
+      kin.all(owner).each { |node| called_on_self(node, node.name, found) unless read.include?([node.location.start_offset, node.slice]) }
+      found
     end
 
     # The errors of Active Record that only a store of a record raises, so
@@ -537,6 +554,7 @@ module Sigfactory
       # @rbs @modules: Hash[Symbol, Array[[String, Prism::DefNode]]]
       # @rbs @replaceable: Set[[String, Integer]]
       # @rbs @made: ^(String, Symbol) -> bool
+      # @rbs @kin: KinDefs?
       # @rbs @controllers: Array[Facts::Controller]
       # @rbs @owner: String
       # @rbs @name: Symbol
@@ -559,8 +577,8 @@ module Sigfactory
       attr_reader :open #: bool
 
 
-      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool) -> void
-      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false })
+      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?) -> void
+      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil)
         @outside = outside
         @typing = !outside.nil?
         @open = outside&.open?(owner, name.to_s) || false
@@ -574,6 +592,7 @@ module Sigfactory
         @modules = modules
         @replaceable = replaceable
         @made = made
+        @kin = kin
         @controllers = controllers
         @owner = owner
         @name = name
@@ -707,8 +726,8 @@ module Sigfactory
         return @writers.fetch(key) if @writers.key?(key)
 
         @writers[key] = true
-        found = @typing ? @code.family(klass).filter_map { @code.find(_1, name) } : [@code.find(klass, name)].compact
-        nodes = found.map { _1.last.node }.uniq #: Array[Prism::DefNode]
+        kin = @kin
+        nodes = kin ? kin.answering(klass, name) : [@code.find(klass, name)&.last&.node].compact #: Array[Prism::DefNode]
         nodes |= @modules.fetch(name, []).map(&:last) if nodes.empty? || @typing
         @writers[key] = (@typing && @made.(klass, name)) || (nodes.empty? ? name.to_s == "#{@name.to_s.delete_prefix("@")}=" : nodes.any? { clears?(klass, _1) })
       end
@@ -790,7 +809,10 @@ module Sigfactory
       end
 
       #: (Symbol, bool) -> bool
-      def ends?(name, halts) = !(halts && @outside&.revived?) && @code.ends?(name, halts)
+      def ends?(name, halts)
+        kin = @kin
+        !(halts && @outside&.revived?) && @code.ends?(name, halts) && (kin.nil? || kin.answering(@owner, name).size < 2)
+      end
 
       # The def a call on self reaches, by where it is written.
       #: (String, Symbol) -> [String, Symbol]?

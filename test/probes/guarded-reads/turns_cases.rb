@@ -70,4 +70,13 @@ add.("g4", "a def in instance_eval", back % "tick", "d = %s.new; d.fill; d.turn;
 add.("g5", "a def in class_eval", back % "tick", "d = %s.new; d.fill; d.turn; d.go", more: "#{still}\ndef turn = self.class.class_eval { def tick = drop }")
 add.("g6", "a def in a def", back % "tick", "d = %s.new; d.fill; d.turn; d.go", more: "#{still}\ndef turn = (def tick = drop)")
 add.("g7", "right: nothing else defines it", back % "calm", more: "def calm = nil")
+# The def that a call reaches stands in a class that no name shows.
+below = ->(id, above, before = "") { "#{before}class Low#{id} < #{above}\n  def tick = drop\nend\n" }
+add.("h1", "below a constant that holds it", back % "tick", "d = LowH1.new; d.fill; d.go", more: still, rest: below.("H1", "TwinH1", "TwinH1 = DeckH1\n"))
+add.("h2", "below an expression", back % "tick", "d = LowH2.new; d.fill; d.go", more: still, rest: below.("H2", "[DeckH2].first"))
+add.("h3", "below a condition", back % "tick", "d = LowH3.new; d.fill; d.go", more: still, rest: below.("H3", "(ENV[\"NO\"] ? Object : DeckH3)"))
+add.("h4", "opened by a constant that holds it", back % "tick", more: still, rest: "TwinH4 = DeckH4\nclass TwinH4\n  def tick = drop\nend\n")
+add.("h5", "the first of two defs", back % "tick", more: "if ENV[\"NO\"].nil?\n  def tick = drop\nelse\n  def tick = nil\nend")
+add.("h6", "a method below calls the reader unguarded", "def go\n  return 0 unless @top\n  show_top\nend", "LowH6.new.other", more: "private def show_top = [@top].last", rest: "TwinH6 = DeckH6\nclass LowH6 < TwinH6\n  def other = show_top\nend\n", target: "show_top")
+add.("h7", "right: a def of the name in another class", back % "calm", more: "def calm = nil", rest: "class ApartH7\n  def fill = @top = 1\n  def calm = @top = nil\nend\n")
 CASES = rows.freeze

@@ -193,9 +193,6 @@ module Sigfactory
     # the classes, each with a module that it mixes in
     @mixes: Array[[ String, String ]]
 
-    # the calls that hand on a key that no text spells, whatever the checker says of the types
-    @sure: Set[place]
-
     # the last names of the classes, each with those of the classes written above it
     @supers: Hash[String, Set[String]]
 
@@ -222,7 +219,13 @@ module Sigfactory
     # how often the texts define each name
     @defines: Hash[String, Integer]
 
-    @given_params: bool
+    # the calls in those
+    @loose_requests: Set[place]
+
+    # the defs in a block, which may stand in a class that a call makes
+    @adrift: Set[Prism::Node]
+
+    @given_params: String?
 
     @permits: String?
 
@@ -310,6 +313,9 @@ module Sigfactory
 
     # what the keys that a call joins from parts look like, where it has no other unspelled key
     @shaped: Hash[place, Array[Regexp]]
+
+    # the calls that hand on a key that no text spells, whatever the checker says of the types
+    @sure: Set[place]
 
     # mixed names each module that the booted app mixes into something. A
     # module that is not one of them may still be put into any class. answers
@@ -660,8 +666,9 @@ module Sigfactory
     # where nothing but class and module statements are around it.
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]?
-    # : (Prism::Node, Array[String]?) -> void
-    def defs: (Prism::Node, Array[String]?) -> void
+    # @rbs block: bool
+    # : (Prism::Node, Array[String]?, ?bool) -> void
+    def defs: (Prism::Node, Array[String]?, ?bool) -> void
 
     # Whether the call takes text and values, and no hash that names attributes:
     # `where("score > ?", low)`. Object#with takes keywords alone.

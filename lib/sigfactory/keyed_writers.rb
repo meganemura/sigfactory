@@ -174,7 +174,12 @@ module Sigfactory
     PERMITS_ANY = /\b(?:permit!|permit_all_parameters)/ #: Regexp
 
     # Text that gives a controller other parameters than the request's.
-    GIVES_PARAMS = /@_params\b|\.params\s*=(?![=~])|[:"']params=|\bparams\.(?:extend|singleton_class|define_singleton_method|instance_eval|instance_exec)\b/ #: Regexp
+    GIVES_PARAMS = /
+      @_params\b | \.params\s*=(?![=~]) | [:"']params=
+      | \bparams\.(?:extend|singleton_class|define_singleton_method|instance_eval|instance_exec)\b
+      | \b(?:define_method|define_singleton_method|alias_method)[\s(]+[:"']params\b | \balias\s+:?params\b
+      | (?:\.|send[\s(]+:|send[\s(]*["'])attr(?:_reader|_accessor)?\b["']?[\s(,]+(?:[:"'][\w"']+,\s*)*[:"']params\b
+    /x #: Regexp
 
     # What a library class above brings that writes no attribute from a hash.
     # Ruby, Active Support, pp, json, and debug mix the ones of the second
@@ -215,7 +220,9 @@ module Sigfactory
     # @rbs @modules: Set[String]
     # @rbs @mixed: Set[String]
     # @rbs @permits: String?
-    # @rbs @given_params: bool
+    # @rbs @given_params: String?
+    # @rbs @adrift: Set[Prism::Node] -- the defs in a block, which may stand in a class that a call makes
+    # @rbs @loose_requests: Set[place] -- the calls in those
     # @rbs @defines: Hash[String, Integer] -- how often the texts define each name
     # @rbs @answers: Hash[String, Set[String]]
     # @rbs @builds: bool
@@ -281,7 +288,9 @@ module Sigfactory
       @nesting = []
       @around = nil
       @permits = texts.find { |_, text| text.match?(PERMITS_ANY) }&.first
-      @given_params = texts.each_value.any? { _1.match?(GIVES_PARAMS) }
+      @given_params = texts.find { |_, text| text.match?(GIVES_PARAMS) }&.first
+      @adrift = Set.new.compare_by_identity
+      @loose_requests = Set.new
       @shells = Set.new
       trees = texts.map do |path, text|
         parsed = Trees.parse(text)
@@ -346,7 +355,7 @@ module Sigfactory
       return methods if methods.none? { _1.open.nil? && _1.name.end_with?("=") }
 
       places = calls.group_by { |call| [call.path, call.line, call.name] } #: Hash[place, Array[Parameters::Call]]
-      @open_requests = @permits || @added.find { |at| adds?(at, places) }&.first
+      @open_requests = @permits || @given_params || @added.find { |at| adds?(at, places) }&.first
       methods.map do |method|
         next method if method.open || !method.name.end_with?("=")
 
@@ -493,7 +502,9 @@ module Sigfactory
         next true if @sure.include?(place)
 
         given = [*call.arguments.map(&:last), *call.keywords.values_at("**").compact, call.spread].compact
-        given.any? { hash?(_1) }
+        # The checkers take self in the block of Class.new for the object
+        # around, and so its `params` for the one of a controller.
+        given.any? { hash?(_1) || (_1.include?(REQUEST) && @loose_requests.include?(place)) }
       end
     end
 
@@ -970,6 +981,7 @@ module Sigfactory
       elsif node.name.match?(FILLS) && !given.empty? && !(node.name == :set && node.receiver.nil? && @shells.include?(path))
         @given[node.arguments] = node if node.arguments
         @open << [[path, line, node.name.to_s], @around, node, @scope]
+        @loose_requests << [path, line, node.name.to_s] if @adrift.include?(@scope)
       end
       merged([path, line, node.name.to_s], given) if MERGES.include?(node.name)
       folded = given.last || node.block
@@ -1166,11 +1178,13 @@ module Sigfactory
     # where nothing but class and module statements are around it.
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]?
-    #: (Prism::Node, Array[String]?) -> void
-    def defs(node, nesting)
+    # @rbs block: bool
+    #: (Prism::Node, Array[String]?, ?bool) -> void
+    def defs(node, nesting, block = false)
       case node
       when Prism::DefNode
         (@defs[node.name.to_s] ||= []) << node
+        @adrift << node if block
         if HANDED.include?(node.name.to_s)
           owner = nesting&.last if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
           owner ? @starts&.add(owner.split("::").last.to_s) : @starts = nil
@@ -1187,7 +1201,8 @@ module Sigfactory
           @starts = nil if named.nil? || HANDED.include?(named)
         end
       end
-      node.compact_child_nodes.each { defs(_1, nesting) }
+      block ||= node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)
+      node.compact_child_nodes.each { defs(_1, nesting, block) }
     end
 
     # Whether the call takes text and values, and no hash that names attributes:
@@ -1571,7 +1586,7 @@ module Sigfactory
     #: (Prism::Node?) -> bool
     def request?(node)
       return false unless node.is_a?(Prism::CallNode) && node.block.nil? && !carried?(node.name.to_s)
-      return node.receiver.nil? && node.arguments.nil? && !@defined.include?("params") && !@given_params && controller? if node.name == :params
+      return node.receiver.nil? && node.arguments.nil? && !@defined.include?("params") && @given_params.nil? && controller? if node.name == :params
 
       given = node.arguments&.arguments || []
       return given.size == 2 && name?(given[0]) && given[1].slice == "{}" && request?(node.receiver) if node.name == :fetch
