@@ -1976,7 +1976,7 @@ module Sigfactory
       # written.
       #: (Array[[String, Symbol, Def]]) -> Hash[[String, Symbol], bool]
       def settle(defs)
-        entries = defs.to_h { |klass, name, found| [[klass, name], found.visibility == :public && !@code.bypasses_callbacks?(name.to_s) && action?(klass, name, found)] } #: Hash[[String, Symbol], bool]
+        entries = defs.to_h { |klass, name, found| [[klass, name], found.visibility == :public && !@code.bypasses_callbacks?(name.to_s) && action?(klass, name, found) && called_late?(name, found)] } #: Hash[[String, Symbol], bool]
         loop do
           @calls = Hash.new { |hash, at| hash[at] = [] } #: Hash[[String, Symbol], Array[bool]]
           defs.each { |klass, name, found| Flow.new(self, klass, @name, halts: false).run(found.node.body, entries.fetch([klass, name])) }
@@ -2004,15 +2004,29 @@ module Sigfactory
         !running.empty? && running.all? { |controller| before?(controller, name.to_s) }
       end
 
-      #: (Facts::Controller, String) -> bool
-      def before?(controller, action)
-        controller.callbacks.any? do |callback|
+      #: (Facts::Controller, String, ?Array[Facts::ActionCallback]) -> bool
+      def before?(controller, action, callbacks = controller.callbacks)
+        callbacks.any? do |callback|
           method = callback.method
           next false unless method && !callback.conditional
           next false if (only = callback.only) && !only.include?(action)
           next false if callback.except.include?(action)
 
           writes?(controller.name, method.to_sym, true)
+        end
+      end
+
+      # Whether a public def runs only after the write in its other lives too:
+      # as a before_action, each time after an earlier one that writes the
+      # variable, and at no time that the facts do not order (`named`), as by
+      # after_action, rescue_from, or helper_method.
+      #: (Symbol, Def) -> bool
+      def called_late?(name, found)
+        place = Facts::Place.new(path: found.path, line: found.node.location.start_line)
+        @controllers.select { _1.defined[name.to_s] == place }.all? do |controller|
+          !controller.named.include?(name.to_s) && controller.callbacks.each_with_index.all? do |callback, at|
+            callback.method != name.to_s || controller.actions.select { callback.runs?(_1) }.all? { before?(controller, _1, controller.callbacks.take(at)) }
+          end
         end
       end
 
@@ -2027,6 +2041,8 @@ module Sigfactory
           return "#{klass}##{name} reads it before a write" unless @controllers.any? { _1.actions.include?(name.to_s) }
 
           return "#{klass}##{name} can be called without running its callbacks" if @code.bypasses_callbacks?(name.to_s) && action?(klass, name, found)
+
+          return "#{klass}##{name} is an action that a callback or a macro names too, so it can run before a write" if action?(klass, name, found)
 
           "#{klass}##{name} is an action that no before_action writes it for"
         elsif named?(name)
