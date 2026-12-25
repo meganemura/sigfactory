@@ -5601,8 +5601,12 @@ module Sigfactory
           answers: [],
           library: decisions.library
         )
+        # Parameters names the rests of a delegate too where Ruby or a gem may
+        # call its name. One row says why.
+        handed_on = delegate_rests(delegations, handing, undelegated, writer)
+        places = handed_on.to_set { [_1.owner, _1.method, _1.parameter] }
         found = found.with(methods: found.methods.map { |row| (takes = row.singleton ? nil : handing[[row.owner, row.name]]) ? row.with(takes:) : row },
-                           parameters: found.parameters.reject { handing.key?([_1.owner, _1.method]) } + delegate_rests(delegations, handing, undelegated, writer))
+                           parameters: found.parameters.reject { handing.key?([_1.owner, _1.method]) || places.include?([_1.owner, _1.method, _1.parameter]) } + handed_on)
         found = without_requests(found, refused_values) unless refused_values.empty?
         found = found.with(methods: with_supers(found.methods, results, supers, facts)) unless supers.empty?
         found = found.with(methods: found.methods.map { |row| row.type ? row : row.with(reason: Workspace.with_writer(row.reason, row.owner, open_why)) }) unless open_why.empty?
