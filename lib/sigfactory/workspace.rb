@@ -5826,7 +5826,7 @@ module Sigfactory
       mixins = Workspace.held_mixins(mixins, hierarchy.modules)
       # What the booted app says of its classes stands; the rest is as the
       # texts settle it.
-      placed = Placed.scan(every_text, hierarchy, templates: facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h, second: seconds, booted: facts.read_from == "text" ? Set.new : facts.namespaces.to_set(&:name), known: shown)
+      placed = Placed.scan(every_text, hierarchy, templates: facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h, second: seconds, booted: facts.read_from == "text" ? Set.new : facts.namespaces.to_set(&:name), known: shown, library: ->(name) { declared.library?(name) })
       reached_hosts = Placed.loosened(Workspace.patched(hierarchy, facts), placed, mixins)
       class_named = @class_named = Workspace.class_named(every_text, facts, hierarchy, late.reject { at_boot.(_1) }, booted, reached_hosts)
 
