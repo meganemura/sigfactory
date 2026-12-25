@@ -121,11 +121,24 @@ module Dashboard
       <p>Suppose a method gets its return type from another method. If the second definition changes, which types can we still keep?</p>
       <ol class="steps">
       <li><small>Trusted input</small><strong>Observe Rails</strong>Read definitions, method lookup and writes.</li>
-      <li><small>Proved in Lean</small><a href="#{RESEARCH}#fourth-result--which-contracts-enter-the-table">Select candidates</a>Check the premises behind each type.</li>
-      <li><small>Proved in Lean</small><a href="#{RESEARCH}#second-result--the-full-removal-loop">Withdraw types</a>Keep the largest set whose dependencies still hold.</li>
+      <li><small>Rule proved in Lean</small><a href="#{RESEARCH}#fourth-result--which-contracts-enter-the-table">Select candidates</a>Check the premises behind each type.</li>
+      <li><small>Rule proved in Lean</small><a href="#{RESEARCH}#second-result--the-full-removal-loop">Withdraw types</a>Keep the largest set whose dependencies still hold.</li>
       <li><small>Checked per run</small><a href="#{RESEARCH}#third-result--from-withdrawal-to-generated-rbs">Read back RBS</a>Match supported definitions and overloads against the plan.</li>
       </ol>
-      <p>Lean proves properties of these checks. We rely on Ruby to collect evidence and parse RBS. The proof does not cover all generator paths or the type checker itself.</p></section>
+      <p>We rely on Ruby to collect evidence and parse RBS. The proof does not cover all generator paths or the type checker itself.</p>
+      <h3 id="derived">Derived is not proved</h3>
+      <p>A type on this page is <strong>derived</strong>: the rules of sigfactory worked it out from code. Two kinds of evidence support those rules, and they do not promise the same.</p>
+      <div class="research-lines two">
+        <article><h4>Proved in Lean</h4>
+        <p>Rules that choose contract types, withdraw them and check the written RBS, and the types of many contracts.</p>
+        <p><strong>What it shows:</strong> the statement holds in every case the Lean model covers, not only in the cases we tried.</p>
+        <p><strong>What it leaves open:</strong> the proof is about the model. It does not show that the running Ruby code does the same. Tests and comparisons with real runs check that.</p></article>
+        <article><h4>Tested with counterexamples</h4>
+        <p>Most rules that derive types from your app’s own code. We write Ruby programs meant to break a rule, run them, and compare each value with its type. We fix the holes we find, or record them as known.</p>
+        <p><strong>What it shows:</strong> the rule held in the programs we tried, except for the known holes.</p>
+        <p><strong>What it leaves open:</strong> a case nobody has thought of can still break the rule.</p></article>
+      </div>
+      <p class="note">Contract types with no proof rest on a comparison with real runs of the library. The shares of typed places do not yet say which kind of evidence each type has. <a href="#{REPOSITORY}/tree/main/test/probes">See the counterexamples</a></p></section>
       <section class="overview"><p class="eyebrow">03 / Change · Verified Ruby Development</p>
       <h2>Review behavior, not code.</h2>
       <p>Fold edits that preserve behavior. Keep the intended change and every unresolved question in view.</p></section>

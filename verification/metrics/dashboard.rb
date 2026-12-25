@@ -76,7 +76,7 @@ module Dashboard
     "lean" => About.new(
       summary: "Theorems about how sigfactory itself reasons. They hold for every app and every gem, and Lean checks each proof.",
       examples: [
-        "A derived type is a conditional theorem: it records the hypotheses it stands on. Withdrawing a refuted hypothesis withdraws exactly the types that stand on it.",
+        "A derived type records the hypotheses it stands on. Withdrawing a refuted hypothesis withdraws exactly the types that stand on it.",
         "An untyped skeleton of a method accepts exactly the positional calls that Ruby accepts.",
         "What a method gives back through a branch, a local variable, an indexed write, or `self`.",
         "A query keeps the model's relation, and reads and writes stay compatible across a schema migration."
@@ -691,8 +691,8 @@ module Dashboard
     return "" if rows.empty?
 
     "<details class=\"parts\" open><summary>What the gem's types stand on</summary>" \
-      "<p class=\"what\"><span class=\"key sure\"></span>the booted app's facts and the core and standard library signatures alone (a theorem) " \
-      "<span class=\"key assumed\"></span>also a hypothesis about a library that a shipped contract assumes (a conditional theorem). " \
+      "<p class=\"what\"><span class=\"key sure\"></span>derived from the booted app's facts and the core and standard library signatures alone " \
+      "<span class=\"key assumed\"></span>derived also from a hypothesis about a library that a shipped contract assumes. " \
       "It counts what the gem's own rounds type, so its total can differ from the chart above.</p>" \
       "<table><tbody>#{rows.join}</tbody></table></details>"
   end
@@ -749,8 +749,8 @@ module Dashboard
     "<details class=\"parts\" open><summary>By kind</summary>" \
       "<table><thead><tr><th></th>#{head}</tr></thead><tbody>#{kinds.join}</tbody></table></details>" \
       "<details class=\"parts\" open><summary>What the typed slots stand on</summary>" \
-      "<p class=\"what\"><span class=\"key sure\"></span>the booted app's facts and the core and standard library signatures alone (a theorem) " \
-      "<span class=\"key assumed\"></span>also a hypothesis about a library that a shipped contract assumes (a conditional theorem). " \
+      "<p class=\"what\"><span class=\"key sure\"></span>derived from the booted app's facts and the core and standard library signatures alone " \
+      "<span class=\"key assumed\"></span>derived also from a hypothesis about a library that a shipped contract assumes. " \
       "The bar's full width is every slot, which is the goal of 100%.</p>" \
       "#{footing}</details>#{causes(found, targets)}"
   end
