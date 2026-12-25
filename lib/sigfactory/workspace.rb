@@ -713,7 +713,7 @@ module Sigfactory
     # A mail that a record of Devise sends has the mailer for its receiver.
     # @rbs calls: Array[Parameters::Call]
     #: (Array[Parameters::Call]) -> Array[Parameters::Call]
-    def calls_by_own_names(calls) = RecordMails.received(GivenNames.known.mailed, @renamed&.called(calls) || calls)
+    def calls_by_own_names(calls) = RecordMails.received(GivenNames.known.mailed, @renamed&.called(calls) || calls, GivenNames.known.beside)
 
     # Whether a file holds code by its kind.
     # @rbs path: String
@@ -2643,8 +2643,9 @@ module Sigfactory
       opened = trees.flatten.flat_map { Redefined.modules_in(_1).first.to_a }
       libraries |= opened.select { declared.library?("::#{_1}") } if declared
       every = others.merge(texts)
-      known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") }, plain: plain_names(facts), mailed: {})
+      known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") }, plain: plain_names(facts), mailed: {}, beside: nil)
       known = known.with(mailed: record_mails(every, unread, facts, known))
+      known = known.with(beside: modules_of_mailer(every, facts, known)) unless known.mailed.empty?
       certain = names.sent(every, blocks: false)
       return known if known.sent == certain
 
@@ -2741,6 +2742,28 @@ module Sigfactory
 
         read = Contracts.unforwarded(@contracts, facts.bodies, RecordMails::HELPER).nil?
         mailed.(read && told && records.all? { _1.fetch("told") == "plain" } && !changes.(RecordMails::OF_ITS_TEXT, false, around) && (joining.empty? || nowhere.(RecordMails::OF_ITS_TEXT)))
+      end
+    end
+
+    # The modules whose methods the mailer's class, or an object of it, may
+    # answer with, by their last names: the ones that the booted app shows, and
+    # each that a text may mix into one of these, whether it ran while the app
+    # booted or not, since a condition may leave it out here alone. Nil where a
+    # text mixes in a module that it does not name.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs known: GivenNames::Known
+    #: (Hash[String, String], Facts, GivenNames::Known) -> Array[String]?
+    def modules_of_mailer(texts, facts, known)
+      row = facts.expansions&.fetch(RecordMails::EXPANSION, nil)&.first or return
+      return if texts.each_value.any? { _1.include?("import_methods") }
+
+      held = row.fetch_values("above", "beside").flat_map(&:split).to_set { _1.split("::").last.to_s }
+      GivenNames.knowing(known) do
+        booted = ClosedWorld.boot(texts, hooks(facts), Redefined.definitions(texts))
+        mixed = ClosedWorld.mixins_later(texts.transform_values { RecordMails.unconfigured(_1) }, ran: Set.new, held: booted_names(facts), boot: booted, unnamed: true) or next
+        joining = RecordMails.joining(mixed, held)
+        (held | joining).to_a.sort unless joining.include?(ClosedWorld::UNNAMED)
       end
     end
 

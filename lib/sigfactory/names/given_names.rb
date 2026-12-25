@@ -385,12 +385,14 @@ module Sigfactory
     # the app only opens again, and the classes whose objects are no modules,
     # as the booted app holds them. mailed holds the calls by which a record of
     # Devise sends its mails, each with the classes that one may define a
-    # method on (RecordMails).
+    # method on (RecordMails), and beside the modules that the mailer's class or
+    # an object of it may have, by their last names, nil for any.
     Known = Data.define(
       :sent, #: Hash[String, [String, Hash[Integer, Array[String]]]]
       :libraries, #: Set[String]
       :plain, #: Set[String]
-      :mailed #: Hash[String, [String, Hash[Integer, Array[String]]]]
+      :mailed, #: Hash[String, [String, Hash[Integer, Array[String]]]]
+      :beside #: Array[String]?
     )
 
     class Known
@@ -398,11 +400,12 @@ module Sigfactory
       # @rbs libraries: Set[String]
       # @rbs plain: Set[String]
       # @rbs mailed: Hash[String, [String, Hash[Integer, Array[String]]]]
-      #: (sent: Hash[String, [String, Hash[Integer, Array[String]]]], libraries: Set[String], ?plain: Set[String], ?mailed: Hash[String, [String, Hash[Integer, Array[String]]]]) -> void
-      def initialize(sent:, libraries:, plain: Set.new, mailed: {}) = super
+      # @rbs beside: Array[String]?
+      #: (sent: Hash[String, [String, Hash[Integer, Array[String]]]], libraries: Set[String], ?plain: Set[String], ?mailed: Hash[String, [String, Hash[Integer, Array[String]]]], ?beside: Array[String]?) -> void
+      def initialize(sent:, libraries:, plain: Set.new, mailed: {}, beside: nil) = super
     end
 
-    NONE = Known.new(sent: Hash.new.freeze, libraries: Set.new.freeze, plain: Set.new.freeze, mailed: Hash.new.freeze) #: Known
+    NONE = Known.new(sent: Hash.new.freeze, libraries: Set.new.freeze, plain: Set.new.freeze, mailed: Hash.new.freeze, beside: nil) #: Known
 
     # Runs the block with what the whole app shows.
     # @rbs [T] (Known) { () -> T } -> T

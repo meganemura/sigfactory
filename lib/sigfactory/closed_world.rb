@@ -169,6 +169,8 @@ module Sigfactory
     #: (Hash[String, String]) -> String?
     def self.directive(texts)
       places = Redefined.definitions(texts).select do |definition|
+        # On the class of a mailer, whose own bodies ran while the app booted.
+        next false if definition.label.end_with?(Redefined::TO_MAILER)
         next !definition.label.start_with?("prepend", Redefined::COMPUTED_LOAD) if definition.names.nil?
 
         DIRECTIVES.any? { gives?(definition, _1) }

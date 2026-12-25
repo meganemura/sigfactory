@@ -50,11 +50,15 @@ class RecordMailsShopTest < Minitest::Test
   RUBY
 
   # A private method of a module: the mailer's class runs it where the module
-  # extends it, a class above it, or, in production alone, another mailer.
+  # extends it or a class above it, in production alone too. Another mailer, or
+  # the views, do not.
   COUNTED = {
     "Extended" => ["app/mailers/letter_mailer.rb", "LetterMailer.extend(Extended)\n"],
     "Included" => ["app/mailers/root_mailer.rb", "class << RootMailer\n  include Included\nend\n"],
     "Late" => ["config/initializers/late.rb", "ActiveSupport.on_load(:action_mailer) { extend Late }\n"],
+    "Production" => ["config/initializers/production.rb", "Rails.application.config.to_prepare { LetterMailer.extend(Production) if Rails.env.production? }\n"],
+    "Mixed" => ["app/mailers/letter_mailer.rb", "class LetterMailer\n  include Mixed\nend\n"],
+    "Viewed" => ["app/helpers/application_helper.rb", "module ApplicationHelper\n  include Viewed\nend\n"],
     "Elsewhere" => ["config/initializers/elsewhere.rb", "Rails.application.config.to_prepare { Devise::Mailer.extend(Elsewhere) }\n"]
   }.freeze
   def results(more, roles: nil)
@@ -90,7 +94,7 @@ class RecordMailsShopTest < Minitest::Test
     assert_equal [nil, nil], variables.values_at("@seat", "@base")
     assert_nil rows.fetch("parameters").find { _1["method"] == "letter" }&.fetch("type")
     counted = rows.fetch("parameters").select { _1["parameter"] == "count" }
-    assert_equal COUNTED.keys.sort.to_h { ["::#{_1}", nil] }, counted.to_h { [_1["owner"], _1["type"]] }.sort.to_h
+    assert_equal COUNTED.keys.sort.to_h { ["::#{_1}", ("::Integer" if %w[Elsewhere Viewed].include?(_1))] }, counted.to_h { [_1["owner"], _1["type"]] }.sort.to_h
   end
 
   # Ruby asks the record for a name, and it gives one: `define_method` works.

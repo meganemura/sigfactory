@@ -287,11 +287,13 @@ module Sigfactory
     # The checker's calls, in which each such call has the class of its
     # receiver, which no signature says, so that it may run a method of the
     # mailer's class and of no other. A line with another send on it keeps the
-    # checker's word, since a call names its line alone.
+    # checker's word, since a call names its line alone. beside are the modules
+    # that this class, or an object of it, has (Parameters::Call).
     # @rbs known: Hash[String, [String, Hash[Integer, Array[String]]]]
     # @rbs calls: Array[Parameters::Call]
-    #: (Hash[String, [String, Hash[Integer, Array[String]]]], Array[Parameters::Call]) -> Array[Parameters::Call]
-    def self.received(known, calls)
+    # @rbs beside: Array[String]?
+    #: (Hash[String, [String, Hash[Integer, Array[String]]]], Array[Parameters::Call], ?Array[String]?) -> Array[Parameters::Call]
+    def self.received(known, calls, beside = nil)
       return calls if known.empty?
 
       lines = known.flat_map do |path, (text, owners)|
@@ -305,7 +307,7 @@ module Sigfactory
         next call unless SENDS.include?(call.name.to_sym) && (classes = lines[[call.path, call.line]])
 
         types = classes.reject { _1.end_with?("::HelperMethods") }.map { "singleton(::#{_1})" }
-        call.with(kind: "typed", receiver_type: types.one? ? types.first : "(#{types.join(" | ")})", reached: ["::Object##{call.name}"])
+        call.with(kind: "typed", receiver_type: types.one? ? types.first : "(#{types.join(" | ")})", reached: ["::Object##{call.name}"], beside:)
       end
     end
   end

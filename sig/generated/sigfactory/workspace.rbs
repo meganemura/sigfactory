@@ -1106,6 +1106,17 @@ module Sigfactory
     # : (Hash[String, String], Array[String], Facts, GivenNames::Known) -> Hash[String, [String, Hash[Integer, Array[String]]]]
     def record_mails: (Hash[String, String], Array[String], Facts, GivenNames::Known) -> Hash[String, [ String, Hash[Integer, Array[String]] ]]
 
+    # The modules whose methods the mailer's class, or an object of it, may
+    # answer with, by their last names: the ones that the booted app shows, and
+    # each that a text may mix into one of these, whether it ran while the app
+    # booted or not, since a condition may leave it out here alone. Nil where a
+    # text mixes in a module that it does not name.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs known: GivenNames::Known
+    # : (Hash[String, String], Facts, GivenNames::Known) -> Array[String]?
+    def modules_of_mailer: (Hash[String, String], Facts, GivenNames::Known) -> Array[String]?
+
     # Whether the definition may give a method of one of the names.
     # @rbs definition: Redefined::Definition
     # @rbs names: Array[String]
