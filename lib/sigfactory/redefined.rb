@@ -804,6 +804,9 @@ module Sigfactory
             arguments = arguments.drop(1)
           end
           label = case name
+                  # `[Box, :title].reduce(:attr_writer)` is `Box.attr_writer(:title)`,
+                  # on whatever the list holds.
+                  when :inject, :reduce then Folds.names(arguments, node.block).filter_map { Outline.spelled(_1) }.find { code.include?(_1.to_sym) }&.then { "#{name} by #{_1}" }
                   when :eval then "eval of an instruction sequence" if arguments.empty? && node.receiver
                   when :result, :run, :result_with_hash, :def_method, :def_class, :def_module then "#{name} of a template" if template?(node.receiver, templates, path)
                   when :load

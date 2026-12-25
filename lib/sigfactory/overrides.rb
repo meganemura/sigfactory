@@ -337,10 +337,15 @@ module Sigfactory
       found = @definitions.find { ClosedWorld.gives?(_1, name) } || @definitions.find { _1.names.nil? && !_1.owners.nil? && !_1.label.match?(PREPENDED) }
       return "#{found.label} at #{found.path}:#{found.line}" if found
 
-      made = @made.find { _1.names.nil? || _1.names.include?(name) }
-      place = made ? made.place : (@unnamed if unnamed)
+      place = made_with(name) || (@unnamed if unnamed)
       place && "a member of the class made at #{place}"
     end
+
+    # The place of a struct or another class that a call makes with a member of
+    # the name.
+    # @rbs name: String
+    #: (String) -> String?
+    def made_with(name) = @made.find { _1.names.nil? || _1.names.include?(name) }&.place
 
     # The place of a definition of the name that may answer ahead of a listed
     # method, or nil. listed says whether a namespace lists the method of an

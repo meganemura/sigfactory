@@ -14,12 +14,13 @@ class OtherBodiesTest < Minitest::Test
   end
 
   def test_a_module_that_code_mixes_in_while_it_runs
-    assert_equal [2, 3], lines(BASE, mixed: Set["M"])
-    assert_equal [2, 3], lines(BASE, mixed: nil)
+    assert_equal [2, 3, 7], lines(BASE, mixed: Set["M"])
+    assert_equal [2, 3, 7], lines(BASE, mixed: nil)
     assert_empty lines(BASE, mixed: Set["Other"])
     assert_empty lines("module M\n  def self.way = 1\nend\nclass Q\n  def way = 1\nend\n", mixed: Set["M"])
     why = Sigfactory::OtherBodies.reasons({ "a.rb" => BASE }, Sigfactory::Redefined.definitions({ "a.rb" => BASE }), Set["M"])
     assert_equal "def at a.rb:7, in a module that code mixes in while it runs, may answer for it", why.fetch(["a.rb", 2])
+    assert_equal "def at a.rb:2, in a class that may take this module while the code runs, may answer for it", why.fetch(["a.rb", 7])
   end
 
   def test_a_class_opened_again_under_another_name
@@ -34,15 +35,16 @@ class OtherBodiesTest < Minitest::Test
     placed = "#{BASE}Q.prepend(M)\nclass Z\n  include M\nend\n"
 
     assert_empty lines(placed, mixed: Set["M"])
-    assert_equal [2, 3], lines("#{placed}def go(kind) = kind.include(M)\n", mixed: Set["M"])
-    assert_equal [2, 3], lines("#{placed}Y = Q\nY.include(M)\n", mixed: Set["M"])
-    assert_equal [2, 3], lines("#{placed}[M].each { Q.include(_1) }\n", mixed: Set["M"])
+    assert_equal [2, 3, 7], lines("#{placed}def go(kind) = kind.include(M)\n", mixed: Set["M"])
+    assert_equal [2, 3, 7], lines("#{placed}Y = Q\nY.include(M)\n", mixed: Set["M"])
+    assert_equal [2, 3, 7], lines("#{placed}[M].each { Q.include(_1) }\n", mixed: Set["M"])
   end
   # The include of a script goes into Object, behind the class, but may stand
-  # ahead of another module and of a method of Object's.
+  # ahead of another module and of a method of Object's. The class answers for
+  # the module's own def.
   def test_a_module_that_the_top_of_a_text_mixes_in
     loud = "module Loud\n  def go = 1\nend\ninclude Loud\n"
-    assert_empty lines("#{loud}class Crate\n  def go = 2\nend\n", mixed: Set["Loud"])
+    assert_equal [2], lines("#{loud}class Crate\n  def go = 2\nend\n", mixed: Set["Loud"])
     ["module Crate\n  def go = 2\nend\n", "class Object\n  def go = 2\nend\n", "class Crate\n  def go = 2\nend\nlate.include(Loud)\n", "class Crate\n  def go = 2\nend\nlate.class_eval(File.read(path))\n"].each { assert_equal [6], lines("#{loud}#{_1}", mixed: Set["Loud"]) - [2], _1 }
   end
 
@@ -58,8 +60,8 @@ class OtherBodiesTest < Minitest::Test
   end
 
   def test_a_module_takes_its_own_modules_and_class_methods_along
-    assert_equal [2, 3], lines("#{BASE}module Outer\n  include M\nend\n", mixed: Set["Outer"])
-    assert_equal [2, 3], lines("#{BASE}module Outer\nend\nOuter.include(M)\n", mixed: Set["Outer"])
-    assert_equal [2, 3], lines("class Q\n  def way = 1\n  def self.way = 1\nend\nmodule Outer\n  module ClassMethods\n    def way = 2\n  end\nend\n", mixed: Set["Outer"])
+    assert_equal [2, 3, 7], lines("#{BASE}module Outer\n  include M\nend\n", mixed: Set["Outer"])
+    assert_equal [2, 3, 7], lines("#{BASE}module Outer\nend\nOuter.include(M)\n", mixed: Set["Outer"])
+    assert_equal [2, 3, 7], lines("class Q\n  def way = 1\n  def self.way = 1\nend\nmodule Outer\n  module ClassMethods\n    def way = 2\n  end\nend\n", mixed: Set["Outer"])
   end
 end

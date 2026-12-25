@@ -871,6 +871,12 @@ module Sigfactory
     # : (Facts) -> Hash[String, Array[String]]
     def self.mixins_of: (Facts) -> Hash[String, Array[String]]
 
+    # What each class or module of the facts has right above it, nearest
+    # first, as Ruby looks for a constant there.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, Array[String]]
+    def self.above_each: (Facts) -> Hash[String, Array[String]]
+
     # Whether one of the modules includes the named one, itself or through
     # the modules it includes, as the facts give them.
     # @rbs includes: Array[String]
@@ -2345,6 +2351,11 @@ module Sigfactory
       # another's.
       # : () -> Hash[[String, Symbol], Set[[String, Symbol]]]
       def holders: () -> Hash[[ String, Symbol ], Set[[ String, Symbol ]]]
+
+      # The objects of each class and module, and each of those itself, which
+      # is an object too.
+      # : () -> Set[[String, Symbol]]
+      def everything: () -> Set[[ String, Symbol ]]
 
       # Counts the classes and modules of the unread texts among the holders.
       # A superclass or a mixin is matched by the last part of its name, and a

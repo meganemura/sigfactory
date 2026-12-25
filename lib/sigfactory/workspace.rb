@@ -85,6 +85,7 @@ require_relative "self_arguments"
 require_relative "same_named"
 require_relative "names/settled_sends"
 require_relative "doubts/local_notes"
+require_relative "doubts/unsaid_writes"
 require_relative "written_out"
 require_relative "concerns"
 require_relative "checker/library_files"
@@ -3355,6 +3356,7 @@ module Sigfactory
       outlines = with_concerns(outlines) if plain?
       names = booted | outlines.map(&:name)
       known = ->(name) { names.include?(name) }
+      outlines = InheritedNames.written(outlines, known, Signatures.above_each(facts))
       stated = {} #: Hash[String, Array[String?]]
       outlines.each do |outline|
         next if booted.include?(outline.name)
@@ -4753,7 +4755,8 @@ module Sigfactory
     #: (Array[Outline::Namespace]) -> Array[Outline::Namespace]
     def with_concerns(outlines)
       names = outlines.to_set(&:name)
-      Concerns.applied(outlines, ->(name) { names.include?(name) }, ->(reference, known) { Signatures.resolve(reference, known) })
+      known = ->(name) { names.include?(name) } #: ^(String) -> bool
+      Concerns.applied(InheritedNames.written(outlines, known), known, ->(reference, among) { Signatures.resolve(reference, among) })
     end
 
     # Yields while the checker and every reader of the app's code here read
@@ -4993,7 +4996,7 @@ module Sigfactory
       whole = apart.merge(texts)
       held_names = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
       class_tests = ClassTests.new(whole, facts.stand_ins, Interfaces.replaced(Redefined.definitions(whole), whole, held_names))
-      tested = texts.select { |_, text| class_tests.may?(text) }.keys
+      tested = texts.select { |_, text| class_tests.may?(text) || text.scrub.match?(MisreadForms::TAKES_APART) }.keys
       declared_library = ->(name) { declared.library?(name) } #: ^(String) -> bool
       # Files that may hold an enumerator of two values (YieldedValues).
       paired = texts.select { |_, text| text.match?(YieldedValues::MAY) }
@@ -5077,7 +5080,7 @@ module Sigfactory
       else
         # A module's own defs count where the boot ran them too: code may mix
         # it in later.
-        redefined = OtherBodies.reasons(every_text, plain? ? late : Redefined.definitions(every_text), elsewhere.given).merge(redefined)
+        redefined = OtherBodies.reasons(every_text, plain? ? late : Redefined.definitions(every_text), elsewhere.given, made: ->(name) { overrides.made_with(name) }).merge(redefined)
       end
       aliases = lasting_aliases(texts, late, redefined)
       responding = responders(texts, facts)
@@ -5295,6 +5298,7 @@ module Sigfactory
       # The locals that no type can settle have their note from the first
       # round on.
       local_notes = LocalNotes::Rounds.new(texts)
+      unsaid_writes = UnsaidWrites.new(texts.slice(*typed))
       open = reassigned.slice(*typed).to_h { |path, each| [path, each.checks.select { _1.first.nil? }] } #: Hash[String, Array[Reassigned::Check]]
       local_notes.take(Workspace.noted_locals(open, {}))
       project.locals_at(local_notes.notes)
@@ -5372,6 +5376,7 @@ module Sigfactory
         # Which names hold a collection is the checker's to say, and each
         # round may type more of them.
         assigned = project.assignments(typed)
+        unsaid = unsaid_writes.sets(assigned, project.failed.keys)
         assigned = on_tests(assigned, observed, test_writes, test_calls) unless test_calls.empty?
         written = project.local_writes(typed)
         # A record that a call takes where it is made has no other name, so
@@ -5453,7 +5458,7 @@ module Sigfactory
           found_there = by_file.fetch(path) { [] } #: Array[Parameters::Call]
           text = texts[path] or next
           defs, on = paired.key?(path) ? YieldedValues.new(text, found_there).misread : [{}, Set.new]
-          [MisreadForms.hashes(text, found_there), SpreadBlocks.scan(text, found_there, mixed), class_tests.scan(text, found_there),
+          [MisreadForms.hashes(text, found_there), MisreadForms.spread(text, found_there), SpreadBlocks.scan(text, found_there, mixed), class_tests.scan(text, found_there),
            DurationSums.scan(text, found_there, dated.fetch(path, Set.new), timed: class_tests.timed?, library: declared_library, given: lengths)].each do |found|
             defs = found.defs.merge(defs)
             on |= found.lines
@@ -5573,12 +5578,14 @@ module Sigfactory
         # checker does not see withhold the controllers' rows first.
         variables = Workspace.set_writes(variables, sets, related, hierarchy: reached_hosts, unread: written_apart)
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
+        variables = Workspace.set_writes(variables, unsaid, related, by: "code that the checker does not read", hierarchy: reached_hosts)
         variables = Workspace.set_writes(variables, rooted, by: "a method of every object")
         views ||= view_variables(texts, facts, ahead)
         variables += views.variables(variables, assignments) if views
         variables = foreign_writes(variables)
         variables = Workspace.set_writes(variables, sets, related, hierarchy: reached_hosts, unread: written_apart)
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
+        variables = Workspace.set_writes(variables, unsaid, related, by: "code that the checker does not read", hierarchy: reached_hosts)
         variables = Workspace.set_writes(variables, rooted, by: "a method of every object")
         variables = Workspace.mixed_writes(variables, assignments, mixins, modules, writers: attributes)
         open_why = Workspace.open_writers(stores)
@@ -7530,7 +7537,7 @@ module Sigfactory
 
       line = line_text.to_i
       text = code_text(path)
-      names = reassigned.fetch(path, Reassigned.scan(text)).checks.reject { kept.fetch(path, Set.new).include?(_1) }.select { _1.line == line }.map { _1.name.to_sym }
+      names = reassigned.fetch(path) { Reassigned.scan(text) }.checks.reject { kept.fetch(path, Set.new).include?(_1) }.select { _1.line == line }.map { _1.name.to_sym }
       return false if names.include?(Reassigned::ANY)
 
       loose = places.fetch(path, Set.new)

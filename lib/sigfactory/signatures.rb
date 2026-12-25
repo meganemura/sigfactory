@@ -24,6 +24,7 @@ require_relative "outline"
 require_relative "parameters"
 require_relative "raises"
 require_relative "registry"
+require_relative "names/inherited_names"
 require_relative "names/ruby_calls"
 require_relative "results"
 require_relative "scope_bodies"
@@ -1089,6 +1090,7 @@ module Sigfactory
       namespaces = facts.namespaces.to_h { [_1.name, _1] }
       outside = outside(facts, declared).select(&:library).to_h { [_1.namespace.name, _1] }
       mixins = mixins_of(facts)
+      outlines = InheritedNames.written(outlines, known, above_each(facts))
       # A module of the checked code may mix in another as well.
       outlines.each { mixins[_1.name] = mixins.fetch(_1.name, []) | _1.includes.map { |found| resolve(found, known) } }
       outlines.group_by(&:name).each do |name, parts|
@@ -1294,6 +1296,14 @@ module Sigfactory
       found = facts.namespaces.to_h { [_1.name, _1.includes] }
       (facts.outside || []).each { found[_1.namespace.name] ||= _1.namespace.includes }
       found
+    end
+
+    # What each class or module of the facts has right above it, nearest
+    # first, as Ruby looks for a constant there.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, Array[String]]
+    def self.above_each(facts)
+      [*(facts.outside || []).map(&:namespace), *facts.namespaces].to_h { |space| [space.name, [*space.prepends, *space.includes, space.superclass].compact] }
     end
 
     # Whether one of the modules includes the named one, itself or through
@@ -4050,8 +4060,23 @@ module Sigfactory
               [own, *ancestors_of(space.name, side == :singleton)].each { (index[_1] ||= Set.new) << own }
             end
           end
+          # What Object, Kernel, or BasicObject holds, each object has.
+          OBJECT_ANCESTORS.each do |root|
+            next unless @facts.namespace(root)
+
+            ancestors_of(root, false).each { |held, side| (index[[held, side]] ||= Set.new).merge(everything) unless OBJECT_ANCESTORS.include?(held) }
+          end
           index
         end
+      end
+
+      # The objects of each class and module, and each of those itself, which
+      # is an object too.
+      #: () -> Set[[String, Symbol]]
+      def everything
+        found = Set.new #: Set[[String, Symbol]]
+        @facts.namespaces.each { |space| found << [space.name, :instance] << [space.name, :singleton] }
+        found
       end
 
       # Counts the classes and modules of the unread texts among the holders.
@@ -4090,7 +4115,7 @@ module Sigfactory
       #: (Array[Overrides::Mixin]) -> Set[[String, String]]
       def add_mixins(mixins)
         listed = @facts.namespaces.map(&:name).group_by { last_name(_1) }
-        pairs = mixins.flat_map { |each| (listed[last_name(each.host)] || []).product(listed[each.mixed] || []).map { [_1, _2, each.how, each.direct] } } #: Array[[String, String, Symbol, bool]]
+        pairs = mixins.flat_map { |each| ((listed[last_name(each.host)] || []) | (OBJECT_ANCESTORS & [each.host])).product(listed[each.mixed] || []).map { [_1, _2, each.how, each.direct] } } #: Array[[String, String, Symbol, bool]]
         alone = pairs.map { _2 }.uniq.select { |mixed| holders.fetch([mixed, :instance], Set.new) == Set[[mixed, :instance]] }
         @prepended = pairs.select { _3 == :prepend }.to_set { _2 }
         @late_mixins = mixins.group_by { last_name(_1.host) }
@@ -4099,7 +4124,7 @@ module Sigfactory
         while grown
           grown = false
           pairs.each do |host, mixed, how, _|
-            gained = holders.fetch([host, how == :extend ? :singleton : :instance], Set.new)
+            gained = OBJECT_ANCESTORS.include?(host) && how != :extend ? everything : holders.fetch([host, how == :extend ? :singleton : :instance], Set.new)
             # A concern's class methods come with it.
             chain = [[mixed, :instance], *ancestors_of(mixed, false)] #: Array[[String, Symbol]]
             chain.each do |held|
