@@ -1,0 +1,1 @@
+- `row.send(name + "=", nil)` no longer leaves a method that reads its own locals untyped, where every caller writes a string for `name`: such a call can reach no way to a `Binding`.

@@ -89,13 +89,10 @@ module Sigfactory
 
     # The names that the callers of the def around a read write for it, each as
     # a symbol in its place; nil where one writes something else, or where a
-    # text may call the def by its name.
-    # settled holds the names that the sends take.
+    # text may call the def by its name. settled holds the names that the
+    # sends take.
     # : (Prism::Node, Prism::LocalVariableReadNode, Hash[String, String], Hash[String, Array[Prism::CallNode]]) -> Array[Symbol]?
     def self.handed: (Prism::Node, Prism::LocalVariableReadNode, Hash[String, String], Hash[String, Array[Prism::CallNode]]) -> Array[Symbol]?
-
-    # What may run an earlier line of a def once more.
-    AGAIN: Array[Class]
 
     STUBBED: Regexp
 

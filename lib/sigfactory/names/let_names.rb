@@ -7,6 +7,7 @@ require_relative "../redefined"
 require_relative "app_paths"
 require_relative "elsewhere"
 require_relative "given_names"
+require_relative "written_arguments"
 require_relative "../trees"
 
 module Sigfactory
@@ -202,45 +203,18 @@ module Sigfactory
 
     # The names that the callers of the def around a read write for it, each as
     # a symbol in its place; nil where one writes something else, or where a
-    # text may call the def by its name.
-    # settled holds the names that the sends take.
+    # text may call the def by its name. settled holds the names that the
+    # sends take.
     #: (Prism::Node, Prism::LocalVariableReadNode, Hash[String, String], Hash[String, Array[Prism::CallNode]]) -> Array[Symbol]?
     def self.handed(root, read, texts, settled)
-      at = read.location.start_offset
-      method = Trees.nodes(root).filter_map { _1 if _1.is_a?(Prism::DefNode) && _1.location.start_offset < at && at < _1.location.end_offset }.max_by { _1.location.start_offset } or return
-      place = method.parameters&.requireds&.index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == read.name }
-      return if place.nil? || GivenNames.bindings(method, read.name) != 1 || GivenNames.rebinds?(method, blocks: true)
-      # A block has a Binding, which could write the local before the read.
-      return if Trees.nodes(method).any? { |node| AGAIN.any? { node.is_a?(_1) } || ((node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)) && node.location.start_offset < at) }
-
-      least, = Redefined.arity(method)
-      word = method.name.to_s
-      found = [] #: Array[Symbol]
-      texts.each do |path, text|
-        known = settled.fetch(path, []).map { _1.location.start_offset }
-        Trees.nodes(Trees.of(text).value).each do |node|
-          case node
-          when Prism::SymbolNode, Prism::StringNode, Prism::XStringNode then return if node.unescaped.b.include?(word)
-          when Prism::CallNode
-            given = node.arguments&.arguments || []
-            if node.name == method.name
-              name = given[place]
-              return unless name.is_a?(Prism::SymbolNode) && given.take(place).none? { _1.is_a?(Prism::SplatNode) }
-
-              found << name.unescaped.to_sym
-            elsif ClosedWorld::SENDS.include?(node.name) && given.any? && !spelled?(given.fetch(0)) && !known.include?(given.fetch(0).location.start_offset)
-              passed = Elsewhere.passes(node)
-              return if passed.nil? || passed >= least
-            end
-          end
-        end
+      sent = settled.to_h do |path, names|
+        at = names.to_set { _1.location.start_offset }
+        [path, Trees.nodes(Trees.of(texts.fetch(path)).value).filter_map { |node| node.location.start_offset if node.is_a?(Prism::CallNode) && (first = node.arguments&.arguments&.first) && at.include?(first.location.start_offset) }.to_set]
       end
-      found
+      given = WrittenArguments.of(root, read, texts, sent)
+      given.filter_map { _1.unescaped.to_sym if _1.is_a?(Prism::SymbolNode) } if given&.all?(Prism::SymbolNode)
     end
     private_class_method :handed
-
-    # What may run an earlier line of a def once more.
-    AGAIN = [Prism::WhileNode, Prism::UntilNode, Prism::ForNode, Prism::RetryNode, Prism::RedoNode].freeze #: Array[Class]
 
     STUBBED = /\b(?:#{AppPaths::STUBS.map(&:to_s).join("|")})\b/ #: Regexp
 
