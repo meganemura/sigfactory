@@ -426,6 +426,7 @@ module Sigfactory
       # @rbs @texts: Hash[String, String]
       # @rbs @sites: Array[Site]
       # @rbs @moved: bool
+      # @rbs @folder_named: bool -- whether a text names the folder of a mail's page
       # @rbs @actions: Hash[String, Set[[String, Integer]]]
       # @rbs @controllers: Hash[String, Facts::Controller]
       # @rbs @read: Hash[String, Set[String]]
@@ -471,6 +472,7 @@ module Sigfactory
         end
         @sites = texts.sort.flat_map { |path, text| sites(path, Trees.parse(text).value, nil, nil) }
         @sites.concat(outside_sites)
+        @folder_named = texts.each_value.any? { _1.include?("template_path") }
         @moved = texts.any? { |_, text| OutsideRenders.moves_pages?(text) }
         @read = {}
         @written = Set.new
@@ -728,12 +730,49 @@ module Sigfactory
         family = family(owner)
         action = File.basename(full)
         others = @sites.select do |site|
-          next true if renders?(site, full, action, family)
-
-          # One far away may name the page in full.
-          site.target.kind == :unknown && (helper_targets(site)&.any? { |one| page_target?(one, full, action) } != false)
+          renders?(site, full, action, family) || from_afar?(site, full, action, family)
         end
         (running_views(owner) + others.flat_map { |site| @by_path.key?(site.path) ? views_of(site.path, seen) : running_views(site.owner) }).uniq
+      end
+
+      # Whether a render that no class near the page's controller holds may be
+      # one of the page, since it may name the page in full: `render(name)`
+      # with a name the text does not give, or a mail whose folder and name
+      # the text gives, or may give.
+      # @rbs site: Site
+      # @rbs full: String
+      # @rbs action: String
+      # @rbs family: Set[String]
+      #: (Site, String, String, Set[String]) -> bool
+      def from_afar?(site, full, action, family)
+        return mails?(site, full) if site.call.name == :mail
+        return false if site.target.kind != :unknown || renders?(site, full, action, family)
+
+        helper_targets(site)&.any? { |one| page_target?(one, full, action) } != false
+      end
+
+      # Whether a mail may take the page for its text. A mailer looks in its
+      # own folder unless `template_path:` names another, so a mail given a
+      # hash that the text does not show counts only in an app that writes
+      # that name somewhere.
+      # @rbs site: Site
+      # @rbs full: String
+      #: (Site, String) -> bool
+      def mails?(site, full)
+        given = site.call.arguments&.arguments || []
+        pairs = given.flat_map { |one| one.is_a?(Prism::KeywordHashNode) || one.is_a?(Prism::HashNode) ? one.elements : [nil] }
+        named = {} #: Hash[String, Prism::Node]
+        pairs.each do |pair|
+          return @folder_named unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode)
+
+          named[key.unescaped] = pair.value
+        end
+        path, name = %w[template_path template_name].map { named.fetch(_1, nil) }
+        return false unless path
+
+        folder = ViewVariables.literal(path)
+        page = name && ViewVariables.literal(name)
+        (folder.nil? || folder == File.dirname(full)) && (page.nil? || page == File.basename(full))
       end
 
       # The controllers in whose views a partial may run that not every known
@@ -1079,6 +1118,9 @@ module Sigfactory
 
           return [nil, "#{place} renders #{template.path} outside an action of #{owner.delete_prefix("::")}"]
         end
+        far = @sites.find { |site| from_afar?(site, full, action, family) && !allowed_outside?(site, name, owner, full, action) }
+        return [nil, "#{far.path}:#{far.call.location.start_line} renders a template the text does not name"] if far
+
         owners, reason = page_actions(controller, full, action, name, mailer, template.path)
         return [nil, reason] unless owners
 
