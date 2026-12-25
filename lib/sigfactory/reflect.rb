@@ -376,7 +376,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 141,
+        sigfactory: 142,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -2621,6 +2621,17 @@ def self.check_scripts = @check_scripts
         found.sort.to_h { [_1.delete_prefix(File.join(root, "")), Inputs.text(_1)] }
       end
 
+      # The segments that a path of the route always holds, but for one whose
+      # own requirement takes an empty text, as `constraints: { id: /.*/ }`
+      # does: a segment is a text of at least one character for whoever
+      # reads the signatures (ReaderTests).
+      # @rbs route: untyped
+      #: (untyped) -> Array[String]
+      def self.filled_parts(route)
+        own = route.path.requirements
+        route.required_parts.reject { |part| (one = own[part.to_sym]).is_a?(Regexp) && /\A(?:#{one})\z/.match?("") }.map(&:to_s).sort
+      end
+
       # Each route that dispatches to a controller, in this route set and
       # in the route set of each engine it mounts; whether a route takes
       # its controller or action from the path; and how many run a block,
@@ -2659,7 +2670,7 @@ def self.check_scripts = @check_scripts
             # A controller that does not load runs no request either.
             next unless klass.is_a?(Class)
 
-            rows << { "class" => klass.name, "action" => action.to_s, "required" => route.required_parts.map(&:to_s).sort }
+            rows << { "class" => klass.name, "action" => action.to_s, "required" => filled_parts(route) }
           elsif (inner.is_a?(Class) && inner < Rails::Engine) || inner.is_a?(Rails::Engine)
             engine = inner.is_a?(Class) ? inner.public_send(:instance) : inner
             next if seen.include?(engine)
@@ -5357,7 +5368,8 @@ def self.check_scripts = @check_scripts
         untyped: untyped,
         supers: supers(klass, root),
         replaced: replaced(klass, dirs),
-        takers: takers(klass)
+        takers: takers(klass),
+        queries: replaced_queries(klass)
       }
     end
 
@@ -5393,6 +5405,50 @@ def self.check_scripts = @check_scripts
 
         [name, definer(method.owner)]
       end.to_h
+    end
+
+    # The methods that Active Record gives a relation, an association's
+    # collection, or a model's class, and that something else answers here:
+    # a module that is mixed into `ActiveRecord::Relation`, say. Each query
+    # runs many of the relation's methods, private ones too, and a replaced
+    # `find_with_ids` changes what `find` gives. A method of the class is
+    # named with `self.` in front. The app's own class methods are left out,
+    # since the model's namespace has them.
+    # @rbs klass: untyped
+    #: (untyped) -> Hash[String, String]
+    def self.replaced_queries(klass)
+      look = Module.instance_method(:instance_method)
+      found = {} #: Hash[String, String]
+      query_names.each do |base, names|
+        relation = base == ActiveRecord::Base ? klass.singleton_class : klass.relation_delegate_class(base)
+        names.each do |name|
+          method = look.bind_call(relation, name)
+          next if records_own?(method) || method.source_location.nil?
+
+          key = base == ActiveRecord::Base ? "self.#{name}" : name.to_s
+          found[key] ||= definer(method.owner) unless key.start_with?("self.") && method.owner.equal?(relation)
+        end
+      end
+      found.sort.to_h
+    end
+
+    # @rbs self.@query_names: Hash[untyped, Array[Symbol]]?
+
+    # The names whose first def on the class is Active Record's, or that
+    # stand on one through super.
+    #: () -> Hash[untyped, Array[Symbol]]
+    def self.query_names
+      @query_names ||= %w[ActiveRecord::Relation ActiveRecord::AssociationRelation ActiveRecord::Associations::CollectionProxy ActiveRecord::Base].to_h do |path|
+        base = Object.const_get(path) #: untyped
+        holder = base == ActiveRecord::Base ? base.singleton_class : base #: untyped
+        names = Module.instance_method(:instance_methods).bind_call(holder) + Module.instance_method(:private_instance_methods).bind_call(holder)
+        ours = names.select do |name|
+          method = Module.instance_method(:instance_method).bind_call(holder, name) #: untyped
+          method = method.super_method until method.nil? || records_own?(method)
+          method
+        end
+        [base, ours]
+      end
     end
 
     # The methods on the way of the attributes a caller gives that are not
@@ -5544,7 +5600,7 @@ def self.check_scripts = @check_scripts
       AbstractController::Base.descendants.select { own?(_1, root) }.sort_by(&:name).map do |klass|
         actions = klass.abstract? ? [] : klass.action_methods.to_a.sort #: Array[String]
         { name: "::#{klass.name}", actions:,
-          callbacks: action_callbacks(klass, :before), arounds: action_callbacks(klass, :around) { !library_callback?(klass, _1, root) }, defined: defined(klass, root), after_raise: after_raise?(klass, root) }
+          callbacks: action_callbacks(klass, :before), arounds: action_callbacks(klass, :around) { !library_callback?(klass, _1, root) }, defined: defined(klass, root), after_raise: after_raise?(klass, root), named: named_methods(klass) }
       end
     end
 
@@ -6234,6 +6290,25 @@ def self.check_scripts = @check_scripts
 
       chain = klass.__callbacks[:process_action] or return false
       chain.any? { _1.kind == :around && !library_callback?(klass, _1, root) }
+    end
+
+    # The actions of the controller that the booted class also runs by name at
+    # a time that `callbacks` does not order: in another callback than a
+    # before_action, as a condition of any callback, on an error, for the
+    # layout, or as a helper of the view.
+    # @rbs klass: untyped
+    #: (untyped) -> Array[String]
+    def self.named_methods(klass)
+      names = klass.__callbacks.each_value.flat_map(&:to_a).flat_map do |callback|
+        conditions = Array(callback.instance_variable_get(:@if)) + Array(callback.instance_variable_get(:@unless)) #: Array[untyped]
+        callback.kind == :before && callback.name == :process_action ? conditions : [callback.filter, *conditions]
+      end #: Array[untyped]
+      names.concat(klass.rescue_handlers.map(&:last)) if klass.respond_to?(:rescue_handlers)
+      names.concat(klass._helper_methods) if klass.respond_to?(:_helper_methods)
+      names << klass.instance_variable_get(:@_layout)
+      # A name that a string gives is the layout's file, but Rails takes one
+      # for a method in none of these places.
+      (names.grep(Symbol).map(&:to_s) & klass.action_methods.to_a).sort
     end
 
     # Whether a library's code runs as the callback. One whose code cannot

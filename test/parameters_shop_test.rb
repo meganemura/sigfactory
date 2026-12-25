@@ -116,9 +116,9 @@ RBS
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err
       # initialize's base settles in the first round, @base in the second,
-      # and scaled's value in the third. The fourth changes nothing, and the
-      # fifth takes what the bodies of the app's gems give.
-      assert_includes out, "and 10 parameters from their calls, in 5 rounds"
+      # and scaled's value in the third. The later ones take what the bodies
+      # of the app's gems give and read the variables that wait for each other.
+      assert_includes out, "and 10 parameters from their calls, in 6 rounds"
 
       tally = File.read(File.join(dir, "sig/sigfactory/tally.rbs"))
       assert_equal "def initialize: (::Integer base, ?::Integer step) ?{ (?) -> untyped } -> void", line_of(tally, "initialize")

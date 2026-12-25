@@ -26,6 +26,11 @@ class CalledEndsTest < Minitest::Test
       def hand: [T] (T) -> T
       def again: () -> self
       def odd: () -> untyped
+      def letter: () -> (::Letter & ::Post)
+      def mixed: () -> (::Letter & _Odd)
+    end
+    class ::Letter
+      def sent: () -> ::Integer
     end
     module Kernel
       def raise: (*untyped) -> bot
@@ -59,6 +64,19 @@ class CalledEndsTest < Minitest::Test
   end
 
   # The class of the list is declared, and what it holds is not known.
+  # A mailer's action gives one value of two classes.
+  def test_a_value_of_two_classes_stands
+    assert stands?("rows << 1; batch.letter", "(::Post & ::Letter)", rows: [["letter", "::Batch", "::Batch#letter", "(::Letter & ::Post)"]])
+    assert stands?("rows << 1; batch.letter if rows", "(::Post & ::Letter) | nil", rows: [["letter", "::Batch", "::Batch#letter", "(::Letter & ::Post)"]])
+    refute stands?("rows << 1; batch.letter", "::Letter", rows: [["letter", "::Batch", "::Batch#letter", "(::Letter & ::Post)"]])
+    # A call on it.
+    assert stands?("rows << 1; batch.letter&.sent", "::Integer", rows: [["letter", "::Batch", "::Batch#letter", "(::Letter & ::Post)"], ["sent", "(::Letter & ::Post)", "::Letter#sent", "::Integer"]])
+    %w[singleton(::Post) ::Post? untyped].each do |other|
+      refute stands?("rows << 1; batch.letter", "(::Letter & #{other})", rows: [["letter", "::Batch", "::Batch#letter", "(::Letter & #{other})"]]), other
+    end
+    refute stands?("rows << 1; batch.mixed", "(::Letter & ::_Odd)", rows: [["mixed", "::Batch", "::Batch#mixed", "(::Letter & ::_Odd)"]])
+  end
+
   def test_a_list_that_a_method_declares_stands_as_a_list
     assert stands?("batch.rows", "::Array[::Integer]", rows: [ROWS])
     assert stands?("batch.rows + [1]", "::Array[::Integer]", rows: [ROWS, ["+", "::Array[::Integer]", "::Array#+", "::Array[::Integer]"]])

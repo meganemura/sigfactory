@@ -40,7 +40,8 @@ module Sigfactory
     # The calls that only ask about the class they are given.
     ASKS: Array[Symbol]
 
-    # The names that change the folders in which a controller finds a page.
+    # The names that change the folders in which a controller finds a page, or
+    # what a render is given once it is called.
     FOLDERS: Regexp
 
     # A render, with what it stands on.
@@ -95,6 +96,13 @@ module Sigfactory
     # @rbs around: String -- the def that holds the node, or the whole text
     # : (Prism::Node, String) -> Array[Found]
     def self.walk: (Prism::Node, String) -> Array[Found]
+
+    # Whether the words around the receiver of a call say that it may render
+    # a page of the app, and nil for a call on self.
+    # @rbs call: Prism::CallNode
+    # @rbs around: String
+    # : (Prism::CallNode, String) -> bool?
+    def self.on_page?: (Prism::CallNode, String) -> bool?
 
     # The render that a call runs on something other than self, if any.
     # @rbs call: Prism::CallNode

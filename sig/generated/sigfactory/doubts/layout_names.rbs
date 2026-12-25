@@ -1,0 +1,68 @@
+# Generated from lib/sigfactory/doubts/layout_names.rb with RBS::Inline
+
+module Sigfactory
+  # The layouts that the texts name. A mailer and a controller look a layout
+  # up in one folder, so either kind may take a file made for the other, and
+  # its variables are then the ones of both. It is pure: the texts in, the
+  # names out, each with the class that says it. It knows Prism and nothing of
+  # files or the booted app.
+  module LayoutNames
+    # A layout named in a text.
+    class Found < Data
+      attr_reader owner(): String?
+
+      attr_reader name(): String?
+
+      def self.new: (String? owner, String? name) -> instance
+                  | (owner: String?, name: String?) -> instance
+
+      def self.members: () -> [ :owner, :name ]
+
+      def members: () -> [ :owner, :name ]
+    end
+
+    WORD: Symbol
+
+    # What Action View calls for the layout of a page.
+    ANSWERS: Set[Symbol]
+
+    FOLDER: Regexp
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Array[Found]
+    def self.read: (Hash[String, String]) -> Array[Found]
+
+    # The name of a layout's file without its folder.
+    # @rbs name: String
+    # : (String) -> String
+    def self.plain: (String) -> String
+
+    # The layout that a class takes where it names none: the one of its own
+    # path.
+    # @rbs owner: String
+    # : (String) -> String
+    def self.implied: (String) -> String
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs open: bool -- whether another class than the one around may take what is said here
+    # : (Prism::Node, Array[String], bool) -> Array[Found]
+    def self.walk: (Prism::Node, Array[String], bool) -> Array[Found]
+
+    # @rbs node: Prism::Node
+    # @rbs word: String
+    # : (Prism::Node, ?String) -> bool
+    def self.word?: (Prism::Node, ?String) -> bool
+
+    # Whether the text names a folder that holds no layout.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.elsewhere?: (Prism::Node) -> bool
+
+    # A symbol names a method, which may give any name.
+    # @rbs value: Prism::Node
+    # @rbs owner: String?
+    # : (Prism::Node, String?) -> Array[Found]
+    def self.named: (Prism::Node, String?) -> Array[Found]
+  end
+end

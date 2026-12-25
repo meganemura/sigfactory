@@ -23,7 +23,9 @@ module Sigfactory
 
     # One template as the checker reads it: the template's path, the path
     # the checker reads it at, its text, and how many lines the template's
-    # code has.
+    # code has. view is its view class, start the byte where the code begins,
+    # and named the instance variables that the text reads through a local
+    # (with_locals), by the local's name.
     class Read < Data
       attr_reader path(): String
 
@@ -33,12 +35,18 @@ module Sigfactory
 
       attr_reader lines(): Integer
 
-      def self.new: (String path, String checked, String text, Integer lines) -> instance
-                  | (path: String, checked: String, text: String, lines: Integer) -> instance
+      attr_reader view(): String?
 
-      def self.members: () -> [ :path, :checked, :text, :lines ]
+      attr_reader start(): Integer
 
-      def members: () -> [ :path, :checked, :text, :lines ]
+      attr_reader named(): Hash[String, String]
+
+      def self.new: (String path, String checked, String text, Integer lines, String? view, Integer start, Hash[String, String] named) -> instance
+                  | (path: String, checked: String, text: String, lines: Integer, view: String?, start: Integer, named: Hash[String, String]) -> instance
+
+      def self.members: () -> [ :path, :checked, :text, :lines, :view, :start, :named ]
+
+      def members: () -> [ :path, :checked, :text, :lines, :view, :start, :named ]
     end
 
     # The method a template calls with `partial:` to render a partial into
@@ -92,6 +100,33 @@ module Sigfactory
     # @rbs contracts: Array[Contracts::Contract]
     # : (Facts, Array[Contracts::Contract]) -> Array[Read]
     def self.read: (Facts, Array[Contracts::Contract]) -> Array[Read]
+
+    # The template with each of the instance variables read through a local
+    # that takes its value first: `@user` as `user_`. The checker narrows a
+    # local after a test and no instance variable, so `if @user` keeps nil
+    # away from the reads below it. That is true where nothing writes the
+    # variable while the view renders, which the caller knows. The local is
+    # as long as the variable, so every column stays.
+    # @rbs read: Read
+    # @rbs names: Array[String]
+    # : (Read, Array[String]) -> Read
+    def self.with_locals: (Read, Array[String]) -> Read
+
+    # The local that stands for the variable in the code of a template, nil
+    # where the code uses that name, or asks of the variable what a local
+    # answers otherwise.
+    # @rbs code: String
+    # @rbs name: String
+    # : (String, String) -> String?
+    def self.local_of: (String, String) -> String?
+
+    # The words of what `local_of` asks the tree about. Markup holds them
+    # too, as in `class="row"`, so a word alone settles nothing.
+    ODD: Regexp
+
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.nodes: (Prism::Node) -> Array[Prism::Node]
 
     # The parameters Action View gives the method of a template: the locals
     # by name, and those a strict locals comment names besides. The comment

@@ -185,6 +185,21 @@ class ReadingTest < Minitest::Test
     assert_equal AHEAD.transform_values(&:last), given
   end
 
+  # A module that RSpec mixes into its example groups stands on no object of
+  # an app's class. What a module's own method calls on self may run on an
+  # example, though, and so may a call on any object.
+  def test_a_module_that_goes_into_the_example_groups
+    app = "module Quiet\n  def quiet = 1\n  def told = quiet\nend\nclass Cart\n  include Quiet\n  def text = Shelf::Wide.new(\"a\").to_s\n  def calm = quiet\nend\n"
+    groups = Sigfactory::ClosedWorld::GROUPS
+    given = [[], [[groups, "Unseen"]], [[nil, "Unseen"]]].map do |mixins|
+      late = Sigfactory::Reading::Late.new([], mixins:, joined: Set[groups], extending: [], helpers: nil)
+      read = nil
+      read = reader(app_text: app) { |entry, on| :late if late.answers?(entry, on, read.classes) }
+      [%w[Cart text], %w[Cart calm], %w[Quiet told]].map { |owner, name| names(read.result(owner, false, name.to_sym))&.first }
+    end
+    assert_equal [%w[String Integer Integer], ["String", "Integer", nil], [nil, nil, nil]], given
+  end
+
   # A write by a name that comes from elsewhere: on an object that the app
   # hands on, and on self in a block that some method runs.
   def test_a_variable_that_a_computed_name_may_write

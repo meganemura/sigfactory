@@ -196,8 +196,10 @@ module Sigfactory
     # where it does neither: a type of each value then says nothing of what
     # the body reads. unasked names what may run the method with no argument
     # where no call says so, and the method then leaves each value to its
-    # default. mixed says that the owner is a module, which any class or object
-    # may be extended with, so that the class itself runs the method too.
+    # default. stops says of a parameter whether no code sees a nil that a
+    # call passes for it.
+    # mixed says that the owner is a module, which any class or object may be
+    # extended with, so that the class itself runs the method too.
     Method = Data.define(
       :owner, #: String
       :name, #: String
@@ -208,6 +210,7 @@ module Sigfactory
       :above, #: Array[String]
       :unfollowed, #: Hash[String, String]
       :unasked, #: String?
+      :stops, #: NilStops?
       :mixed #: bool
     )
 
@@ -221,9 +224,10 @@ module Sigfactory
       # @rbs above: Array[String]
       # @rbs unfollowed: Hash[String, String]
       # @rbs unasked: String?
+      # @rbs stops: NilStops?
       # @rbs mixed: bool
-      #: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?, ?mixed: bool) -> void
-      def initialize(owner:, name:, parameters:, callers:, open:, forwarders: [], above: [], unfollowed: {}, unasked: nil, mixed: false) = super
+      #: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?, ?stops: NilStops?, ?mixed: bool) -> void
+      def initialize(owner:, name:, parameters:, callers:, open:, forwarders: [], above: [], unfollowed: {}, unasked: nil, stops: nil, mixed: false) = super
     end
 
     # Where a node is written: the kind of the body around it, and the def
@@ -1260,7 +1264,8 @@ module Sigfactory
         # holds, as a before_action that stops the request without it does,
         # still reads with nil in the rounds, since the guard's note comes
         # after them; so a public method's parameter that takes such a value
-        # stays untyped rather than take a nil it may never get. A type is
+        # stays untyped rather than take a nil it may never get, unless no code
+        # sees that nil (NilStops). A type is
         # matched to the argument by its text, which can only refuse more.
         held = call.arguments.filter_map { _2 if public && _1 == "ivar" && Results.arms(_2).include?("nil") }
         more = beyond(method.parameters, call)
@@ -1275,6 +1280,7 @@ module Sigfactory
         end
         lists = typed.select { RESTS.include?(_1.kind) }.map { _1.name.to_s }
         given.each do |name, type|
+          type = without_nil(type) if type && held.include?(type) && !lists.include?(name) && (stops = method.stops) && stops.from?(call.path) && stops.stops?(method.owner, method.name, name)
           if type.nil?
             refused[name] ||= "the call at #{place} leaves it to its default, #{left}"
           elsif lists.include?(name) && type.match?(CHANGEABLE)
@@ -1314,6 +1320,14 @@ module Sigfactory
 
         [name, Results.typed(type, "its type", ", #{left}")]
       end
+    end
+
+    # The type of a value with no nil. One that is nil alone keeps it.
+    # @rbs type: String
+    #: (String) -> String
+    def self.without_nil(type)
+      arms = Results.arms(type) - ["nil"]
+      arms.empty? ? type : Results.union(arms)
     end
 
     # The call as a method with no keyword parameter gets it: Ruby hands it the
@@ -1899,6 +1913,12 @@ module Sigfactory
       (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && ClosedWorld::STRING_EVALS.include?(Literal.symbol(node.unescaped))
     end
 
+    # The name of a macro that `define_model_callbacks :ship` makes. Active
+    # Support puts the name of the callbacks in the middle of methods that it
+    # writes as text, so none ends in `?` or `!`: `before_noon?(order)` is a
+    # call of the app's own method.
+    MODEL_CALLBACK = /\A(?:before|after|around)_\w+\z/ #: Regexp
+
     # The names that Rails makes of what a class macro takes and calls with
     # a value of its own: `before_ship STAMP` calls STAMP.before_ship(record)
     # (ActiveModel::Callbacks), `set_callback :ship, :before, STAMP` does too, and `attribute_method_suffix "_was"` has a
@@ -1914,7 +1934,7 @@ module Sigfactory
         return [name.is_a?(Prism::SymbolNode) && kind.is_a?(Prism::SymbolNode) ? "#{kind.unescaped}_#{name.unescaped}" : nil]
       end
       # A symbol names a method itself, and is read as a name already.
-      return given.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::KeywordHashNode) } ? [] : [node.name.to_s] if node.name.match?(/\A(?:before|after|around)_/)
+      return given.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::KeywordHashNode) } ? [] : [node.name.to_s] if node.name.match?(MODEL_CALLBACK)
       return [] unless ATTRIBUTE_MACROS.include?(node.name)
 
       parts = given.flat_map { _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::HashNode) ? _1.elements.reject { |pair| pair.is_a?(Prism::AssocNode) && pair.key.slice == "parameters:" }.map { |pair| pair.is_a?(Prism::AssocNode) ? pair.value : pair } : [_1] }

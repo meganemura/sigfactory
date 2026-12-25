@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Run with --env SIGFACTORY_BOT_RESULTS=1: a def whose every way ends in a raise is typed `bot`, which
+# A def whose every way ends in a raise is typed `bot`, which
 # holds no value. In each of these the call gives its caller one all the same.
 CASES = [
   ["its block breaks, by yield in the message", "class Desk\n  def stop!(text = nil) = raise(text || yield)\n  def go = stop! { break 5 }\nend\n", "Desk.new.go", "Desk#stop!"],

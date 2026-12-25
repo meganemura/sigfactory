@@ -338,6 +338,24 @@ module Sigfactory
       end
     end
 
+    # The methods that calls reach, as Project#reached_at gives them. An older
+    # scarp names no method for a call it refused, but the class of the
+    # receiver: a method of its own by that name is the one the call reaches,
+    # and LentNils finds no type where the class has none.
+    # @rbs calls: Array[Hash[String, untyped]]
+    #: (Array[Hash[String, untyped]]) -> Hash[[Integer, Integer, String], Array[String]]
+    def self.reached(calls)
+      found = {} #: Hash[[Integer, Integer, String], Array[String]]
+      calls.each do |entry|
+        name = entry.fetch("method_name") #: String
+        names = entry["method_decls"] || [] #: Array[String]
+        owner = entry["receiver_type"].to_s.match(/\A(?:(::[\w:]+)|singleton\((::[\w:]+)\))\z/) if names.empty?
+        names = [owner[1] ? "#{owner[1]}##{name}" : "#{owner[2]}.#{name}"] if owner
+        (found[[entry.dig("start", "line"), entry.dig("start", "column"), name]] ||= []).concat(names.empty? ? [""] : names)
+      end
+      found
+    end
+
     # The calls of a file of the document, as Parameters reads them. A
     # call scarp builds for the checker's own use is no call of the code.
     # @rbs file: Hash[String, untyped]
@@ -1084,6 +1102,7 @@ module Sigfactory
     #: (Hash[String, untyped], Hash[untyped, untyped]) -> ^(untyped) -> [bool, String?]
     def body_ends(file, parents)
       partial_writes = Set.new #: Set[[Integer, Integer, String]]
+      written = (file["locals"] || []).to_h { [[_1.dig("start", "line"), _1.dig("start", "column"), _1.fetch("name")], _1.fetch("type").to_s] } #: Hash[[Integer, Integer, String], String]
       (file["locals"] || []).each do |entry|
         next unless entry["untyped_branch"] || entry["chosen_by_untyped"]
 
@@ -1099,6 +1118,11 @@ module Sigfactory
       end
       lambda do |body|
         partial = partial_result?(body, parents, ->(n, bottom) {
+          # A scarp that types `x ||= y` as `x = y` lists no such write.
+          if %i[or_asgn and_asgn].include?(n.type)
+            place = [n.location.line, n.location.column, n.children.first.children.first.to_s] #: [Integer, Integer, String]
+            next partial_writes.include?(place) || !Reassigned.single?(written.fetch(place, "untyped"))
+          end
           if n.type == :lvasgn
             next partial_writes.include?([n.location.line, n.location.column, n.children.first.to_s])
           end
@@ -1413,6 +1437,10 @@ module Sigfactory
     # @rbs entry: Hash[String, untyped]
     #: (Hash[String, untyped]) -> [Integer, Integer, Integer, Integer]
     def range_in(entry) = [entry.dig("start", "line"), entry.dig("start", "column"), entry.dig("end", "line"), entry.dig("end", "column")]
+
+    # @rbs path: String
+    #: (String) -> Hash[[Integer, Integer, String], Array[String]]
+    def reached_at(path) = self.class.reached((@files || check)[path]&.fetch("calls", nil) || [])
 
     # The document's call of a send of the tree, by its range and name. A
     # call Steep builds around the tree's nodes has no send of its own.

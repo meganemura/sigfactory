@@ -29,6 +29,7 @@ require_relative "checker/declared_overloads"
 require_relative "checker/library_files"
 require_relative "checker/rake_files"
 require_relative "raises"
+require_relative "refusals/lent_nils"
 require_relative "reader_tests"
 require_relative "doubts/reassigned"
 require_relative "unchecked"
@@ -88,6 +89,8 @@ module Sigfactory
     #     def no_subtyping?: (sub_type: untyped, super_type: untyped, **untyped) -> untyped
     #     def type_hash: (untyped, hint: untyped) -> untyped
     #     def type_send: (untyped, **untyped) -> untyped
+    #     def synthesize: (untyped, **untyped) -> untyped
+    #     def context: () -> untyped
     #   end
 
     # Steep's own methods, where joins keep untyped.
@@ -97,7 +100,40 @@ module Sigfactory
       BOT = Steep::AST::Types::Bot #: untyped
       UNION = Steep::AST::Types::Union #: untyped
       HASH = Steep::AST::Builtin::Hash #: untyped
+      LOGIC = Steep::AST::Types.const_get(:Logic)::Env #: untyped
       FOLDS = %i[inject reduce].freeze #: Array[Symbol]
+      KEPT = { or_asgn: :or, and_asgn: :and }.freeze #: Hash[Symbol, Symbol]
+
+      # A `||=` or a `&&=` on a local that holds a value. Steep types
+      # `x ||= y` as `x = y`, which leaves out what x keeps, so here it is
+      # typed as `x = x || y`.
+      # @rbs node: untyped
+      # @rbs options: untyped
+      #: (untyped, **untyped) -> untyped
+      def synthesize(node, **options)
+        return super unless Thread.current[KEY]
+
+        unless (kind = KEPT[node.type]) && (target = node.children[0]).type == :lvasgn && context.type_env[name = target.children[0]]
+          pair = super
+          return pair if options[:condition] || !pair.type.is_a?(LOGIC)
+
+          return pair.constr.add_typing(node, type: value_of(pair.type))
+        end
+
+        value = node.updated(kind, [target.updated(:lvar, [name]), node.children[1]])
+        pair = super(target.updated(nil, [name, value]), **options)
+        pair.constr.add_typing(target, type: pair.type).constr.add_typing(node, type: pair.type)
+      end
+
+      # The right side of `a && (b || c)`. Steep reads it as a condition, so
+      # its type holds what each outcome says of the locals, and Steep takes
+      # that for the value's type without looking inside. No signature can
+      # spell it.
+      # @rbs types: untyped
+      #: (*untyped) -> untyped
+      def union_type(*types)
+        Thread.current[KEY] ? super(*types.map { value_of(_1) }) : super
+      end
 
       # The arms of an `if` and a `case`. Steep keeps the larger of two
       # types where one holds the other. `::Array[untyped]` and
@@ -170,6 +206,10 @@ module Sigfactory
       end
 
       private
+
+      # @rbs type: untyped
+      #: (untyped) -> untyped
+      def value_of(type) = type.is_a?(LOGIC) ? value_of(type.type) : type
 
       # Whether a fold hands on a value that its type leaves out. Steep solves
       # the type from the first value alone, and takes any untyped part of what
@@ -333,6 +373,7 @@ module Sigfactory
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
     # @rbs @locals_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
+    # @rbs @decided_types: Hash[String, Set[Set[String]]]
     # @rbs @in_place: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
     # @rbs @read_texts: Hash[String, String]
@@ -342,6 +383,8 @@ module Sigfactory
     # @rbs @raking: bool
     # @rbs @file_owners: Hash[String, String]
     # @rbs @templates: Hash[String, Templates::Read]
+    # @rbs @pages: Array[Templates::Read]
+    # @rbs @view_locals: Hash[String, Array[String]]
     # @rbs @loaded: bool
     # @rbs @checked: Hash[Pathname, untyped]
     # @rbs @failed: Hash[String, String]
@@ -468,9 +511,12 @@ module Sigfactory
       @written_out = {}
       @mixed_at = {}
       @modules_at = {}
+      @decided_types = {}
       @raking = false
       @file_owners = {}
       @templates = {}
+      @pages = []
+      @view_locals = {}
       @loaded = false
       @checked = {}
       @failed = {}
@@ -586,6 +632,16 @@ module Sigfactory
       found = read.to_set - files_of(steep_of(told))
       @only_read = [[told, read], found]
       found
+    end
+
+    # The tests, but for the previews of mails, that no target of the
+    # Steepfile itself names, whether sigfactory reports on them or not.
+    #: () -> Set[String]
+    def added_tests
+      return Set.new unless @tests
+
+      told = widen(written_steepfile, tests: false, db: @db, scripts: @scripts, beside: @beside).first
+      (checked_files.to_set - files_of(steep_of(told))).select { TestHelperSelf.test?(_1) && !_1.include?("/previews/") }.to_set
     end
 
     # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every
@@ -720,6 +776,14 @@ module Sigfactory
       end
     end
 
+    # Leaves the refusals of a nil out that a test passes where the rounds
+    # decided a type without it (LentNils).
+    # @rbs decided: Array[Parameters::Decision]
+    #: (Array[Parameters::Decision]) -> void
+    def lending(decided)
+      @decided_types = LentNils.types(decided)
+    end
+
     # Has the checker read each named file as the text given, which says the
     # same as the file does in a form the checker follows, with every line and
     # column kept (OrRaise). It stands until the next call, so all that reads
@@ -782,7 +846,27 @@ module Sigfactory
     # @rbs reads: Array[Templates::Read]
     #: (Array[Templates::Read]) -> void
     def templating(reads)
-      @templates = reads.to_h { [_1.checked, _1] }
+      @pages = reads
+      @templates = reads.to_h { [_1.checked, Templates.with_locals(_1, @view_locals.fetch(_1.view.to_s, []))] }
+    end
+
+    # The text the checker reads for a template, by the path it reads it at.
+    # @rbs checked: String
+    #: (String) -> String
+    def template_text(checked) = @templates.fetch(checked).text
+
+    # Names the instance variables that may hold nil in a view, by the view
+    # class, which no code writes while a page renders. The templates then
+    # read each through a local (Templates.with_locals). Gives whether that
+    # changed what the checker reads.
+    # @rbs names: Hash[String, Array[String]]
+    #: (Hash[String, Array[String]]) -> bool
+    def view_locals(names)
+      return false if @view_locals == names
+
+      @view_locals = names
+      templating(@pages)
+      !@pages.empty?
     end
 
     # Has the checker read the top level of each Rake file with self as
@@ -1231,6 +1315,7 @@ module Sigfactory
         when :handler then next
         when :file then placed = placed.with(line: 0, message: "#{placed.message} #{Templates::MOVED}")
         end
+        placed = placed.with(message: placed.message.gsub(/\w+/) { template.named.fetch(_1, _1) }) unless template.named.empty?
         [placed, call]
       end
     end
@@ -2430,7 +2515,7 @@ module Sigfactory
     #: (String, Integer, String?, String, bool, untyped, untyped, Hash[untyped, untyped]) -> Results::Result
     def body_result(path, line, owner, name, singleton, body_node, typing, parents)
       body = body_node ? body_type(body_node, typing, parents) : "nil"
-      body = "untyped" if partial_result?(body_node, parents, ->(n, bottom) { bottom ? type_of(n, typing) == "bot" && !raising?(n, typing) : partial_call?(n, typing) }, ->(n) { untyped_value?(n, typing) })
+      body = "untyped" if partial_result?(body_node, parents, ->(n, bottom) { bottom ? type_of(n, typing) == "bot" && !raising?(n, typing) : partial_call?(n, typing) || held_write?(n, typing) }, ->(n) { untyped_value?(n, typing) })
       input = if body == "untyped"
                 unknown_input(body_node, ->(part) {
                   call = %i[send csend].include?(part.type) ? part : part.children.first
@@ -2443,6 +2528,17 @@ module Sigfactory
         returns: return_types_of(body_node, typing, parents),
         built: ends_built?(body_node)
       )
+    end
+
+    # Whether a node is a `||=` or a `&&=` whose local may hold a list
+    # (Reassigned.single?).
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> bool
+    def held_write?(node, typing)
+      return false unless %i[or_asgn and_asgn].include?(node.type)
+
+      !Reassigned.single?(type_of(node.children.first, typing).to_s)
     end
 
     # The methods whose bot says the call never returns: Kernel#raise and
@@ -2811,18 +2907,22 @@ module Sigfactory
 
         queue.concat(node.children.grep(::Parser::AST::Node))
         # Steep attaches the written type of `x += v` to the op_asgn node,
-        # as with an instance variable. `x ||= v` and a target of a multiple
-        # assignment give no entry, and the local stays as Reassigned left it.
+        # as with an instance variable. A target of a multiple assignment
+        # gives no entry, and the local stays as Reassigned left it. Nor does
+        # `x ||= v` where Steep types it as `x = v` (SteepJoins).
         name, value = case node.type
                       when :lvasgn then [node.children[0], node.children[1]]
                       when :op_asgn
                         target = node.children[0]
                         [target.children[0], node.children[2]] if target.is_a?(::Parser::AST::Node) && target.type == :lvasgn
+                      when :or_asgn, :and_asgn
+                        target = node.children[0]
+                        [target.children[0], node.children[1]] if @exact_joins && target.type == :lvasgn
                       end
         next unless name && value
 
         begin
-          given = typing.type_of(node: node).to_s
+          given = typing.type_of(node: %i[or_asgn and_asgn].include?(node.type) ? node.children[0] : node).to_s
           type = overload_by_untyped?(node, typing) || untyped_part?(value, typing, parents) ? "untyped" : given
         rescue Steep::Typing::UnknownNodeError
           next
@@ -2892,13 +2992,31 @@ module Sigfactory
     def self.by_place(found) = found.each_with_index.sort_by { |(row, _), index| [row.line, row.column, index] }.map(&:first)
     
     # The diagnostics without the refusals of a Proc in the place of a block
-    # (PassedBlocks).
+    # (PassedBlocks), and of a nil that a test may pass (LentNils).
     # @rbs found: Array[[Diagnostic, (Call | Read)?]]
     #: (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_procs(found)
       rows = found.map(&:first).select { _1.path.end_with?(".rb") }.group_by(&:path)
-      gone = rows.flat_map { |path, some| PassedBlocks.procs(some) { source(path) } }.to_set
+      gone = rows.flat_map do |path, some|
+        PassedBlocks.procs(some) { source(path) } + LentNils.lent(some, @decided_types, -> { reached_at(path) }) { source(path) }
+      end.to_set
       gone.empty? ? found : found.reject { |row, _| gone.include?(row) }
+    end
+
+    # The methods that the calls of a file reach, refused ones too, by the
+    # line and the column where a call starts and its name (LentNils). The
+    # name is "" for a call whose method the checker does not know.
+    # @rbs path: String
+    #: (String) -> Hash[[Integer, Integer, String], Array[String]]
+    def reached_at(path)
+      typing = checked_file(Pathname(path)).typing or return {}
+      found = {} #: Hash[[Integer, Integer, String], Array[String]]
+      typing.method_calls.each do |node, call|
+        range = node.location&.expression or next
+        names = call.respond_to?(:method_decls) ? call.method_decls.map { _1.method_name.to_s } : [] #: Array[String]
+        (found[[range.line, range.column, call.method_name.to_s]] ||= []).concat(names.empty? ? [""] : names)
+      end
+      found
     end
 
     # @rbs path: Pathname
@@ -3281,7 +3399,9 @@ module Sigfactory
       opened = open_literals(body, pending, untyped)
       open = ->(node) { opened.any? { _1.equal?(node) } }
       follow = ->(part) {
-        pending.concat(writes.delete(part.children.first) || []) if %i[ivar gvar].include?(part.type) || (part.type == :lvar && !tested_local?(part, parents))
+        # A local's `||=` gives what an earlier write gave, too.
+        kept = part.children.first.children.first if %i[or_asgn and_asgn].include?(part.type)
+        pending.concat(writes.delete(kept || part.children.first) || []) if kept || %i[ivar gvar].include?(part.type) || (part.type == :lvar && !tested_local?(part, parents))
         check.call(part, false)
       }
       until pending.empty?
@@ -3546,8 +3666,10 @@ module Sigfactory
       when :resbody then parts = [parts[2]]
       when :or_asgn, :and_asgn
         # The checker reports the write alone. Short circuiting can
-        # return the value before the write instead.
-        return true
+        # return the value before the write instead, but for a local whose
+        # type holds both (SteepJoins).
+        return true if parts.first.type != :lvasgn || check.call(node)
+        parts = [parts[1]]
       when :lvasgn
         return true if check.call(node)
         parts = [parts[1]]

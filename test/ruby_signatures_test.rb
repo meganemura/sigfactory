@@ -46,6 +46,7 @@ class RubySignaturesTest < Minitest::Test
     assert_equal "`map` on line 2 gives another Lazy, which Ruby's signature does not say", reason("map", "::Enumerable#map", type: LAZY)
     assert_equal "`map` on line 2 gives another Lazy, which Ruby's signature does not say", reason("map", "::Enumerable#map", type: "(::Set[::Integer] | #{LAZY})")
     assert_nil reason("map", "::Enumerable#map", type: EACH)
+    assert_nil reason("map", "::Enumerable#map", type: "(::Set[::Integer] | nil)")
     assert_nil reason("first", "::Enumerable#first", type: LAZY)
   end
 

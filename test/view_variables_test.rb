@@ -13,7 +13,6 @@ class ViewVariablesTest < Minitest::Test
   include Hegel::Syntax::Methods
   VIEW = "::Sigfactory::Views::ParcelsController"
   LEFT = "so sigfactory leaves it untyped"
-  NILABLE = "it can be nil (`::Parcel | nil`), and the checker does not narrow it after a test in a template, #{LEFT}"
 
   PARCELS = <<~RUBY
     class ParcelsController < ApplicationController
@@ -70,13 +69,108 @@ class ViewVariablesTest < Minitest::Test
   def decide(templates, text: PARCELS, actions: %w[show index edit update], rows: [row("::Parcel")], controllers: nil, files: {}, writes: [])
     controllers ||= [controller(text, actions)]
     texts = { "app/controllers/parcels_controller.rb" => text, **files }
-    Sigfactory::ViewVariables.decide(texts, facts(controllers), templates, rows, writes).to_h { [[_1.owner, _1.name], [_1.type, _1.reason]] }
+    decision = Sigfactory::ViewVariables::Decision.new(texts, facts(controllers), templates)
+    decision.variables(rows, writes).to_h do |row|
+      early = decision.early[[row.owner, row.name]]
+      # A render that may come before the write gives nil beside the type.
+      assert_includes row.type, "nil" if early && row.type
+      [[row.owner, row.name], early ? [nil, "#{early}, #{LEFT}"] : [row.type, row.reason]]
+    end
   end
 
   def test_a_template_its_action_writes_before_its_end_reads_the_controllers_type
     found = decide([template("app/views/parcels/show.html.erb", "@parcel.weight\n")])
 
     assert_equal ["::Parcel", nil], found.fetch([VIEW, "@parcel"])
+  end
+
+  # A render that may come early gives nil, and the types of the controllers
+  # that may run the page, not of every controller of the app.
+  def test_an_early_render_takes_the_types_of_the_controllers_that_may_run_the_page
+    text = PARCELS.sub("  def show\n", "  def show\n    return unless params[:id]\n")
+    crates = "class CratesController < ApplicationController\n  def index = @parcel = 1\nend\n"
+    other = Sigfactory::Facts::Controller.new(name: "::CratesController", actions: %w[index], callbacks: [], defined: {})
+    typed = lambda do |crate, *pages|
+      decision = Sigfactory::ViewVariables::Decision.new({ "app/controllers/parcels_controller.rb" => text, "app/controllers/crates_controller.rb" => crate },
+                                                         facts([controller(text, %w[show index edit update]), other]), pages)
+      decision.variables([row("::Parcel"), row("::Integer", owner: "::CratesController")], []).to_h { [_1.owner, _1.type] }.fetch(VIEW)
+    end
+    page = template("app/views/parcels/show.html.erb", "@parcel.weight\n")
+
+    assert_equal "::Parcel | nil", typed.(crates, page)
+    assert_equal "::Integer | ::Parcel | nil", typed.(crates.sub("= @parcel = 1", "= render(\"parcels/show\")"), page)
+    assert_equal "::Integer | ::Parcel | nil", typed.(crates.sub("= @parcel = 1", "= render(params[:page])"), page)
+    row = template("app/views/parcels/_row.html.erb", "@parcel.weight\n", rendered_by: ["::ParcelsController"])
+    assert_equal "::Parcel | nil", typed.(crates, row)
+    assert_equal "::Parcel | nil", typed.(crates, row.with(rendered_by: nil))
+  end
+
+  # A partial that the facts give no caller for takes the types of the
+  # controllers whose code may render it.
+  def test_a_partial_with_an_unknown_caller_takes_the_types_of_the_places_that_may_render_it
+    crates = "class CratesController < ApplicationController\n  def index = @parcel = 1\nend\n"
+    other = Sigfactory::Facts::Controller.new(name: "::CratesController", actions: %w[index], callbacks: [], defined: {})
+    row = template("app/views/parcels/_row.html.erb", "@parcel.weight\n")
+    typed = lambda do |texts = {}, *pages|
+      code = { "app/controllers/parcels_controller.rb" => PARCELS, "app/controllers/crates_controller.rb" => crates }.merge(texts)
+      decision = Sigfactory::ViewVariables::Decision.new(code, facts([controller(PARCELS, %w[show index edit update]), other]), [row, *pages])
+      decision.variables([row("::Parcel"), row("::Integer", owner: "::CratesController")], []).to_h { [_1.owner, _1.type] }.fetch(VIEW)
+    end
+    own = "::Parcel | nil"
+    both = "::Integer | ::Parcel | nil"
+    helper = ->(body) { { "app/helpers/rows_helper.rb" => "module RowsHelper\n  def rows(given = nil) = #{body}\nend\n" } }
+    page = ->(folder, code) { template("app/views/#{folder}/index.html.erb", code).with(owner: "::#{folder.capitalize}Controller", owners: ["::#{folder.capitalize}Controller"]) }
+
+    assert_equal own, typed.()
+    assert_equal both, typed.({ "app/controllers/crates_controller.rb" => crates.sub("= @parcel = 1", "\n    @parcel = 1\n    render partial: \"parcels/row\"\n  end") })
+    assert_equal both, typed.({}, page.("crates", "render(\"parcels/row\")\n"))
+    assert_equal own, typed.({}, page.("parcels", "render(\"parcels/row\")\n"))
+    # A helper renders it where it is called.
+    assert_equal own, typed.(helper.("render(\"parcels/row\")"))
+    assert_equal own, typed.(helper.("render(\"parcels/row\")"), page.("parcels", "rows\n"))
+    assert_equal both, typed.(helper.("render(\"parcels/row\")"), page.("crates", "rows\n"))
+    assert_equal both, typed.(helper.("render(given)"), page.("crates", "rows(@parcel)\n"))
+    assert_equal both, typed.(helper.("render(\"parcels/row\")").merge("lib/kept.rb" => "class Kept\n  RUNS = %i[rows].freeze\nend\n"))
+    assert_equal both, typed.({ "app/models/kept.rb" => "class Kept\n  def show(view) = view.render(\"parcels/row\")\nend\n" })
+  end
+
+  # The facts name the callers that spell the partial. One that gets the name
+  # in a value is beside them.
+  def test_a_render_that_gets_the_name_in_a_value_counts_beside_the_known_ones
+    crates = "class CratesController < ApplicationController\n  def index = @parcel = 1\nend\n"
+    other = Sigfactory::Facts::Controller.new(name: "::CratesController", actions: %w[index], callbacks: [], defined: {})
+    shown = template("app/views/parcels/show.html.erb", "render(\"row\")\n")
+    row = template("app/views/parcels/_row.html.erb", "@parcel.weight\n", rendered_by: ["app/views/parcels/show.html.erb"])
+    typed = lambda do |code, texts: {}, rows: []|
+      page = template("app/views/crates/index.html.erb", code).with(owner: "::CratesController", owners: ["::CratesController"])
+      files = { "app/controllers/parcels_controller.rb" => PARCELS, "app/controllers/crates_controller.rb" => crates }.merge(texts)
+      decision = Sigfactory::ViewVariables::Decision.new(files, facts([controller(PARCELS, %w[show index edit update]), other]), [shown, row, page])
+      decision.variables([row("::Parcel"), row("::Integer", owner: "::CratesController"), *rows], []).to_h { [_1.owner, _1.type] }.fetch(VIEW)
+    end
+    named = ->(value) { { "app/controllers/crates_controller.rb" => crates.sub("@parcel = 1", "(@above = #{value}; @parcel = 1)") } }
+
+    assert_equal "::Parcel", typed.("1\n")
+    assert_equal "::Integer | ::Parcel", typed.("render(params[:row])\n")
+    # A variable that every write gives another name.
+    assert_equal "::Integer | ::Parcel", typed.("render(@above)\n")
+    # A path that the code spells may be rendered right there, before the write.
+    assert_equal "::Integer | ::Parcel | nil", typed.("render(@above)\n", texts: named.('"parcels/row"'))
+    assert_equal "::Integer | ::Parcel | nil", typed.("render(@above)\n", texts: named.("{ partial: \"parcels/row\" }"))
+    assert_equal "::Integer | ::Parcel", typed.("render(@above)\n", texts: named.("params[:row]"))
+    assert_equal "::Parcel", typed.("render(@above)\n", texts: named.('"crates/subnav"'))
+    assert_equal "::Parcel", typed.("render(partial: @above)\n", texts: named.("{ partial: \"subnav\", locals: {} }"))
+    # A helper that hands its argument on.
+    helper = { "app/helpers/rows_helper.rb" => "module RowsHelper\n  def rows(*given) = render(*given)\nend\n" }
+    assert_equal "::Parcel", typed.("rows(\"crates/subnav\")\n", texts: helper)
+    assert_equal "::Integer | ::Parcel | nil", typed.("rows(\"parcels/row\")\n", texts: helper)
+    assert_equal "::Integer | ::Parcel | nil", typed.("rows(@parcel)\n", texts: helper)
+    assert_equal "::Parcel", typed.("1\n", texts: helper)
+    # A helper that spells the partial, which the facts name no caller of.
+    spells = ->(name) { { "app/helpers/rows_helper.rb" => "module RowsHelper\n  def crate_row = render(\"#{name}\")\nend\n" } }
+    assert_equal "::Integer | ::Parcel | nil", typed.("crate_row\n", texts: spells.("parcels/row"))
+    assert_equal "::Integer | ::Parcel | nil", typed.("crate_row\n", texts: spells.("row"))
+    assert_equal "::Parcel", typed.("crate_row\n", texts: spells.("crates/row"))
+    assert_equal "::Parcel | nil", typed.("1\n", texts: spells.("parcels/row"))
   end
 
   def test_a_before_action_and_a_render_after_a_write_both_count
@@ -156,7 +250,7 @@ class ViewVariablesTest < Minitest::Test
     end
 
     assert_equal ["::Parcel"], ask.("index")
-    assert_equal [nil], ask.("show")
+    assert_equal ["::Parcel | nil"], ask.("show")
   end
 
   def test_a_return_to_the_action_needs_a_write
@@ -270,6 +364,28 @@ end
     assert_equal [nil, "ParcelsController never writes it, #{LEFT}"], decide([show], rows: []).fetch([VIEW, "@parcel"])
   end
 
+  # A page that another controller may run before the write: that one has no
+  # row where only the controllers below it mix the writer in.
+  def test_a_concern_of_the_controllers_below_writes_on_none_of_the_class_above
+    text = PARCELS.sub("  def show\n", "  def show\n    return unless params[:id]\n")
+    kept = "module Kept\n  def keep = @parcel = 1\nend\n"
+    write = Sigfactory::Results::Assignment.new(path: "app/controllers/concerns/kept.rb", line: 2, owner: "::Kept", name: "@parcel", type: "::Integer", within: "keep", singleton: false)
+    crates = "class CratesController < ApplicationController\n  def index = render(\"parcels/show\")\nend\n"
+    known = facts([controller(text, %w[show]), controller(crates, %w[index]).with(name: "::CratesController")])
+    known = known.with(namespaces: [*known.namespaces, known.namespaces.first.with(name: "CratesController", superclass: "ActionController::Base", includes: [], prepends: [])])
+    decided = lambda do |into|
+      decision = Sigfactory::ViewVariables::Decision.new({ "app/controllers/parcels_controller.rb" => text, "app/controllers/crates_controller.rb" => crates, "app/controllers/concerns/kept.rb" => kept },
+                                                         known, [template("app/views/parcels/show.html.erb", "@parcel.weight\n")])
+      found = decision.variables([row("::Parcel")], [write], mixed: into).find { _1.owner == VIEW && _1.name == "@parcel" }
+      [found.type, found.reason.to_s[/the write at \S+ may land|\A\z/]]
+    end
+
+    assert_equal [nil, "the write at app/controllers/concerns/kept.rb:2 may land"], decided.(->(_, _) { true })
+    asked = [] #: Array[[String, String]]
+    assert_equal ["::Parcel | nil", ""], decided.(->(*pair) { (asked << pair) && false })
+    assert_equal [["::Kept"], true], [asked.map(&:last).uniq, asked.map(&:first).include?("::CratesController")]
+  end
+
 def write(type, line: 4)
   Sigfactory::Results::Assignment.new(path: "app/controllers/parcels_controller.rb", line:, owner: "::ParcelsController", name: "@parcel", type:,
                                       within: "show", singleton: false)
@@ -281,13 +397,34 @@ def test_the_view_drops_the_nil_of_a_read_before_any_write
   assert_equal ["::Parcel", nil], decide(show, rows: [row("::Parcel | nil")], writes: [write("::Parcel")]).fetch([VIEW, "@parcel"])
 end
 
-def test_a_value_that_can_be_nil_stays_untyped
+def test_a_value_that_can_be_nil_keeps_its_nil
   show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
   rows = [row("::Parcel | nil")]
 
-  assert_equal [nil, NILABLE], decide(show, rows:, writes: [write("::Parcel"), write("::Parcel?", line: 9)]).fetch([VIEW, "@parcel"])
-  assert_equal [nil, NILABLE], decide(show, rows:).fetch([VIEW, "@parcel"])
+  assert_equal ["::Parcel | nil", nil], decide(show, rows:, writes: [write("::Parcel"), write("::Parcel?", line: 9)]).fetch([VIEW, "@parcel"])
+  assert_equal ["::Parcel | nil", nil], decide(show, rows:).fetch([VIEW, "@parcel"])
 end
+
+  CHANGERS = {
+    "itself" => ["@parcel = nil\n", ["change_parcel\n@parcel.weight\n"], nil],
+    "through another method" => ["@parcel = nil\n", ["change_later\n@parcel.weight\n"], nil],
+    "in a partial of the same view" => ["@parcel = nil\n", ["render \"row\"\n@parcel.weight\n", "change_parcel\n"], nil],
+    "and no template calls it" => ["@parcel = nil\n", ["@parcel.weight\n"], "::Parcel | nil"]
+  }.freeze
+
+  # The checker reads the variable through a local, so a helper that writes
+  # it in the middle of the template would go unseen.
+  CHANGERS.each do |shape, (body, (page, partial), type)|
+    define_method("test_a_helper_that_writes_a_variable_that_can_be_nil_#{shape.tr(" ", "_")}") do
+      pages = [template("app/views/parcels/show.html.erb", page)]
+      pages << template("app/views/parcels/_row.html.erb", partial, rendered_by: ["app/views/parcels/show.html.erb"]) if partial
+      files = { "app/helpers/parcel_changes.rb" => "module ParcelChanges\n  def change_parcel\n    #{body}  end\n\n  def change_later = change_parcel\nend\n" }
+
+      found, reason = decide(pages, rows: [row("::Parcel | nil")], files:).fetch([VIEW, "@parcel"])
+      type ? assert_equal(type, found) : assert_nil(found)
+      type ? assert_nil(reason) : assert_match(/ may change it after a test, #{LEFT}\z/, reason)
+    end
+  end
 
   def test_a_mailer_renders_at_mail
     mailer = <<~RUBY

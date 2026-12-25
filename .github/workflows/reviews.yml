@@ -60,7 +60,7 @@ jobs:
         run: |
           trees() { for path in lib exe Gemfile.lock; do git rev-parse "$1:$path"; done | sha256sum | cut -c1-16; }
           for commit in "$BEFORE" HEAD; do
-            for shard in $(seq 0 11); do
+            for shard in $(seq 0 19); do
               name="probe-rows-$PROBE-$(trees "$commit")-$shard"
               id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=20" \
                 --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].id // empty') || continue
