@@ -1,0 +1,4 @@
+- Fixed `String` for a key of `params` that a callback's method reads, where the app's code can run that method for an action whose route has no such key:
+  - it calls a method of a controller by a name it computes, as `controller.send("set_#{name}")`
+  - it gives the request another action's name (`self.action_name = "show"`, `def action_name`)
+- Fixed a type without nil for an instance variable that a callback with `only:` or `except:` writes, in an app that gives a request another action's name.

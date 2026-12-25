@@ -266,6 +266,9 @@ module Sigfactory
     # The defs a text holds such a local in, by their first lines, and the
     # first lines of the calls and the writes of instance variables around
     # each read of one.
+    # `bodies` holds such lines around the reads in the body of a class, or at
+    # the top of the text, with the blocks there, as a test's: no def holds
+    # them.
     class Found < Data
       attr_reader defs(): Array[Integer]
 
@@ -273,12 +276,14 @@ module Sigfactory
 
       attr_reader checks(): Array[Check]
 
-      def self.new: (Array[Integer] defs, Set[Integer] lines, Array[Check] checks) -> instance
-                  | (defs: Array[Integer], lines: Set[Integer], checks: Array[Check]) -> instance
+      attr_reader bodies(): Set[Integer]
 
-      def self.members: () -> [ :defs, :lines, :checks ]
+      def self.new: (Array[Integer] defs, Set[Integer] lines, Array[Check] checks, Set[Integer] bodies) -> instance
+                  | (defs: Array[Integer], lines: Set[Integer], checks: Array[Check], bodies: Set[Integer]) -> instance
 
-      def members: () -> [ :defs, :lines, :checks ]
+      def self.members: () -> [ :defs, :lines, :checks, :bodies ]
+
+      def members: () -> [ :defs, :lines, :checks, :bodies ]
     end
 
     # The lines of the defs in text whose result may read such a local.
@@ -296,6 +301,13 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> Found
     def self.scan: (String) -> Found
+
+    # The lines around the reads of such a local in the body of a class or a
+    # module, or at the top of a text. A block there closes over a local that
+    # the body writes again after it.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Set[Integer]
+    def self.around_reads: (Prism::Node) -> Set[Integer]
 
     # The defs that read a local with a loose write (LocalWrite#loose), at
     # places, and the first lines of the calls and the writes of instance

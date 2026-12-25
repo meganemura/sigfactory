@@ -705,6 +705,13 @@ module Sigfactory
     # Where the class the checker reads a Rake file's top level as is
     # declared (RakeFiles).
     RAKE_PATH = "_rake.rbs" #: String
+    # Where `as_json` of Ruby's own classes stands as the app holds it.
+    AS_JSON_PATH = "_as_json.rbs" #: String
+    # The classes that the json library adds an `as_json` to, one file each
+    # (`json/add/symbol`). Its signature declares all of them, required or
+    # not. Active Support defines `as_json` on Object and on many of these,
+    # and gives another value: `:a.as_json` is "a" and no Hash.
+    JSON_ADDITIONS = %w[BigDecimal Complex Date DateTime Exception OpenStruct Range Rational Regexp Set Struct Symbol Time].freeze #: Array[String]
     GUARDS = "Sigfactory::Guards" #: String
     POLYMORPHIC = "ActionDispatch::Routing::PolymorphicRoutes" #: String
     POLYMORPHIC_ROUTES = %w[polymorphic_url polymorphic_path edit_polymorphic_url edit_polymorphic_path new_polymorphic_url new_polymorphic_path].freeze #: Array[String]
@@ -6530,6 +6537,7 @@ module Sigfactory
         (endpoints = endpoint_classes) && texts[ENDPOINTS_PATH] = [endpoints]
         (definition = graphql_definition) && texts[GRAPHQL_PATH] = [definition]
         (forms = form_interface) && texts[FORMS_PATH] = [forms]
+        (json = json_answers) && texts[AS_JSON_PATH] = [json]
         (parameters = route_parameter_classes) && texts[ROUTE_PARAMETERS_PATH] = [parameters]
         extends = @facts.rake_files&.extends || []
         texts[RAKE_PATH] = [RakeFiles.signature(extends)] unless extends.empty?
@@ -6554,6 +6562,25 @@ module Sigfactory
         (constants = top_constants) && texts[CONSTANTS_PATH] = [constants]
         (concerns = anonymous_concerns) && texts[CONCERNS_PATH] = [concerns]
         texts.sort.to_h { |path, list| [path, "#{HEADER}#{list.join("\n")}"] }
+      end
+
+      # `as_json` with no type on each class whose signature says what the json
+      # library's addition gives, where a library defines the method on Object:
+      # which of the two answers follows the order that the files load in. RBS
+      # refuses a second def on the class, so a module goes ahead of it.
+      #: () -> String?
+      def json_answers
+        object = @facts.patches.find { _1.name == "Object" }
+        return nil unless object&.library_methods&.any? { !_1.singleton && _1.name == "as_json" }
+
+        opened = JSON_ADDITIONS.select { @declared.member?(_1, :instance, "as_json") }
+        return nil if opened.empty?
+
+        classes = opened.map do |name|
+          params = @declared.type_params(name)
+          "class ::#{name}#{"[#{params.join(", ")}]" unless params.empty?}\n  prepend ::Sigfactory::AsJson\nend\n"
+        end
+        ["module ::Sigfactory\nend\n", "module ::Sigfactory::AsJson\n  def as_json: (?untyped options) #{LIBRARY_BLOCK} -> untyped\nend\n", *classes].join("\n")
       end
 
       # The stand-in of each anonymous concern: a module whose included

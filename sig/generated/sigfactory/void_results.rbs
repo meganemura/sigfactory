@@ -200,6 +200,9 @@ module Sigfactory
     # The calls that run a method by a name, for where the name is computed.
     SENDS: Array[String]
 
+    # The ones that run a public method alone.
+    PUBLIC_SENDS: Array[Symbol]
+
     # More arguments than a call writes.
     MANY: Integer
 
@@ -255,7 +258,7 @@ module Sigfactory
 
     @holds: ^(String, String) -> bool
 
-    @open_calls: Array[[ String, Prism::Node?, String ]]?
+    @open_calls: Array[[ String, Prism::Node?, String, Prism::CallNode ]]?
 
     @pages: Hash[String, String]
 
@@ -352,13 +355,36 @@ module Sigfactory
     # : (Asked, ^(String?, String) -> bool) -> Array[Place]?
     def callers: (Asked, ^(String?, String) -> bool) -> Array[Place]?
 
+    # The place of a send by a name that the texts do not spell, or of a text
+    # run as code, that may run a method named among these on an object of the
+    # class, nil with none. Where a controller is handed on (leaks), any object
+    # may be one. A public_send reaches no private method and is not asked
+    # about, and neither is a send whose names the block gives.
+    # @rbs owner: String
+    # @rbs names: Set[String]
+    # @rbs related: ^(String?, String) -> bool
+    # @rbs &given: (String, String, Prism::Node) -> Array[String]?
+    # : (String, Set[String], ^(String?, String) -> bool) { (String, String, Prism::Node) -> Array[String]? } -> String?
+    def computed_call: (String, Set[String], ^(String?, String) -> bool) { (String, String, Prism::Node) -> Array[String]? } -> String?
+
+    # The names of the defs of a text that spell a word.
+    # @rbs text: String
+    # @rbs word: String
+    # : (String, String) -> Array[String]
+    def self.defs_with: (String, String) -> Array[String]
+
+    # The names that a node may give, as far as its text spells them.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Regexp
+    def self.name_shape: (Prism::Node) -> Regexp
+
     private
 
     # The calls that run a method or a text that is not spelled there, each
     # with its receiver, where it has one, and the class that self or the
-    # receiver is of.
-    # : () -> Array[[String, Prism::Node?, String]]
-    def open_calls: () -> Array[[ String, Prism::Node?, String ]]
+    # receiver is of, and the call itself.
+    # : () -> Array[[String, Prism::Node?, String, Prism::CallNode]]
+    def open_calls: () -> Array[[ String, Prism::Node?, String, Prism::CallNode ]]
 
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> bool

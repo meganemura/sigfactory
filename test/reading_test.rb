@@ -206,6 +206,51 @@ class ReadingTest < Minitest::Test
     end
   end
 
+  # What each premise that a type takes for granted holds back, by a library
+  # and an app where it fails: the type while it is taken, and without it.
+  FAILS = {
+    named_writes: ["class Keeper\n  def fill(it, name) = it.instance_variable_set(\"@\#{name}\", 1)\nend", "@open = true", %w[TrueClass], nil],
+    allocated: ["class Keeper\n  def fill(kind) = kind.allocate\nend", "@open = true", %w[TrueClass], %w[NilClass TrueClass]],
+    restored: ["class Keeper\n  def fill(text) = Marshal.load(text)\nend", "@open = true", %w[TrueClass], nil],
+    constants: ["class Keeper\n  def fill(on, name) = on.const_set(name, 1)\nend", "@open = Keeper.new", %w[Keeper], nil],
+    blocks: ["class Keeper\n  def method_missing(_, &) = \"\".instance_eval(&)\nend", "@open = true\n  def fill = Keeper.new.each { @open = 1 }", %w[Integer TrueClass], nil],
+    hooks: ["class Keeper\nend", "@open = true", %w[TrueClass], :unread],
+    single_objects: ["class Keeper\nend", "@open = true", %w[TrueClass], :unread]
+  }.freeze
+
+  # The type of Till#open where initialize is the code given, with a library.
+  def opened(library, code, withdrawn: Set.new, above: "")
+    Dir.mktmpdir do |dir|
+      root = File.realpath(dir)
+      File.write("#{root}/library.rb", "#{library}\n")
+      File.write("#{root}/app.rb", "class Till#{above}\n  def initialize = #{code}\n  def open = @open\nend\n")
+      booted = File.expand_path("../lib/sigfactory/booted/lookup.rb", __dir__)
+      assert system(RbConfig.ruby, "-r", booted, "-r", "#{root}/library.rb", "-r", "#{root}/app.rb", "-e", "Sigfactory::Lookup.write(ARGV.fetch(0))", "#{root}/lookup.json")
+      program = Sigfactory::Reading.open("#{root}/lookup.json", own: ["#{root}/app.rb"], withdrawn: withdrawn) or return :unread
+      env = RBS::Environment.from_loader(RBS::EnvironmentLoader.new).resolve_type_names
+      names(program.reader(env, signatures: "#{root}/sig") {}.result("Till", false, :open))
+    end
+  end
+
+  def test_a_premise_that_does_not_hold_takes_its_types_away
+    premises = Sigfactory::Reading::Premises
+    assert_equal premises::SENTENCES.keys.sort, FAILS.keys.sort
+    given = FAILS.to_h do |name, (library, code, *)|
+      [name, [opened(library, code), opened(library, code, withdrawn: premises.withdrawn([premises::SENTENCES.fetch(name)]))]]
+    end
+    assert_equal FAILS.transform_values { _1.last(2) }, given
+  end
+
+  # Devise's test helpers write "@current_#{scope}" on a controller that
+  # their text does not show, and a query makes its records with allocate.
+  def test_what_a_library_does_to_objects_that_its_text_does_not_show
+    writer = "class Keeper\n  def fill(it, name) = it.instance_variable_set(\"@op\#{name}\", nil)\nend"
+    assert_nil opened(writer, "@open = true")
+    assert_equal %w[TrueClass], opened(writer.sub("@op", "@current_"), "@open = true")
+    records = "module ActiveRecord\n  class Base\n    def self.instantiate(kind) = kind.allocate\n    def self.descendants = []\n  end\nend"
+    assert_equal %w[NilClass TrueClass], opened(records, "@open = true", above: " < ActiveRecord::Base")
+  end
+
   # A signature speaks of the method that it was read from, so it does not
   # stand in for one that another may answer.
   def test_a_signature_of_a_method_that_another_may_answer
