@@ -49,6 +49,9 @@ module Sigfactory
     # Every name that a computed one is held back for.
     HELD = (NAMES + EVALS.map(&:to_s)).freeze #: Array[String]
 
+    # The assertions of Active Support that run a string of code.
+    HANDED = BindingUses::ASSERTIONS.map(&:to_s).freeze #: Array[String]
+
     # The writes that also read the local.
     READ_WRITES = [Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode].freeze #: Array[singleton(Prism::Node)]
 
@@ -176,6 +179,9 @@ module Sigfactory
           return [line, nil, nil] if names?(node.unescaped)
         when Prism::ConstantReadNode, Prism::ConstantPathNode
           return [line, nil, nil] if node.name == :Binding
+        when Prism::DefNode
+          # An assertion of the app's own may hand Active Support's another string.
+          return [line, nil, nil] if HANDED.include?(node.name.to_s) && node.breadth_first_search { _1.is_a?(Prism::SuperNode) }
         when Prism::CallNode
           receiver = node.receiver
           harmless << receiver if receiver && READS.include?(node.name)
@@ -187,6 +193,8 @@ module Sigfactory
 
           # The first argument is the code; what follows says the difference.
           return [line, nil, nil] if asserts?(node) && !own_frame?(node, numbers)
+
+          return [line, nil, nil] if BY_NAME.include?(node.name) && maybe_asserts?(args, known)
 
           if BY_NAME.include?(node.name) && computed?(args.first, known) && !mails.include?(node.location.start_offset)
             # Keywords make one Hash, which is no name, no code, and no Proc.
@@ -208,6 +216,20 @@ module Sigfactory
     def self.asserts?(node)
       code = node.arguments&.arguments&.first
       BindingUses::ASSERTIONS.include?(node.name) && !code.nil? && BindingUses.writes?(code)
+    end
+
+    # Whether a send by a computed name passes on a string that writes a
+    # local: the name may be an assertion's.
+    # @rbs args: Array[Prism::Node]
+    # @rbs known: Hash[Integer, Array[String]]
+    #: (Array[Prism::Node], Hash[Integer, Array[String]]) -> bool
+    def self.maybe_asserts?(args, known)
+      name, code, = args
+      return false if name.nil? || name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+      return false unless code&.breadth_first_search { _1.is_a?(Prism::StringNode) && BindingUses.writes?(_1) }
+
+      names = known[name.location.start_offset] if name.is_a?(Prism::LocalVariableReadNode)
+      names ? names.any? { HANDED.include?(_1) } : !Assigned::Code.affixed?(name, HANDED)
     end
 
     # Whether that string runs in a frame of the text that holds the call,
@@ -330,11 +352,12 @@ module Sigfactory
       end
     end
 
-    # Whether a symbol or a string is one of the names, or holds code that
-    # calls one. Prose with the word, as "key binding", does not count.
+    # Whether a symbol or a string is one of the names, or that of an
+    # assertion that a send, a method object, or an alias takes with a string of
+    # code the text does not show beside it, or holds code that calls one. Prose with the word, as "key binding", does not count.
     #: (String) -> bool
     def self.names?(value)
-      HELD.include?(value) || (value.valid_encoding? && value.match?(/\b(?:local_variable_set|(?:set|add)_trace_func)\b|[.:]binding\b/))
+      HELD.include?(value) || HANDED.include?(value) || (value.valid_encoding? && value.match?(/\b(?:local_variable_set|(?:set|add)_trace_func)\b|[.:]binding\b/))
     end
 
     # Whether a name is one the text does not spell, that one of HELD may be.
