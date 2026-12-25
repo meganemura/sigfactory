@@ -1,0 +1,1 @@
+- An attribute writer of a model keeps the type of its calls beside a hash that the app gives to a record that `new` or `create!` has made of another model, and a method that reads a text or number column of such a record keeps its type where another object of the same name takes an `ActiveSupport::Duration`.

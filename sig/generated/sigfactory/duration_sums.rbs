@@ -104,7 +104,8 @@ module Sigfactory
     def self.scan: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String], ?columns: Set[String]) -> NextValues::Found
 
     # The readers that Rails makes for the columns whose type casts all that
-    # it is given (CASTS), and that nothing of the app may answer instead.
+    # it is given (CASTS), and that nothing of the app may answer instead,
+    # each on the model and on the interfaces that its signature holds.
     # @rbs facts: Facts
     # : (Facts) -> Set[String]
     def self.columns: (Facts) -> Set[String]
