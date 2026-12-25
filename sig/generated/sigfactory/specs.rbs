@@ -137,6 +137,29 @@ module Sigfactory
     # : (Prism::Node) -> Integer?
     def self.opening: (Prism::Node) -> Integer?
 
+    # Whether a text may give one of the calls that open a group a body with
+    # no def, as `define_singleton_method(:context)` and `alias_method` do.
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Array[Redefined::Definition]) -> bool
+    def self.opened_apart?: (Array[Redefined::Definition]) -> bool
+
+    # What a group and its `let` run on the way to the block they were given.
+    STEPS: Array[String]
+
+    # The classes whose methods the class of a group has too.
+    ABOVE_GROUPS: Array[String]
+
+    # Whether a text may answer, in place of RSpec, a call that hands a block
+    # to a group's example, or a step of it: then `let(:x) { "a" }` may give
+    # another value. A method of a class that no group descends from never
+    # does, as `scope :pending` of a model. A definition whose name no text
+    # shows counts where its own text spells such a name.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs texts: Hash[String, String]
+    # @rbs classes: Set[String] -- the names of the texts' classes, as no module is
+    # : (Array[Redefined::Definition], Hash[String, String], Set[String]) -> bool
+    def self.written_again?: (Array[Redefined::Definition], Hash[String, String], Set[String]) -> bool
+
     # The groups of a parsed file that get a class, outermost first, in
     # the order they open: the ones at the top of the file, and the ones
     # directly in the block of such a group.
