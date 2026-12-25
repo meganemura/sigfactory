@@ -400,13 +400,13 @@ module Sigfactory
     # send that spells the name, or a block made of it. An initializer may open
     # a class of Rails that has the controller at hand, and run
     # `controller.wipe` there between the action and its page. The rest of an
-    # initializer has run before any request, and a script that a shell starts
-    # answers none, unless another text names its file.
+    # initializer has run before any request, and a script that a shell starts,
+    # or a Rake file, answers none, unless another text names the file.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Hash[Symbol, bool]
     def self.called_elsewhere(texts)
       found = {} #: Hash[Symbol, bool]
-      apart, running = texts.reject { |path, _| HelperSelf.test?(path) }.partition { |_, text| text.start_with?("#!") }
+      apart, running = texts.reject { |path, _| HelperSelf.test?(path) }.partition { |path, text| text.start_with?("#!") || path.end_with?(".rake", "Rakefile") }
       named = apart.select { |path, _| running.any? { |_, text| text.include?(File.basename(path, ".*")) } }
       (running + named).each do |_, text|
 
@@ -1007,7 +1007,7 @@ module Sigfactory
           defined = @controllers.find { _1.name == controller }&.defined || {} #: Hash[String, Facts::Place]
           next cleared[controller] = true if strays.blocks.any? { _1.nil? || _1 == @name || writes?(controller, _1) }
 
-          next cleared[controller] = true if strays.called.key?(@name) || strays.called.any? { |called, bare| (bare || takes?(controller, called)) && defined.key?(called.to_s) && writes?(controller, called) }
+          next cleared[controller] = true if strays.called.key?(@name) || strays.called.any? { |called, bare| (bare || takes?(controller, called)) && (defined.key?(called.to_s) || called.to_s == "#{@name.to_s.delete_prefix("@")}=") && writes?(controller, called) }
 
           names = defined.keys | (strays.defs.keys | strays.aliases.keys.compact).map(&:to_s)
           cleared[controller] = names.any? { writes?(controller, _1.to_sym) && above.call(controller, _1) }
