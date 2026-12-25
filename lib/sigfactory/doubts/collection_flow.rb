@@ -838,8 +838,13 @@ module Sigfactory
             # The checkers do not say of every such write what it stores.
             unless !container?(node.value) && @typed.flat.include?([entry.path, node.location.start_line, at])
               arrays << to
-              references(fn.name, node.value).each { edges << [to, _1] }
+              # Not every guard that follows a local reads these writes, so
+              # what one of them stores counts as changed.
+              changed << to if local
             end
+            # The type of the value may itself leave out a list that another
+            # such write kept.
+            references(fn.name, node.value).each { edges << [to, _1] }
           when Prism::LocalVariableOperatorWriteNode, Prism::InstanceVariableOperatorWriteNode
             if @typed.refused.include?([entry.path, node.location.start_line, "#{node.binary_operator}="])
               to = node.is_a?(Prism::LocalVariableOperatorWriteNode) ? "#{fn.name}:#{node.name}" : node.name.to_s
