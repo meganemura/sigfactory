@@ -39,6 +39,9 @@ module Sigfactory
     # Every name that a computed one is held back for.
     HELD: Array[String]
 
+    # The assertions of Active Support that run a string of code.
+    HANDED: Array[String]
+
     # The writes that also read the local.
     READ_WRITES: Array[singleton(Prism::Node)]
 
@@ -127,6 +130,13 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def self.asserts?: (Prism::CallNode) -> bool
 
+    # Whether a send by a computed name passes on a string that writes a
+    # local: the name may be an assertion's.
+    # @rbs args: Array[Prism::Node]
+    # @rbs known: Hash[Integer, Array[String]]
+    # : (Array[Prism::Node], Hash[Integer, Array[String]]) -> bool
+    def self.maybe_asserts?: (Array[Prism::Node], Hash[Integer, Array[String]]) -> bool
+
     # Whether that string runs in a frame of the text that holds the call,
     # and nothing in it can reach another: the assertion runs it in the
     # frame of its block, which is written out here. What is put into the
@@ -182,8 +192,9 @@ module Sigfactory
     # : (Prism::Node?) -> Array[Prism::Node]
     def self.strings: (Prism::Node?) -> Array[Prism::Node]
 
-    # Whether a symbol or a string is one of the names, or holds code that
-    # calls one. Prose with the word, as "key binding", does not count.
+    # Whether a symbol or a string is one of the names, or that of an
+    # assertion that a send, a method object, or an alias takes with a string of
+    # code the text does not show beside it, or holds code that calls one. Prose with the word, as "key binding", does not count.
     # : (String) -> bool
     def self.names?: (String) -> bool
 
