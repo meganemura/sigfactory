@@ -1534,6 +1534,8 @@ module Sigfactory
       # what a call on it gives.
       GIVEN = [KeptArguments::TYPE, "#{KeptArguments::TYPE}?", ArgumentAnswers::TYPE, BlockAnswers::TYPE, "#{BlockAnswers::TYPE}?"].freeze #: Array[String]
 
+      # @rbs @helper_views: Hash[String, Array[Facts::View]]
+      # @rbs @handed_parameters: Hash[[String, String], String]
       # @rbs @handed: Hash[String, Array[[[String, String], String]]]?
       # @rbs @mixing: Hash[String, Array[Facts::Namespace]]?
       # @rbs @extending: Hash[String, Array[Facts::Namespace]]?
@@ -1711,6 +1713,8 @@ module Sigfactory
         @awaited = merged.outside.nil?
         @untyped = []
         @models = {} #: Hash[String, Model]
+        @helper_views = {} #: Hash[String, Array[Facts::View]]
+        @handed_parameters = {} #: Hash[[String, String], String]
         @column_tags = {} #: Hash[bool, Hash[String, Integer]]
         @view_helpers = {} #: Hash[Array[String], Set[String]]
         @shared = {} #: Hash[String, Array[String]]
@@ -1814,7 +1818,7 @@ module Sigfactory
         @guard_types = {} #: Hash[String, String]
         guarded(standing, merged.typed_methods)
         unfilled(contracts, expansions)
-        @results = decisions.methods.to_h { [[_1.owner, _1.singleton, _1.name], _1] } #: Hash[[String, bool, String], Results::Decision]
+        @results = (decisions.library + decisions.methods).to_h { [[_1.owner, _1.singleton, _1.name], _1] } #: Hash[[String, bool, String], Results::Decision]
         @variables = decisions.variables.group_by(&:owner) #: Hash[String, Array[Results::Variable]]
         @parameters = {} #: Hash[[String, String], Hash[String, String]]
         needs = decisions.interfaces.to_h { [[_1.owner, _1.method, _1.parameter], _1] } #: Hash[[String, String, String], Interfaces::Decision]
@@ -1865,7 +1869,7 @@ module Sigfactory
       #: (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
       def files_for(decisions, hypotheses: [])
         @hypotheses = hypotheses
-        @results = decisions.methods.to_h { [[_1.owner, _1.singleton, _1.name], _1] }
+        @results = (decisions.library + decisions.methods).to_h { [[_1.owner, _1.singleton, _1.name], _1] }
         @variables = decisions.variables.group_by(&:owner)
         @parameters = {}
         decisions.parameters.each do |decision|
@@ -1876,6 +1880,7 @@ module Sigfactory
         @answers = decisions.answers
         @blocks = decisions.blocks.to_h { [[_1.owner, _1.singleton, _1.name], _1.types] }
         @models = {}
+        @handed_parameters = {}
         @shared = {}
         write
       end
@@ -2351,6 +2356,25 @@ module Sigfactory
         given = types.keys.to_set(&:first)
         own = @facts.namespaces.any? { |space| space.kind == "module" && !given.include?(space.name) && !outside?(space.name) && space.defined_methods.any? { !_1.singleton && _1.name == name } }
         own ? nil : types.values.first
+      end
+
+      # The parameters of a method in the interface of a helper module: where
+      # helper_method hands the method to each view that mixes in the module,
+      # those that each view class is written with. With any arguments, the
+      # interface would ask for more than a view answers whose method is
+      # known to take none. The checker would then refuse every helper of
+      # every view, and it writes a list of all methods of the view for each.
+      # @rbs name: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> String
+      def handed_parameters(name, method)
+        views = @helper_views[name] ||= @facts.views.select { view_helpers(_1).include?(name) }
+        given = views.filter_map do |view|
+          handed = view.helper_methods.find { _1.name == method.name } or next
+          @handed_parameters[[view.owner, method.name]] ||= helper_parameters(handed, [view])
+        end
+        same = given.uniq
+        same.size == 1 && given.size == views.size ? same.fetch(0) : Signatures.parameters(method.parameters)
       end
 
       # The classes and modules that include or prepend the module named.
@@ -2837,6 +2861,22 @@ module Sigfactory
       def block_type(owner, method)
         types = @blocks.fetch(["::#{owner.delete_prefix("::")}", method.singleton, method.name], nil)
         types && BlockTypes.block(types)
+      end
+
+      # The public methods of the libraries that the texts name and that no
+      # signature and no contract types.
+      # @rbs words: Set[String]
+      #: (Set[String]) -> Array[[String, Facts::Method]]
+      def untyped_of_libraries(words)
+        @library.each_value.flat_map do |held|
+          owner = held.namespace.name
+          held.namespace.defined_methods.filter_map do |method|
+            next if method.visibility != "public" || !words.include?(method.name) || method.name == "initialize" || method.name.match?(/\A\w+=\z/)
+            next if held.app_method?(method.singleton, method.name) || @declared.answers?(owner, method.singleton ? :singleton : :instance, method.name) || contract_type(owner, method)
+
+            [owner, method] #: [String, Facts::Method]
+          end
+        end
       end
 
       # The result type the checker's answers give the method of the class
@@ -7728,7 +7768,7 @@ module Sigfactory
         @view_lines ||= @writer.view_methods(@name).filter_map do |method|
           next if method.name.include?("`") || defines?(false, method.name)
 
-          type = @writer.handed_type(method.name) || "#{Signatures.parameters(method.parameters)} #{BLOCK} -> #{@writer.result_type("#{@name}#{VIEW_ANSWERS}", method.with(singleton: false)) || "untyped"}"
+          type = @writer.handed_type(method.name) || "#{@writer.handed_parameters(@name, method)} #{BLOCK} -> #{@writer.result_type("#{@name}#{VIEW_ANSWERS}", method.with(singleton: false)) || "untyped"}"
           "def #{Signatures.method_name(method.name)}: #{type}"
         end
       end

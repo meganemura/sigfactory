@@ -80,6 +80,9 @@ module Sigfactory
     # The methods of Ruby's own collections that give an Array.
     LISTING: Array[Symbol]
 
+    # How the reason ends for a call that another method may answer.
+    IN_PLACE: String
+
     # What a text in backticks calls on self. The checkers type the text
     # itself and name no method, so a definition on any class counts.
     COMMAND: String

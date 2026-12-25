@@ -33,9 +33,9 @@ class ClosedWorldContractsTest < Minitest::Test
       # The shop prepends a module to Active Model's errors, a class that
       # holds none of the controller modules, so a def there answers behind
       # them; a def on Action Controller's base, which includes them,
-      # answers ahead.
+      # answers ahead, and what this one gives is not known.
       typed = File.read(controller)
-      File.write(controller, "#{typed}\nclass ActionController::Base\n  def head(...) = super\nend\n")
+      File.write(controller, "#{typed}\nclass ActionController::Base\n  def head(...) = params[:head]\nend\n")
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, out + err
       text = File.read(File.join(dir, "sig/sigfactory/notes_controller.rbs"))
