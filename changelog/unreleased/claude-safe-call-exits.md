@@ -1,0 +1,1 @@
+- A method that leaves with `order&.note and return` and reads `order` after is untyped. The checker takes the nil from `order` there, though it is nil whenever the note is not asked.
