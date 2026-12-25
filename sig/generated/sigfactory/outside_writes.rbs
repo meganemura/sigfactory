@@ -26,8 +26,6 @@ module Sigfactory
     # The calls that only read the variable whose name they are given.
     READS: Array[Symbol]
 
-    @code: Assigned::Code
-
     @controllers: Set[String]
 
     @written: Set[[ String, Integer, String ]]
@@ -44,9 +42,13 @@ module Sigfactory
 
     @block_writes: Set[String]
 
-    @handed: Set[String]
+    # each def whose code hands self on, by its path and place; no place for a block outside of a def, and no path either for one in a module. A def that code does not hold, as one under a condition or the first of two of a name, stands under the last part of its class's name, with the place 0
+    @handed: Set[[ String?, Integer? ]]
 
     @module_defs: Array[Assigned::Def]
+
+    # the defs that code holds, by path and place
+    @known: Set[[ String, Integer ]]
 
     @open: Hash[[ String, String, bool ], bool]
 
@@ -57,6 +59,8 @@ module Sigfactory
     @made: bool
 
     @revived: bool
+
+    @code: Assigned::Code
 
     # @rbs code: Assigned::Code
     # @rbs files: Hash[String, String] -- the texts that code was made of

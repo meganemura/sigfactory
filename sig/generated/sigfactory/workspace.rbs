@@ -66,6 +66,9 @@ module Sigfactory
     # def halts says nothing of the one that takes its place.
     attr_reader replaceable: Set[[ String, Integer ]]
 
+    # what the last rounds read of the controllers
+    @written_first: WrittenFirst?
+
     @program: Reading::Program?
 
     @unheld: String?
@@ -1432,6 +1435,15 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Hash[String, String], Facts) -> Set[Symbol]
     def replaced_halts: (Hash[String, String], Facts) -> Set[Symbol]
+
+    # Whether the rounds found no way into a controller's def of the name but
+    # the ones that the booted app and the controller's own defs show, for a
+    # type of the variable to stand on the callbacks.
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # @rbs variable: String
+    # : (String, Symbol, String) -> bool
+    def ways_known?: (String, Symbol, String) -> bool
 
     # Whether something other than a def in a class or a module, such as a
     # define_method, may give a method of the name to a class or to one

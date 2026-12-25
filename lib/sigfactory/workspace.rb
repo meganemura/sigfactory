@@ -217,6 +217,7 @@ module Sigfactory
     # def halts says nothing of the one that takes its place.
     attr_reader :replaceable #: Set[[String, Integer]]
 
+    # @rbs @written_first: WrittenFirst? -- what the last rounds read of the controllers
     # @rbs @program: Reading::Program?
     # @rbs @unheld: String?
     # @rbs @written_out: Hash[String, String]
@@ -262,6 +263,7 @@ module Sigfactory
       # The hypotheses the types of a run stand on, recorded with them.
       @hypotheses = [] #: Array[String]
       @replaceable = Set.new
+      @written_first = nil
       @made = []
       # Whether every caller of a public method is known, so that its
       # parameters are decided (Parameters.decide_public). A gem has callers
@@ -3386,6 +3388,15 @@ module Sigfactory
       knowing(texts.keys, facts) { halts_replaced(texts, facts) }
     end
 
+    # Whether the rounds found no way into a controller's def of the name but
+    # the ones that the booted app and the controller's own defs show, for a
+    # type of the variable to stand on the callbacks.
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # @rbs variable: String
+    #: (String, Symbol, String) -> bool
+    def ways_known?(owner, name, variable) = @written_first&.known_ways?(owner, name, variable) || false
+
     # Whether something other than a def in a class or a module, such as a
     # define_method, may give a method of the name to a class or to one
     # below it. One on a class beside it does not.
@@ -5664,6 +5675,7 @@ module Sigfactory
       ahead = nil #: WrittenFirst?
       unless plain?
         ahead = written_first(code, texts, facts, writer, hierarchy, redefined.keys.to_set, mixins.map(&:first).to_set)
+        @written_first = ahead
         concerns = concerns.map { |row| row.reason && ahead.reason(row.owner, row.name).nil? ? row.with(reason: nil) : row }
         pairs = code.classes.keys.select { ahead.controller?(_1) }.flat_map { |name| code.written(name).map { [name, _1.to_s] } } #: Array[[String, String]]
         settled += pairs.reject { settled.include?(_1) }.select { |name, variable| ahead.reason(name, variable).nil? }

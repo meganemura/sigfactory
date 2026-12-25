@@ -1,0 +1,141 @@
+# Generated from lib/sigfactory/doubts/varied_callbacks.rb with RBS::Inline
+
+module Sigfactory
+  # The places that give a controller other callbacks in another process than
+  # the one that booted.
+  #
+  #   skip_before_action :require_login if ENV["OPEN"]
+  #
+  # The booted app says which callbacks run, so a type that stands on one
+  # holds in the next process only where every process gives the class the
+  # same ones. This lists the forms whose text settles that: a macro under no
+  # condition, with symbols, strings, lists of them, lambdas, or a constant
+  # that the texts write with these. Any other form counts, as does a class
+  # method of the controller that changes its callbacks and that no text
+  # calls, since what calls it is not in sight.
+  #
+  # It is pure: the texts and the names of the macros in, the places out,
+  # each with the class or module it is on. It knows Prism and nothing of
+  # files, Rails, or what the booted app holds.
+  class VariedCallbacks
+    # The macros of Rails that add or take away what runs around an action.
+    ACTIONS: Set[Symbol]
+
+    CHAINS: Set[Symbol]
+
+    # A module may bring callbacks of its own, and `with_options` hands its
+    # options on.
+    BRINGS: Set[Symbol]
+
+    # The nodes of which a process may run one part and not another.
+    BRANCHES: Array[singleton(Prism::Node)]
+
+    EXITS: Array[singleton(Prism::Node)]
+
+    # The settings of one environment, which the others never read.
+    ENVIRONMENTS: Regexp
+
+    # `owner` is nil where the text does not name the class.
+    class Place < Data
+      attr_reader owner(): String?
+
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      def self.new: (String? owner, String path, Integer line) -> instance
+                  | (owner: String?, path: String, line: Integer) -> instance
+
+      def self.members: () -> [ :owner, :path, :line ]
+
+      def members: () -> [ :owner, :path, :line ]
+    end
+
+    # What stands around a node.
+    class Around < Data
+      attr_reader owner(): String?
+
+      attr_reader branch(): bool
+
+      attr_reader given(): Set[Symbol]
+
+      attr_reader single(): bool
+
+      attr_reader instance(): bool
+
+      def self.new: (String? owner, bool branch, Set[Symbol] given, bool single, bool instance) -> instance
+                  | (owner: String?, branch: bool, given: Set[Symbol], single: bool, instance: bool) -> instance
+
+      def self.members: () -> [ :owner, :branch, :given, :single, :instance ]
+
+      def members: () -> [ :owner, :branch, :given, :single, :instance ]
+    end
+
+    @places: Array[Place]
+
+    @called: Set[Symbol]
+
+    @constants: Hash[Symbol, Array[Prism::Node?]]
+
+    @macros: Set[Symbol]
+
+    @trees: Hash[String, Prism::Node]
+
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs macros: Set[String] -- the methods of the texts that call a macro of a callback
+    # : (Hash[String, Prism::Node], Set[String]) -> Array[Place]
+    def self.places: (Hash[String, Prism::Node], Set[String]) -> Array[Place]
+
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs macros: Set[String]
+    # : (Hash[String, Prism::Node], Set[String]) -> void
+    def initialize: (Hash[String, Prism::Node], Set[String]) -> void
+
+    # : () -> Array[Place]
+    def places: () -> Array[Place]
+
+    private
+
+    # Reads the calls and the writes of constants.
+    # : (Prism::Node) -> void
+    def gather: (Prism::Node) -> void
+
+    # : (Prism::Node, String, Around) -> void
+    def visit: (Prism::Node, String, Around) -> void
+
+    # Keeps the place of a macro that a process may run otherwise. One in an
+    # instance method runs while an action does, which WrittenFirst reads.
+    # : (Prism::CallNode, String, Around) -> void
+    def call: (Prism::CallNode, String, Around) -> void
+
+    # A class method of a class that changes the callbacks and that no text
+    # calls. One that a module gives its classes is for them to call, and a
+    # class that does not call it goes without.
+    # : (Prism::DefNode, String, Around) -> void
+    def waits: (Prism::DefNode, String, Around) -> void
+
+    # : (Symbol) -> bool
+    def macro?: (Symbol) -> bool
+
+    # What a constant may name from inside the owner, nil for another node.
+    # : (Prism::Node, String?) -> Array[String]?
+    def named: (Prism::Node, String?) -> Array[String]?
+
+    # The parameters that the def never writes.
+    # : (Prism::DefNode) -> Set[Symbol]
+    def given: (Prism::DefNode) -> Set[Symbol]
+
+    # Whether every process gives the node the same value, as far as the
+    # callbacks go: a lambda is asked for each request.
+    # : (Prism::Node, Set[Symbol]) -> bool
+    def settled?: (Prism::Node, Set[Symbol]) -> bool
+
+    # A name that no text writes is a class or a module, or a library's.
+    # : (Symbol) -> bool
+    def constant?: (Symbol) -> bool
+
+    # Whether the body may end before its last statement.
+    # : (Prism::Node) -> bool
+    def exits?: (Prism::Node) -> bool
+  end
+end

@@ -42,8 +42,9 @@ module Sigfactory
     # @rbs @variables: Set[String]
     # @rbs @blocks: Set[String]
     # @rbs @block_writes: Set[String]
-    # @rbs @handed: Set[String]
+    # @rbs @handed: Set[[String?, Integer?]] -- each def whose code hands self on, by its path and place; no place for a block outside of a def, and no path either for one in a module. A def that code does not hold, as one under a condition or the first of two of a name, stands under the last part of its class's name, with the place 0
     # @rbs @module_defs: Array[Assigned::Def]
+    # @rbs @known: Set[[String, Integer]] -- the defs that code holds, by path and place
     # @rbs @open: Hash[[String, String, bool], bool]
     # @rbs @called: Set[String]
     # @rbs @asked: Set[String]
@@ -69,6 +70,8 @@ module Sigfactory
       @block_writes = Set.new
       @handed = Set.new
       @module_defs = []
+      @known = Set.new
+      code.classes.each_value { |body| body.defs.each_value { |one| @known << [one.path, one.node.location.start_offset] } }
       @called = Set.new
       @asked = Set.new
       @made = false
@@ -126,9 +129,9 @@ module Sigfactory
     # @rbs root: Prism::Node
     #: (String, Prism::Node) -> void
     def read(path, root)
-      pending = [[root, false, false, false]] #: Array[[Prism::Node, bool, bool, bool]]
+      pending = [[root, false, nil, false, [[path, nil]]]] #: Array[[Prism::Node, bool, String?, bool, Array[[String?, Integer?]]]]
       asked = Set.new.compare_by_identity #: Set[Prism::Node]
-      pending.each do |node, block, in_class, object|
+      pending.each do |node, block, in_class, object, within|
         on = nil #: Prism::Node?
         @revived ||= revives?(node)
         case node
@@ -146,23 +149,34 @@ module Sigfactory
           @spoken << node.name.to_s unless on.is_a?(Prism::SelfNode)
         when Prism::SymbolNode, Prism::StringNode
           spelled(node.unescaped) unless asked.include?(node)
-        when Prism::SelfNode then @handed << path if object
+        when Prism::SelfNode then @handed.merge(within) if object
         when Prism::BlockNode, Prism::LambdaNode then block = object = true
         when Prism::ClassNode, Prism::SingletonClassNode
-          in_class = true
+          in_class = node.is_a?(Prism::ClassNode) ? node.constant_path.slice[/\w+\z/].to_s : in_class.to_s
           object = false
-        when Prism::ModuleNode then in_class = object = false
+          within = [[path, nil]] #: Array[[String?, Integer?]]
+        when Prism::ModuleNode
+          in_class = nil
+          object = false
+          within = [[nil, nil]] #: Array[[String?, Integer?]]
         when Prism::DefNode
           @module_defs << Assigned::Def.new(node:, path:, visibility: :public) if !in_class && node.receiver.nil?
           block = false
           object = node.receiver.nil?
+          # A block in a method of the class itself, as `included do` in one,
+          # may still run on other objects.
+          within = within.reject { |_, at| at.nil? } if node.receiver.nil?
+          place = [path, node.location.start_offset] #: [String?, Integer?]
+          within += [place]
+          apart = [in_class, 0] #: [String?, Integer?]
+          within += [apart] if in_class && node.receiver.nil? && !@known.include?([path, node.location.start_offset])
           on = node.receiver
         end
         if block
           @blocks.merge(emptied(path, node))
           @block_writes.merge(emptied(path, node, any: true))
         end
-        node.compact_child_nodes.each { |child| pending << [child, block, in_class, object] unless child.equal?(on) && on.is_a?(Prism::SelfNode) }
+        node.compact_child_nodes.each { |child| pending << [child, block, in_class, object, within] unless child.equal?(on) && on.is_a?(Prism::SelfNode) }
       end
     end
 
@@ -261,8 +275,15 @@ module Sigfactory
     def alone?(owner, classes)
       return false unless @code.family(owner).all? { @controllers.include?(_1) }
 
-      paths = classes.flat_map { _1.defs.values.map(&:path) } + @module_defs.map(&:path)
-      paths.uniq.none? { @handed.include?(_1) }
+      own = classes.flat_map { _1.defs.values }
+      # A block outside of a def may run on the objects of the class that its
+      # file writes, and one in a module on those of any class. A def of a
+      # module, or at the top of a file, counts by itself: the rest of its file
+      # may be about other objects.
+      return false if @handed.include?([nil, nil]) || own.any? { @handed.include?([_1.path, nil]) }
+      return false if (@code.family(owner) | @code.chain(owner)).any? { @handed.include?([_1[/\w+\z/], 0]) }
+
+      (own + @module_defs).none? { @handed.include?([_1.path, _1.node.location.start_offset]) }
     end
   end
 end

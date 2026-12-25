@@ -148,6 +148,60 @@ class WrittenFirstTest < Minitest::Test
     refute_nil reason(replaced: Set[["app/controllers/concerns/order_scoped.rb", line]])
   end
 
+  # Guarded takes the callbacks of an action for its only way in where this
+  # says so.
+  def test_the_ways_into_a_def_that_the_booted_app_shows
+    ways = ->(name = :update, **given) { rules(**given).known_ways?("::ParcelsController", name, "@order") }
+    %i[show update weigh ensure_open].each { |name| assert ways.(name), name }
+    refute ways.(:missing)
+    refute rules.known_ways?("::OtherController", :show, "@order")
+    more = ->(line) { PARCELS.sub("  private\n", "  #{line}\n\n  private\n") }
+    {
+      "another action calls it" => more.("def other = update"),
+      "another name" => more.("alias_method :other, :update"),
+      "rescue_from" => PARCELS.sub("  before_action", "  rescue_from ArgumentError, with: :update\n  before_action"),
+      "a block of rescue_from" => PARCELS.sub("  before_action", "  rescue_from(ArgumentError) { update }\n  before_action"),
+      "a callback taken away while an action runs" => more.("def other = self.class.skip_before_action(:ensure_open)")
+    }.each { |what, text| refute ways.("app/controllers/parcels_controller.rb" => text), what }
+    refute ways.(named: ["update"]), "a callback after another action"
+    refute ways.(:weigh, "app/controllers/parcels_controller.rb" => PARCELS.sub("  before_action", "  rescue_from ArgumentError, with: :weigh\n  before_action"))
+    # The def of a callback of the controller has to be the one that runs.
+    line = SCOPED.lines.index { _1.include?("def ensure_open") } + 1
+    refute ways.(replaced: Set[["app/controllers/concerns/order_scoped.rb", line]])
+  end
+
+  # The booted app says what runs before an action, and another process may
+  # give the class other callbacks.
+  def test_callbacks_that_another_process_may_not_have
+    top = ->(lines) { PARCELS.sub("  before_action", "#{lines.gsub(/^(?=.)/, "  ")}\n  before_action") }
+    asked = ->(text, **more) { reason("app/controllers/parcels_controller.rb" => text, **more) }
+    {
+      "a condition" => "skip_before_action :set_order if ENV[\"OPEN\"]",
+      "a condition around it" => "unless Rails.env.test?\n  before_action :ensure_open\nend",
+      "one side of an and" => "ENV[\"OPEN\"] && skip_before_action(:set_order)",
+      "a computed list of actions" => "skip_before_action :set_order, only: (ENV[\"OPEN\"] ? :show : [])",
+      "a computed list of names" => "before_action(*names_of(\"order\"))",
+      "a computed option" => "before_action :ensure_open, if: Rails.env.production?",
+      "a constant from the environment" => "OPEN = ENV.fetch(\"OPEN\", \"\").split(\",\")\nskip_before_action :set_order, only: OPEN",
+      "a module under a condition" => "include Counted if ENV[\"COUNT\"]",
+      "a class method that nothing here calls" => "def self.open = skip_before_action(:set_order)",
+      "a class method with a condition" => "def self.open\n  return if ENV[\"SHUT\"]\n\n  skip_before_action :ensure_open, only: :show\nend\nopen",
+      "a class method that writes its options" => "def self.open(**options)\n  options = { only: ENV[\"OPEN\"] }\n  skip_before_action :ensure_open, **options\nend\nopen(only: :show)",
+      "a value given to a class method" => "def self.open(**options) = skip_before_action(:ensure_open, **options)\nopen(only: ENV[\"OPEN\"])"
+    }.each { |what, lines| assert_match(/gives a controller other callbacks/, asked.(top.(lines)), what) }
+    {
+      "lists of names" => "ACTIONS = %i[show update].freeze\nskip_before_action :verify, only: ACTIONS, raise: false",
+      "a lambda" => "before_action :ensure_open, only: %w[update], if: -> { ENV[\"OPEN\"] }",
+      "a class method with options" => "def self.open(*names, **options) = skip_before_action(*names, **options)\nopen(:verify, only: :show)",
+      "a condition around another call" => "layout \"plain\" if ENV[\"PLAIN\"]"
+    }.each { |what, lines| assert_nil asked.(top.(lines)), what }
+    assert_match(/other callbacks/, reason("config/initializers/open.rb" => "ParcelsController.skip_before_action(:set_order) if ENV[\"OPEN\"]"))
+    assert_match(/other callbacks/, reason("config/environments/production.rb" => "Rails.application.config.to_prepare { ParcelsController.skip_before_action(:set_order) }"))
+    assert_match(/other callbacks/, reason("config/initializers/open.rb" => "return unless ENV[\"OPEN\"]\n\nParcelsController.skip_before_action(:set_order)"))
+    assert_nil reason("config/initializers/open.rb" => "OtherController.skip_before_action(:set_order) if ENV[\"OPEN\"]"), "another controller"
+    assert_nil reason("app/controllers/concerns/lent.rb" => "module Lent\n  extend ActiveSupport::Concern\n  class_methods do\n    def lend = skip_before_action(:set_order)\n  end\nend"), "a class method of a concern that no class calls"
+  end
+
   # The same is asked of the concern itself, whose defs run on what takes it.
   def test_a_module_that_only_such_controllers_take_holds
     asked = ->(hosted, **changed) { rules(**changed).module_reason("::OrderScoped", "@order", hosted) }
