@@ -11,3 +11,5 @@ At 72664fcac and at 67e7f23eb:
 
 - `more_shop_cases.rb`: 1 wrong, `r.note += text; r.note &&= 1` beside `r.note = ""` on its line.
 - `operator_writes_cases.rb`: 8 wrong, each with two writes on one line, the first a plain one: the checker gives a row for the first alone, and the line then looks said.
+
+`definer_objects_cases.rb`: a writer of a plain class made by a method object of `attr_writer`, a symbol proc, `bind_call`, and the like, in 32 ways. At fbd13962c none is wrong, and the control keeps its type.

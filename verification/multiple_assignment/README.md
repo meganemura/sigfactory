@@ -14,6 +14,11 @@ Cases for `bin/probe`, with what they showed.
 | `sent_anything_cases.rb` | the same send where neither class nor name is in the text | not run | at 768b50d45 5 of 11 wrong |
 | `handed_out_cases.rb` | a list written inside an expression that gives it out, `@x \|\| (@x = [1])`, then changed by another method | not run | at b42c11e76 39 of 77 wrong |
 | `given_back_cases.rb` | a list handed to a method that gives it back in 50 ways, then changed by the caller | not run | at b42c11e76 23 of 100 wrong |
+| `ways_out_cases.rb` | other ways by which such a list goes out | not run | at 543485b2e none |
+| `or_writes_of_a_local_cases.rb` | a local that `\|\|=` or `&&=` keeps, then changed | not run | at fbd13962c none of 129 |
+| `write_as_a_value_cases.rb` | `(a, b = v, 2)` as a value | not run | at fbd13962c none of 192 |
+| `set_by_name_cases.rb` | a list set or read by the variable name | not run | at fbd13962c 1 of 44 wrong, an `instance_eval` of a text |
+| `evaluated_reads_cases.rb` | a list read by a text or a block that runs on its object | not run | at 72664fcac and at fbd13962c 8 of 43 wrong, all `instance_eval` of a text on self |
 
 A line that says `no variable Q@x in the signatures` means that the variable is untyped and left out.
 
