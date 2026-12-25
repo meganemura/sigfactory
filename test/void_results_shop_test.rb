@@ -126,9 +126,11 @@ class VoidResultsShopTest < Minitest::Test
         def allow_all(**options) = skip_before_action(:refuse_all, raise: false, **options)
         def allow_told(**options) = skip_before_action(:refuse_all, raise: false, **options)
         def allow_none(**options) = skip_before_action(:refuse_all, raise: false, **options)
+        # Active Support calls it on any object, a class included.
+        def as_json(*) = JSON.parse("[1]")
       end
     SRC
-    "app/controllers/doors_controller.rb" => "class DoorsController < ActionController::Base\n  include Opened\n  allow_all only: :show\n  TOLD = allow_told.to_s\n  def show = head(:ok)\nend\n",
+    "app/controllers/doors_controller.rb" => "class DoorsController < ActionController::Base\n  include Opened\n  allow_all only: :show\n  as_json\n  TOLD = allow_told.to_s\n  def show = head(:ok)\nend\n",
     "app/models/crate.rb" => <<~SRC
       class Crate < ApplicationRecord
         self.table_name = "orders"

@@ -6576,7 +6576,7 @@ module Sigfactory
         # What runs a job or a channel drops the value of any body that
         # answers, so one that a text puts ahead changes nothing there.
         next if method.replaced && !job && !listens && !connects
-        next if !action && !job && !moves && !listens && !connects && (method.library || writer.library_above?(name, method.singleton, method.name))
+        next if !action && !job && !moves && !listens && !connects && (method.library || writer.library_above?(name, method.singleton, method.name) || writer.library_adds?(name, method.singleton, method.name))
 
         through = if moves then VoidResults::RUNS_MIGRATION
                   elsif job then VoidResults::RUNS_JOB

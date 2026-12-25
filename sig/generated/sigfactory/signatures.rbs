@@ -992,7 +992,7 @@ module Sigfactory
       # what a call on it gives.
       GIVEN: Array[String]
 
-      @models: Hash[String, Model]
+      @helper_views: Hash[String, Array[Facts::View]]
 
       @shared: Hash[String, Array[String]]
 
@@ -1039,7 +1039,7 @@ module Sigfactory
 
       @late: Hash[String, Array[[ Regexp, String ]]]
 
-      @helper_views: Hash[String, Array[Facts::View]]
+      @below: Hash[[ String, bool ], Hash[String?, String]]
 
       @handed_parameters: Hash[[ String, String ], String]
 
@@ -1085,7 +1085,7 @@ module Sigfactory
 
       @facts: Facts
 
-      @view_helpers: Hash[Array[String], Set[String]]
+      @models: Hash[String, Model]
 
       @base_helpers: Array[String]
 
@@ -1117,6 +1117,8 @@ module Sigfactory
 
       @patches_by_name: Hash[String, Facts::Patch]?
 
+      @library_adds: Hash[String, Set[[ String, bool ]]]?
+
       @class_lines: Hash[String, [ Array[String], Array[String] ]]?
 
       @handed_on: Hash[[ String, String ], String?]?
@@ -1130,8 +1132,6 @@ module Sigfactory
       @shipped_contract_names: Set[[ String, String ]]?
 
       @resting: Array[[ String, Contracts::Contract ]]
-
-      @below: Hash[[ String, bool ], Hash[String?, String]]
 
       @module_calls: Hash[String, Array[String]?]?
 
@@ -1176,6 +1176,8 @@ module Sigfactory
       @record_hosts: Set[String]?
 
       @column_tags: Hash[bool, Hash[String, Integer]]
+
+      @view_helpers: Hash[Array[String], Set[String]]
 
       attr_reader files: Hash[String, String]
 
@@ -2486,6 +2488,16 @@ module Sigfactory
       # @rbs but: Array[String] -- the classes and modules that do not count
       # : (String, bool, String, ?but: Array[String]) -> bool
       def library_above?: (String, bool, String, ?but: Array[String]) -> bool
+
+      # Whether a library adds the method to a class or module of Ruby's own
+      # that an object which runs the owner's answers from, as Active Support
+      # adds `as_json` and `to_param` to every object, a class included. Then
+      # the library calls it on whatever it is given.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs method: String
+      # : (String, bool, String) -> bool
+      def library_adds?: (String, bool, String) -> bool
 
       # The class named with what else its objects answer from.
       # @rbs name: String

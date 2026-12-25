@@ -715,10 +715,11 @@ module Sigfactory
         inner = inside(node, frame.owner)
         # A module may be mixed into any class, so it is not in the list.
         @above[inner] = node.superclass&.slice&.then { "::#{_1.delete_prefix("::")}" } if node.is_a?(Prism::ClassNode) && (node.superclass || !@above.key?(inner))
-        body(node.body, Frame.new(owner: inner, line: nil, name: nil, body: true, block: false))
+        # `LIST = class Page ... end` takes the value of its last statement.
+        walk(node.body, how == "dropped" ? how : "read", Frame.new(owner: inner, line: nil, name: nil, body: true, block: false))
       when Prism::SingletonClassNode
         walk(node.expression, "read", frame)
-        body(node.body, frame.with(line: nil, name: nil, body: false, block: false))
+        walk(node.body, how == "dropped" ? how : "read", frame.with(line: nil, name: nil, body: false, block: false))
       when Prism::DefNode
         inner = frame.with(line: node.location.start_line, name: node.name.to_s, body: false, block: false)
         (@overrides[node.name.to_s] ||= []) << [frame.owner, passes?(node.body)] if RUNS.include?(node.name.to_s)
