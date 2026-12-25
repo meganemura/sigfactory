@@ -48,9 +48,15 @@ module Sigfactory
     LENGTHS = /\A::(?:(?:Numeric|Integer)#(?:second|minute|hour|day|week|fortnight|month|year)s?|ActiveSupport::Duration#[-+*%])\z/ #: Regexp
 
     # What Active Support makes take a Duration: a number hands a sum to the
-    # Duration's coerce, whose Scalar has these five and no other.
-    SIGNS = { "Integer" => %w[+ - * / %], "Float" => %w[+ - * / %], "Rational" => %w[+ - * / %], "BigDecimal" => %w[+ - * / %],
+    # Duration's coerce, whose Scalar has these five and what orders it, and
+    # no other.
+    ORDERS = %w[< <= > >=].freeze #: Array[String]
+    SUMS = [*%w[+ - * / %], *ORDERS].freeze #: Array[String]
+    SIGNS = { "Integer" => SUMS, "Float" => SUMS, "Rational" => SUMS, "BigDecimal" => SUMS,
               "Time" => %w[+ -], "Date" => %w[+ -], "DateTime" => %w[+ -] }.freeze #: Hash[String, Array[String]]
+    # The times that Active Support lets a Time be ordered beside, and
+    # subtract. A Date is none: Ruby refuses the first and raises for it.
+    TIMES = %w[Time DateTime ActiveSupport::TimeWithZone].to_set.freeze #: Set[String]
     NUMBERS = %w[Integer Float Rational BigDecimal].to_set.freeze #: Set[String]
 
     PASSED = /\ACannot pass a value of type `(.+)` as an argument of type `(?:::Numeric|\(::Numeric & ::_ToR\))`/ #: Regexp
@@ -463,9 +469,12 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call] -- the calls on the diagnostic's line
     # @rbs text: String -- the text of its file
     # @rbs library: ^(String) -> bool -- as scan takes it
-    #: (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool) -> bool
-    def self.runs?(diagnostic, calls, text, library:)
+    # @rbs times: bool -- whether the app has loaded all of Active Support's times
+    #: (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool, ?times: bool) -> bool
+    def self.runs?(diagnostic, calls, text, library:, times: false)
       message = diagnostic.message
+      return true if times && beside?(message, calls)
+
       write = write_at(diagnostic, text)
       return write_runs?(write, message, calls) if write
 
@@ -481,6 +490,36 @@ module Sigfactory
       sums = calls.select { _1.name == name && takes?(_1.receiver_type, name) }
       takes?(refused[2], name) && sums.any? && sums.all? { |call| call.arguments.one? && call.spread.nil? && lengths?(call.arguments.fetch(0).last) }
     end
+
+    # Whether the message refuses a time of another class beside a Time, as
+    # in `Time.now - Time.current` and `at < Time.current`: Active Support
+    # lets a Time order each of TIMES, and subtract it to a Float.
+    # @rbs message: String
+    # @rbs calls: Array[Parameters::Call]
+    #: (String, Array[Parameters::Call]) -> bool
+    def self.beside?(message, calls)
+      if (asked = ASKED.match(message))
+        return false unless asked[2] == "::Time"
+
+        given = calls.select { |call| call.arguments.any? { _1.last == asked[1] } }
+        names = ORDERS
+      else
+        return false unless (refused = NO_OVERLOAD.match(message)) && refused[1] == "-" && refused[2] == "::Time"
+
+        given = calls.select { _1.name == "-" && _1.receiver_type == "::Time" }
+        names = ["-"]
+      end
+      given.any? && given.all? do |call|
+        type = call.arguments.one? && call.spread.nil? ? call.arguments.fetch(0).last : ""
+        names.include?(call.name) && call.receiver_type == "::Time" && (times?(type) || (call.name == "-" && lengths?(type)))
+      end
+    end
+    private_class_method :beside?
+
+    # @rbs type: String
+    #: (String) -> bool
+    def self.times?(type) = Results.arms(type).then { |arms| arms.any? && arms.all? { TIMES.include?(plain(_1)) } }
+    private_class_method :times?
 
     # Whether the message refuses a Duration where a method of a library asks
     # for a whole number. A number's own methods are SIGNS's to answer: they
@@ -547,7 +586,8 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
     def self.speaks?(diagnostic)
-      return true if ASKED.match(diagnostic.message)&.[](1)&.include?(DURATION)
+      asked = ASKED.match(diagnostic.message)
+      return true if asked && (asked[1].to_s.include?(DURATION) || (asked[2] == "::Time" && times?(asked[1].to_s)))
 
       refused = NO_OVERLOAD.match(diagnostic.message) or return false
       takes?(refused[2], refused[1].to_s)
