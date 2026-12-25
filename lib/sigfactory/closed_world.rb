@@ -152,6 +152,9 @@ module Sigfactory
     # The labels of the definitions that hand on a module or a block.
     UNSEEN_BODY = /\A(?:prepend|extend)|of a block it is passed\z/ #: Regexp
 
+    # The label of a definition that prepends a module of this name.
+    PREPENDED = /\Aprepend of ([A-Z:][\w:]*)\z/ #: Regexp
+
     # The calls of a class body that make a method private: calls of the
     # class like any other, which a method of the app may answer in place of
     # Ruby's own and leave the method public.
@@ -279,11 +282,14 @@ module Sigfactory
     # makes, which reaches a class only by a mixin of its own. in_sight
     # asks for a library's type, which takes it for granted that no code
     # hides what it replaces: a computed name is a mixer's only where its
-    # text spells one.
+    # text spells one. A caller that reads what a module holds elsewhere
+    # says so in the block, of its name as written, the text's path, and the
+    # place, and such a mixin is left out.
     # @rbs texts: Hash[String, String]
     # @rbs in_sight: bool
-    #: (Hash[String, String], ?in_sight: bool) -> Array[String]
-    def self.late_mixins(texts, in_sight: false)
+    # @rbs &shown: ? (String, String, Integer) -> bool
+    #: (Hash[String, String], ?in_sight: bool) ?{ (String, String, Integer) -> bool } -> Array[String]
+    def self.late_mixins(texts, in_sight: false, &shown)
       texts.sort.flat_map do |path, text|
         given = GivenNames.names_in(path, text)
         mails = GivenNames.mails_in(path, text)
@@ -291,8 +297,32 @@ module Sigfactory
         # A name that every caller writes is no hidden one.
         hidden = found.select { computed_name?(_1) && !given.key?(_1.arguments&.arguments&.first&.location&.start_offset || -1) }
         hidden.clear unless hidden.empty? || (in_sight && Outline.spelled_names(Trees.of(text).value, MIXERS.map(&:to_s)).empty?)
+        if shown
+          found = found.reject do |node|
+            modules = handed_modules(node) || [] #: Array[Prism::Node?]
+            modules.any? && modules.all? { |each| (each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode)) && shown.call(each.slice, path, each.location.start_offset) }
+          end
+        end
         (found - hidden).map { "#{path}:#{_1.location.start_line}" }
       end
+    end
+
+    # Whether a place of the text is in no class or module body: a constant
+    # written there is Object's own, where one in a body may be one of that
+    # body's, or of what it inherits from, which the text need not show.
+    # @rbs text: String
+    # @rbs offset: Integer
+    #: (String, Integer) -> bool
+    def self.outside_bodies?(text, offset)
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
+      until nodes.empty?
+        node = nodes.pop || break
+        next unless node.location.start_offset <= offset && offset < node.location.end_offset
+        return false if [Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode].any? { node.is_a?(_1) }
+
+        nodes.concat(node.compact_child_nodes)
+      end
+      true
     end
 
     # Whether the call takes the name of the method it runs, and no literal
@@ -1000,6 +1030,21 @@ module Sigfactory
         end
       end
       nil
+    end
+
+    # Each class that a text puts below another, by its last name, with that
+    # one as the text writes it. A class whose name a text takes for two may
+    # have two parents, which an outline of the text keeps as one.
+    # @rbs text: String
+    #: (String) -> Array[[String, String]]
+    def self.class_lines(text)
+      found = [] #: Array[[String, String]]
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
+      nodes.each do |node|
+        found << [node.name.to_s, node.superclass&.slice.to_s.delete_prefix("::")] if node.is_a?(Prism::ClassNode) && node.superclass
+        nodes.concat(node.compact_child_nodes)
+      end
+      found
     end
 
     # Which of the constants, each by its last name, a text may give a value
