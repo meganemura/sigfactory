@@ -44,6 +44,22 @@ class NilCallsTest < Minitest::Test
     "a refinement of another class" => "module Calm\n  refine(Item) { def other = 1 }\nend\n"
   }.freeze
 
+  # A def of a test on what its variable holds stands in for the method of
+  # whatever it is, and gives nil the name where that is nil.
+  def test_a_def_that_a_test_writes_on_an_object
+    one = ->(text, path = "test/item_test.rb") { calls(ITEM, others: { path => text }) }
+    ["def @item.label = 1\n", "item = Item.new\ndef item.label = 1\n"].each do |text|
+      refute one.call(text).raises?("label"), text
+      assert one.call(text).raises_or_stands_in?("label"), text
+      refute one.call(text, "lib/item_labels.rb").raises_or_stands_in?("label"), text
+    end
+    assert one.call("").raises_or_stands_in?("label")
+    ["def nil.label = 1\n", "class NilClass\n  def label = 1\nend\n", "def @item.label = 1\nclass Object\n  def label = 2\nend\n", "def @item.method_missing(*) = 1\n"].each do |text|
+      refute one.call(text).raises_or_stands_in?("label"), text
+    end
+    GIVEN.each_value { |text| refute calls(ITEM + text).raises_or_stands_in?("label"), text }
+  end
+
   def test_a_name_that_nil_may_answer_does_not_raise
     left = GIVEN.select { |_, text| calls(ITEM + text).raises?("label") }
 
@@ -114,8 +130,8 @@ class NilCallsTest < Minitest::Test
 
   private
 
-  def calls(text, answers: [], mixed: Set.new, declared: ->(_) { false })
-    texts = { "app/a.rb" => text }
+  def calls(text, answers: [], mixed: Set.new, others: {}, declared: ->(_) { false })
+    texts = { "app/a.rb" => text }.merge(others)
     kinds = Sigfactory::Outline.of(text).to_h { [_1.name, _1.kind] }
     Sigfactory::NilCalls.new(answers, [], Sigfactory::Redefined.definitions(texts), texts, mixed, kinds:, declared:) { nil }
   end

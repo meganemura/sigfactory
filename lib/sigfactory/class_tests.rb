@@ -298,7 +298,8 @@ module Sigfactory
       nodes = [part] #: Array[Prism::Node]
       nodes.any? do |node|
         nodes.concat(node.is_a?(Prism::CallNode) && node.name == :nil? ? [] : node.compact_child_nodes)
-        !SAID.include?(node.class) && node.slice == value
+        # `{ paid: }` reads paid, and its text holds the colon.
+        !SAID.include?(node.class) && (node.is_a?(Prism::ImplicitNode) ? node.slice.delete_suffix(":") : node.slice) == value
       end
     end
 

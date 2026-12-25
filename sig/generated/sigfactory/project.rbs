@@ -43,6 +43,10 @@ module Sigfactory
       def type_hash: (untyped, hint: untyped) -> untyped
 
       def type_send: (untyped, **untyped) -> untyped
+
+      def synthesize: (untyped, **untyped) -> untyped
+
+      def context: () -> untyped
     end
 
     # Steep's own methods, where joins keep untyped.
@@ -56,7 +60,27 @@ module Sigfactory
 
       HASH: untyped
 
+      LOGIC: untyped
+
       FOLDS: Array[Symbol]
+
+      KEPT: Hash[Symbol, Symbol]
+
+      # A `||=` or a `&&=` on a local that holds a value. Steep types
+      # `x ||= y` as `x = y`, which leaves out what x keeps, so here it is
+      # typed as `x = x || y`.
+      # @rbs node: untyped
+      # @rbs options: untyped
+      # : (untyped, **untyped) -> untyped
+      def synthesize: (untyped, **untyped) -> untyped
+
+      # The right side of `a && (b || c)`. Steep reads it as a condition, so
+      # its type holds what each outcome says of the locals, and Steep takes
+      # that for the value's type without looking inside. No signature can
+      # spell it.
+      # @rbs types: untyped
+      # : (*untyped) -> untyped
+      def union_type: (*untyped) -> untyped
 
       # The arms of an `if` and a `case`. Steep keeps the larger of two
       # types where one holds the other. `::Array[untyped]` and
@@ -89,6 +113,10 @@ module Sigfactory
       def type_hash: (untyped, hint: untyped) -> untyped
 
       private
+
+      # @rbs type: untyped
+      # : (untyped) -> untyped
+      def value_of: (untyped) -> untyped
 
       # Whether a fold hands on a value that its type leaves out. Steep solves
       # the type from the first value alone, and takes any untyped part of what
@@ -178,77 +206,83 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @mixed_at: Hash[String, Hash[Integer, String]]
-
-    @written_out: Hash[String, String]
-
-    @read_texts: Hash[String, String]
-
-    @said_anew: Hash[String, String]
-
-    @in_place: Hash[String, String]
-
-    @told_at: Hash[String, Array[ReaderTests::Place]]
-
-    @locals_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @guarded_at: Hash[String, Hash[Integer, String]]
-
-    @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @unsaved_at: Hash[String, Hash[Integer, String]]
-
-    @instance_of: ^(String) -> String?
-
-    @self_of: ^(String) -> String?
+    @beside: Set[String]
 
     @known: ^(String) -> bool
 
-    @beside: Set[String]
+    @self_of: ^(String) -> String?
 
-    @scripts: bool
+    @instance_of: ^(String) -> String?
 
-    @db: bool
+    @unsaved_at: Hash[String, Hash[Integer, String]]
 
-    @silent: { tests: bool, scripts: bool }
+    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
 
-    @only_read: [ [ String, Array[String] ], Set[String] ]?
+    @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
 
-    @apart: bool
+    @guarded_at: Hash[String, Hash[Integer, String]]
 
-    @tests: bool
+    @locals_at: Hash[String, Hash[Integer, [ String, String ]]]
 
-    @libraries: Array[String]
+    @told_at: Hash[String, Array[ReaderTests::Place]]
 
-    @steepfile: String
+    @decided_types: Hash[String, Set[Set[String]]]
 
-    @untyped_answers: Hash[String, String]
+    @in_place: Hash[String, String]
 
-    @exact_joins: bool
+    @said_anew: Hash[String, String]
 
-    @raise_ends: Set[[ String, Integer, Integer ]]
+    @read_texts: Hash[String, String]
 
-    @conversions: Set[[ Symbol, String ]]
+    @written_out: Hash[String, String]
 
-    @picks: Array[Symbol]
+    @mixed_at: Hash[String, Hash[Integer, String]]
 
-    @generic_tails: bool
-
-    @plain_inference: bool
-
-    @library_texts: [ untyped, Hash[String, String] ]?
+    @modules_at: Hash[String, Hash[Integer, String]]
 
     @overloads: DeclaredOverloads?
 
-    @modules_at: Hash[String, Hash[Integer, String]]
+    @library_texts: [ untyped, Hash[String, String] ]?
+
+    @plain_inference: bool
+
+    @generic_tails: bool
+
+    @picks: Array[Symbol]
+
+    @conversions: Set[[ Symbol, String ]]
+
+    @raise_ends: Set[[ String, Integer, Integer ]]
+
+    @exact_joins: bool
+
+    @untyped_answers: Hash[String, String]
+
+    @steepfile: String
+
+    @libraries: Array[String]
+
+    @tests: bool
+
+    @apart: bool
+
+    @only_read: [ [ String, Array[String] ], Set[String] ]?
+
+    @silent: { tests: bool, scripts: bool }
+
+    @db: bool
+
+    @scripts: bool
 
     @raking: bool
 
     @file_owners: Hash[String, String]
 
     @templates: Hash[String, Templates::Read]
+
+    @pages: Array[Templates::Read]
+
+    @view_locals: Hash[String, Array[String]]
 
     @loaded: bool
 
@@ -392,6 +426,11 @@ module Sigfactory
     # : () -> Set[String]
     def only_read: () -> Set[String]
 
+    # The tests, but for the previews of mails, that no target of the
+    # Steepfile itself names, whether sigfactory reports on them or not.
+    # : () -> Set[String]
+    def added_tests: () -> Set[String]
+
     # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every
     # target, or as the app wrote it again. The rounds of types from bodies
     # read with the switch on: a call of a method whose signature RBS marks
@@ -474,6 +513,12 @@ module Sigfactory
     # : () -> Hash[String, Hash[Integer, [String, String]]]
     def locals_read: () -> Hash[String, Hash[Integer, [ String, String ]]]
 
+    # Leaves the refusals of a nil out that a test passes where the rounds
+    # decided a type without it (LentNils).
+    # @rbs decided: Array[Parameters::Decision]
+    # : (Array[Parameters::Decision]) -> void
+    def lending: (Array[Parameters::Decision]) -> void
+
     # Has the checker read each named file as the text given, which says the
     # same as the file does in a form the checker follows, with every line and
     # column kept (OrRaise). It stands until the next call, so all that reads
@@ -517,6 +562,19 @@ module Sigfactory
     # @rbs reads: Array[Templates::Read]
     # : (Array[Templates::Read]) -> void
     def templating: (Array[Templates::Read]) -> void
+
+    # The text the checker reads for a template, by the path it reads it at.
+    # @rbs checked: String
+    # : (String) -> String
+    def template_text: (String) -> String
+
+    # Names the instance variables that may hold nil in a view, by the view
+    # class, which no code writes while a page renders. The templates then
+    # read each through a local (Templates.with_locals). Gives whether that
+    # changed what the checker reads.
+    # @rbs names: Hash[String, Array[String]]
+    # : (Hash[String, Array[String]]) -> bool
+    def view_locals: (Hash[String, Array[String]]) -> bool
 
     # Has the checker read the top level of each Rake file with self as
     # RakeFiles::MAIN, whose signature includes the modules Rake extends
@@ -1274,6 +1332,13 @@ module Sigfactory
     # : (String, Integer, String?, String, bool, untyped, untyped, Hash[untyped, untyped]) -> Results::Result
     def body_result: (String, Integer, String?, String, bool, untyped, untyped, Hash[untyped, untyped]) -> Results::Result
 
+    # Whether a node is a `||=` or a `&&=` whose local may hold a list
+    # (Reassigned.single?).
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # : (untyped, untyped) -> bool
+    def held_write?: (untyped, untyped) -> bool
+
     # The methods whose bot says the call never returns: Kernel#raise and
     # its alias fail raise in every case, so nothing after one runs and it
     # gives no value. So does a method of a library whose body, which a
@@ -1400,10 +1465,17 @@ module Sigfactory
     def self.by_place: (Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # The diagnostics without the refusals of a Proc in the place of a block
-    # (PassedBlocks).
+    # (PassedBlocks), and of a nil that a test may pass (LentNils).
     # @rbs found: Array[[Diagnostic, (Call | Read)?]]
     # : (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_procs: (Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The methods that the calls of a file reach, refused ones too, by the
+    # line and the column where a call starts and its name (LentNils). The
+    # name is "" for a call whose method the checker does not know.
+    # @rbs path: String
+    # : (String) -> Hash[[Integer, Integer, String], Array[String]]
+    def reached_at: (String) -> Hash[[ Integer, Integer, String ], Array[String]]
 
     # @rbs path: Pathname
     # @rbs target: untyped

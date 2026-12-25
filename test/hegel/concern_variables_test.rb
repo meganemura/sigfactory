@@ -63,26 +63,27 @@ class ConcernVariablesTest < Minitest::Test
       earlier ? hooks.unshift(callback("weigh")) : hooks.push(callback("weigh"))
       expected = !earlier && !conditional && only != %w[edit] && !except.include?("edit")
       row = answers([controller(callbacks: hooks)]).fetch(0)
-      assert_equal expected, row.type == "::Box"
-      assert_equal expected, row.reason.nil?
+      # A way in with no write before it can read the variable's nil.
+      assert_equal expected ? "::Box" : "::Box | nil", row.type
+      assert_nil row.reason
     end
   end
 
-  def test_a_skip_override_or_conditional_write_gives_no_guarantee
+  def test_a_skip_override_or_conditional_write_leaves_the_nil
     skipped = controller("::Returns", callbacks: [])
     assert_empty answers([skipped])
-    assert_nil answers([controller, skipped]).first.type
+    assert_equal "::Box | nil", answers([controller, skipped]).first.type
     assert_empty answers([controller.with(defined: {})])
-    assert_nil answers([controller], source: SOURCE.sub("Box.new", "Box.new if ready?")).first.type
-    assert_nil answers([controller], source: SOURCE.sub("Box.new", "@box || Box.new")).first.type
+    assert_equal "::Box | nil", answers([controller], source: SOURCE.sub("Box.new", "Box.new if ready?")).first.type
+    assert_equal "::Box | nil", answers([controller], source: SOURCE.sub("Box.new", "@box || Box.new")).first.type
   end
 
   def test_an_earlier_callback_can_read_through_a_helper
     source = SOURCE.sub("def weigh = @box.weight", "def weigh = measure\n  def measure = @box.weight")
     host = controller(callbacks: [callback("weigh"), callback])
     host = host.with(defined: host.defined.merge("measure" => Sigfactory::Facts::Place.new(path: PATH, line: 10)))
-    assert_nil answers([host], source:).first.type
-    assert_nil answers([controller], source: SOURCE.sub("Box.new", "weigh")).first.type
+    assert_equal "::Box | nil", answers([host], source:).first.type
+    assert_equal "::Box | nil", answers([controller], source: SOURCE.sub("Box.new", "weigh")).first.type
   end
 
   def test_unseen_writes_prevent_a_type

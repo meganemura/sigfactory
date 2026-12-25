@@ -87,6 +87,32 @@ class DeclarationsTest < Minitest::Test
     end
   end
 
+  # The names of the numbers that code may write, which a length of time
+  # may take the place of (DurationSums.given).
+  def test_the_numbers_with_a_writer
+    declared = Sigfactory::Declarations.new
+    declared.add(RBS::Parser.parse_signature(<<~RBS).last)
+      class LanternLedger
+        attr_accessor oil: Integer
+        attr_reader wicks: Integer
+        attr_accessor glass: String
+        attr_accessor self.shelf: Integer
+        def height: () -> (Float | Integer)
+        def height=: (Float) -> Float
+        def name: () -> String
+        def name=: (String) -> String
+        def total: () -> Integer
+      end
+      class LanternPole
+        attr_writer wicks: Integer
+        def height: () -> Integer
+        alias depth height
+        alias depth= height=
+      end
+    RBS
+    assert_equal %w[depth height oil wicks], declared.written_numbers.sort
+  end
+
   def test_a_read_with_the_same_files_takes_the_cache
     Dir.mktmpdir do |dir|
       collection(dir, "1.0")

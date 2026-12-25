@@ -54,6 +54,10 @@ module Sigfactory
       :block #: Range[Integer]?
     )
 
+    # The classes in RBS alone that Signatures writes for the params of a
+    # controller, whose `[]` gives a String for a segment of the path.
+    SEGMENTS = "::Sigfactory::RouteParameters::" #: String
+
     # The nodes whose body runs later or on another object.
     BLOCKS = [Prism::BlockNode, Prism::LambdaNode].freeze #: Array[singleton(Prism::Node)]
 
@@ -469,27 +473,59 @@ module Sigfactory
       def readers_of(test, locals, joined)
         return if test.message == "not"
 
-        on_nil, receivers = @safe.settled(test) || return
+        segments = segments(test)
+        on_nil, receivers = @safe.settled(test, segments) || return
         return if on_nil && joined == :and
 
-        read = not_nil(test, receivers, locals)
+        read = not_nil(test, receivers, locals, segments)
         return if read.empty?
 
         on_nil ? read.map { "#{_1}.nil? || " }.join : read.map { "#{_1} && " }.join
+      end
+
+      # The reads of params, on a side of a compare in a test, that give a
+      # segment of the request's path, which no route matches empty
+      # (Reflect::RouteSegments). The checker says so by the String that the
+      # compare is handed: any other key is untyped.
+      # @rbs node: Prism::Node
+      # @rbs found: Set[Prism::Node]
+      #: (Prism::Node, ?Set[Prism::Node]) -> Set[Prism::Node]
+      def segments(node, found = Set.new.compare_by_identity)
+        if node.is_a?(Prism::CallNode) && %i[== !=].include?(node.name)
+          rows = @calls.fetch([@path, node.location.start_line, node.name.to_s], [])
+          given = node.arguments&.arguments&.first
+          found << given if given && segment?(given) && !rows.empty? && rows.all? { _1.arguments.map(&:last) == ["::String"] }
+          receiver = node.receiver
+          found << receiver if receiver && segment?(receiver) && !rows.empty? && rows.all? { _1.receiver_type == "::String" }
+        end
+        node.compact_child_nodes.each { segments(_1, found) }
+        found
+      end
+
+      # Whether the node reads the params of a controller whose routes give
+      # it a key.
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> bool
+      def segment?(node)
+        return false unless node.is_a?(Prism::CallNode) && node.name == :[] && (params = node.receiver).is_a?(Prism::CallNode)
+
+        reached = reached(node)
+        params.name == :params && params.receiver.nil? && !reached.empty? && reached.all? { _1.start_with?(SEGMENTS) }
       end
 
       # The receivers as readers that say the same after the test.
       # @rbs test: Prism::Node
       # @rbs receivers: Array[Prism::Node]
       # @rbs locals: Set[Symbol]
-      #: (Prism::Node, Array[Prism::Node], Set[Symbol]) -> Array[String]
-      def not_nil(test, receivers, locals)
+      # @rbs segments: Set[Prism::Node] -- reads of params, which change nothing
+      #: (Prism::Node, Array[Prism::Node], Set[Symbol], ?Set[Prism::Node]) -> Array[String]
+      def not_nil(test, receivers, locals, segments = Set.new)
         quiet = nil #: bool?
         receivers.filter_map do |receiver|
           next receiver.slice if receiver.is_a?(Prism::LocalVariableReadNode)
 
           reader = reader_in(receiver, locals) or next
-          quiet = quiet?(test) if quiet.nil?
+          quiet = quiet?(test, segments) if quiet.nil?
           reader if quiet
         end.uniq
       end
@@ -515,14 +551,17 @@ module Sigfactory
       # what Ruby's and Active Support's own values ask of themselves, as
       # `past?`.
       # @rbs node: Prism::Node
-      #: (Prism::Node) -> bool
-      def quiet?(node)
+      # @rbs segments: Set[Prism::Node] -- as not_nil takes it
+      #: (Prism::Node, ?Set[Prism::Node]) -> bool
+      def quiet?(node, segments = Set.new)
+        return true if segments.include?(node)
+
         plain = node.is_a?(Prism::CallNode) && !node.safe_navigation? && SafeNavigation::ANSWERS.fetch(NilClass).include?(node.name)
         if node.is_a?(Prism::CallNode) && !plain && !SafeNavigation::COMPARES.include?(node.name)
           names = reached(node)
           return false if names.empty? || !(names.all? { ASKS.match?(_1) } || @changes_nothing.(names))
         end
-        node.compact_child_nodes.all? { quiet?(_1) }
+        node.compact_child_nodes.all? { quiet?(_1, segments) }
       end
 
       # The body of a test that calls a method of self with no argument,

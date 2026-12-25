@@ -322,6 +322,11 @@ module Sigfactory
     # : () -> Set[String]
     def pure: () -> Set[String]
 
+    # The names of the objects' readers that some declaration says give a
+    # number and that some declaration has a writer for, as `open_timeout`.
+    # : () -> Set[String]
+    def written_numbers: () -> Set[String]
+
     # The names that some class, module, or interface declares with a block in
     # every overload, as `transaction`, with their aliases. A checker takes no
     # such method where an interface asks for one that may be called without a
@@ -460,6 +465,11 @@ module Sigfactory
     # @rbs section: Symbol
     # : (Hash[Symbol, untyped], untyped, RBS::Namespace, ?Symbol) -> void
     def member: (Hash[Symbol, untyped], untyped, RBS::Namespace, ?Symbol) -> void
+
+    # Whether a type names one of Ruby's numbers.
+    # @rbs type: untyped
+    # : (untyped) -> bool
+    def number?: (untyped) -> bool
 
     # Whether a block's type says more than that there is one, as
     # `(untyped) -> untyped` does.

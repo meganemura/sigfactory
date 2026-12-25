@@ -39,8 +39,9 @@ module Sigfactory
     # The calls that only ask about the class they are given.
     ASKS = %i[is_a? kind_of? instance_of? describe context feature tests controller == != === < <= assert_equal assert_kind_of assert_instance_of
               allow expect have_enqueued_mail assert_enqueued_email_with].freeze #: Array[Symbol]
-    # The names that change the folders in which a controller finds a page.
-    FOLDERS = /\b(?:_prefixes|local_prefixes|lookup_context\.prefixes|_parent_prefixes)\b|\bprefixes:/ #: Regexp
+    # The names that change the folders in which a controller finds a page, or
+    # what a render is given once it is called.
+    FOLDERS = /\b(?:_prefixes|local_prefixes|lookup_context\.prefixes|_parent_prefixes|_normalize_(?:args|options|render|text)|_process_(?:options|variant|render_template_options)|_render_template)\b|\bprefixes:/ #: Regexp
 
     # A render, with what it stands on.
     Found = Data.define(
@@ -155,6 +156,16 @@ module Sigfactory
         one ? [one, *found] : found
       else found
       end
+    end
+
+    # Whether the words around the receiver of a call say that it may render
+    # a page of the app, and nil for a call on self.
+    # @rbs call: Prism::CallNode
+    # @rbs around: String
+    #: (Prism::CallNode, String) -> bool?
+    def self.on_page?(call, around)
+      receiver = call.receiver
+      named?(receiver, around) unless receiver.nil? || receiver.is_a?(Prism::SelfNode)
     end
 
     # The render that a call runs on something other than self, if any.

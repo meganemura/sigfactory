@@ -24,6 +24,33 @@ class ReflectTest < Minitest::Test
 
   SENTINEL = BasicObject.new
 
+  Hook = Struct.new(:name, :kind, :filter, :if, :unless) do
+    def initialize(name, kind, filter, ifs = [], unlesses = [])
+      super
+      @if = ifs
+      @unless = unlesses
+    end
+  end
+
+  # What a booted controller runs by name at a time that the order of its
+  # before_actions does not say. A before_action alone is told in that order.
+  def test_the_actions_that_a_controller_also_runs_by_name
+    klass = Class.new do
+      class << self
+        attr_accessor :__callbacks, :rescue_handlers, :_helper_methods, :action_methods
+      end
+    end
+    klass.action_methods = Set["show", "first", "last", "asked", "refused", "broken", "shown", "framed", "sent"]
+    klass.__callbacks = {
+      process_action: [Hook.new(:process_action, :before, :first, [:asked], [:refused]), Hook.new(:process_action, :after, :last), Hook.new(:process_action, :around, -> {})],
+      deliver: [Hook.new(:deliver, :before, :sent)]
+    }
+    klass.rescue_handlers = [["KeyError", :broken], ["IOError", -> {}]]
+    klass._helper_methods = [:shown, :hidden]
+    klass.instance_variable_set(:@_layout, :framed)
+    assert_equal %w[asked broken framed last refused sent shown], Sigfactory::Reflect.named_methods(klass)
+  end
+
   # Rails autoloads and loads code from any folder, so every Ruby file of
   # the app is read. The gems it carries and what tools write are not its.
   def test_the_texts_of_an_app_are_in_every_folder_of_its_own

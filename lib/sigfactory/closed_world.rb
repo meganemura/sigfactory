@@ -374,20 +374,80 @@ module Sigfactory
       return nil if once.any? && swapped?(texts, once, boot)
 
       renamed = into.empty? ? Set.new : texts.each_value.flat_map { Outline.constant_writes(_1) }.to_set(&:to_s) #: Set[String]
+      # A text that opens RSpec may give it another `configure`.
+      renamed << GROUPS if renamed.include?("RSpec") || texts.each_value.any? { _1.match?(/\b(?:module|class)\s+(?:::)?RSpec\b(?!::)/) }
       into.map { |host, name| [(host unless renamed.include?(host.to_s)), name] }
     end
 
     # Stands for a module that a text mixes in without its name.
     UNNAMED = "*" #: String
 
+    # What stands for RSpec's example groups in the place of a last name. No
+    # constant has it.
+    GROUPS = "RSpec::Core::ExampleGroup" #: String
+
+    # The calls that mix a module into RSpec's example groups alone, as
+    # `config.include Signing` in `RSpec.configure do |config|`, by their
+    # places: RSpec runs them on groups that match, and a group is a class
+    # that RSpec makes itself. Only a statement of the block itself, at the
+    # top of the text, on the block's own parameter, which nothing writes.
+    # `config.extend` puts its module on the classes themselves, which are
+    # values of any class, so it counts as one that may go anywhere.
+    # @rbs program: Prism::ProgramNode
+    #: (Prism::ProgramNode) -> Hash[[Integer, Integer], String]
+    def self.grouped(program)
+      found = {} #: Hash[[Integer, Integer], String]
+      program.statements.body.each do |node|
+        next unless Specs.configure?(node) && node.is_a?(Prism::CallNode)
+
+        block = node.block
+        next unless block.is_a?(Prism::BlockNode) && block.parameters.is_a?(Prism::BlockParametersNode)
+
+        parameters = block.parameters.parameters
+        config = parameters&.requireds&.first
+        next unless config.is_a?(Prism::RequiredParameterNode) && !written?(block, config.name)
+
+        body = block.body
+        next unless body.is_a?(Prism::StatementsNode)
+
+        body.body.each do |each|
+          next unless each.is_a?(Prism::CallNode) && %i[include prepend].include?(each.name)
+
+          receiver = each.receiver
+          found[[each.location.start_offset, each.location.end_offset]] = GROUPS if receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == config.name
+        end
+      end
+      found
+    end
+    private_class_method :grouped
+
+    # Whether something in the node writes the local.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> bool
+    def self.written?(node, name)
+      pending = [node] #: Array[Prism::Node]
+      while (each = pending.pop)
+        case each
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
+          return true if each.name == name
+        end
+        pending.concat(each.compact_child_nodes)
+      end
+      false
+    end
+    private_class_method :written?
+
     # What each call of the text would mix into, by its last name, where the
-    # text shows it: at its top, into Object. A call is known by its place: a short text is parsed
+    # text shows it: at its top, into Object, and GROUPS for RSpec's groups. A call is known by its place: a short text is parsed
     # anew each time it is asked for.
     # @rbs text: String
     #: (String) -> Hash[[Integer, Integer], String]
     def self.hosts(text)
+      program = Trees.of(text).value
+      groups = text.include?("RSpec") ? grouped(program) : {} #: Hash[[Integer, Integer], String]
       found = {} #: Hash[[Integer, Integer], String]
-      pending = [[Trees.of(text).value, "Object", true]] #: Array[[Prism::Node, String?, bool]]
+      pending = [[program, "Object", true]] #: Array[[Prism::Node, String?, bool]]
       until pending.empty?
         node, around, top = pending.pop || break
         case node
@@ -407,13 +467,26 @@ module Sigfactory
           # A module that Object is extended with stands on every class. At
           # the top of a text it goes on the main object alone.
           host = nil if host == "Object" && (single || node.name != :include) && !(own && top)
-          found[[node.location.start_offset, node.location.end_offset]] = host if host && !%i[append_features prepend_features extend_object].include?(node.name)
+          found[[node.location.start_offset, node.location.end_offset]] = host if host && !turned?(node)
         end
         node.compact_child_nodes.each { pending << [_1, around, top] }
       end
-      found
+      found.merge(groups)
     end
     private_class_method :hosts
+
+    # Whether the call mixes into something else than its receiver, itself or
+    # by a send: `Loud.append_features(Low)` goes into Low, and so may a
+    # method object, which `bind` gives another receiver.
+    #: (Prism::CallNode) -> bool
+    def self.turned?(node)
+      return true if METHOD_OBJECTS.include?(node.name)
+
+      first = node.arguments&.arguments&.first if SENDS.include?(node.name)
+      name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped.to_sym : node.name
+      MIXES_INTO.include?(name)
+    end
+    private_class_method :turned?
 
     # The last names of the classes that a text puts below another, and of
     # the ones that it mixes a module into.

@@ -9,10 +9,11 @@ class DelegateParametersTest < Minitest::Test
   # What stands in Order below, by the method. A nil target gives nil for any
   # argument where `allow_nil` says so. `quantity` is a column of the lines and
   # no class method of theirs, and code puts another body in place of `sku`.
+  # Ruby itself may call `length`, and one row says why its rests have no type.
   # A callback gives one customer a `badge` of its own, and an order below has a
   # payer of another class.
   LINES = {
-    "email" => "()", "contact_name" => "()", "buyer_email" => "(*untyped, **untyped)", "bills" => "(::Sigfactory::_Needs_to_s count)", "quantity" => "(*untyped, **untyped)", "sku" => "(*untyped, **untyped)",
+    "email" => "()", "contact_name" => "()", "buyer_email" => "(*untyped, **untyped)", "bills" => "(::Sigfactory::_Needs_to_s count)", "quantity" => "(*untyped, **untyped)", "sku" => "(*untyped, **untyped)", "length" => "(*untyped, **untyped)",
     "payer_name" => "(*untyped, **untyped)", "badge" => "(*untyped, **untyped)", "settings" => "(?top more)", "preferences" => "()"
   }.freeze
 
@@ -44,7 +45,7 @@ class DelegateParametersTest < Minitest::Test
           delegate :email, to: :coupon, prefix: :buyer, allow_nil: true
           delegate :settings, to: :customer
           def settings(more = nil) = super()
-          delegate :bills, :quantity, :sku, to: :line_items
+          delegate :bills, :quantity, :sku, :length, to: :line_items
           belongs_to :payer, class_name: "Customer", optional: true
           delegate :name, to: :payer, prefix: true
           delegate :badge, to: :customer
@@ -92,6 +93,7 @@ class DelegateParametersTest < Minitest::Test
         assert_equal HELPERS, HELPERS.keys.to_h { |name| [name, text[/def #{Regexp.escape(name)}: (\([^{]*\)) \?\{/, 1]] }
       end
       rows = JSON.parse(File.read(File.join(dir, ".sigfactory/results.json"))).fetch("parameters").select { _1["owner"] == "::Order" }
+      assert_empty rows.map { _1.values_at("method", "parameter") }.tally.select { _2 > 1 }
       kept = LINES.select { _2.start_with?("(*") }.keys
       assert_equal kept.product(%w[* **]).sort, rows.filter_map { _1.values_at("method", "parameter") if _1["reason"].to_s.start_with?("it hands its arguments to") }.sort
     end

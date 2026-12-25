@@ -79,6 +79,12 @@ module Sigfactory
     # : (String) { (Prism::Node) -> String? } -> NextValues::Found
     def self.found: (String) { (Prism::Node) -> String? } -> NextValues::Found
 
+    # The same for a tree.
+    # @rbs root: Prism::Node
+    # @rbs &reason: (Prism::Node) -> String?
+    # : (Prism::Node) { (Prism::Node) -> String? } -> NextValues::Found
+    def self.gather: (Prism::Node) { (Prism::Node) -> String? } -> NextValues::Found
+
     # What a call holds of the forms, for the reason.
     # @rbs call: Prism::Node
     # : (Prism::Node) -> String?

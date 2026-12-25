@@ -250,12 +250,39 @@ module Sigfactory
     # Stands for a module that a text mixes in without its name.
     UNNAMED: String
 
+    # What stands for RSpec's example groups in the place of a last name. No
+    # constant has it.
+    GROUPS: String
+
+    # The calls that mix a module into RSpec's example groups alone, as
+    # `config.include Signing` in `RSpec.configure do |config|`, by their
+    # places: RSpec runs them on groups that match, and a group is a class
+    # that RSpec makes itself. Only a statement of the block itself, at the
+    # top of the text, on the block's own parameter, which nothing writes.
+    # `config.extend` puts its module on the classes themselves, which are
+    # values of any class, so it counts as one that may go anywhere.
+    # @rbs program: Prism::ProgramNode
+    # : (Prism::ProgramNode) -> Hash[[Integer, Integer], String]
+    def self.grouped: (Prism::ProgramNode) -> Hash[[ Integer, Integer ], String]
+
+    # Whether something in the node writes the local.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.written?: (Prism::Node, Symbol) -> bool
+
     # What each call of the text would mix into, by its last name, where the
-    # text shows it: at its top, into Object. A call is known by its place: a short text is parsed
+    # text shows it: at its top, into Object, and GROUPS for RSpec's groups. A call is known by its place: a short text is parsed
     # anew each time it is asked for.
     # @rbs text: String
     # : (String) -> Hash[[Integer, Integer], String]
     def self.hosts: (String) -> Hash[[ Integer, Integer ], String]
+
+    # Whether the call mixes into something else than its receiver, itself or
+    # by a send: `Loud.append_features(Low)` goes into Low, and so may a
+    # method object, which `bind` gives another receiver.
+    # : (Prism::CallNode) -> bool
+    def self.turned?: (Prism::CallNode) -> bool
 
     # The last names of the classes that a text puts below another, and of
     # the ones that it mixes a module into.

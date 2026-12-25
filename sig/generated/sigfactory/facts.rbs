@@ -1539,12 +1539,14 @@ module Sigfactory
 
       attr_reader after_raise(): bool
 
-      def self.new: (String name, Array[String] actions, Array[ActionCallback] callbacks, Array[ActionCallback] arounds, Hash[String, Place] defined, bool after_raise) -> instance
-                  | (name: String, actions: Array[String], callbacks: Array[ActionCallback], arounds: Array[ActionCallback], defined: Hash[String, Place], after_raise: bool) -> instance
+      attr_reader named(): Array[String]
 
-      def self.members: () -> [ :name, :actions, :callbacks, :arounds, :defined, :after_raise ]
+      def self.new: (String name, Array[String] actions, Array[ActionCallback] callbacks, Array[ActionCallback] arounds, Hash[String, Place] defined, bool after_raise, Array[String] named) -> instance
+                  | (name: String, actions: Array[String], callbacks: Array[ActionCallback], arounds: Array[ActionCallback], defined: Hash[String, Place], after_raise: bool, named: Array[String]) -> instance
 
-      def members: () -> [ :name, :actions, :callbacks, :arounds, :defined, :after_raise ]
+      def self.members: () -> [ :name, :actions, :callbacks, :arounds, :defined, :after_raise, :named ]
+
+      def members: () -> [ :name, :actions, :callbacks, :arounds, :defined, :after_raise, :named ]
     end
 
     class Controller
@@ -1554,8 +1556,9 @@ module Sigfactory
       # @rbs arounds: Array[ActionCallback]
       # @rbs defined: Hash[String, Place]
       # @rbs after_raise: bool
-      # : (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?arounds: Array[ActionCallback], ?after_raise: bool) -> void
-      def initialize: (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?arounds: Array[ActionCallback], ?after_raise: bool) -> void
+      # @rbs named: Array[String]
+      # : (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?arounds: Array[ActionCallback], ?after_raise: bool, ?named: Array[String]) -> void
+      def initialize: (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?arounds: Array[ActionCallback], ?after_raise: bool, ?named: Array[String]) -> void
     end
 
     # A template of the app, as its handler compiled it in the booted app:
@@ -1716,12 +1719,14 @@ module Sigfactory
 
       attr_reader takers(): Hash[String, String]
 
-      def self.new: (String name, String superclass, String table, String | Array[String] | nil primary_key, String path, Array[Attribute] attributes, Array[Attribute] virtual_attributes, Hash[String, String] aliases, Array[Association] associations, Array[Enum] enums, Array[String] scopes, Array[ScopeExtension] scope_extensions, Array[Method] relation_methods, Array[Method] proxy_methods, Hash[String, MethodOwner] class_method_owners, Array[Method] generated_methods, Array[String] accessors, Unsaved unsaved, Array[Untyped] untyped, Hash[String, String] supers, Hash[String, String] replaced, Hash[String, String] takers) -> instance
-                  | (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], supers: Hash[String, String], replaced: Hash[String, String], takers: Hash[String, String]) -> instance
+      attr_reader queries(): Hash[String, String]
 
-      def self.members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :class_method_owners, :generated_methods, :accessors, :unsaved, :untyped, :supers, :replaced, :takers ]
+      def self.new: (String name, String superclass, String table, String | Array[String] | nil primary_key, String path, Array[Attribute] attributes, Array[Attribute] virtual_attributes, Hash[String, String] aliases, Array[Association] associations, Array[Enum] enums, Array[String] scopes, Array[ScopeExtension] scope_extensions, Array[Method] relation_methods, Array[Method] proxy_methods, Hash[String, MethodOwner] class_method_owners, Array[Method] generated_methods, Array[String] accessors, Unsaved unsaved, Array[Untyped] untyped, Hash[String, String] supers, Hash[String, String] replaced, Hash[String, String] takers, Hash[String, String] queries) -> instance
+                  | (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], supers: Hash[String, String], replaced: Hash[String, String], takers: Hash[String, String], queries: Hash[String, String]) -> instance
 
-      def members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :class_method_owners, :generated_methods, :accessors, :unsaved, :untyped, :supers, :replaced, :takers ]
+      def self.members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :class_method_owners, :generated_methods, :accessors, :unsaved, :untyped, :supers, :replaced, :takers, :queries ]
+
+      def members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :class_method_owners, :generated_methods, :accessors, :unsaved, :untyped, :supers, :replaced, :takers, :queries ]
     end
 
     class Model
@@ -1735,8 +1740,11 @@ module Sigfactory
       # takers: each method between the attributes a caller gives and their
       # writers that is not Rails' and may give the writers something else,
       # by name (`self.` before a class method), with what defines it.
-      # : (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String], ?replaced: Hash[String, String], ?takers: Hash[String, String]) -> void
-      def initialize: (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String], ?replaced: Hash[String, String], ?takers: Hash[String, String]) -> void
+      # queries: each method of Active Record's on the model's relations or
+      # on its class (`self.` before it) that something else answers, with
+      # what defines that one.
+      # : (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String], ?replaced: Hash[String, String], ?takers: Hash[String, String], ?queries: Hash[String, String]) -> void
+      def initialize: (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String], ?replaced: Hash[String, String], ?takers: Hash[String, String], ?queries: Hash[String, String]) -> void
 
       # : () -> Attribute?
       def key_attribute: () -> Attribute?

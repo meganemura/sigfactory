@@ -52,6 +52,7 @@ class ParametersTest < Minitest::Test
     assert_equal ["after_ship"], names.("after_ship Stamp.new, if: :paid?")
     assert_empty names.("before_ship :stamp, if: :paid?")
     assert_equal ["before_ship"], names.("Order.before_ship(STAMP)")
+    assert_empty names.("def late? = before_noon?(self) || after_noon!(STAMP)")
     assert_equal ["before_ship"], names.("set_callback :ship, :before, STAMP")
     assert_equal [nil], names.("set_callback name, :before, STAMP")
     assert_empty names.("set_callback :ship, :before, :stamp")
@@ -944,6 +945,11 @@ end
     assert_match(/public_send at app\/models\/crate.rb:6/, public_decide(found, [on_class, sent]).fetch("item"))
     held = call("stow", [["ivar", "::Integer | nil"]], line: 8, reached: ["::Crate.stow"], receiver: "const", receiver_type: "singleton(::Crate)")
     assert_match(/instance variable that may be nil there/, public_decide(found, [on_class, held]).fetch("item"))
+    texts = { PATH => "class Crate\n  def self.stow(item) = item.succ\nend\n" }
+    stops = Sigfactory::NilStops.new(texts, Sigfactory::Redefined.definitions(texts), { "::Crate" => [] }, above: ->(_) { false }, hides: -> { _1 == "succ" }, from: Set["test/crate_test.rb"]) { _1 == "succ" }
+    assert_equal "::Integer", public_decide(found.with(stops:), [on_class, held.with(path: "test/crate_test.rb")]).fetch("item")
+    # The check would refuse the call of a file that it reports on.
+    assert_match(/instance variable that may be nil there/, public_decide(found.with(stops:), [on_class, held]).fetch("item"))
     assert_match(/:stow at/, public_decide(found, [on_class], [P::Name.new(path: PATH, line: 7, owner: nil, name: "stow", how: "symbol", passes: nil, around: [])]).fetch("item"))
   end
 
@@ -1004,6 +1010,8 @@ end
     typed = ->(name, names = [], parameters = [parameter("req", "item")]) { decide(method(name, parameters), [call(name, reached: ["::Crate##{name}"])], names).fetch("item") }
     assert_equal "a library may join the name carrier= and hand it a value, so sigfactory leaves its parameters untyped", typed.("carrier=")
     %w[after_paint before paint_around].each { assert_match(/\ARails may run #{_1} on an object given as a callback/, typed.(_1)) }
+    # define_callbacks writes the name of a callback into the middle of a def's, so none ends so.
+    %w[before_noon? after_paint!].each { assert_equal "::Integer", typed.(_1), _1 }
     assert_equal "::Integer", typed.("hereafter_paint")
     assert_equal "::Integer", typed.("held_attribute")
     affix = P.names_in("config/initializers/held.rb", "class Crate\n  attribute_method_prefix \"held_\"\nend\n")

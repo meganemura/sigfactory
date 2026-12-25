@@ -30,6 +30,12 @@ module Sigfactory
     # The writes that also read the local.
     READ_WRITES: Array[singleton(Prism::Node)]
 
+    # The writes that leave some values of the local where they are.
+    KEEPS: Hash[singleton(Prism::Node), Symbol]
+
+    # The types that hold no other value.
+    SINGLE: Regexp
+
     # The nodes that may run a part of what they hold, and the ones by which
     # that part may not come to its end.
     BRANCHES: Array[singleton(Prism::Node)]
@@ -122,6 +128,10 @@ module Sigfactory
       # : (Local) -> bool
       def past?: (Local) -> bool
 
+      # Whether a `||=` or a `&&=` may leave a value of another write there.
+      # : (Local, Write) -> bool
+      def kept?: (Local, Write) -> bool
+
       # Notes the writes of a body that a rescue may cut short: after it, a
       # local may hold what any write of the body gave it, and the checker
       # joins only the last one with what the local held before. It does not
@@ -153,7 +163,9 @@ module Sigfactory
     # it, where it starts (the line, and the column in characters, as the
     # checker counts it), whether it is a target, as of a multiple
     # assignment, whose value is no one node, and the last write of each body
-    # around it that a rescue may cut short between the two.
+    # around it that a rescue may cut short between the two. keeps says which
+    # values of the local the write leaves there: `:truthy` for `||=`, `:falsy`
+    # for `&&=`, nil for a write that replaces every value.
     class Write < Data
       attr_reader again(): bool
 
@@ -167,12 +179,14 @@ module Sigfactory
 
       attr_reader cuts(): Array[Place]
 
-      def self.new: (bool again, Integer line, Integer column, Integer offset, bool target, Array[Place] cuts) -> instance
-                  | (again: bool, line: Integer, column: Integer, offset: Integer, target: bool, cuts: Array[Place]) -> instance
+      attr_reader keeps(): Symbol?
 
-      def self.members: () -> [ :again, :line, :column, :offset, :target, :cuts ]
+      def self.new: (bool again, Integer line, Integer column, Integer offset, bool target, Array[Place] cuts, Symbol? keeps) -> instance
+                  | (again: bool, line: Integer, column: Integer, offset: Integer, target: bool, cuts: Array[Place], keeps: Symbol?) -> instance
 
-      def members: () -> [ :again, :line, :column, :offset, :target, :cuts ]
+      def self.members: () -> [ :again, :line, :column, :offset, :target, :cuts, :keeps ]
+
+      def members: () -> [ :again, :line, :column, :offset, :target, :cuts, :keeps ]
     end
 
     # Where a write starts.
@@ -197,7 +211,10 @@ module Sigfactory
     # does not follow it. Without one, the local is wrong only by the type the
     # checker gives a write it follows. cuts holds each write that a rescue may
     # leave as the last one, with the write whose type the checker takes in its
-    # place, and short says that the local is wrong by nothing else.
+    # place, and short says that the local is wrong by nothing else. kept holds
+    # each write before a `||=` or a `&&=`, nil for the value of a parameter,
+    # with that write and the values it leaves there: after `a = x`, the
+    # checker reads `a ||= y` as `a = y`.
     class Check < Data
       attr_reader line(): Integer
 
@@ -217,14 +234,16 @@ module Sigfactory
 
       attr_reader cuts(): Array[[ Place, Place ]]
 
+      attr_reader kept(): Array[[ Place?, Place, Symbol ]]
+
       attr_reader short(): bool
 
-      def self.new: (Integer line, Integer last, String name, Place? first, Array[Place] again, Array[Place] same, Set[Integer] lines, bool late, Array[[ Place, Place ]] cuts, bool short) -> instance
-                  | (line: Integer, last: Integer, name: String, first: Place?, again: Array[Place], same: Array[Place], lines: Set[Integer], late: bool, cuts: Array[[ Place, Place ]], short: bool) -> instance
+      def self.new: (Integer line, Integer last, String name, Place? first, Array[Place] again, Array[Place] same, Set[Integer] lines, bool late, Array[[ Place, Place ]] cuts, Array[[ Place?, Place, Symbol ]] kept, bool short) -> instance
+                  | (line: Integer, last: Integer, name: String, first: Place?, again: Array[Place], same: Array[Place], lines: Set[Integer], late: bool, cuts: Array[[ Place, Place ]], kept: Array[[ Place?, Place, Symbol ]], short: bool) -> instance
 
-      def self.members: () -> [ :line, :last, :name, :first, :again, :same, :lines, :late, :cuts, :short ]
+      def self.members: () -> [ :line, :last, :name, :first, :again, :same, :lines, :late, :cuts, :kept, :short ]
 
-      def members: () -> [ :line, :last, :name, :first, :again, :same, :lines, :late, :cuts, :short ]
+      def members: () -> [ :line, :last, :name, :first, :again, :same, :lines, :late, :cuts, :kept, :short ]
     end
 
     # The type the checker gave the value of one write of a local. loose
@@ -384,6 +403,19 @@ module Sigfactory
     # @rbs reported: Set[Integer]
     # : (Array[Check], Hash[[Integer, Integer], LocalWrite], Set[Integer]) -> Array[Check]
     def self.followed: (Array[Check], Hash[[ Integer, Integer ], LocalWrite], Set[Integer]) -> Array[Check]
+
+    # Whether each value of the type is one of Ruby's plain ones. A list that a
+    # `||=` gives a local may be changed later, and the guards of changed lists
+    # read the plain writes of a local alone, so its type is not kept.
+    # @rbs type: String
+    # : (String) -> bool
+    def self.single?: (String) -> bool
+
+    # The members of a type that a `||=` or a `&&=` may leave in a local.
+    # @rbs type: String
+    # @rbs keeps: Symbol
+    # : (String, Symbol) -> Array[String]
+    def self.left: (String, Symbol) -> Array[String]
 
     # All that a local can hold, as the union of the types of its writes, nil
     # where the checker typed one not at all or in part, where the shape does

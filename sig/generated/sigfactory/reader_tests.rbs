@@ -59,6 +59,10 @@ module Sigfactory
       def members: () -> [ :line, :column, :text, :offset, :from, :first, :last, :block ]
     end
 
+    # The classes in RBS alone that Signatures writes for the params of a
+    # controller, whose `[]` gives a String for a segment of the path.
+    SEGMENTS: String
+
     # The nodes whose body runs later or on another object.
     BLOCKS: Array[singleton(Prism::Node)]
 
@@ -270,12 +274,28 @@ module Sigfactory
       # : (Prism::CallNode, Set[Symbol], Symbol?) -> String?
       def readers_of: (Prism::CallNode, Set[Symbol], Symbol?) -> String?
 
+      # The reads of params, on a side of a compare in a test, that give a
+      # segment of the request's path, which no route matches empty
+      # (Reflect::RouteSegments). The checker says so by the String that the
+      # compare is handed: any other key is untyped.
+      # @rbs node: Prism::Node
+      # @rbs found: Set[Prism::Node]
+      # : (Prism::Node, ?Set[Prism::Node]) -> Set[Prism::Node]
+      def segments: (Prism::Node, ?Set[Prism::Node]) -> Set[Prism::Node]
+
+      # Whether the node reads the params of a controller whose routes give
+      # it a key.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def segment?: (Prism::Node) -> bool
+
       # The receivers as readers that say the same after the test.
       # @rbs test: Prism::Node
       # @rbs receivers: Array[Prism::Node]
       # @rbs locals: Set[Symbol]
-      # : (Prism::Node, Array[Prism::Node], Set[Symbol]) -> Array[String]
-      def not_nil: (Prism::Node, Array[Prism::Node], Set[Symbol]) -> Array[String]
+      # @rbs segments: Set[Prism::Node] -- reads of params, which change nothing
+      # : (Prism::Node, Array[Prism::Node], Set[Symbol], ?Set[Prism::Node]) -> Array[String]
+      def not_nil: (Prism::Node, Array[Prism::Node], Set[Symbol], ?Set[Prism::Node]) -> Array[String]
 
       # A local, a reader of self, or a chain of readers on one of them, with
       # `.` for each `&.`, since a reader before it in the text rules its nil
@@ -290,8 +310,9 @@ module Sigfactory
       # what Ruby's and Active Support's own values ask of themselves, as
       # `past?`.
       # @rbs node: Prism::Node
-      # : (Prism::Node) -> bool
-      def quiet?: (Prism::Node) -> bool
+      # @rbs segments: Set[Prism::Node] -- as not_nil takes it
+      # : (Prism::Node, ?Set[Prism::Node]) -> bool
+      def quiet?: (Prism::Node, ?Set[Prism::Node]) -> bool
 
       # The body of a test that calls a method of self with no argument,
       # where that body is one expression on one line that means the same
