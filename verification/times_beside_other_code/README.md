@@ -37,4 +37,4 @@ The files that the check leaves out are asked what they do to a method later. `o
 
 `right` and `right_elsewhere`, where the late code touches another class or adds nothing, are untyped too. That is the safe side.
 
-At e47f3298b the rows name `until` and the other names whose value becomes the result. `until_app` is untyped, and `right_alone` keeps its type.
+At e47f3298b the rows name `until` and the other names whose value becomes the result. All of the forms were run again there, with `class_side_library`, `two_parents`, and `outside_current`: every one that code replaces is untyped, and `right_alone` keeps its type. The rows leave out the names that a body calls and whose value goes on in another shape, such as `minus_without_coercion`, as the rows on main do.
