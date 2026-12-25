@@ -13,5 +13,5 @@ SHOP = {
 }.freeze
 CASES = [
   ["a concern of a subclass, whose superclass has the key", nil, "nil", "HasTool@number"],
-  ["the superclass's own read (right)", nil, "\"1\"", "ToolsController@tool"]
+  ["the superclass's own read", nil, "\"1\"", "ToolsController@tool"]
 ].freeze

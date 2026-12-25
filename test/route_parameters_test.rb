@@ -169,6 +169,24 @@ class RouteParametersTest < Minitest::Test
      "class A\n  before_action :\"set_\#{name}\"\nend", "class A\n  names.each { before_action _1 }\nend", "class A\n  send(:before_action, name)\nend", "class A\n  set_callback :process_action, :before, name\nend"].each { assert_empty found.(_1), _1 }
   end
 
+  # The checker reads a concern on the controllers that hold it, so their
+  # params answer its reads.
+  def test_a_controller_answers_for_the_concerns_it_holds
+    read = ->(key, reason = nil) { { "key" => key, "reason" => reason } }
+    above = { "Goods" => %w[Shelf Item], "Tools" => ["Item"], "Shelf" => [], "Item" => [] }
+    typed = ->(reads, writable = above.keys) { Sigfactory::RouteReach.typed(reads, { "Goods" => nil, "Tools" => nil }, writable, above:) }
+    own = { "Goods" => [read.("id")], "Shelf" => [read.("shelf_id")] }
+    assert_equal({ "Goods" => %w[id shelf_id], "Shelf" => ["shelf_id"] }, typed.(own))
+    assert_equal({ "Goods" => ["id"], "Tools" => ["id"], "Item" => ["id"] }, typed.({ "Item" => [read.("id")] }))
+    # A concern that may not give the key takes it from every holder.
+    assert_equal({ "Goods" => ["shelf_id"], "Shelf" => ["shelf_id"] }, typed.(own.merge("Item" => [read.("id", "index has no :id")])))
+    # So does one that keeps the params Rails gives.
+    assert_equal({ "Goods" => ["id"] }, typed.(own, %w[Goods Tools]))
+    # A controller with no params class of its own answers by the concern's, so
+    # a read of its own that may not give the key takes it from there too.
+    assert_empty(typed.({ "Item" => [read.("id")], "Goods" => [read.("id", "index has no :id")] }))
+  end
+
   # A write of the key on the way, here an Integer in a filter, keeps every
   # read of it as Parameters#[] gives it.
   def test_a_controller_that_writes_the_key_keeps_it_untyped

@@ -13,5 +13,5 @@ SHOP = {
 }.freeze
 CASES = [
   ["a concern's method that index runs, in the one controller that has the key", nil, "nil", "HasGood#keep_good(id)"],
-  ["the controller's own read (right)", nil, "\"1\"", "GoodsController@good"]
+  ["the controller's own read, which loses its type with the concern's", nil, "\"1\"", "GoodsController@good"]
 ].freeze
