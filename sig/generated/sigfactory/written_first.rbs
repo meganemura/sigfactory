@@ -329,6 +329,16 @@ module Sigfactory
     # : (String, String?, String) -> bool
     def enters?: (String, String?, String) -> bool
 
+    # Whether nothing runs the def that answers the name on the controller
+    # but what the booted app says: Rails' dispatch and the callbacks for an
+    # action, and the calls that the controller's own defs make for a private
+    # one. Guarded, whose types stand on the callbacks, follows those calls.
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # @rbs variable: String
+    # : (String, Symbol, String) -> bool
+    def known_ways?: (String, Symbol, String) -> bool
+
     # Whether the owner is a controller of the booted app.
     # @rbs owner: String
     # : (String) -> bool
@@ -396,6 +406,15 @@ module Sigfactory
     # @rbs outside: Set[Symbol]
     # : (Survey, Row, Set[Symbol]) -> bool
     def starts?: (Survey, Row, Set[Symbol]) -> bool
+
+    # Whether every way into the def is one that the booted app or a def of
+    # the controller shows.
+    # @rbs survey: Survey
+    # @rbs row: Row
+    # @rbs callback: bool -- whether a callback of the controller runs it
+    # @rbs called: bool -- whether a def of the controller calls it, as far as the caller knows
+    # : (Survey, Row, bool, called: bool) -> bool
+    def ways_known?: (Survey, Row, bool, called: bool) -> bool
 
     # Whether nothing but Rails' dispatch runs the action, or the action
     # itself, once it has started.

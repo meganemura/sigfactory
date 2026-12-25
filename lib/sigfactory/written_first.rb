@@ -451,6 +451,27 @@ module Sigfactory
       ready?(controller, found.writers, action, controller.callbacks.size) && starts_by_dispatch?(found, action)
     end
 
+    # Whether nothing runs the def that answers the name on the controller
+    # but what the booted app says: Rails' dispatch and the callbacks for an
+    # action, and the calls that the controller's own defs make for a private
+    # one. Guarded, whose types stand on the callbacks, follows those calls.
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # @rbs variable: String
+    #: (String, Symbol, String) -> bool
+    def known_ways?(owner, name, variable)
+      found = survey(owner, variable.to_sym)
+      return false if found.is_a?(String)
+
+      row = found.held.fetch(name, nil) or return false
+      controller = found.host.controller
+      callbacks = controller.callbacks.filter_map { |callback| (method = callback.method) && found.held.fetch(method.to_sym, nil) }
+      return false if [row, *callbacks].any? { @replaced.include?([_1.path, _1.line]) }
+
+      outside = @texts.calls.any? { _1.name == name && runs?(owner, _1.owner) }
+      !outside && ways_known?(found, row, controller.callbacks.any? { _1.method == name.to_s }, called: true)
+    end
+
     # Whether the owner is a controller of the booted app.
     # @rbs owner: String
     #: (String) -> bool
@@ -600,17 +621,32 @@ module Sigfactory
       controller = host.controller
       name = row.name.to_s
       return false unless sites.all? && !outside.include?(row.name)
-      return false if (RubyCalls.may_call?(row.name) && !ACTIONS.include?(row.name)) || @library.call(controller.name, name)
 
       runs = controller.callbacks.each_index.select { controller.callbacks.fetch(_1).method == name }
       return false unless runs.all? { |index| actions(controller, controller.callbacks.fetch(index)).all? { |action| ready?(controller, writers, action, index) } }
+      return false unless @hidden.call(row.owner.to_s, name) || (controller.actions.include?(name) && ready?(controller, writers, name, controller.callbacks.size))
+
+      ways_known?(survey, row, !runs.empty?, called: !sites.empty?)
+    end
+
+    # Whether every way into the def is one that the booted app or a def of
+    # the controller shows.
+    # @rbs survey: Survey
+    # @rbs row: Row
+    # @rbs callback: bool -- whether a callback of the controller runs it
+    # @rbs called: bool -- whether a def of the controller calls it, as far as the caller knows
+    #: (Survey, Row, bool, called: bool) -> bool
+    def ways_known?(survey, row, callback, called:)
+      controller = survey.host.controller
+      name = row.name.to_s
+      return false if (RubyCalls.may_call?(row.name) && !ACTIONS.include?(row.name)) || @library.call(controller.name, name)
 
       if @hidden.call(row.owner.to_s, name)
         return false if @texts.symbols.fetch(name, []).any? { runs?(controller.name, _1) }
 
         # One that nothing here calls may be for a library, unless another
         # controller takes it for a callback.
-        return false if runs.empty? && sites.empty? && !@texts.befores.include?(name)
+        return false if !callback && !called && !@texts.befores.include?(name)
 
         found = callers(controller, row, true) or return false
         # The flow has seen each call that a def of the controller makes.
@@ -619,7 +655,7 @@ module Sigfactory
       else
         # A macro that names an action, as after_action does, runs it once more.
         return false if controller.named.include?(name)
-        return false unless controller.actions.include?(name) && ready?(controller, writers, name, controller.callbacks.size)
+        return false unless controller.actions.include?(name)
         # A public method may be a callback too, and then runs in its place.
         return false if @texts.handled.fetch(name, []).any? { runs?(controller.name, _1) } || controller.arounds.any? { _1.method == name }
 
