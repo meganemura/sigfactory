@@ -1,1 +1,2 @@
 - A `new(**row)` or an `update(row)` on self in a method of one class no longer keeps the attribute writers of other models untyped.
+- An attribute writer that `build_box(row)` or `create_box(row)` may fill from a hash of unknown keys stays untyped, whatever object the call is on.
