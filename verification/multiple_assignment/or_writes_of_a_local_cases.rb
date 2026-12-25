@@ -29,3 +29,29 @@ CHANGES = {
 }.freeze
 CASES = WRITES.flat_map { |name, write| CHANGES.map { |by, change| ["#{name}, #{by}", whole.("zb = nil\n#{write}\n#{change}\nzl"), "Q.new.get", "Q#get"] } } +
   [["right, ||= and no change", whole.("zl ||= [1]\nzl"), "Q.new.get", "Q#get"], ["right, = and no change", whole.("zl = [1]\nzl"), "Q.new.get", "Q#get"]]
+
+# What such a list gives to a place beyond the def's own end.
+ON = {
+  "its last" => ["zl.last", "Q.new.get", "Q#get"],
+  "a name for its last" => ["zn = zl.last\nzn", "Q.new.get", "Q#get"],
+  "a variable" => ["@held = zl", "q = Q.new; q.get; q.held", "Q#held"],
+  "a variable for its last" => ["@held = zl.last", "q = Q.new; q.get; q.held", "Q#held"],
+  "an argument" => ["ztake(zl.last)", "Q.new.get", "Q#get"],
+  "a return" => ["return zl if zl\nnil", "Q.new.get", "Q#get"],
+  "a text" => ["zl.map { |one| one }", "Q.new.get", "Q#get"],
+  "a sum" => ["zl + [2]", "Q.new.get", "Q#get"],
+  "an each" => ["zl.each { |one| @held = one }\nnil", "q = Q.new; q.get; q.held", "Q#held"]
+}.freeze
+MORE = "  def held = @held\n  private def ztake(one) = one\n"
+CASES.concat(WRITES.slice("||=", "nil, then ||=", "a parameter, ||=", "= and &&=", "||= in a block").flat_map do |name, write|
+  ON.map { |to, (last, run, target)| ["#{name}, to #{to}", whole.("#{write}\nzput(zl)\n#{last}", MORE), run, target] }
+end)
+CASES.concat([
+  ["right, a String kept", whole.("zs ||= \"a\"\nzs"), "Q.new.get", "Q#get"],
+  ["a String, then another by &&=", whole.("zs = \"a\"\nzs &&= 1\nzs"), "Q.new.get", "Q#get"],
+  ["a String changed in place", whole.("zs ||= +\"a\"\nzput(zs)\nzs"), "Q.new.get", "Q#get"],
+  ["a hash, filled", whole.("zh ||= { a: 1 }\nzfill(zh)\nzh[:a]", "  def zfill(h) = h[:a] = \"s\"\n"), "Q.new.get", "Q#get"],
+  ["a hash, merged by &&=", whole.("zh = { a: 1 }\nzh &&= zh.merge(a: \"s\")\nzh[:a]"), "Q.new.get", "Q#get"],
+  ["a struct, written", whole.("zb ||= Struct.new(:a).new(1)\nzb.a = \"s\"\nzb.a"), "Q.new.get", "Q#get"],
+  ["a box, written", "class Box\n  def initialize(a) = @a = a\n  attr_accessor :a\nend\n#{whole.("zb ||= Box.new(1)\nzb.a = \"s\"\nzb.a")}", "Q.new.get", "Q#get"]
+])
