@@ -442,6 +442,23 @@ end
     assert_empty noted.("require_item", 8, "pages.rb", "  def require_item = nil\n")
   end
 
+  # A finding may stand on the callbacks alone, but a type needs to hear that
+  # nothing else runs the action.
+  def test_a_type_stands_on_the_callbacks_of_a_controller_where_every_way_in_is_known
+    text = "class Pages\n  def show\n    keep(@item)\n  end\n\n  private\n\n  def set_item = @item = Item.find_by(id: 1)\n\n  def require_item\n    head :not_found unless @item\n  end\n\n  def keep(item) = nil\nend\n"
+    callbacks = %w[set_item require_item].map { Sigfactory::Facts::ActionCallback.new(method: _1, only: nil, except: [], conditional: false) }
+    defined = { "show" => 2, "set_item" => 8, "require_item" => 10 }.transform_values { Sigfactory::Facts::Place.new(path: "pages.rb", line: _1) }
+    controller = Sigfactory::Facts::Controller.new(name: "::Pages", actions: ["show"], callbacks:, defined:)
+    noted = lambda do |**given|
+      Sigfactory::Guarded.notes({ "pages.rb" => text }, [controller], [["::Pages", "@item", "::Item | nil"]], typing: true, **given).map(&:line)
+    end
+    asked = []
+    assert_equal [2], noted.(ways_known: ->(*one) { asked << one })
+    assert_includes asked, ["::Pages", :show, "@item"]
+    assert_empty noted.(ways_known: ->(_, name, _) { name != :show })
+    assert_empty noted.()
+  end
+
   def test_a_call_of_a_local_keeps_the_guard_where_no_block_writes
     text = "class Fetch\n  def run(page)\n    @page = page\n    load(page)\n  end\n\n  private\n\n  def load(source)\n    source.call(1)\n    @page.x\n  end\nend\n"
     noted = ->(other) { Sigfactory::Guarded.notes({ "a.rb" => text, "b.rb" => other }, [], [["::Fetch", "@page", "::Page | nil"]], written: Set[["a.rb", 3, "@page"]]).map(&:line) }

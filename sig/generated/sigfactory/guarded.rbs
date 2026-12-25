@@ -99,8 +99,9 @@ module Sigfactory
     # @rbs replaceable: Set[[String, Integer]] -- the defs that other code may put another in the place of, by path and line
     # @rbs made: ^(String, Symbol) -> bool -- whether a controller, or a class below it, may get a method of the name in another way than by a def
     # @rbs published: bool -- whether code that the texts do not show calls the public methods
-    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool) -> Array[Note]
-    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[ String, String ]], ?typing: bool, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?published: bool) -> Array[Note]
+    # @rbs ways_known: (^(String, Symbol, String) -> bool)? -- whether nothing runs a controller's def of the name but what the booted app and the controller's own defs show (WrittenFirst), for a variable; nil where nobody can say
+    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?) -> Array[Note]
+    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[ String, String ]], ?typing: bool, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?) -> Array[Note]
 
     # What the defs of the class that no walk reads call on self, as those of
     # a class below a constant that holds the class.
@@ -286,6 +287,8 @@ module Sigfactory
 
       @kin: KinDefs?
 
+      @ways_known: (^(String, Symbol, String) -> bool)?
+
       @controllers: Array[Facts::Controller]
 
       @owner: String
@@ -322,8 +325,8 @@ module Sigfactory
       # (OutsideWrites), so that whatever may run other code ends a guard.
       attr_reader open: bool
 
-      # : (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?) -> void
-      def initialize: (Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?) -> void
+      # : (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?) -> void
+      def initialize: (Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?) -> void
 
       # The defs that read the variable where it needs a value, each read
       # guarded.
@@ -438,6 +441,11 @@ module Sigfactory
       # is nil where no controller runs the def.
       # : (String, Symbol, bool, bool?, Array[bool]) -> bool
       def starts_guarded?: (String, Symbol, bool, bool?, Array[bool]) -> bool
+
+      # Whether each controller that runs the class's def of the name shows
+      # every way into it, where types stand on the answer.
+      # : (String, Symbol) -> bool
+      def ways_known?: (String, Symbol) -> bool
 
       # Whether a call no walk follows can run the def of the name.
       # : (Symbol) -> bool

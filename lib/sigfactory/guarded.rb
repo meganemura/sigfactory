@@ -103,8 +103,9 @@ module Sigfactory
     # @rbs replaceable: Set[[String, Integer]] -- the defs that other code may put another in the place of, by path and line
     # @rbs made: ^(String, Symbol) -> bool -- whether a controller, or a class below it, may get a method of the name in another way than by a def
     # @rbs published: bool -- whether code that the texts do not show calls the public methods
-    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool) -> Array[Note]
-    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false)
+    # @rbs ways_known: (^(String, Symbol, String) -> bool)? -- whether nothing runs a controller's def of the name but what the booted app and the controller's own defs show (WrittenFirst), for a variable; nil where nobody can say
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?) -> Array[Note]
+    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false, ways_known: nil)
       code = Assigned::Code.new(files, replaced:)
       outside = OutsideWrites.new(code, files, others, controllers.to_set(&:name), written, published:) if typing
       kin = KinDefs.new([*files.values, *Assigned.run(others).values]) if typing
@@ -124,12 +125,15 @@ module Sigfactory
         next [] unless code.classes.key?(owner)
         # A type needs more than a finding does. An action also runs by an
         # alias, by rescue_from, and after a callback was taken away, and
-        # the booted app shows none of these, so no type stands on one.
-        next [] if typing && code.family(owner).any? { named.include?(_1) }
+        # the booted app shows none of these, so a type stands on one only
+        # where the caller says that no other way leads to it. Objects of a
+        # class that is no controller have no callbacks to go by.
+        family = code.family(owner)
+        next [] if typing && family.any? { named.include?(_1) } && (ways_known.nil? || !family.all? { named.include?(_1) })
 
-        ways = code.family(owner).all? { named.include?(_1) } ? running : unwalked
+        ways = family.all? { named.include?(_1) } ? running : unwalked
         ways |= unread(code, kin, owner) if kin
-        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:)
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:, ways_known: (ways_known if typing && family.any? { named.include?(_1) }))
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
@@ -555,6 +559,7 @@ module Sigfactory
       # @rbs @replaceable: Set[[String, Integer]]
       # @rbs @made: ^(String, Symbol) -> bool
       # @rbs @kin: KinDefs?
+      # @rbs @ways_known: (^(String, Symbol, String) -> bool)?
       # @rbs @controllers: Array[Facts::Controller]
       # @rbs @owner: String
       # @rbs @name: Symbol
@@ -577,8 +582,9 @@ module Sigfactory
       attr_reader :open #: bool
 
 
-      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?) -> void
-      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil)
+      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?) -> void
+      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil, ways_known: nil)
+        @ways_known = ways_known
         @outside = outside
         @typing = !outside.nil?
         @open = outside&.open?(owner, name.to_s) || false
@@ -679,7 +685,7 @@ module Sigfactory
       def action_type(method, found, writes)
         place = Facts::Place.new(path: found.path, line: found.node.location.start_line)
         hosts = @controllers.select { _1.actions.include?(method.to_s) && _1.defined[method.to_s] == place }
-        return if hosts.empty? || @outside&.runs?(@owner, method.to_s)
+        return if hosts.empty? || @outside&.runs?(@owner, method.to_s) || !ways_known?(@owner, method)
 
         types = hosts.map { callback_type(_1, method.to_s, writes) }
         types.first if types.uniq.size == 1
@@ -868,7 +874,7 @@ module Sigfactory
           calls = @calls
           changed = false
           defs.each do |klass, name, found|
-            now = starts_guarded?(klass, name, found.visibility == :public, actions.fetch([klass, name]), calls.fetch([klass, name], []))
+            now = starts_guarded?(klass, name, found.visibility == :public, actions.fetch([klass, name]), calls.fetch([klass, name], [])) && ways_known?(klass, name)
             changed ||= now != entries[[klass, name]]
             entries[[klass, name]] = now
           end
@@ -890,6 +896,17 @@ module Sigfactory
         return false if named?(name) || (open && !@seen.include?([klass, name]))
 
         !sites.empty?
+      end
+
+      # Whether each controller that runs the class's def of the name shows
+      # every way into it, where types stand on the answer.
+      #: (String, Symbol) -> bool
+      def ways_known?(klass, name)
+        asked = @ways_known or return true
+        found = @code.classes.fetch(klass).defs[name] or return false
+        place = Facts::Place.new(path: found.path, line: found.node.location.start_line)
+        running = @controllers.select { _1.defined[name.to_s] == place }
+        !running.empty? && running.all? { asked.call(_1.name, name, @name.to_s) }
       end
 
       # Whether a call no walk follows can run the def of the name.
