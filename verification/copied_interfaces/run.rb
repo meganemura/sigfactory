@@ -15,6 +15,9 @@ N = "::Sigfactory::_Needs_"
 line = ->(text) { "class Desk\n#{text.lines.map { "  #{_1}" }.join}\nend\n" }
 BASES = "class Base\n  def name = 1\nend\nclass Book < Base\n  def title = 1\nend\nclass Shelf\n  def get = Book.new\nend\nclass Desk\n  def show(book) = book.title.to_s\n  def list(book) = book.title.to_s\n  def other(book) = book.title.to_s\nend\n"
 SHELF = "class Shelf\n  def get: () -> ::Base\nend\nclass Desk\n  def list: (#{N}title book) -> ::String\nend\n"
+CLASH = "class Base\n  def name = 1\nend\nclass Book < Base\n  def valid_p = 1\n  def valid? = true\nend\nclass Shelf\n  def get = Book.new\nend\nclass Desk\n  def show(v) = v.valid_p.to_s\n  def list(v) = v.valid_p.to_s\nend\n"
+HELD = "class Shelf\n  def get: () -> ::Base\nend\nclass Desk\n  def list: (#{N}valid_p v) -> ::String\nend\n"
+LATE = "class Late\n  def ask(v) = v.valid?.to_s\n  def other(v) = v.valid?.to_s\nend\n"
 FORMS = {
   "right" => Form.new(code: "class Desk\n  def show(book) = book.title.to_s\n  def list(book, count) = [book.title, count].inspect\nend\n", line: line.("def list: (#{N}title book, ::Integer count) -> ::String")),
   # The value goes on into a variable or a result.
@@ -52,6 +55,12 @@ FORMS = {
   "doubt_two_lines" => Form.new(code: BASES + "class Clerk\n  def go\n    Desk.new.show(Shelf.new.get)\n    Desk.new.list(Shelf.new.get)\n  end\nend\n", line: SHELF),
   "doubt_one_line" => Form.new(code: BASES + "class Clerk\n  def go\n    [Desk.new.show(Shelf.new.get), Desk.new.list(Shelf.new.get)]\n  end\nend\n", line: SHELF),
   "doubt_name" => Form.new(code: BASES.gsub("def list(book)", "def self.show(book)") + "class Clerk\n  def go\n    [Desk.new.show(Shelf.new.get), Desk.show(Shelf.new.get)]\n  end\nend\n", line: SHELF.sub("def list", "def self.show")),
+  # Two sets of methods are spelled alike, and a caller that may lack the methods hands its value to one of them.
+  "clash_new" => Form.new(code: CLASH, line: HELD, later: LATE + "class Clerk\n  def go\n    Late.new.ask(Shelf.new.get)\n  end\nend\n"),
+  "clash_held" => Form.new(code: CLASH, line: HELD, later: LATE + "class Clerk\n  def go\n    Desk.new.show(Shelf.new.get)\n  end\nend\n"),
+  "clash_line" => Form.new(code: CLASH, line: HELD, later: LATE + "class Clerk\n  def go\n    [Late.new.ask(Shelf.new.get), Desk.new.list(Shelf.new.get)]\n  end\nend\n"),
+  "clash_one" => Form.new(code: CLASH, line: HELD, later: "class Late\n  def ask(a, b) = [a.valid?, b.valid_p].to_s\nend\nclass Clerk\n  def go\n    Late.new.ask(Shelf.new.get, Book.new)\n  end\n  def back\n    Late.new.ask(Book.new, Book.new)\n  end\nend\n"),
+  "clash_other" => Form.new(code: CLASH, line: HELD, later: "class Late\n  def ask(a, b) = [a.valid?, b.valid_p].to_s\nend\nclass Clerk\n  def go\n    Late.new.ask(Book.new, Shelf.new.get)\n  end\nend\n"),
   "listed" => Form.new(code: "class Desk\n  def all(vs) = vs.map { |v| v ? 1 : nil }\n  def firsts(vs) = vs.each { |v| v.to_i }\n  def show(v) = v.to_i\n  def go = all([nil])\nend\n", line: line.("def all: (::Array[#{N}to_i] vs) -> untyped"), ruby: "p Desk.new.go")
 }.freeze
 
