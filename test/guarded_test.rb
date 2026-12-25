@@ -353,7 +353,7 @@ end
     end
 
     %w[@folder.nil? @folder.blank? !@folder&.present? !@folder].each { refute_empty lines.call(_1), _1 }
-    %w[@folder&.nil? @folder&.blank? !!@folder&.nil?].each { assert_empty lines.call(_1), _1 }
+    %w[@folder&.nil? @folder&.blank? !!@folder&.nil? @folder&.! !@folder&.!.!].each { assert_empty lines.call(_1), _1 }
   end
 
   def test_a_type_without_nil_needs_no_note
