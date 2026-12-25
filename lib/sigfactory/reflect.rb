@@ -1365,9 +1365,9 @@ def self.check_scripts = @check_scripts
       # none of the methods Ruby asks for that, by an attribute neither, and
       # no method_missing but Rails' own could. One class that is not so
       # settles nothing for any: a call names no class. The values name what
-      # stands above the mailer, whether the records have the text that Ruby
-      # gives an object (RecordMails.owners), and the
-      # mailer as `listed`, a class the app lists in its settings.
+      # stands above the mailer, the mailer as `listed`, a class the app lists
+      # in its settings, and whether the records have the text that Ruby gives
+      # an object (RecordMails.owners).
       "devise_mailers" => lambda do
         next [] unless Object.const_defined?(:Devise) && defined?(ActiveRecord::Base) && defined?(ActionMailer::Base)
 

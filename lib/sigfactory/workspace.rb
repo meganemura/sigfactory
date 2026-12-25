@@ -2621,7 +2621,9 @@ module Sigfactory
         end #: ^(Array[String], bool, Set[String]) -> bool
         next none if changes.(RecordMails::OF_THE_RECORD, false, around) || changes.(RecordMails::OF_DEVISE, true, Set["Devise"])
 
-        mailed.(records.all? { _1.fetch("told") == "plain" } && !changes.(RecordMails::OF_ITS_TEXT, false, around))
+        # What helper_method makes of the record is read from its body.
+        read = Contracts.unforwarded(@contracts, facts.bodies, RecordMails::HELPER).nil?
+        mailed.(read && records.all? { _1.fetch("told") == "plain" } && !changes.(RecordMails::OF_ITS_TEXT, false, around))
       end
     end
 

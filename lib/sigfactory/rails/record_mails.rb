@@ -25,6 +25,9 @@ module Sigfactory
     RECEIVER = "Devise::Models::Authenticatable#devise_mailer" #: String
     EXPANSION = "devise_mailers" #: String
 
+    # The macro that names a method of the views, as the contract on it does.
+    HELPER = "AbstractController::Helpers::ClassMethods#helper_method" #: String
+
     # The methods by which Ruby takes an object for a text, a name, or a path.
     STANDS_FOR_TEXT = %w[to_str to_sym to_path].freeze #: Array[String]
 
@@ -39,7 +42,7 @@ module Sigfactory
     # The spellings that may put another method or class behind the receiver.
     # A `devise_mailer` that a text defines, hands on, or stubs is one.
     SPELLED = %w[devise_mailer mailer= mailer_ref @@mailer_ref].to_set.freeze #: Set[String]
-    HINT = /mailer|\bto_(?:str|sym|path)\b|\b[aA][sS]\s+\W?to_|\\|["']\s*["']/ #: Regexp
+    HINT = /mailer|\bDevise\b|\bto_(?:str|sym|path)\b|\b[aA][sS]\s+\W?to_|\\|["']\s*["']/ #: Regexp
 
     # A query that gives a column such a name gives it to its records.
     SELECTED = /\bas\s+\W?to_(?:str|sym|path|s|ary)\b/i #: Regexp
@@ -174,6 +177,7 @@ module Sigfactory
         SPELLED.include?(node.parts.map { _1.is_a?(Prism::StringNode) ? _1.unescaped : "\0" }.join)
       when Prism::DefNode then node.name == :devise_mailer
       when Prism::CallNode
+        return true if computed?(node)
         return false unless node.name == :mailer=
 
         given = node.arguments&.arguments || []
@@ -186,6 +190,17 @@ module Sigfactory
       end
     end
     private_class_method :replaces?
+
+    # Whether the call may run a setting of Devise by a name it computes: a
+    # send on Devise, or one in the block of `Devise.setup`.
+    #: (Prism::CallNode) -> bool
+    def self.computed?(node)
+      return false unless node.receiver&.slice&.delete_prefix("::") == "Devise"
+
+      sends = node.name == :setup ? Trees.nodes(node) : [node]
+      sends.any? { |each| each.is_a?(Prism::CallNode) && SENDS.include?(each.name) && ![Prism::SymbolNode, Prism::StringNode].include?(each.arguments&.arguments&.first.class) }
+    end
+    private_class_method :computed?
 
     # The classes on which such a call may define a method: the mailer's, and
     # the module where Rails puts what `helper_method` makes for it. That one

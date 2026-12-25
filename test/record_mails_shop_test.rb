@@ -1,0 +1,87 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "support/devise_stand_in"
+
+# Devise's line in a booted copy of the shop, `devise_mailer.send(notification,
+# self, *args)`, beside a stand-in for the gem. The name may be any, so what the
+# mailer's class answers and writes stays untyped, and the rest of the app
+# keeps its types. Where a record may stand for a name, nothing does.
+class RecordMailsShopTest < Minitest::Test
+  SENDS = <<~RUBY
+    include Devise::Models::Authenticatable
+
+    def notify(notification, *args) = devise_mailer.send(notification, self, *args)
+    def greeting = "Dear customer"
+  RUBY
+  # Every way the call may write a value of an unknown class.
+  MAILERS = <<~RUBY
+    class RootMailer < ActionMailer::Base
+      cattr_accessor :kept, default: 7
+      @base = 7
+      class << self
+        attr_accessor :base
+        def based = @base
+      end
+      def self.seen = kept
+    end
+  RUBY
+  WRITTEN = <<~RUBY
+    class LetterMailer < RootMailer
+      class << self
+        def answer(value) = value
+        def told = answer(1)
+      end
+      attr_accessor :seat
+      def initialize
+        super
+        @seat = 7
+      end
+      def letter(customer) = mail(to: customer.email, body: "x")
+    end
+  RUBY
+  READER = <<~RUBY
+    class ReadsMailers
+      def kept = RootMailer.seen
+      def based = LetterMailer.based
+      def told = LetterMailer.told
+      def number = 7
+    end
+  RUBY
+
+  def results(more)
+    Dir.mktmpdir do |top|
+      dir = File.join(top, "shop")
+      FileUtils.mkdir_p(dir)
+      Shop.copy(dir, database: true)
+      DeviseStandIn.lay(dir)
+      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\n", mode: "a")
+      Probe.write(dir, "config/initializers/devise.rb", "Devise.setup do |config|\n  config.mailer = \"LetterMailer\"\nend\n")
+      { "app/mailers/root_mailer.rb" => MAILERS, "app/mailers/letter_mailer.rb" => WRITTEN, "app/models/reads_mailers.rb" => READER }.each { |path, text| Probe.write(dir, path, text) }
+      model = File.join(dir, "app/models/customer.rb")
+      File.write(model, File.read(model).sub(/^end\s*\z/) { "\n#{SENDS}#{more}end\n" })
+      status, _out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+      JSON.parse(File.read(File.join(dir, ".sigfactory/results.json")))
+    end
+  end
+
+  def types(rows, *names) = names.to_h { |owner, name| [name, rows.fetch("methods").find { _1["owner"] == owner && _1["name"] == name }&.fetch("type")] }
+
+  def test_the_line_takes_the_types_of_the_mailer_alone
+    Shop.require!(self)
+    rows = results("")
+    assert_equal({ "greeting" => "::String", "number" => "::Integer" }, types(rows, ["::Customer", "greeting"], ["::ReadsMailers", "number"]))
+    assert_equal({ "kept" => nil, "based" => nil, "told" => nil }, types(rows, ["::ReadsMailers", "kept"], ["::ReadsMailers", "based"], ["::ReadsMailers", "told"]))
+    variables = rows.fetch("variables").to_h { [_1["name"], _1["type"]] }
+    assert_equal [nil, nil], variables.values_at("@seat", "@base")
+    assert_nil rows.fetch("parameters").find { _1["method"] == "letter" }&.fetch("type")
+  end
+
+  # Ruby asks the record for a name, and it gives one: `define_method` works.
+  def test_a_record_that_stands_for_a_name_takes_every_type
+    Shop.require!(self)
+    rows = results("private def to_str = \"greeting\"\n")
+    assert_equal({ "greeting" => nil, "number" => nil }, types(rows, ["::Customer", "greeting"], ["::ReadsMailers", "number"]))
+  end
+end

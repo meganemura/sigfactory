@@ -21,6 +21,9 @@ module Sigfactory
 
     EXPANSION: String
 
+    # The macro that names a method of the views, as the contract on it does.
+    HELPER: String
+
     # The methods by which Ruby takes an object for a text, a name, or a path.
     STANDS_FOR_TEXT: Array[String]
 
@@ -97,6 +100,11 @@ module Sigfactory
 
     # : (Prism::Node, String, Set[Prism::Node]) -> bool
     def self.replaces?: (Prism::Node, String, Set[Prism::Node]) -> bool
+
+    # Whether the call may run a setting of Devise by a name it computes: a
+    # send on Devise, or one in the block of `Devise.setup`.
+    # : (Prism::CallNode) -> bool
+    def self.computed?: (Prism::CallNode) -> bool
 
     # The classes on which such a call may define a method: the mailer's, and
     # the module where Rails puts what `helper_method` makes for it. That one
