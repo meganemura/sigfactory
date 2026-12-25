@@ -55,7 +55,9 @@ module Sigfactory
     def self.asks: (Prism::CallNode, ^(String) -> bool) -> String?
 
     # What the first call of a block asks of its one parameter. The receiver
-    # of a call runs before its arguments. `|made, |` takes the first of a list.
+    # of a call runs before its arguments, and those before the call, so one
+    # of them may leave the block with the list (`made.note((return made))`).
+    # `|made, |` takes the first of a list.
     # @rbs block: Prism::BlockNode
     # : (Prism::BlockNode) -> String?
     def self.first_asked: (Prism::BlockNode) -> String?

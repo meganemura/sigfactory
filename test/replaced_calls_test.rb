@@ -110,7 +110,7 @@ class ReplacedCallsTest < Minitest::Test
       Sigfactory::ReplacedCalls.new({ "a.rb" => text }, {}, Sigfactory::Receivers.hierarchy(parents: {}, modules: Set["Loud"], mixins: {}), ->(owner) { LIBRARY.include?(owner) }).on_library?(name)
     end
 
-    refute given.("class Box\n  def note = 1\nend\n", "note")
+    ["class Box\n  def note = 1\nend\n", "room = Box.new\nroom.define_singleton_method(:note) { 1 }\n", "def add(room, name) = room.define_singleton_method(name) { 1 }\n"].each { |text| refute given.(text, "note"), text }
     ["def add(kind, name) = kind.define_method(name) { 1 }\n", "Array.define_method(%w[no te].join) { 1 }\n", "class Array\n  def note = 1\nend\n", "class Object\n  def note = 1\nend\n", "def note = 1\n", "Array.define_method(:note) { 1 }\n", "module Loud\n  def note = 1\nend\nArray.include(Loud)\n", "class Array\n  def method_missing(name) = 1\nend\n",
      "class Array\n  NAMES.each { |name| define_method(name) { 1 } }\nend\n"].each { |text| assert given.(text, "note"), text }
   end

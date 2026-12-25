@@ -186,11 +186,18 @@ module Sigfactory
     end
 
     # Whether a definition of the texts may give the name, or a method_missing,
-    # to an object of a library's class, as an Array is.
+    # to an object of a library's class that was just made, as the Array that a
+    # call gives is. A method of one object's own (`room.define_singleton_method
+    # (:note)`) is on another object. What the boot mixed into the class, the
+    # facts say, so a module counts here where code that runs later hands it out.
     # @rbs name: String
     #: (String) -> bool
     def on_library?(name)
-      @computed.any? { _1.owners.nil? || _1.owners.empty? } || [name, "method_missing"].any? { !named(:library, _1, @giving).empty? || !named(:mixed, _1, @mixed).empty? }
+      return true if @computed.any? { (_1.owners.nil? || _1.owners.empty?) && !own?(_1) }
+
+      [name, "method_missing"].any? do |each|
+        named(:library, each, @giving).any? { |found| !own?(found) && ((owners = found.owners || []).empty? || owners.any? { @library.(_1.delete_prefix("::")) }) } || !named(:mixed, each, @mixed).empty?
+      end
     end
 
     # The defs that hold such a call, each with the reason, and the lines
@@ -632,6 +639,11 @@ module Sigfactory
       end
       found && "#{found.label} at #{found.path}:#{found.line}"
     end
+
+    # Whether the definition is on one object alone.
+    # @rbs definition: Redefined::Definition
+    #: (Redefined::Definition) -> bool
+    def own?(definition) = definition.singleton == true || definition.label.start_with?("define_singleton_method")
 
     # Whether the definition gives a name that the text computes to an object
     # of the class it names, or of one that the text does not say

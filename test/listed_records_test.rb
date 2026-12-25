@@ -49,7 +49,7 @@ class ListedRecordsTest < Minitest::Test
     ["create(other).size", "!create(other)", "create(other)&.code", "create(other).tap(&note)", "create(other).tap(&:size)", "create(other).tap { |made| keep(made); made.note }", "create(other).tap { |made| made.size; made.note }",
      "create(other).tap { |made, | made.note }", "create(other).tap { |made, more| made.note }", "create(other).tap { |*made| made.note }", "create(other).tap { |made| made.note rescue nil }",
      "create(other).tap { |made| made&.note }", "create(other).tap do |made|\n    made.note\n  rescue NoMethodError\n    nil\n  end", "create(other).tap { |made| made.note if attributes }", "create(other).tap { made }",
-     "create(other).tap { |made| other.add(made.note) }", "create(other).tap { |made| }", "create(other).code; create(attributes)", "keep(create(other)).code", "create(create(other).code)"].each { |line| assert merging?(line), line }
+     "create(other).tap { |made| other.add(made.note) }", "create(other).tap { |made| made.note((return made)) }", "create(other).tap { |made| made.note((next made)).size }", "create(other).tap { |made| made.note(&(break made)) }", "create(other).tap { |made| }", "create(other).code; create(attributes)", "keep(create(other)).code", "create(create(other).code)"].each { |line| assert merging?(line), line }
     assert merging?("create(other).tap(&:note)", given: ["tap"])
   end
 end
