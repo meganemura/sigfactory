@@ -1,0 +1,3 @@
+- Fewer findings on code that works:
+  - a test of a reader against a segment of the path, as `if user&.name == params[:id]`, holds the reader not nil, since a segment that the route asks for is never nil
+  - `if @message.save`, `return unless @message.save`, and `@message.save!` settle an instance variable as they do a local, until a method that may write the variable runs

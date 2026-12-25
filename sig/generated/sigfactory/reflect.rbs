@@ -861,6 +861,14 @@ module Sigfactory
       # : (Array[String], String) -> Hash[String, String]
       def self.elsewhere: (Array[String], String) -> Hash[String, String]
 
+      # The segments that a path of the route always holds, but for one whose
+      # own requirement takes an empty text, as `constraints: { id: /.*/ }`
+      # does: a segment is a text of at least one character for whoever
+      # reads the signatures (ReaderTests).
+      # @rbs route: untyped
+      # : (untyped) -> Array[String]
+      def self.filled_parts: (untyped) -> Array[String]
+
       # Each route that dispatches to a controller, in this route set and
       # in the route set of each engine it mounts; whether a route takes
       # its controller or action from the path; and how many run a block,
