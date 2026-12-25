@@ -147,6 +147,7 @@ require_relative "doubts/spec_views"
 require_relative "doubts/view_assigns"
 require_relative "class_state"
 require_relative "placed"
+require_relative "granted"
 
 module Sigfactory
   # The files sigfactory owns in an app: .sigfactory/facts.json with the
@@ -4136,6 +4137,11 @@ module Sigfactory
     # of calls is one round away for each of its links (Results.grew?).
     ROUNDS = 12 #: Integer
 
+    # The rounds that a run under conditions takes at the most
+    # (`untyped --if`). In four apps its types stood by then, and the rest of
+    # the rounds went to a few that came and went.
+    GRANTED_ROUNDS = 14 #: Integer
+
     # The most rounds that run while each only adds classes to the types
     # there are (Results.grown?).
     LONGEST = 60 #: Integer
@@ -4886,6 +4892,24 @@ module Sigfactory
       end
     end
 
+    # The places that have a type only under conditions (Granted), with the
+    # signatures as they were before. The block settles the project once more
+    # and is told nothing of what it finds.
+    # @rbs &: () -> void
+    #: () { () -> void } -> Array[Granted::Row]
+    def granting
+      files = Dir.glob(File.join(@root, SIGNATURES, "**/*.rbs")).to_h { [_1, File.binread(_1)] } #: Hash[String, String]
+      run = Granted.run = Granted::Run.new
+      begin
+        yield
+      ensure
+        Granted.run = nil
+        Dir.glob(File.join(@root, SIGNATURES, "**/*.rbs")).each { File.delete(_1) unless files.key?(_1) }
+        files.each { |path, text| File.binwrite(path, text) unless File.file?(path) && File.binread(path) == text }
+      end
+      run.found
+    end
+
     # Writes the signatures and asks the checker what types it gives the
     # bodies of the app's own methods and the values written to their
     # instance variables, and the types every call passes to a private
@@ -5021,7 +5045,7 @@ module Sigfactory
       key = decisions_key(project, facts)
       writes = written_variables(project.checked_files - project.only_read.to_a, facts, declared)
       calls = module_calls(project.checked_files)
-      if (kept = decisions(key))
+      if Granted.run.nil? && (kept = decisions(key))
         return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes, calls:, project:), bounded: false)
       end
 
@@ -5578,6 +5602,7 @@ module Sigfactory
         files = files.merge(CONVERSION_SIGNATURE => Signatures::HEADER + RequestConversions::SIGNATURE) unless conversions.empty?
         current_marked.call(files)
       end
+      granted_rounds = 0
       loop do
         # A pure reader keeps what a test of it said past a change that the
         # checker does not follow, and no result may stand on that: in the
@@ -5808,6 +5833,9 @@ module Sigfactory
           kept = still
         end
         public_rows = @closed_world ? Parameters.decide_public(open_writers.(publics, reached + paged), reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals, kept: unshared) : [] #: Array[Parameters::Decision]
+        public_rows = Granted.parameters(public_rows, open_writers.(publics, reached + paged), reached + paged, names + page_names, unread_words.merge(unchecked)) do |method, calls_left, names_left, unread_left|
+          Parameters.decide_public([method], calls_left, names_left, unread_left, defaults: literals, kept: unshared)
+        end
         # What Ruby's own writers store is what the calls of them pass.
         stores = generated.empty? ? [] : Parameters.decide_public(open_writers.(generated, reached + paged), reached + paged, names + page_names, unread_words.merge(unchecked)) #: Array[Parameters::Decision]
         attributes, stored = Workspace.stored(stores, attribute_places)
@@ -5826,7 +5854,7 @@ module Sigfactory
           held = Workspace.set_writes(held, unsaid, related, by: "code that the checker does not read", hierarchy: reached_hosts)
           Workspace.set_writes(held, rooted, by: "a method of every object")
         end #: ^(Array[Results::Variable]) -> Array[Results::Variable]
-        variables = withheld.call(variables)
+        variables = Granted.variables(variables, withheld.call(variables))
         views ||= view_variables(texts, facts, ahead)
         if views
           view_lands = ->(reader, by) { Receivers.lands?(reached_hosts, reader.delete_prefix("::"), by.delete_prefix("::")) } #: ^(String, String) -> bool
@@ -5834,6 +5862,7 @@ module Sigfactory
           variables += views.variables(variables, assignments, lands: view_lands, mixed: own_mixed, settled: ->(row) { foreign_writes(withheld.call([row])).fetch(0) })
         end
         variables = foreign_writes(variables)
+        shown_types = variables
         variables = with_specs.call(Workspace.set_writes(variables, sets, related, hierarchy: reached_hosts, unread: written_apart))
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
         variables = Workspace.set_writes(variables, unsaid, related, by: "code that the checker does not read", hierarchy: reached_hosts)
@@ -5842,17 +5871,21 @@ module Sigfactory
         open_why = Workspace.open_writers(stores)
         variables = variables.map { |row| row.type ? row : row.with(reason: Workspace.with_writer(row.reason, row.owner, open_why)) } unless open_why.empty?
         shown_writes = assignments.map { [_1.owner.to_s.delete_prefix("::"), _1.name, "#{_1.path}:#{_1.line}", _1.type] } + attributes.map { |owner, name| [owner.delete_prefix("::"), name, "an attribute writer of #{owner}", nil] } #: Array[[String, String, String, String?]]
-        variables = Placed.agreed(Placed.settle(variables, shown_writes, reached_hosts, placed), reached_hosts)
+        variables = Granted.variables(shown_types, Placed.settle(variables, shown_writes, reached_hosts, placed))
+        variables = Placed.agreed(variables, reached_hosts)
         variables = ClassState.reached(variables, assignments, reached_hosts)
         variables = ClassState.decide(variables, assignments, class_state, sets: [sets, ClassState.landing(reached_hosts, unshown)], any_writer:, hierarchy: reached_hosts)
+        private_rows = Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked, fitted: fitted, defaults: literals, kept: unshared)
+        private_rows = Granted.parameters(private_rows, takers, reached + paged, names + page_names, unchecked) do |method, calls_left, names_left, unchecked_left|
+          Parameters.decide([method], calls_left, names_left, elsewhere: (unread_calls if unchecked_left.equal?(unchecked)), unchecked: unchecked_left, fitted: fitted, defaults: literals, kept: unshared)
+        end
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, away: away, in_blocks: in_blocks, raising: ending, supers: module_supers, under: under, early: called_early, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,
                                    writers: kept_arguments, viewed: viewed) + current_rows,
           variables: variables,
-          parameters: Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked,
-                                                                     fitted: fitted, defaults: literals, kept: unshared) + public_rows +
+          parameters: private_rows + public_rows +
                       (performed ? performed.decide(reached + paged, names + page_names, unread_words.merge(unchecked), unchecked, literals) : []),
           interfaces: [],
           blocks: decisions.blocks,
@@ -5882,6 +5915,10 @@ module Sigfactory
         end
         found = Workspace.answering_views(found, asked_of_views)
         found = Workspace.bodied(found, bodied) unless bodied.empty?
+        if Granted.run&.on? && (granted_rounds += 1) >= GRANTED_ROUNDS
+          decisions = found
+          break
+        end
         named_same = raising_next == raising
         raising = raising_next
         if named_same && had_notes == local_notes.notes && Results.settled?(decisions, found) && !again
@@ -5949,6 +5986,13 @@ module Sigfactory
               decisions = Workspace.bodied(stripped, bodied)
               next
             end
+          end
+          if (granting = Granted.run) && !granting.on?
+            granting.start(decisions)
+            [named, early, redefined, wrapped].each { |doubts| doubts.replace(Granted.defs(doubts)) }
+            earlier = nil
+            last = rounds + ROUNDS
+            next
           end
           decisions = decisions.with(variables: Results.explain_concerns(decisions.variables, assignments, concerns))
           if ENV["SIGFACTORY_CORE_IVAR"] == "1"
@@ -6020,12 +6064,30 @@ module Sigfactory
           # The types that still moved are not ones the checker accepted
           # the code at, so only the ones two rounds agree on stand.
           decisions = unsettled(decisions, found)
+          if (granting = Granted.run) && !granting.on?
+            granting.start(decisions)
+            [named, early, redefined, wrapped].each { |doubts| doubts.replace(Granted.defs(doubts)) }
+            earlier = nil
+            last = rounds + ROUNDS
+            next
+          end
           bounded = true
           break
         end
         earlier = decisions
         decisions = found
         project.locals_at(local_notes.notes)
+      end
+      if (granting = Granted.run)
+        # The conditions are an answer to a person, so nothing past the
+        # rounds is asked, and nothing of them is kept.
+        held, there, stores = seen || [[], [], []]
+        ledger = Ledger.rows(decisions:, results: held, calls: there, assignments: stores, texts:, readers:, delegations:, aliases:, asked: methods, grouped: false)
+        by_file = texts.to_h { |path, text| [path, Ledger.defs_of(path, text)] }
+        ids = held.group_by { [_1.path, _1.line] }.transform_values { |rows| rows.map { Ledger.method_id(_1.owner.to_s, _1.name, _1.singleton) }.uniq }
+        lines = ->(path, line) { (found = Ledger.innermost(by_file.fetch(path, []), line)) ? ids.fetch([path, found.first], []) : [] } #: ^(String, Integer) -> Array[String]
+        granting.answer(decisions, ledger, lines)
+        return Settled.new(decisions: decisions, rounds: rounds, touched: [], bounded: bounded)
       end
       project.locals_at({})
       decisions = decisions.with(

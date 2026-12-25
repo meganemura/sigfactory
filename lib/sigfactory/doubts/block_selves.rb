@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "../granted"
 require "prism"
 require "set"
 require_relative "../next_values"
@@ -96,6 +97,7 @@ module Sigfactory
       @kept = {}
       @blocks.each do |block|
         next if keeps?(block.path, block.line, block.name)
+        next if Granted.ok?("`#{block.name}` at #{block.path}:#{block.line} may run its block on another object", "line #{block.path}:#{block.scope}")
 
         defs[[block.path, block.scope]] ||= "`#{block.name}` on line #{block.line} may run its block on another object, and a value of the block that stands on self leaves it" if block.scope
         block.lines.each { lines << [block.path, _1] }

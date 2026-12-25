@@ -1,0 +1,1 @@
+- `sigfactory untyped --if` lists the types that untyped places would have if a doubt were settled, each beside its doubt, such as that Ruby itself may call a method of that name. None of these types is written to `sig/` or counted.

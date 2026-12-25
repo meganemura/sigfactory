@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "granted"
 require "rbs"
 require_relative "argument_answers"
 require_relative "block_answers"
@@ -608,6 +609,7 @@ module Sigfactory
     #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], [String, String]], ?writers: Set[[String, String, bool]], ?away: Set[String], ?supers: Set[String], ?under: Set[String], ?early: Set[String]) -> [String?, String?]
     def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new, loose: Set.new, memos: {}, writers: Set.new, away: Set.new, supers: Set.new, under: Set.new, early: Set.new)
       left = "so sigfactory leaves its result untyped"
+      method = Granted.method(method)
       return [nil, "#{method.replaced} may answer it in a class below, #{left}"] if method.replaced
       return [nil, "#{method.taken} takes it as an object and may run it on an object without the module, #{left}"] if method.taken
       return reader(method, readers.fetch([method.owner, method.name]), variables) if defs.empty? && !method.singleton && readers.key?([method.owner, method.name])

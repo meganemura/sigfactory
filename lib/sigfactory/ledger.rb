@@ -85,8 +85,9 @@ module Sigfactory
     # @rbs aliases: Hash[[String, String, bool], String]
     # @rbs asked: Array[Results::Method]
     # @rbs hypotheses: Hash[String, Array[String]]
-    #: (decisions: Results::Decisions, results: Array[Results::Result], calls: Array[Parameters::Call], assignments: Array[Results::Assignment], texts: Hash[String, String], ?readers: Hash[[String, String], String], ?delegations: Array[Results::Delegation], ?aliases: Hash[[String, String, bool], String], ?asked: Array[Results::Method], ?hypotheses: Hash[String, Array[String]]) -> Array[Row]
-    def self.rows(decisions:, results:, calls:, assignments:, texts:, readers: {}, delegations: [], aliases: {}, asked: [], hypotheses: {})
+    # @rbs grouped: bool -- whether rows that read each other become a group, as the checker of the ledger needs
+    #: (decisions: Results::Decisions, results: Array[Results::Result], calls: Array[Parameters::Call], assignments: Array[Results::Assignment], texts: Hash[String, String], ?readers: Hash[[String, String], String], ?delegations: Array[Results::Delegation], ?aliases: Hash[[String, String, bool], String], ?asked: Array[Results::Method], ?hypotheses: Hash[String, Array[String]], ?grouped: bool) -> Array[Row]
+    def self.rows(decisions:, results:, calls:, assignments:, texts:, readers: {}, delegations: [], aliases: {}, asked: [], hypotheses: {}, grouped: true)
       defs = texts.flat_map { |path, text| defs_of(path, text) }
       by_path = defs.group_by(&:path)
       # A call outside every def goes by its file, which no other file's calls share.
@@ -204,6 +205,9 @@ module Sigfactory
         assumed[id] << UNTRACED if types[id] && !traced.include?(id)
         reading[id] = reading[id].select { kinds.key?(_1) && _1 != id }.to_set
       end
+      # Who reads whom, with no layers: rows that read each other stay apart.
+      return kinds.map { |id, kind| Row.new(id:, kind:, layer: 0, assumes: assumed[id].to_a.sort, deps: reading[id].to_a.sort, type: types[id], reason: reasons[id]) } unless grouped
+
       layered(kinds.keys.sort, kinds, types, reasons, assumed, reading)
     end
 

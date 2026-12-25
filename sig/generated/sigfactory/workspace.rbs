@@ -1821,6 +1821,11 @@ module Sigfactory
     # of calls is one round away for each of its links (Results.grew?).
     ROUNDS: Integer
 
+    # The rounds that a run under conditions takes at the most
+    # (`untyped --if`). In four apps its types stood by then, and the rest of
+    # the rounds went to a few that came and went.
+    GRANTED_ROUNDS: Integer
+
     # The most rounds that run while each only adds classes to the types
     # there are (Results.grown?).
     LONGEST: Integer
@@ -2192,6 +2197,13 @@ module Sigfactory
     # @rbs checked: Array[String]
     # : (Array[String]) -> Hash[String, String]
     def closed_world_unread: (Array[String]) -> Hash[String, String]
+
+    # The places that have a type only under conditions (Granted), with the
+    # signatures as they were before. The block settles the project once more
+    # and is told nothing of what it finds.
+    # @rbs &: () -> void
+    # : () { () -> void } -> Array[Granted::Row]
+    def granting: () { () -> void } -> Array[Granted::Row]
 
     # Writes the signatures and asks the checker what types it gives the
     # bodies of the app's own methods and the values written to their

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "../granted"
 require "set"
 
 module Sigfactory
@@ -117,6 +118,6 @@ module Sigfactory
     # @rbs name: String | Symbol
     # @rbs kinds: Array[String] -- the kinds of the method's parameters, as Method#parameters gives them
     #: (String | Symbol, Array[String]) -> bool
-    def self.may_run?(name, kinds) = may_call?(name) && (!kinds.include?("keyreq") || KEYWORDED.include?(name.to_s))
+    def self.may_run?(name, kinds) = !Granted.run&.ruby && may_call?(name) && (!kinds.include?("keyreq") || KEYWORDED.include?(name.to_s))
   end
 end

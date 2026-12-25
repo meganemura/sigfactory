@@ -70,7 +70,7 @@ module Sigfactory
              sigfactory check [--json | --format json] [--frozen] [--no-baseline] [PATH ...]
              sigfactory baseline
              sigfactory unchecked [--json] [PATH ...]
-             sigfactory untyped [--json] [--all | --roots | --lines [--passed REPORT]]
+             sigfactory untyped [--json] [--all | --roots | --lines [--passed REPORT] | --if]
              sigfactory assumed [--json] [PATH ...]
              sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]
              sigfactory templates DIR
@@ -133,6 +133,7 @@ module Sigfactory
       parser.on("--all") { options[:all] = true } if command == "untyped"
       parser.on("--roots") { options[:roots] = true } if command == "untyped"
       parser.on("--lines") { options[:lines] = true } if command == "untyped"
+      parser.on("--if") { options[:if] = true } if command == "untyped"
       parser.on("--passed REPORT") { |value| passed = value } if command == "untyped"
       parser.on("--frozen") { options[:frozen] = true } if %w[check checked stats].include?(command)
       parser.on("--no-baseline") { options[:baseline] = false } if command == "check"
@@ -149,9 +150,10 @@ module Sigfactory
       when "baseline" then baseline
       when "unchecked" then unchecked(paths, json: options.fetch(:json))
       when "untyped"
-        return usage if options.values_at(:roots, :lines, :all).count(true) > 1
+        return usage if options.values_at(:roots, :lines, :all, :if).count(true) > 1
         return usage if passed && !options[:lines]
         return lines(json: options.fetch(:json), passed:) if options[:lines]
+        return conditional(json: options.fetch(:json)) if options[:if]
 
         options[:roots] ? roots(json: options.fetch(:json)) : untyped(json: options.fetch(:json), all: options.fetch(:all))
       when "assumed" then assumed(paths, json: options.fetch(:json))
@@ -2535,6 +2537,53 @@ module Sigfactory
     # @rbs claim: FalseSignatures::Claims::Method
     #: (FalseSignatures::Claims::Method) -> String
     def claimed(claim) = "#{claim.owner.delete_prefix("::")}#{claim.singleton ? "." : "#"}#{claim.name}"
+
+    # The types that places would have if one doubt of sigfactory's were
+    # settled, with the doubt as a condition (Granted), the condition that
+    # gives the most types first. A person who knows the answer writes the
+    # type under sig/. No signature and no count holds one of these types.
+    # @rbs json: bool
+    #: (json: bool) -> Integer
+    def conditional(json:)
+      project = open_project
+      declared, facts = declared_facts(project)
+      unless facts.infer_types
+        @err.puts "sigfactory: --if asks for the types read from the code; turn them on with `Sigfactory.infer_types = true` in config/sigfactory.rb"
+        return 2
+      end
+
+      sources = @workspace.outlines(facts, project.checked_files)
+      _, decisions, = write_signatures(project, facts, declared, sources)
+      types = Granted.types(decisions)
+      rows = @workspace.granting do
+        again = open_project
+        read_as(again, facts)
+        write_signatures(again, facts, declared, sources)
+      end.select { types[_1.place].nil? }
+      named, unnamed = rows.partition { _1.conditions.any? }
+      groups = named.group_by(&:conditions)
+      # What a set of conditions gives holds what a part of it gives too.
+      sizes = groups.to_h { |conditions, _| [conditions, named.count { |row| (row.conditions - conditions).empty? }] }
+      groups.sort_by { |conditions, _| [conditions.size > 1 ? 1 : 0, -sizes.fetch(conditions), conditions] }.each do |conditions, found|
+        if json
+          @out.puts JSON.generate({ conditions:, types: found.sort_by(&:place).to_h { [said_place(_1.place), _1.type] } })
+          next
+        end
+        @out.puts "#{count(sizes.fetch(conditions), "type")}, unless #{conditions.join("; or ")}"
+        found.sort_by(&:place).each { @out.puts "  #{said_place(_1.place)}: #{_1.type.gsub(/(?<![\w:])::/, "")}" }
+        rest = sizes.fetch(conditions) - found.size
+        @out.puts "  and the #{count(rest, "type")} that a part of these conditions gives" if rest.positive?
+      end
+      @err.puts "sigfactory: #{count(named.size, "type")} under conditions, which are in no signature and in no count"
+      @err.puts "sigfactory: #{count(unnamed.size, "more place")} would have one under conditions that sigfactory cannot name" unless unnamed.empty?
+      @err.puts "  where you know that what follows \"unless\" never happens, write the type of the method in a signature file of your own under sig/" unless named.empty?
+      0
+    end
+
+    # A place of the ledger as a person writes it.
+    # @rbs id: String
+    #: (String) -> String
+    def said_place(id) = id[2..].to_s.delete_prefix("::").sub("#self.", ".").sub(/@(?=[^@]*\z)/) { id.start_with?("v:") ? " @" : "@" }
 
     # What the facts leave untyped and what the signatures leave out, by
     # the class or module each belongs to. A library's class or module that

@@ -1,0 +1,183 @@
+# Generated from lib/sigfactory/granted.rb with RBS::Inline
+
+module Sigfactory
+  # The types that a place would have if a doubt of sigfactory's were
+  # settled, for `sigfactory untyped --if`. A guard keeps a type back since
+  # somebody may call, write, or replace something no text shows. Here such a
+  # doubt is a condition with a name: once the rounds have settled, they go
+  # on with the conditions granted, and a place that gets a type then has it
+  # under the conditions it met, alone or through what it reads.
+  #
+  # Nothing of this is written: no signature, no kept decision, no count of
+  # what has a type. While no run is on, every question here answers no, so
+  # the other commands decide as they do without this file.
+  #
+  # One kind of doubt is never granted: a line of the app's own text that may
+  # do it, such as a call of the name on a value the checker does not know.
+  # It may well do what is feared, and among the types measured under
+  # conditions every wrong one stood on it.
+  #
+  # It reads doubts by the words of their reasons, which is enough for a
+  # list that nobody counts on. It knows no files and no checker, and it
+  # requires no file of the rules, since each of them asks it.
+  module Granted
+    # The reasons that say what somebody else may do.
+    DOUBT: Regexp
+
+    # The doubt that a line of the app's own holds, which is never granted: a
+    # call of the name, or a hash of params that spells it as a key.
+    OWN: Regexp
+
+    # How many doubts about one method are granted at the most.
+    MOST: Integer
+
+    # A place with the type it has under its conditions, all of which it needs.
+    class Row < Data
+      attr_reader place(): String
+
+      attr_reader type(): String
+
+      attr_reader conditions(): Array[String]
+
+      def self.new: (String place, String type, Array[String] conditions) -> instance
+                  | (place: String, type: String, conditions: Array[String]) -> instance
+
+      def self.members: () -> [ :place, :type, :conditions ]
+
+      def members: () -> [ :place, :type, :conditions ]
+    end
+
+    # What one run granted: each condition with the places that met it.
+    class Run
+      @seen: Hash[String, Set[String]]
+
+      @base: Results::Decisions?
+
+      @on: bool
+
+      @found: Array[Row]
+
+      # Whether the calls of Ruby itself are granted for the method at hand.
+      attr_accessor ruby: bool
+
+      # : () -> void
+      def initialize: () -> void
+
+      # The places that have a type under conditions, once the rounds are over.
+      attr_reader found: Array[Row]
+
+      # Whether the conditions are granted by now.
+      # : () -> bool
+      def on?: () -> bool
+
+      # From here on the conditions are granted. The decisions are what
+      # stands with no condition.
+      # @rbs base: Results::Decisions
+      # : (Results::Decisions) -> void
+      def start: (Results::Decisions) -> void
+
+      # Whether a doubt is granted, noted with the place that met it.
+      # @rbs why: String?
+      # @rbs place: String
+      # : (String?, String) -> bool
+      def ok?: (String?, String) -> bool
+
+      # Notes a condition that a method's parameters needed.
+      # @rbs name: String
+      # @rbs place: String
+      # : (String, String) -> void
+      def met: (String, String) -> void
+
+      # Finds the places with a type under conditions, and the conditions of each:
+      # the ones it met, and the ones of every place it reads that has its
+      # type under conditions too. The links are the ledger's, which are
+      # wider than what the type flows from, so a place may name a condition
+      # that it does not need, and never leaves out one that the ledger sees.
+      # @rbs found: Results::Decisions
+      # @rbs ledger: Array[Ledger::Row]
+      # @rbs lines: ^(String, Integer) -> Array[String] -- the places a line of a def decides
+      # : (Results::Decisions, Array[Ledger::Row], ^(String, Integer) -> Array[String]) -> Array[Row]
+      def answer: (Results::Decisions, Array[Ledger::Row], ^(String, Integer) -> Array[String]) -> Array[Row]
+    end
+
+    self.@run: Run?
+
+    # : () -> Run?
+    def self.run: () -> Run?
+
+    # @rbs run: Run?
+    # : (Run?) -> Run?
+    def self.run=: (Run?) -> Run?
+
+    # Whether a doubt is granted in the run that is on.
+    # @rbs why: String?
+    # @rbs place: String
+    # : (String?, String) -> bool
+    def self.ok?: (String?, String) -> bool
+
+    # A doubt as a condition a person can answer.
+    # @rbs why: String
+    # : (String) -> String
+    def self.condition: (String) -> String
+
+    # The type of each place of the decisions, by its id in the ledger.
+    # @rbs decisions: Results::Decisions
+    # : (Results::Decisions) -> Hash[String, String?]
+    def self.types: (Results::Decisions) -> Hash[String, String?]
+
+    # Why each place has no type, by its id in the ledger.
+    # @rbs decisions: Results::Decisions
+    # : (Results::Decisions) -> Hash[String, String?]
+    def self.reasons: (Results::Decisions) -> Hash[String, String?]
+
+    # @rbs decisions: Results::Decisions
+    # : (Results::Decisions) -> Hash[String, Results::Decision | Results::Variable | Parameters::Decision]
+    def self.by_place: (Results::Decisions) -> Hash[String, Results::Decision | Results::Variable | Parameters::Decision]
+
+    # The variables with the type back that a granted doubt took.
+    # @rbs before: Array[Results::Variable]
+    # @rbs after: Array[Results::Variable]
+    # : (Array[Results::Variable], Array[Results::Variable]) -> Array[Results::Variable]
+    def self.variables: (Array[Results::Variable], Array[Results::Variable]) -> Array[Results::Variable]
+
+    # A method without the doubts about its result that are granted.
+    # @rbs method: Results::Method
+    # : (Results::Method) -> Results::Method
+    def self.method: (Results::Method) -> Results::Method
+
+    # The doubts about defs, by path and line, without the granted ones.
+    # @rbs doubts: Hash[[String, Integer], String]
+    # : (Hash[[String, Integer], String]) -> Hash[[String, Integer], String]
+    def self.defs: (Hash[[ String, Integer ], String]) -> Hash[[ String, Integer ], String]
+
+    # The parameters of some methods, each decided again without the doubt
+    # that its last answer named, until it has a type or a doubt that is
+    # not granted.
+    # @rbs rows: Array[Parameters::Decision]
+    # @rbs methods: Array[Parameters::Method]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs names: Array[Parameters::Name]
+    # @rbs others: Hash[String, String]
+    # @rbs &: (Parameters::Method, Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) -> Array[Parameters::Decision]
+    # : (Array[Parameters::Decision], Array[Parameters::Method], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) { (Parameters::Method, Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) -> Array[Parameters::Decision] } -> Array[Parameters::Decision]
+    def self.parameters: (Array[Parameters::Decision], Array[Parameters::Method], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) { (Parameters::Method, Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) -> Array[Parameters::Decision] } -> Array[Parameters::Decision]
+
+    # The condition that a parameter's reason names, nil where it is no
+    # doubt or one that is never granted. The app's own call of the name on
+    # a value that nobody knows is of that kind, whatever the reason says.
+    # @rbs method: Parameters::Method
+    # @rbs why: String
+    # @rbs calls: Array[Parameters::Call]
+    # : (Parameters::Method, String, Array[Parameters::Call]) -> String?
+    def self.doubt: (Parameters::Method, String, Array[Parameters::Call]) -> String?
+
+    # What a method is decided from, without what a doubt stands on.
+    # @rbs method: Parameters::Method
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs names: Array[Parameters::Name]
+    # @rbs others: Hash[String, String]
+    # @rbs why: String
+    # : (Parameters::Method, Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], String) -> [Parameters::Method, Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]]
+    def self.without: (Parameters::Method, Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], String) -> [ Parameters::Method, Array[Parameters::Call], Array[Parameters::Name], Hash[String, String] ]
+  end
+end

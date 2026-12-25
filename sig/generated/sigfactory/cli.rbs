@@ -1004,6 +1004,19 @@ module Sigfactory
     # : (FalseSignatures::Claims::Method) -> String
     def claimed: (FalseSignatures::Claims::Method) -> String
 
+    # The types that places would have if one doubt of sigfactory's were
+    # settled, with the doubt as a condition (Granted), the condition that
+    # gives the most types first. A person who knows the answer writes the
+    # type under sig/. No signature and no count holds one of these types.
+    # @rbs json: bool
+    # : (json: bool) -> Integer
+    def conditional: (json: bool) -> Integer
+
+    # A place of the ledger as a person writes it.
+    # @rbs id: String
+    # : (String) -> String
+    def said_place: (String) -> String
+
     # What the facts leave untyped and what the signatures leave out, by
     # the class or module each belongs to. A library's class or module that
     # no signature the app reads declares is counted by its library, after

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "../granted"
 require "prism"
 require "set"
 require_relative "collection_flow"
@@ -95,6 +96,7 @@ module Sigfactory
         reads = @reads.fetch(name, [])
         change = change(name, reads, stores)
         next unless change
+        next if Granted.ok?("#{change} may change what `#{name}` holds", "holds #{name}")
 
         reads.each do |read|
           next unless read.checked

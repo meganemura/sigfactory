@@ -111,8 +111,9 @@ module Sigfactory
     # @rbs aliases: Hash[[String, String, bool], String]
     # @rbs asked: Array[Results::Method]
     # @rbs hypotheses: Hash[String, Array[String]]
-    # : (decisions: Results::Decisions, results: Array[Results::Result], calls: Array[Parameters::Call], assignments: Array[Results::Assignment], texts: Hash[String, String], ?readers: Hash[[String, String], String], ?delegations: Array[Results::Delegation], ?aliases: Hash[[String, String, bool], String], ?asked: Array[Results::Method], ?hypotheses: Hash[String, Array[String]]) -> Array[Row]
-    def self.rows: (decisions: Results::Decisions, results: Array[Results::Result], calls: Array[Parameters::Call], assignments: Array[Results::Assignment], texts: Hash[String, String], ?readers: Hash[[ String, String ], String], ?delegations: Array[Results::Delegation], ?aliases: Hash[[ String, String, bool ], String], ?asked: Array[Results::Method], ?hypotheses: Hash[String, Array[String]]) -> Array[Row]
+    # @rbs grouped: bool -- whether rows that read each other become a group, as the checker of the ledger needs
+    # : (decisions: Results::Decisions, results: Array[Results::Result], calls: Array[Parameters::Call], assignments: Array[Results::Assignment], texts: Hash[String, String], ?readers: Hash[[String, String], String], ?delegations: Array[Results::Delegation], ?aliases: Hash[[String, String, bool], String], ?asked: Array[Results::Method], ?hypotheses: Hash[String, Array[String]], ?grouped: bool) -> Array[Row]
+    def self.rows: (decisions: Results::Decisions, results: Array[Results::Result], calls: Array[Parameters::Call], assignments: Array[Results::Assignment], texts: Hash[String, String], ?readers: Hash[[ String, String ], String], ?delegations: Array[Results::Delegation], ?aliases: Hash[[ String, String, bool ], String], ?asked: Array[Results::Method], ?hypotheses: Hash[String, Array[String]], ?grouped: bool) -> Array[Row]
 
     # The rows with their layers: each group of rows that read each other
     # becomes a group row, and every row sits one layer above its deps.

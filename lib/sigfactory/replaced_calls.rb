@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "granted"
 require "prism"
 require "set"
 require_relative "literal"
@@ -201,6 +202,7 @@ module Sigfactory
       (written.uniq + unwritten).each { |path, line, name, reached| (why = place(name, reached)) && found << [path, line, name, why] } unless @giving.empty? && @mixed.empty? && !@by_name && named(:any, COMMAND, @definitions).empty?
       @spread.empty? || (why = taken) && @spread.each { |path, line| found << [path, line, "to_a", why] }
       @made.empty? || written.uniq.each { |path, line, name, _| (made = held(path, line, name)) && found << [path, line, name, made] }
+      found = found.reject { |path, line, name, why| Granted.ok?("#{why} may answer `#{name}`", "line #{path}:#{line}") }
       listed = calls.group_by { |call| [call.path, call.line, call.name] } #: Hash[[String, Integer, String], Array[Parameters::Call]]
       confined, told = found.uniq.partition { |path, line, name, _| alone(path, line, name, listed) }
       confined.each { |path, line, name, _| alone(path, line, name, listed)&.each { |each| (each.from..each.to).each { lines << [path, _1] } } }
