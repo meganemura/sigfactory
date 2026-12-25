@@ -2254,8 +2254,9 @@ module Sigfactory
           after = step(node.value, state)
           after == :gone || node.name != @name ? after : true
         when Prism::MultiWriteNode
-          after = step(node.value, state)
           targets = [*node.lefts, node.rest, *node.rights].compact
+          # `list[at], @x = pair` runs `list` and `at` before the value.
+          after = step(node.value, targets.inject(state) { |at, target| maybe(target, at) })
           after != :gone && targets.any? { _1.is_a?(Prism::InstanceVariableTargetNode) && _1.name == @name } ? true : after
         when Prism::StatementsNode
           node.body.inject(state) { |at, child| step(child, at) }
@@ -2338,7 +2339,9 @@ module Sigfactory
       def rescues(clause, state)
         return :gone unless clause
 
-        meet(step(clause.statements, state), rescues(clause.subsequent, state))
+        # The classes and the target run too, as in `rescue *kinds => list[at]`.
+        at = [*clause.exceptions, clause.reference].inject(state) { |each, part| maybe(part, each) }
+        meet(step(clause.statements, at), rescues(clause.subsequent, state))
       end
 
       #: (Prism::CallNode, state) -> state
@@ -2427,10 +2430,12 @@ module Sigfactory
         inline_def(above.first, above.last.node, inline)
       end
 
-      # Whether the super reaches the def that writes the variable.
-      #: (Prism::Node) -> bool
+      # Whether the super reaches the def that writes the variable, and that
+      # def runs to its end: a break in the block it is given leaves it before.
+      #: (Prism::SuperNode | Prism::ForwardingSuperNode) -> bool
       def writes_through?(node)
         return false unless @super_writes
+        return false if node.block.is_a?(Prism::BlockArgumentNode) || left?(node.block&.body)
 
         method = @verdict.enclosing(node) or return false
         @verdict.above(@at, method)&.last&.node == @super_writes
