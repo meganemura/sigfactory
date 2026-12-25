@@ -2563,7 +2563,7 @@ module Sigfactory
 
       sources = @workspace.outlines(facts, project.checked_files)
       _, decisions, = write_signatures(project, facts, declared, sources)
-      texts = change.added.keys.to_h { [_1, text_of(_1) || ""] }
+      texts = change.added.keys.grep(/\.rb\z/).to_h { [_1, text_of(_1) || ""] }
       forms = TypedForms::FORMS
       forms -= TypedForms::CALLERS if facts.read_from == "text"
       # A template that no check reads may be the caller.
@@ -2576,12 +2576,13 @@ module Sigfactory
       end
       new = rest.count(&:fresh)
       gone = rest.reject(&:fresh)
-      @err.puts "sigfactory: #{count(found.size, "line")} of the change to write another way" unless found.empty?
-      @err.puts "  where one has to stay as it is, write the type of its method in a signature file of your own under sig/" unless found.empty?
+      failing = found.count(&:fails)
+      @err.puts "sigfactory: #{count(failing, "line")} of the change to write another way" unless failing.zero?
+      @err.puts "  where one has to stay as it is, write the type of its method in a signature file of your own under sig/" unless failing.zero?
       @err.puts "sigfactory: #{count(new, "new place")} without a whole type, and no line of the change is known to be the cause; this does not fail" unless new.zero?
       gone.first(PLACES_SHOWN).each { @err.puts "sigfactory: #{_1} had the type #{_1.before} and has none now: #{_1.reason || _1.type}; this does not fail" }
       @err.puts "sigfactory: #{gone.size - PLACES_SHOWN} more lost a type so" if gone.size > PLACES_SHOWN
-      found.empty? ? 0 : 1
+      failing.zero? ? 0 : 1
     rescue Change::Unknown => e
       @err.puts "sigfactory: #{e.message}"
       2
@@ -2591,7 +2592,7 @@ module Sigfactory
     #: (TypedForms::Finding) -> void
     def say_finding(finding)
       @out.puts "#{finding.path}:#{finding.line}: #{finding.what}"
-      @out.puts "  write: #{finding.write}"
+      @out.puts "  #{finding.fails ? "write" : "no failure, but it would have a type if you"}: #{finding.write}"
       { "no type for" => finding.places, "takes the type from" => finding.lost }.each do |how, places|
         next if places.empty?
 

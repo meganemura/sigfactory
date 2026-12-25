@@ -62,7 +62,8 @@ module Sigfactory
       :what, #: String
       :write, #: String
       :places, #: Array[String]
-      :lost #: Array[String]
+      :lost, #: Array[String]
+      :fails #: bool
     )
 
     # What a form says of a node.
@@ -80,6 +81,11 @@ module Sigfactory
     # every caller, which a gem does not.
     CALLERS = %i[options shared_name uncalled].freeze #: Array[Symbol]
 
+    # The forms that a finding only tells of. A name is the author's to choose,
+    # and what sigfactory cannot tell of a shared one today it may tell
+    # tomorrow, so no change fails for it.
+    ADVICE = %i[shared_name].freeze #: Array[Symbol]
+
     # The readers of data that comes from outside, by the constant they are
     # called on, and the ones Rails gives a controller.
     PARSERS = { "JSON" => %i[parse parse! load load_file], "YAML" => %i[load load_file safe_load safe_load_file] }.freeze #: Hash[String, Array[Symbol]]
@@ -89,7 +95,7 @@ module Sigfactory
     KEYED = %i[[] fetch delete].freeze #: Array[Symbol]
 
     # The calls that take a value out of data.
-    READS = %i[[] fetch dig expect require permit].freeze #: Array[Symbol]
+    READS = %i[[] fetch dig delete expect require permit].freeze #: Array[Symbol]
 
     # The calls that take the name of a method.
     SENDS = %i[send __send__ public_send].freeze #: Array[Symbol]
@@ -129,7 +135,7 @@ module Sigfactory
       rest = [] #: Array[Place]
       found = {} #: Hash[[String, Integer, Symbol], [Match, Array[Place]]]
       places.each do |place|
-        asked = Asked.new(place, files, forms)
+        asked = Asked.new(place, files, added, forms)
         path, match = asked.match
         unless path && match
           rest << place if place.before || asked.of_change?
@@ -140,7 +146,7 @@ module Sigfactory
       end
       rows = found.map do |(path, line, form), (match, held)|
         lost, new = held.partition(&:before)
-        Finding.new(path:, line:, form:, what: match.what, write: match.write, places: new.map(&:to_s), lost: lost.map(&:to_s))
+        Finding.new(path:, line:, form:, what: match.what, write: match.write, places: new.map(&:to_s), lost: lost.map(&:to_s), fails: !ADVICE.include?(form))
       end
       [rows.sort_by { [_1.path, _1.line] }, rest]
     end
@@ -150,7 +156,8 @@ module Sigfactory
       :owner, #: String
       :name, #: String
       :node, #: Prism::DefNode
-      :inside #: Array[Prism::Node]
+      :inside, #: Array[Prism::Node]
+      :superclass #: String?
     )
 
     class Def
@@ -176,7 +183,7 @@ module Sigfactory
         @added = added
         @defs = []
         @nodes = Reading.below(tree)
-        walk(tree, "", false)
+        walk(tree, "", false, nil)
       end
 
       # @rbs line: Integer
@@ -196,19 +203,21 @@ module Sigfactory
       # @rbs node: Prism::Node
       # @rbs owner: String
       # @rbs singleton: bool
-      #: (Prism::Node, String, bool) -> void
-      def walk(node, owner, singleton)
+      # @rbs superclass: String?
+      #: (Prism::Node, String, bool, String?) -> void
+      def walk(node, owner, singleton, superclass)
         case node
         when Prism::ClassNode, Prism::ModuleNode
           named = node.constant_path.slice
           owner = named.start_with?("::") ? named : "#{owner}::#{named}"
           singleton = false
+          superclass = node.is_a?(Prism::ClassNode) ? node.superclass&.slice : nil
         when Prism::SingletonClassNode then singleton = true
         when Prism::DefNode
           own = singleton || node.receiver.is_a?(Prism::SelfNode)
-          @defs << Def.new(owner: owner, name: "#{"self." if own}#{node.name}", node: node, inside: Reading.below(node))
+          @defs << Def.new(owner: owner, name: "#{"self." if own}#{node.name}", node: node, inside: Reading.below(node), superclass: superclass)
         end
-        node.compact_child_nodes.each { walk(_1, owner, singleton) }
+        node.compact_child_nodes.each { walk(_1, owner, singleton, superclass) }
       end
     end
 
@@ -216,15 +225,18 @@ module Sigfactory
     class Asked
       # @rbs @place: Place
       # @rbs @files: Array[Reading]
+      # @rbs @added: Hash[String, Set[Integer]]
       # @rbs @forms: Array[Symbol]
 
       # @rbs place: Place
       # @rbs files: Array[Reading]
+      # @rbs added: Hash[String, Set[Integer]]
       # @rbs forms: Array[Symbol]
-      #: (Place, Array[Reading], Array[Symbol]) -> void
-      def initialize(place, files, forms)
+      #: (Place, Array[Reading], Hash[String, Set[Integer]], Array[Symbol]) -> void
+      def initialize(place, files, added, forms)
         @place = place
         @files = files
+        @added = added
         @forms = forms
       end
 
@@ -274,8 +286,14 @@ module Sigfactory
           return kept(file, Match.new(form: :uncalled, node: found.node, what: "no code calls `#{name}`, so nothing says what its parameters are",
                                       write: "call it from the code that needs it, or test it with a call; delete it if nothing does"))
         end
+        # A class of a library may call the name on its own objects, and the
+        # def is there to answer it.
+        return unless found.superclass.nil? || found.superclass.to_s.start_with?("Application")
         return if PROTOCOL.include?(name) || !name.match?(/\A[a-z]/) || name.end_with?("=") || found.node.parameters&.slice.to_s.match?(/\Aenv\b/)
 
+        # A line that the change did not write called something else before the
+        # method was there. A call it did write is the method's own caller, and
+        # nothing is wrong with the name.
         passed = PASSED.match(reason)
         who = if ELSEWHERE.match?(reason) then reason[/\A.*?(?= may call)/].to_s.sub(/\ARuby itself\z/, "Ruby")
               elsif passed && !new_line?(passed[1].to_s, passed[2].to_i) then "#{passed[1]}:#{passed[2]}"
@@ -330,10 +348,27 @@ module Sigfactory
           name = @place.name.delete_prefix("self.")[/\A[^(]+/]
           name = "new" if name == "initialize"
           calls = on(file, at[2].to_i).filter_map { _1 if _1.is_a?(Prism::CallNode) }.select { _1.name.to_s == name }
-          given = calls.flat_map { |call| call.arguments&.arguments || [] }.flat_map { |node| node.is_a?(Prism::KeywordHashNode) ? node.elements.filter_map { _1.value if _1.is_a?(Prism::AssocNode) } : [node] }
-          return [file, around(file, at[2].to_i), given]
+          return [file, around(file, at[2].to_i), calls.flat_map { given(_1) }]
         end
         nothing
+      end
+
+      # What a call passes for the parameter of the place: the keyword of its
+      # name, or, where the call names none so, all it passes by position,
+      # since the def may stand in a file that did not change.
+      # @rbs call: Prism::CallNode
+      #: (Prism::CallNode) -> Array[Prism::Node]
+      def given(call)
+        parameter = @place.name[/\((\w+)\)\z/, 1]
+        plain = [] #: Array[Prism::Node]
+        (call.arguments&.arguments || []).each do |node|
+          next plain << node unless node.is_a?(Prism::KeywordHashNode)
+
+          node.elements.each do |pair|
+            return [pair.value] if pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) && key.unescaped == parameter
+          end
+        end
+        plain
       end
 
       # The read of a value that starts at the node: `params[:order][:note]`
@@ -370,10 +405,12 @@ module Sigfactory
         receiver = node.receiver
         known = receiver ? (receiver.is_a?(Prism::ConstantReadNode) && PARSERS.fetch(receiver.name.to_s, []).include?(node.name)) : (REQUEST.include?(node.name) && node.arguments.nil?)
         return unless known
+        # Permitted parameters are an object to hand to a model, and no value.
+        return if value.is_a?(Prism::CallNode) && (value.name == :permit || (%i[expect require].include?(value.name) && value.arguments&.arguments&.first.is_a?(Prism::KeywordHashNode)))
 
         read = value.is_a?(Prism::CallNode) && !value.equal?(node) && value.slice.size <= 60 && value.location.start_line == value.location.end_line
-        write = if read then "convert it where you read it, to the class you expect: `String(#{shown(value)})`, or `Integer(String(...))` or `Float(String(...))` for a number"
-                else "convert each value where you read it, to the class you expect, as `String(data[\"name\"])` or `Integer(String(data[\"size\"]))`, and return, keep, and pass on the converted values, not the data"
+        write = if read then "convert it where you read it, to the class you expect: `String(#{shown(value)})`, or `Integer(String(...))` or `Float(String(...))` for a number; `String(nil)` is `\"\"`, so ask `.presence` or `.empty?` where it may be missing"
+                else "convert each value where you read it, to the class you expect, as `String(data[\"name\"])` or `Integer(String(data[\"size\"]))`, and return, keep, and pass on the converted values, not the data; `String(nil)` is `\"\"`, so ask `.presence` or `.empty?` where it may be missing"
                 end
         Match.new(form: :outside, node: node, what: "`#{shown(read ? value : node)}` is data from outside, and no code says what class it has", write: write)
       end
@@ -440,7 +477,7 @@ module Sigfactory
         file, found = own
         return unless file && found
 
-        sum = found.calls.find { |call| %i[* +].include?(call.name) && lines(call).cover?(line[1].to_i) && call.receiver && call.arguments } or return
+        sum = found.calls.find { |call| call.name == :* && lines(call).cover?(line[1].to_i) && call.receiver && call.arguments } or return
         first = sum.arguments&.arguments&.first or return
         kept(file, Match.new(form: :duration, node: sum, what: "`#{shown(sum)}` starts with a number, and Ruby's signatures say that a number gives a number there",
                              write: "put the length of time first: `#{first.slice} #{sum.name} #{sum.receiver&.slice}`"))
@@ -525,7 +562,7 @@ module Sigfactory
       # @rbs path: String
       # @rbs line: Integer
       #: (String, Integer) -> bool
-      def new_line?(path, line) = file(path)&.new?(line) || false
+      def new_line?(path, line) = @added.fetch(path, nil)&.include?(line) || false
 
       # @rbs file: Reading
       # @rbs line: Integer

@@ -44,12 +44,13 @@ module Sigfactory
       # A ref that starts with a dash would be read as an option.
       base = git(root, "merge-base", "--end-of-options", ref, "HEAD") or raise Unknown, "git finds no commit that #{ref} and HEAD share; fetch the history of both (a shallow clone has none)"
       base = base.strip
-      diff = git(root, "-c", "core.quotepath=off", "diff", "-U0", "-M", "--relative", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, "--", ".") or raise Unknown, "git diff #{base} failed"
+      # The signatures are what the change says of itself, and no code of it.
+      diff = git(root, "-c", "core.quotepath=off", "diff", "-U0", "-M", "--relative", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, "--", ".", ":(exclude)sig", ":(exclude).sigfactory") or raise Unknown, "git diff #{base} failed"
       added, removed = lines(diff)
       texts = {} #: Hash[String, String]
-      untracked = git(root, "ls-files", "-z", "--others", "--exclude-standard") || ""
-      untracked.split("\0").each { |path| added[path] = Set.new(1..File.foreach(File.join(root, path)).count) if path.end_with?(".rb") }
-      added.keep_if { |path, _| path.end_with?(".rb") && File.file?(File.join(root, path)) }
+      untracked = git(root, "ls-files", "-z", "--others", "--exclude-standard", "--", ".", ":(exclude)sig", ":(exclude).sigfactory") || ""
+      untracked.split("\0").each { |path| added[path] = Set.new(1..File.foreach(File.join(root, path)).count) if File.file?(File.join(root, path)) }
+      added.keep_if { |path, _| File.file?(File.join(root, path)) }
       added.each do |path, numbers|
         rows = File.readlines(File.join(root, path), encoding: "UTF-8")
         numbers.delete_if { removed.include?(rows[_1 - 1].to_s.scrub.strip) }
@@ -59,8 +60,9 @@ module Sigfactory
       signatures = listed.select { _1.end_with?(".rbs") }
       raise Unknown, "#{base[0, 10]} holds no sig/sigfactory/, so nothing says which places had no type before; commit the output of `sigfactory rbs` there first" if signatures.empty?
 
-      held = contents(root, base, signatures + added.keys)
-      added.each_key { |path| held[path]&.then { texts[path] = _1 } }
+      ruby = added.keys.grep(/\.rb\z/)
+      held = contents(root, base, signatures + ruby)
+      ruby.each { |path| held[path]&.then { texts[path] = _1 } }
       new(base, added, held.values_at(*signatures).compact, texts)
     end
 

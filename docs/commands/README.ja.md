@@ -247,7 +247,7 @@ Greeting parameter person of method heading has an interface alone, ::Sigfactory
 ```
 $ sigfactory untyped --since origin/main
 app/services/import.rb:4: `JSON.parse(text)["title"]` is data from outside, and no code says what class it has
-  write: convert it where you read it, to the class you expect: `String(JSON.parse(text)["title"])`, or `Integer(String(...))` or `Float(String(...))` for a number
+  write: convert it where you read it, to the class you expect: `String(JSON.parse(text)["title"])`, or `Integer(String(...))` or `Float(String(...))` for a number; `String(nil)` is `""`, so ask `.presence` or `.empty?` where it may be missing
   no type for: Import#title
 ```
 
@@ -274,16 +274,20 @@ app/services/import.rb:4: `JSON.parse(text)["title"]` is data from outside, and 
 | 空で始めて `each` の中で埋める配列やハッシュ | `map`、またはブロック付きの `to_h` |
 | `2 * 5.minutes` | `5.minutes * 2` |
 | 名前やコードが文面に現れない `public_send(name)`、`map(&name)`、`instance_variable_set`、`class_eval`、および `Marshal.load` | 呼び出し、変数、メソッドをそのまま書く。`Marshal` の代わりに JSON を使う |
-| `call(order)` のように、ほかのコードも同じ名前を呼ぶメソッドの引数 | そのメソッドだけの名前にするか、値を `initialize` で受け取る |
 | どのコードからも呼ばれないメソッドの引数 | 呼び出すかテストを書く。不要なら消す |
 
+失敗にはせず、助言として表示する行もあります。
+新しいメソッドと同じ名前を gem や Ruby も呼んでいる場合です(`build(client)` など)。
+sigfactory は呼び出しを区別できないので、引数は型なしのまま残ります。
+ほかにない名前にすれば型が付きますが、名前は書き手が決めるものなので、「no failure, but」と添えて表示し、終了コード 1 の理由にはしません。
+
 `map(&name)` のように 1 行でアプリの大半の型を失わせる行には、型を失った箇所も一緒に表示します。
-gem では呼び出し側が外にあるため、options、ほかのコードも呼ぶ名前、呼ばれないメソッドの 3 つは指摘しません。
+gem では呼び出し側が外にあるため、options、呼ばれないメソッド、名前についての助言は表示しません。
 最後の行は、テンプレートから呼ばれている可能性があるため、`Sigfactory.check_templates = true` のときだけ指摘します。
 どうしてもそのまま残したい行は、`sig/` 配下の自分の RBS ファイルにそのメソッドの型を書いてください。
 sigfactory はそのメソッドの型を書かなくなります。
 
-`--json` を付けると、変更の 1 行につき 1 オブジェクトを出力し、`path`、`line`、`form`、`what`、`write`、`places`、`lost` を含みます。
+`--json` を付けると、変更の 1 行につき 1 オブジェクトを出力し、`path`、`line`、`form`、`what`、`write`、`places`、`lost`、`fails`(助言なら false)を含みます。
 
 ## `sigfactory assumed [--json] [PATH ...]`
 

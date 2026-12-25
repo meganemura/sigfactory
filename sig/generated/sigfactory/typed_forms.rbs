@@ -73,12 +73,14 @@ module Sigfactory
 
       attr_reader lost(): Array[String]
 
-      def self.new: (String path, Integer line, Symbol form, String what, String write, Array[String] places, Array[String] lost) -> instance
-                  | (path: String, line: Integer, form: Symbol, what: String, write: String, places: Array[String], lost: Array[String]) -> instance
+      attr_reader fails(): bool
 
-      def self.members: () -> [ :path, :line, :form, :what, :write, :places, :lost ]
+      def self.new: (String path, Integer line, Symbol form, String what, String write, Array[String] places, Array[String] lost, bool fails) -> instance
+                  | (path: String, line: Integer, form: Symbol, what: String, write: String, places: Array[String], lost: Array[String], fails: bool) -> instance
 
-      def members: () -> [ :path, :line, :form, :what, :write, :places, :lost ]
+      def self.members: () -> [ :path, :line, :form, :what, :write, :places, :lost, :fails ]
+
+      def members: () -> [ :path, :line, :form, :what, :write, :places, :lost, :fails ]
     end
 
     # What a form says of a node.
@@ -105,6 +107,11 @@ module Sigfactory
     # The forms whose other form has a type only where the project holds
     # every caller, which a gem does not.
     CALLERS: Array[Symbol]
+
+    # The forms that a finding only tells of. A name is the author's to choose,
+    # and what sigfactory cannot tell of a shared one today it may tell
+    # tomorrow, so no change fails for it.
+    ADVICE: Array[Symbol]
 
     # The readers of data that comes from outside, by the constant they are
     # called on, and the ones Rails gives a controller.
@@ -163,12 +170,14 @@ module Sigfactory
 
       attr_reader inside(): Array[Prism::Node]
 
-      def self.new: (String owner, String name, Prism::DefNode node, Array[Prism::Node] inside) -> instance
-                  | (owner: String, name: String, node: Prism::DefNode, inside: Array[Prism::Node]) -> instance
+      attr_reader superclass(): String?
 
-      def self.members: () -> [ :owner, :name, :node, :inside ]
+      def self.new: (String owner, String name, Prism::DefNode node, Array[Prism::Node] inside, String? superclass) -> instance
+                  | (owner: String, name: String, node: Prism::DefNode, inside: Array[Prism::Node], superclass: String?) -> instance
 
-      def members: () -> [ :owner, :name, :node, :inside ]
+      def self.members: () -> [ :owner, :name, :node, :inside, :superclass ]
+
+      def members: () -> [ :owner, :name, :node, :inside, :superclass ]
     end
 
     class Def
@@ -207,13 +216,16 @@ module Sigfactory
       # @rbs node: Prism::Node
       # @rbs owner: String
       # @rbs singleton: bool
-      # : (Prism::Node, String, bool) -> void
-      def walk: (Prism::Node, String, bool) -> void
+      # @rbs superclass: String?
+      # : (Prism::Node, String, bool, String?) -> void
+      def walk: (Prism::Node, String, bool, String?) -> void
     end
 
     # One place, asked for the form that keeps it without a type.
     class Asked
       @forms: Array[Symbol]
+
+      @added: Hash[String, Set[Integer]]
 
       @files: Array[Reading]
 
@@ -221,9 +233,10 @@ module Sigfactory
 
       # @rbs place: Place
       # @rbs files: Array[Reading]
+      # @rbs added: Hash[String, Set[Integer]]
       # @rbs forms: Array[Symbol]
-      # : (Place, Array[Reading], Array[Symbol]) -> void
-      def initialize: (Place, Array[Reading], Array[Symbol]) -> void
+      # : (Place, Array[Reading], Hash[String, Set[Integer]], Array[Symbol]) -> void
+      def initialize: (Place, Array[Reading], Hash[String, Set[Integer]], Array[Symbol]) -> void
 
       # The first form that says why, on a line the change adds, with the
       # file it stands in.
@@ -257,6 +270,13 @@ module Sigfactory
       # @rbs reason: String
       # : (String) -> [Reading?, Def?, Array[Prism::Node]]
       def values: (String) -> [ Reading?, Def?, Array[Prism::Node] ]
+
+      # What a call passes for the parameter of the place: the keyword of its
+      # name, or, where the call names none so, all it passes by position,
+      # since the def may stand in a file that did not change.
+      # @rbs call: Prism::CallNode
+      # : (Prism::CallNode) -> Array[Prism::Node]
+      def given: (Prism::CallNode) -> Array[Prism::Node]
 
       # The read of a value that starts at the node: `params[:order][:note]`
       # for its `params`.

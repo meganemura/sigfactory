@@ -98,6 +98,24 @@ class TypedFormsTest < Minitest::Test
     end
   end
 
+  # The name of a method is the author's to choose, so a shared one is said
+  # and fails nothing. The app's own caller is no reason to rename, and a
+  # class of a library may be the caller where it is the superclass.
+  def test_a_shared_name_is_advice_alone
+    place = lambda do |reason|
+      Sigfactory::TypedForms::Place.new(kind: :parameter, owner: "::Desk", name: "build(order)", type: nil, reason: reason, before: nil, fresh: true)
+    end
+    ask = lambda do |reason, head|
+      text = "#{head}\n  def build(order) = order\nend\n"
+      Sigfactory::TypedForms.findings([place.(reason)], { "app/desk.rb" => text }, { "app/desk.rb" => Set[1, 2, 3], "app/views/desk.html.erb" => Set[3] }).first.map { [_1.form, _1.fails] }
+    end
+    library = "railties lib/rails.rb:3 may call a method named build on any object"
+    assert_equal [[:shared_name, false]], ask.(library, "class Desk")
+    assert_empty ask.(library, "class Desk < Thor::Group")
+    assert_equal [[:shared_name, false]], ask.("the value passed at app/old.rb:3 is untyped", "class Desk")
+    assert_empty ask.("the value passed at app/views/desk.html.erb:3 is untyped", "class Desk")
+  end
+
   # What the change does not add, what it only moves, and what the author has
   # typed by hand is not held against it.
   def test_what_is_not_held_against_a_change

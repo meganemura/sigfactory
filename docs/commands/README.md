@@ -146,7 +146,7 @@ Lists the lines a change adds that keep a method, a parameter, or an instance va
 ```
 $ sigfactory untyped --since origin/main
 app/services/import.rb:4: `JSON.parse(text)["title"]` is data from outside, and no code says what class it has
-  write: convert it where you read it, to the class you expect: `String(JSON.parse(text)["title"])`, or `Integer(String(...))` or `Float(String(...))` for a number
+  write: convert it where you read it, to the class you expect: `String(JSON.parse(text)["title"])`, or `Integer(String(...))` or `Float(String(...))` for a number; `String(nil)` is `""`, so ask `.presence` or `.empty?` where it may be missing
   no type for: Import#title
 ```
 
@@ -167,12 +167,13 @@ These are the forms it names. A test runs both sides of each, so what the messag
 | a list or a hash that starts empty and is filled in `each` | `map`, or `to_h` with a block |
 | `2 * 5.minutes` | `5.minutes * 2` |
 | `public_send(name)`, `map(&name)`, `instance_variable_set`, or `class_eval` with a name or code that the text does not write out, `Marshal.load` | the call, the variable, or the method written out; JSON in place of `Marshal` |
-| a parameter of a method whose name other code calls too, as `call(order)` | a name of its own, or the value in `initialize` |
 | a parameter of a method that no code calls | a call, a test, or no method |
 
-A line that takes the types of other places away is named with them, as one `map(&name)` can do for most of an app. The rows on options, on a name that other code calls, and on a method that no code calls are not asked of a gem, whose callers are outside. The last row is asked only where `Sigfactory.check_templates = true`, since a template may be the caller. Where a line has to stay as it is, write the type of its method in a signature file of your own under `sig/`; sigfactory then leaves that method to you.
+A line that needs no failure is said as advice: where a gem or Ruby calls a method of the same name as a new one, as `build(client)`, sigfactory cannot tell the calls apart, and the parameters stay untyped. A name that nothing else has gives them a type. The name is yours to choose, so the command says it with "no failure, but" and does not exit 1 for it.
 
-`--json` prints one object per line of the change, with `path`, `line`, `form`, `what`, `write`, `places`, and `lost`.
+A line that takes the types of other places away is named with them, as one `map(&name)` can do for most of an app. The rows on options and on a method that no code calls, and the advice on names, are not asked of a gem, whose callers are outside. The last row is asked only where `Sigfactory.check_templates = true`, since a template may be the caller. Where a line has to stay as it is, write the type of its method in a signature file of your own under `sig/`; sigfactory then leaves that method to you.
+
+`--json` prints one object per line of the change, with `path`, `line`, `form`, `what`, `write`, `places`, `lost`, and `fails`, which is false for advice.
 
 ## `sigfactory assumed [--json] [PATH ...]`
 
