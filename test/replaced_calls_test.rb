@@ -111,7 +111,7 @@ class ReplacedCallsTest < Minitest::Test
     end
 
     refute given.("class Box\n  def note = 1\nend\n", "note")
-    ["class Array\n  def note = 1\nend\n", "class Object\n  def note = 1\nend\n", "def note = 1\n", "Array.define_method(:note) { 1 }\n", "module Loud\n  def note = 1\nend\nArray.include(Loud)\n", "class Array\n  def method_missing(name) = 1\nend\n",
+    ["def add(kind, name) = kind.define_method(name) { 1 }\n", "Array.define_method(%w[no te].join) { 1 }\n", "class Array\n  def note = 1\nend\n", "class Object\n  def note = 1\nend\n", "def note = 1\n", "Array.define_method(:note) { 1 }\n", "module Loud\n  def note = 1\nend\nArray.include(Loud)\n", "class Array\n  def method_missing(name) = 1\nend\n",
      "class Array\n  NAMES.each { |name| define_method(name) { 1 } }\nend\n"].each { |text| assert given.(text, "note"), text }
   end
 
@@ -321,8 +321,11 @@ class ReplacedCallsTest < Minitest::Test
     answers = lambda do |source|
       Sigfactory::ReplacedCalls.new({ "a.rb" => source }, {}, Sigfactory::Receivers.hierarchy(parents: {}, modules: Set.new, mixins: {}), ->(_) { false }).answers?("merge")
     end
-    ["class Rows\n  def merge(more) = [more]\nend\n", "class Rows\n  def method_missing(*) = []\nend\n", "class Rows\n  define_method(:merge) { [] }\nend\n"].each { |text| assert answers.call(text), text }
+    ["class Rows\n  def merge(more) = [more]\nend\n", "class Rows\n  def method_missing(*) = []\nend\n", "class Rows\n  define_method(:merge) { [] }\nend\n",
+     "Array.define_method(%w[mer ge].join) { |_| self }\n", "def add(name) = Array.define_method(name) { |_| self }\n", "def add(name) = Array.alias_method(name, :append)\n", "def add(kind, name) = kind.define_method(name) { 1 }\n",
+     "class Rows\n  define_method(NAME) { 1 }\nend\n"].each { |text| assert answers.call(text), text }
     # What the object it hands the name to answers is asked of that object.
-    ["class Rows\n  def go = merge(1)\nend\n", "class Rows\n  delegate_missing_to :order\nend\n"].each { |text| refute answers.call(text), text }
+    ["class Rows\n  def go = merge(1)\nend\n", "class Rows\n  delegate_missing_to :order\nend\n", "def go(rows, name) = rows.public_send(name)\n", "module Loud\n  def other = 1\nend\nString.prepend(Loud)\n",
+     "module Loud\n  def add(name) = class_eval(\"def \#{name} = 1\")\nend\n"].each { |text| refute answers.call(text), text }
   end
 end
