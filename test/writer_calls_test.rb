@@ -50,6 +50,19 @@ class WriterCallsTest < Minitest::Test
     assert_nil held.("kinds.each { |kind| kind.new(data) }", [1, "new", "kind", "singleton(::Lid)", data]), "a class beside it"
   end
 
+  # What `create!` gives is a record of the class all the same.
+  def test_a_record_with_the_interface_of_how_it_was_made
+    data = "::Hash[::String, untyped]"
+    held = ->(type) { why("#{BASE}one.update(data)", rows: [[1, "update", "one", type, data]]) }
+
+    assert_nil held.("::Lid & ::Lid::_Unsaved")
+    assert_nil held.("(::Lid | ::Lid & ::Lid::_Unsaved | nil)")
+    assert_nil held.("::Lid & ::Lid::_Record")
+    refute_nil held.("::Box & ::Box::_Unsaved")
+    refute_nil held.("::Lid | ::Box & ::Box::_Unsaved")
+    ["::Lid::_Unsaved", "::Lid & ::Box::_Unsaved", "::_Saves", "::Object & ::Object::_Unsaved", "::ApplicationRecord & ::ApplicationRecord::_Unsaved"].each { refute_nil held.(_1), _1 }
+  end
+
   def test_a_string_that_runs_as_code_spells_its_words
     assert_equal "a hash may hand it to size= by the name at a.rb:1", why("eval(\"Box.new(size: 1)\")")
     assert_equal "the code that instance_eval runs at a.rb:1 hands on the name of a method that fills an object from a hash", why("box.instance_eval(\"go(\#{name})\")")

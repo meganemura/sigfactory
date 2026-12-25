@@ -57,6 +57,10 @@ module Sigfactory
 
     LOOSE_TYPE: Regexp
 
+    # A record of a model with an interface that sigfactory writes for that
+    # model, which says how the record was made: still an object of the class.
+    MADE: Regexp
+
     # The calls that run at once the method that they are given the name of.
     RUNS: Set[Symbol]
 
