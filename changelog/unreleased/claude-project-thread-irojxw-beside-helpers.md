@@ -1,0 +1,1 @@
+- A method of a view helper no longer takes the type of another helper's method that a test, a script, or a page defines anew, as `let(:price)` in a spec of the helper does.
