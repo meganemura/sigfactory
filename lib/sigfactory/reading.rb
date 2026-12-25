@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "reading/constants"
 require_relative "reading/late"
 require_relative "reading/premises"
 require_relative "reading/reader"
@@ -14,13 +15,14 @@ module Sigfactory
   module Reading
     # Where Lookup's answers of the booted app lie. The number is their form's:
     # answers of another form are answers that are not there.
-    LOOKUP = ".sigfactory/cache/lookup-4.json" #: String
+    LOOKUP = ".sigfactory/cache/lookup-5.json" #: String
 
     # The texts of one booted app, which readers with other signatures share.
     class Program
       # @rbs @classes: Classes
       # @rbs @sources: Sources
       # @rbs @writes: Writes
+      # @rbs @constants: Constants
       # @rbs @withdrawn: Set[Symbol]
 
       # @rbs classes: Classes
@@ -33,6 +35,7 @@ module Sigfactory
         @classes = classes
         @sources = Sources.new
         @writes = Writes.new(classes, @sources, paths: (classes.loaded + own).uniq, own: own.to_set, pages: pages, withdrawn: withdrawn)
+        @constants = Constants.new(classes, @sources, own: own.to_set, pages: pages)
       end
 
       # @rbs env: RBS::Environment
@@ -42,7 +45,7 @@ module Sigfactory
       # @rbs &replaced: (Entry, Set[Atom]) -> (:late | :signed)?
       #: (RBS::Environment, signatures: String, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]]) { (Entry, Set[Atom]) -> (:late | :signed)? } -> Reader
       def reader(env, signatures:, held: Set.new, held_variables: Set.new, &replaced)
-        Reader.new(@classes, Signed.new(@classes, env, own: signatures), @sources, @writes, held: held, held_variables: held_variables, withdrawn: @withdrawn, &replaced)
+        Reader.new(@classes, Signed.new(@classes, env, own: signatures), @sources, @writes, @constants, held: held, held_variables: held_variables, withdrawn: @withdrawn, &replaced)
       end
     end
 

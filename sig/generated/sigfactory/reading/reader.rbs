@@ -26,6 +26,10 @@ module Sigfactory
 
       RECORD: String
 
+      # The methods that a line may call that gives a constant of a library its
+      # value: arithmetic, and `freeze`, which gives its receiver back.
+      LOADED: Array[Symbol]
+
       # The classes whose library makes objects with allocate on a class that
       # its text does not show: a record that a query loads, and a connection
       # in a test of Action Cable.
@@ -48,6 +52,11 @@ module Sigfactory
       @sources: Sources
 
       @writes: Writes
+
+      @constants: Constants
+
+      # the constants whose lines are being read
+      @naming: Array[String]
 
       @held: Set[[ String, bool, Symbol ]]
 
@@ -89,13 +98,14 @@ module Sigfactory
       # @rbs signed: Signed
       # @rbs sources: Sources
       # @rbs writes: Writes
+      # @rbs constants: Constants
       # @rbs held: Set[[String, bool, Symbol]] -- the methods whose body another rule does not trust
       # @rbs held_variables: Set[[String, Symbol]]
       # @rbs standard: String -- the folder of Ruby's own library
       # @rbs withdrawn: Set[Symbol] -- the premises that do not hold (Premises)
       # @rbs &replaced: (Entry, Set[Atom]) -> (:late | :signed)? -- why its body is not read on the value: code of the app may put another method in its place, or its signature speaks for it
-      # : (Classes, Signed, Sources, Writes, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]], ?standard: String, ?withdrawn: Set[Symbol]) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
-      def initialize: (Classes, Signed, Sources, Writes, ?held: Set[[ String, bool, Symbol ]], ?held_variables: Set[[ String, Symbol ]], ?standard: String, ?withdrawn: Set[Symbol]) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
+      # : (Classes, Signed, Sources, Writes, Constants, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]], ?standard: String, ?withdrawn: Set[Symbol]) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
+      def initialize: (Classes, Signed, Sources, Writes, Constants, ?held: Set[[ String, bool, Symbol ]], ?held_variables: Set[[ String, Symbol ]], ?standard: String, ?withdrawn: Set[Symbol]) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
 
       # What the method gives on an object of the class, or on the class
       # itself, whatever it is called with.
@@ -254,12 +264,26 @@ module Sigfactory
       # : (Prism::DefNode, Set[Atom], Integer) -> bool
       def only_yields?: (Prism::DefNode, Set[Atom], Integer) -> bool
 
-      # What a constant holds: a class or a module, or what the app's
-      # signatures say of it.
+      # What a constant holds: a class or a module, what the app's signatures
+      # say of it, or what the line of a library that writes it gives.
       # @rbs written: String
       # @rbs nesting: Array[String]
       # : (String, Array[String]) -> (Unknown | Set[Atom])
       def constant: (String, Array[String]) -> (Unknown | Set[Atom])
+
+      # What the line that writes the constant gives, where the booted app
+      # holds such a value.
+      # @rbs path: String
+      # : (String) -> (Unknown | Set[Atom])
+      def constant_of_library: (String) -> (Unknown | Set[Atom])
+
+      # The value of a line that runs while a library loads: a literal, another
+      # constant, and what the methods of LOADED give on them. Any other call
+      # may have run another method then than the one that answers now.
+      # @rbs node: Prism::Node?
+      # @rbs nesting: Array[String]
+      # : (Prism::Node?, Array[String]) -> (Unknown | Set[Atom])
+      def given_by: (Prism::Node?, Array[String]) -> (Unknown | Set[Atom])
     end
   end
 end
