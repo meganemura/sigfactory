@@ -26,6 +26,7 @@ module Sigfactory
     # @rbs @clear: Set[[[String, Integer, String], Integer | String]]
     # @rbs @carried: Set[[[String, Integer, String], Integer | String]]
     # @rbs @spread: Set[[String, Integer, String]]
+    # @rbs @nameless: Set[Prism::Node]
     # @rbs @held: Set[[String, Integer, String]]
     # @rbs @fresh: Hash[[String, Integer, String], Prism::Node]
     # @rbs @shared: Set[[String, Integer, String]]
@@ -747,6 +748,9 @@ module Sigfactory
       @clear = Set.new #: Set[[[String, Integer, String], Integer | String]]
       @carried = Set.new #: Set[[[String, Integer, String], Integer | String]]
       @spread = Set.new #: Set[[String, Integer, String]]
+      # The calls that change a collection no name holds, as `[1].push(x)`
+      # does: what such a call gives carries the change.
+      @nameless = Set.new.compare_by_identity #: Set[Prism::Node]
       @held = Set.new #: Set[[String, Integer, String]]
       @fresh = {} #: Hash[[String, Integer, String], Prism::Node]
       @shared = Set.new #: Set[[String, Integer, String]]
@@ -951,8 +955,11 @@ module Sigfactory
             named = [(node.receiver if stores), (node.arguments if @typed.handed.include?(at))].compact #: Array[Prism::Node]
             if stores || named.any?
               held = leading(entry.path, named, flats).flat_map { |part| references(fn.name, part) }
-              open << entry if held.empty?
-              held = [fn.name.to_s] if held.empty?
+              if held.empty?
+                open << entry
+                @nameless << node
+                held = [fn.name.to_s]
+              end
               [arrays, changed, reads].each { _1.merge(held) }
             end
             if @typed.loose.include?(at)
@@ -1745,7 +1752,7 @@ module Sigfactory
         name = "#{fn.name}:#{part.name}"
         part.name.match?(/\A_[1-9]\z/) || unsafe.include?(name) || tainted.include?(name)
       when Prism::CallNode
-        SENDS.include?(part.name) || REFLECTS.include?(part.name) || FRAMES.include?(part.name) ||
+        SENDS.include?(part.name) || REFLECTS.include?(part.name) || FRAMES.include?(part.name) || @nameless.include?(part) ||
           ((part.receiver.nil? || part.receiver.is_a?(Prism::SelfNode)) && unsafe.include?(part.name.to_s))
       else
         false
