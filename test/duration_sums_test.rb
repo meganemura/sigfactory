@@ -137,6 +137,29 @@ class DurationSumsTest < Minitest::Test
     assert_equal %w[open_timeout], given.([write], "delegate :open_timeout, to: :http")
   end
 
+  # What the text does not show to be a length may still be one: only a
+  # number, a string, or nothing at all shows that the value is none.
+  def test_a_write_that_no_call_shows_counts_for_the_numbers_of_a_library
+    given = ->(text) { Sums.given([], { "a.rb" => text }, library: ->(_) { true }, numbers: Set["port"]).to_a }
+    ["span.length", "span.until", "list.first", "wait", "@wait", "yield", "send(:wait)", "opts[:wait]", "Wait::LONG", "wait || 2", "b.call"].each do |value|
+      assert_equal %w[port], given.("v.port, rest = #{value}, 2"), value
+      assert_equal %w[port], given.("v.port ||= #{value}"), value
+      assert_equal %w[port], given.("v.public_send(:port=, #{value})"), value
+      assert_equal %w[port], given.("v&.port += #{value}"), value
+      assert_empty given.("v.host, rest = #{value}, 2"), value
+    end
+    ["untyped", "::Array[untyped]", "::Object", "top", "(::Integer | untyped)"].each do |type|
+      asked = ->(on, reached, name = "port") { Sums.given([call("#{name}=", on, type, reached:)], {}, library: ->(owner) { owner == "Net::HTTP" }, numbers: Set["port"]).to_a }
+      assert_equal %w[port], asked.("::Net::HTTP", ["::Net::HTTP#port="]), type
+      assert_equal %w[port], asked.("untyped", []), type
+      assert_empty asked.("::Crate", ["::Crate#port="]), type
+      assert_empty asked.("::Net::HTTP", ["::Net::HTTP#host="], "host"), type
+    end
+    assert_empty Sums.given([call("port=", "untyped", "::Integer", reached: [])], {}, library: ->(_) { true }, numbers: Set["port"])
+    ["rest, v.port = pair", "v.port, rest = *pair", "for v.port in list do v.start end", "(v.port, a), b = pair", "a, *v.port = pair"].each { assert_equal %w[port], given.(_1), _1 }
+    ["v.port, rest = 1, wait", "v.port ||= 2", "v.port, rest = nil, wait", "v.port", "v.port == wait", "rest, v.port = [wait]"].each { assert_empty given.(_1), _1 }
+  end
+
   def test_a_refused_number_that_a_length_gives
     number = "(::Float | ::Integer)"
     assert runs?(passed(LENGTH, number), [call("open_timeout=", "::Net::HTTP", LENGTH)])

@@ -46,7 +46,7 @@ module Sigfactory
     # the name that a class or module alias stands for, as written.
     KINDS = { "instance" => :instance, "singleton" => :singleton, "constant" => :constant, "type" => :type, "include" => :include, "extend" => :extend,
               "prepend" => :prepend, "variable" => :variable, "returns_self" => :returns_self, "mentions_self" => :mentions_self, "alias" => :alias,
-              "overloads" => :overloads, "private" => :private, "pure" => :pure, "takes_block" => :takes_block, "typed_block" => :typed_block, "aliased" => :aliased }.freeze #: Hash[String, Symbol]
+              "overloads" => :overloads, "private" => :private, "number" => :number, "pure" => :pure, "takes_block" => :takes_block, "typed_block" => :typed_block, "aliased" => :aliased }.freeze #: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
     # @rbs root: String
@@ -256,7 +256,7 @@ module Sigfactory
       full = Set.new #: Set[String]
       queue = texts.flat_map { |text| kept(UNNAMED, text).map { ["", _1] } } #: Array[[String, untyped]]
       members = [] #: Array[[String, untyped]]
-      below = Set.new(%w[Array Hash Set]) #: Set[String]
+      below = Set.new(%w[number Array Hash Set]) #: Set[String]
       aliases = Set.new #: Set[String]
       above = [] #: Array[[String, String]]
       queue.each do |owner, row|
@@ -582,6 +582,18 @@ module Sigfactory
         renamed.each { |given, kept| own << "##{given}" if own.include?("##{kept}") }
         own.each { found << "::#{name.delete_prefix("::")}#{_1}" }
       end
+    end
+
+    # The names of the objects' readers that some declaration says give a
+    # number and that some declaration has a writer for, as `open_timeout`.
+    #: () -> Set[String]
+    def written_numbers
+      members = @entries.each_value.flat_map { _1[:members].to_a } #: Array[[Symbol, String]]
+      written = members.filter_map { |kind, member| member.delete_suffix("=") if kind == :instance && member.match?(/\A[a-z_]\w*=\z/) }.to_set
+      numbers = members.filter_map { |kind, member| member if kind == :number }.to_set
+      renamed = members.filter_map { |kind, member| member.split(" ") if kind == :alias }
+      nil while renamed.reject! { |given, kept| numbers.include?(kept) && numbers.add(given.to_s) }
+      numbers & written
     end
 
     # The names that some class, module, or interface declares with a block in
@@ -914,11 +926,13 @@ module Sigfactory
         kinds.each { members << [:typed_block, "#{_1 == :singleton ? "." : "#"}#{member.name}"] } if member.overloads.any? { typed_block?(_1.method_type.block) }
         visibility = member.visibility || (member.kind == :singleton ? :public : section)
         members << [:private, member.name.to_s] if visibility == :private && member.kind != :singleton
+        members << [:number, member.name.to_s] if member.kind == :instance && member.overloads.any? { number?(_1.method_type.type.return_type) }
         kinds.each { members << [:pure, "#{_1 == :singleton ? "." : "#"}#{member.name}"] } if [member, *member.overloads].any? { |each| each.annotations.any? { _1.string == "pure" } }
       when RBS::AST::Members::AttrReader, RBS::AST::Members::AttrWriter, RBS::AST::Members::AttrAccessor
         name = member.name.to_s
         members << [member.kind, name] << [:pure, "#{member.kind == :singleton ? "." : "#"}#{name}"] unless member.is_a?(RBS::AST::Members::AttrWriter)
         members << [member.kind, "#{name}="] unless member.is_a?(RBS::AST::Members::AttrReader)
+        members << [:number, name] if member.kind == :instance && !member.is_a?(RBS::AST::Members::AttrWriter) && number?(member.type)
         # An attribute declares its instance variable too, unless it says
         # it has none.
         members << [:variable, (member.ivar_name || "@#{name}").to_s] if member.kind == :instance && member.ivar_name != false
@@ -940,6 +954,11 @@ module Sigfactory
         walk(member, namespace)
       end
     end
+
+    # Whether a type names one of Ruby's numbers.
+    # @rbs type: untyped
+    #: (untyped) -> bool
+    def number?(type) = type.to_s.match?(/\b(?:Integer|Float|Numeric|Rational|int|float|real)\b/)
 
     # Whether a block's type says more than that there is one, as
     # `(untyped) -> untyped` does.
