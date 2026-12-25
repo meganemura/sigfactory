@@ -221,6 +221,7 @@ module Sigfactory
     # @rbs @written_first: WrittenFirst? -- what the last rounds read of the controllers
     # @rbs @program: Reading::Program?
     # @rbs @unheld: String?
+    # @rbs @class_named: Hash[[String, Integer], Hash[String, String]] -- as the rounds found them
     # @rbs @raising_calls: [Hash[String, String], Hash[String, String], NilCalls?]?
     # @rbs @written_out: Hash[String, String]
     # @rbs @closed_world: bool
@@ -265,6 +266,7 @@ module Sigfactory
       # The hypotheses the types of a run stand on, recorded with them.
       @hypotheses = [] #: Array[String]
       @replaceable = Set.new
+      @class_named = {}
       @written_first = nil
       @made = []
       # Whether every caller of a public method is known, so that its
@@ -4061,6 +4063,27 @@ module Sigfactory
       )
     end
 
+    # The variables of the writes whose name the class of the object settles
+    # (ClassNamed), by the offset and the lines of the text. A type stands on
+    # the ones the last rounds found; a check, which may run no round, takes
+    # the booted app's word for each.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs typing: bool
+    #: (Hash[String, String], Facts, typing: bool) -> Hash[[Integer, Array[String]], Array[String]]
+    def named_sets(texts, facts, typing:)
+      found = {} #: Hash[[Integer, Array[String]], Array[String]]
+      return found if facts.class_named.empty?
+
+      texts.each do |path, text|
+        ClassNamed.writes(text).each do |write|
+          names = typing ? @class_named[[path, write.offset]] : facts.class_named.find { _1.owner == write.owner && _1.wording == write.wording }&.names
+          (found[[write.offset, text.lines]] ||= []).concat(names.values) if names
+        end
+      end
+      found
+    end
+
     # Whether a call of a name on nil raises whatever runs, as the checked
     # texts and the others leave it (NilCalls): never where no boot says what
     # nil has. It asks no list of the modules that code mixes in later, so a
@@ -5581,7 +5604,7 @@ module Sigfactory
       # texts settle it.
       placed = Placed.scan(every_text, hierarchy, templates: facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h, second: seconds, booted: facts.read_from == "text" ? Set.new : facts.namespaces.to_set(&:name), known: shown)
       reached_hosts = Placed.loosened(Workspace.patched(hierarchy, facts), placed, mixins)
-      class_named = Workspace.class_named(every_text, facts, hierarchy, late.reject { at_boot.(_1) }, booted, reached_hosts)
+      class_named = @class_named = Workspace.class_named(every_text, facts, hierarchy, late.reject { at_boot.(_1) }, booted, reached_hosts)
 
       apart_texts = apart.merge(texts)
       silent = Set.new #: Set[String]
@@ -8272,7 +8295,12 @@ module Sigfactory
     #: (Hash[String, String], Facts) -> ^(String, String) -> Hash[String, Array[ViewVariables::Page]?]
     def pages(texts, facts)
       views = @page_views ||= view_variables(texts, facts)
-      ->(view, name) { views&.pages(view, name) || {} }
+      # An action by another name renders the page of that name.
+      return ->(_, _) { {} } if views.nil? || renames_action(texts.keys)
+
+      run = texts.merge(other_texts(texts.keys)).reject { |path, _| path.start_with?("test/", "spec/", "features/") }
+      dispatches = run.each_value.any? { ViewVariables.dispatches?(_1) }
+      ->(view, name) { views.pages(view, name, dispatches:) }
     end
 
     # The variables of the view classes: what the controllers that render

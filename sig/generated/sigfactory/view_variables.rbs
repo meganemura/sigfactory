@@ -262,6 +262,17 @@ module Sigfactory
     # : (String) -> [Set[String], Set[String]]
     def self.variables_of: (String) -> [ Set[String], Set[String] ]
 
+    # The calls that run an action of a controller by its name, and the
+    # methods of a controller that say what a name runs.
+    DISPATCHERS: Array[Symbol]
+
+    # Whether the text runs an action with no route, as
+    # `ParcelsController.action(:page).call(env)` does, or changes what the
+    # name of one runs. A def counts where it hands a name on (`super`).
+    # @rbs text: String
+    # : (String) -> bool
+    def self.dispatches?: (String) -> bool
+
     # The decision for one run: what every template, controller, and
     # module the texts hold says, read once.
     class Decision
@@ -312,6 +323,8 @@ module Sigfactory
       # the places that render a template, by its path
       @pages: Hash[String, Array[Page]?]
 
+      @dispatches: bool
+
       # what each open render may render
       @rendered: Hash[PartialPlaces::Place, Array[String]?]
 
@@ -359,8 +372,9 @@ module Sigfactory
       # writes it, and none is given where a helper of the view does.
       # @rbs view: String
       # @rbs name: String
-      # : (String, String) -> Hash[String, Array[Page]?]
-      def pages: (String, String) -> Hash[String, Array[Page]?]
+      # @rbs dispatches: bool -- whether code of the app runs an action that no route names
+      # : (String, String, ?dispatches: bool) -> Hash[String, Array[Page]?]
+      def pages: (String, String, ?dispatches: bool) -> Hash[String, Array[Page]?]
 
       private
 
@@ -384,6 +398,13 @@ module Sigfactory
       # @rbs action: String
       # : (Facts::Controller, String, String) -> Array[Page]?
       def pages_in: (Facts::Controller, String, String) -> Array[Page]?
+
+      # Whether a request may name the action: a route gives it, or gives no
+      # one name, or other code of the app runs actions by name.
+      # @rbs controller: String
+      # @rbs action: String
+      # : (String, String) -> bool
+      def routed?: (String, String) -> bool
 
       # The renders that no action and no method on self runs, each in no def,
       # so that no write comes before it. It counts as a render of every page

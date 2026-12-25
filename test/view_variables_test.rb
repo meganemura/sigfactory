@@ -84,6 +84,31 @@ class ViewVariablesTest < Minitest::Test
     assert_equal ["::Parcel", nil], found.fetch([VIEW, "@parcel"])
   end
 
+  # A request runs a page with no action of its name only where a route names
+  # it, or gives no one name, or other code runs actions by name.
+  def test_a_page_with_no_action_has_the_actions_that_render_it_unless_a_request_may_name_it
+    text = PARCELS.sub("render :edit", "render :label")
+    path = "app/views/parcels/label.html.erb"
+    pages = lambda do |action = nil, owner: "::ParcelsController", reason: nil, dispatches: false|
+      routes = action ? [Sigfactory::Facts::Route.new(lines: 1, path: nil, line: nil, controller: owner, action:, reason:)] : []
+      decision = Sigfactory::ViewVariables::Decision.new({ "app/controllers/parcels_controller.rb" => text }, facts([controller(text, %w[show index edit update])]).with(routes:), [template(path, "@parcel.weight\n")])
+      decision.pages(VIEW, "@parcel", dispatches:).fetch(path)&.map { [_1.action, _1.ends] }
+    end
+    assert_equal [[:update, false]], pages.()
+    assert_equal [[:update, false]], pages.("show")
+    assert_equal [[:update, false]], pages.("label", owner: "::OrdersController")
+    assert_nil pages.("label")
+    assert_nil pages.("", reason: "the action is not fixed")
+    assert_nil pages.("", owner: "*", reason: "the controller is not fixed")
+    assert_nil pages.(dispatches: true)
+  end
+
+  def test_what_runs_an_action_by_name
+    ["ParcelsController.action(:label).call(env)", "controller.process(name)", "dispatch(:label, request, response)", "controller.public_send(:process, name)", "ParcelsController.method(:action)",
+     "def method_for_action(name) = \"show\"", "def action_missing(name) = nil", "def process(name, *) = super(\"label\")"].each { |text| assert Sigfactory::ViewVariables.dispatches?(text), text }
+    ["form(action: :label)", "def process = 1", "def process(name) = keep(name)", "queue.process", "request.action", "send(:keep, :action)"].each { |text| refute Sigfactory::ViewVariables.dispatches?(text), text }
+  end
+
   # A render that may come early gives nil, and the types of the controllers
   # that may run the page, not of every controller of the app.
   def test_an_early_render_takes_the_types_of_the_controllers_that_may_run_the_page

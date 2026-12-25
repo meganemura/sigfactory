@@ -76,6 +76,9 @@ module Sigfactory
 
     @unheld: String?
 
+    # as the rounds found them
+    @class_named: Hash[[ String, Integer ], Hash[String, String]]
+
     @raising_calls: [ Hash[String, String], Hash[String, String], NilCalls? ]?
 
     @written_out: Hash[String, String]
@@ -1744,6 +1747,16 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     # : (Results::Decisions) -> Results::Decisions
     def self.clear_current: (Results::Decisions) -> Results::Decisions
+
+    # The variables of the writes whose name the class of the object settles
+    # (ClassNamed), by the offset and the lines of the text. A type stands on
+    # the ones the last rounds found; a check, which may run no round, takes
+    # the booted app's word for each.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs typing: bool
+    # : (Hash[String, String], Facts, typing: bool) -> Hash[[Integer, Array[String]], Array[String]]
+    def named_sets: (Hash[String, String], Facts, typing: bool) -> Hash[[ Integer, Array[String] ], Array[String]]
 
     # Whether a call of a name on nil raises whatever runs, as the checked
     # texts and the others leave it (NilCalls): never where no boot says what

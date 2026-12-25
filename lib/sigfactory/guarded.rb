@@ -108,8 +108,9 @@ module Sigfactory
     # @rbs pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])? -- the places that render each template of a view that reads a variable (ViewVariables::Decision#pages)
     # @rbs above: ^(String, String) -> bool -- whether a library answers the method on the controller, under the def of the app; true for each where nobody can say
     # @rbs raising: ^(String) -> bool -- whether a call of the name on nil raises, whatever runs
-    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool) -> Array[Note]
-    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false, ways_known: nil, pages: nil, above: ->(_, _) { true }, raising: ->(_) { false })
+    # @rbs sets: Hash[[Integer, Array[String]], Array[String]] -- the variables that a call of instance_variable_set by a computed name writes (ClassNamed), by its offset and the lines of its text
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool, ?sets: Hash[[Integer, Array[String]], Array[String]]) -> Array[Note]
+    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false, ways_known: nil, pages: nil, above: ->(_, _) { true }, raising: ->(_) { false }, sets: {})
       code = Assigned::Code.new(files, replaced:)
       outside = OutsideWrites.new(code, files, others, controllers.to_set(&:name), written, published:) if typing
       kin = KinDefs.new([*files.values, *Assigned.run(others).values]) if typing
@@ -140,7 +141,7 @@ module Sigfactory
 
         ways = family.all? { named.include?(_1) } ? running : unwalked
         ways |= unread(code, kin, owner) if kin
-        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:, ways_known: (ways_known if typing && family.any? { named.include?(_1) }), after:, strays:)
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:, ways_known: (ways_known if typing && family.any? { named.include?(_1) }), after:, strays:, sets:)
         asked&.ask(name, family) { |page| walk.rendered?(page, raising) && !walk.cleared?(page.controller, strays, above) }
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
@@ -793,6 +794,7 @@ module Sigfactory
       # @rbs @ways_known: (^(String, Symbol, String) -> bool)?
       # @rbs @after: bool
       # @rbs @strays: Strays?
+      # @rbs @sets: Hash[[Integer, Array[String]], Array[String]]
       # @rbs @cleared: Hash[String, bool]?
       # @rbs @controllers: Array[Facts::Controller]
       # @rbs @owner: String
@@ -818,9 +820,10 @@ module Sigfactory
       attr_reader :open #: bool
 
 
-      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?) -> void
-      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil, ways_known: nil, after: true, strays: nil)
+      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[Integer, Array[String]], Array[String]]) -> void
+      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil, ways_known: nil, after: true, strays: nil, sets: {})
         @strays = strays
+        @sets = sets
         @ways_known = ways_known
         @after = after
         @outside = outside
@@ -1085,7 +1088,8 @@ module Sigfactory
         return true if @typing && node.block.is_a?(Prism::BlockArgumentNode) && !node.block.expression.is_a?(Prism::SymbolNode)
         return @open unless receiver.nil? || receiver.is_a?(Prism::SelfNode)
         return true if @loose || (@open && @code.find(klass, node.name).nil?)
-        return true if %i[instance_variable_set remove_instance_variable binding].include?(node.name)
+        return sets?(node) if node.name == :instance_variable_set
+        return true if %i[remove_instance_variable binding].include?(node.name)
         return true if ClosedWorld::STRING_EVALS.include?(node.name) && node.arguments
         return true if ClosedWorld::BODIES.include?(node.name) && node.block.is_a?(Prism::BlockArgumentNode)
         return writes?(klass, node.name) unless BY_NAME.include?(node.name)
@@ -1094,6 +1098,17 @@ module Sigfactory
         case first
         when Prism::SymbolNode, Prism::StringNode then writes?(klass, Literal.symbol(first.unescaped))
         else true
+        end
+      end
+
+      # Whether the call may write the variable: the text spells the name of
+      # another one, or the booted app gives the name for each class (sets).
+      #: (Prism::CallNode) -> bool
+      def sets?(node)
+        first = node.arguments&.arguments&.first
+        case first
+        when Prism::SymbolNode, Prism::StringNode then Literal.symbol(first.unescaped) == @name
+        else @sets.empty? || @sets.fetch([node.location.start_offset, node.source_lines]) { [@name.to_s] }.include?(@name.to_s)
         end
       end
 

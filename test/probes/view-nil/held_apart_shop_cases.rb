@@ -20,7 +20,7 @@ rows = {
   "argument" => [made.("argument", body: "render(:show, layout: false, locals: { a: (@item = nil) })"), ask.("argument", query: "id=1"), "nil"],
   "returned" => [made.("returned", "layout false\n", calls: ":set_NAME", body: "return if params[:early]\n    head(:not_found) unless @item"), ask.("returned", query: "early=1"), "nil"],
   "twice" => [made.("twice", "around_action :again\ndef again\n  yield\nrescue ArgumentError\n  self.response_body = nil\n  yield\nend\n", calls: ":set_NAME, :require_NAME", body: "if params[:lose] && @item\n      @item = nil\n      raise ArgumentError\n    end\n    render layout: false"), ask.("twice", query: "id=1&lose=1"), "nil"],
-  "actionless" => [made.("actionless", "layout false\n", calls: ":set_NAME, :require_NAME, only: :show", page: "a\n", files: { "app/views/actionless/extra.html.erb" => "<%= item_of_actionless(@item) %>\n" }), ask.("actionless", action: "extra"), "nil"],
+  "actionless" => [made.("actionless", "layout false\n", calls: ":set_NAME, :require_NAME, only: :show", page: "a\n", files: { "app/views/actionless/extra.html.erb" => "<%= item_of_actionless(@item) %>\n", "app/models/extra_page.rb" => "class ExtraPage\n  def self.show(env) = ActionlessController.action(:extra).call(env)\nend\n" }), ask.("actionless", action: "extra"), "nil"],
   "false" => [made.("falsy").transform_values { _1.sub("? 7 : nil", "? 7 : (params[:id] == \"3\" ? false : nil)").sub("unless @item", "if @item.nil?") }, ask.("falsy", query: "id=3"), "false", "falsy"]
 }
 SHOP = { "config" => ["Sigfactory.check_templates = true"], "write" => rows.values.map(&:first).inject(:merge) }.freeze

@@ -480,7 +480,7 @@ end
   # What the walk says of each place that renders a page stands on the page.
   def test_a_page_reads_a_value_where_each_render_of_it_is_guarded
     callbacks = %w[set_item require_item].map { Sigfactory::Facts::ActionCallback.new(method: _1, only: ["show"], except: [], conditional: false) }
-    noted = lambda do |body, other = "1", pages: %i[show], ends: true, type: "::Item | nil", more: "", above: ->(_, name) { name == "default_render" }, raising: ->(name) { name == "label" }|
+    noted = lambda do |body, other = "1", pages: %i[show], ends: true, type: "::Item | nil", more: "", above: ->(_, name) { name == "default_render" }, raising: ->(name) { name == "label" }, sets: ->(_) { {} }|
       text = "class Pages\n  def show\n    #{body}\n  end\n  def other\n    #{other}\n  end\n\n  private\n\n  def set_item = @item = Item.find_by(id: 1)\n\n  def require_item\n    head :not_found unless @item\n  end\n#{more}\nend\n"
       code = Sigfactory::Assigned::Code.new({ "pages.rb" => text })
       places = (%w[show other set_item require_item] + code.classes["::Pages"].defs.keys.map(&:to_s)).uniq.to_h { |name| [name, Sigfactory::Facts::Place.new(path: "pages.rb", line: code.find("::Pages", name.to_sym).last.node.location.start_line)] }
@@ -491,7 +491,7 @@ end
         Sigfactory::ViewVariables::Page.new(controller: "::Pages", owner: "::Pages", action: name, found:, calls:, ends: name == :show && ends)
       end
       variables = [["::Pages", "@item", type], ["::Sigfactory::Views::Pages", "@item", type]]
-      Sigfactory::Guarded.notes({ "pages.rb" => text }, [controller], variables, pages: ->(_, _) { { "show.erb" => asked } }, above:, raising:).select { _1.path == "show.erb" }.map { [_1.name, _1.type] }
+      Sigfactory::Guarded.notes({ "pages.rb" => text }, [controller], variables, pages: ->(_, _) { { "show.erb" => asked } }, above:, raising:, sets: sets.call(text)).select { _1.path == "show.erb" }.map { [_1.name, _1.type] }
     end
     held = [["@item", "::Item"]]
     assert_equal held, noted.("1")
@@ -500,6 +500,17 @@ end
     ["@item = find", "@item = nil\nrender :show", "render(:show, locals: { a: (@item = nil) })", "respond_to { |format| @item = nil }"].each { |body| assert_empty noted.(body), body }
     assert_empty noted.("1", "render :show", pages: %i[show other])
     assert_equal held, noted.("1", "return unless @item\nrender :show", pages: %i[show other])
+
+    # A write by a computed name is one of the variable unless the caller says
+    # which it writes, and one by another name is none.
+    body = "instance_variable_set \"@\#{part}\", nil"
+    naming = ->(names) { ->(text) { { [text.index("instance_variable_set"), text.lines] => names } } }
+    assert_empty noted.(body)
+    assert_equal held, noted.(body, sets: naming.(%w[@other @third]))
+    assert_empty noted.(body, sets: naming.(%w[@other @item]))
+    assert_empty noted.(body, sets: ->(text) { { [text.index("instance_variable_set"), []] => %w[@other] } })
+    assert_equal held, noted.("instance_variable_set(:@other, nil)")
+    assert_empty noted.("instance_variable_set(:@item, nil)")
 
     # A call that nil does not answer leaves nothing of the way with nil.
     ["@title = @item.label", "log { 1 }\n@item.label(1)", "@item.label.then { 1 }"].each { |line| assert_equal held, noted.("1", "#{line}\nrender :show", pages: %i[show other]), line }

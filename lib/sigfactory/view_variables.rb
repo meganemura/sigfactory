@@ -427,6 +427,34 @@ module Sigfactory
       [reads, writes]
     end
 
+    # The calls that run an action of a controller by its name, and the
+    # methods of a controller that say what a name runs.
+    DISPATCHERS = %i[action process dispatch process_action method_for_action action_missing _find_action_name].freeze #: Array[Symbol]
+    private_constant :DISPATCHERS
+
+    # Whether the text runs an action with no route, as
+    # `ParcelsController.action(:page).call(env)` does, or changes what the
+    # name of one runs. A def counts where it hands a name on (`super`).
+    # @rbs text: String
+    #: (String) -> bool
+    def self.dispatches?(text)
+      return false unless text.match?(/\b(?:#{DISPATCHERS.join("|")})\b/)
+
+      pending = [Trees.parse(text).value] #: Array[Prism::Node]
+      while (node = pending.pop)
+        case node
+        when Prism::CallNode
+          first, second = node.arguments&.arguments
+          return true if first && DISPATCHERS.include?(node.name)
+          return true if (ClosedWorld::METHOD_OBJECTS.include?(node.name) || (second && ClosedWorld::SENDS.include?(node.name))) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && DISPATCHERS.include?(Literal.symbol(first.unescaped))
+        when Prism::DefNode
+          return true if DISPATCHERS.include?(node.name) && (%i[method_for_action action_missing _find_action_name].include?(node.name) || !node.breadth_first_search { _1.is_a?(Prism::SuperNode) || _1.is_a?(Prism::ForwardingSuperNode) }.nil?)
+        end
+        pending.concat(node.compact_child_nodes)
+      end
+      false
+    end
+
     # The decision for one run: what every template, controller, and
     # module the texts hold says, read once.
     class Decision
@@ -452,6 +480,7 @@ module Sigfactory
       # @rbs @layouts: Array[LayoutNames::Found]?
       # @rbs @places: PartialPlaces?
       # @rbs @pages: Hash[String, Array[Page]?] -- the places that render a template, by its path
+      # @rbs @dispatches: bool
       # @rbs @rendered: Hash[PartialPlaces::Place, Array[String]?] -- what each open render may render
       # @rbs @lands: (^(String, String) -> bool)?
       # @rbs @mixed: (^(String, String) -> bool)?
@@ -573,8 +602,10 @@ module Sigfactory
       # writes it, and none is given where a helper of the view does.
       # @rbs view: String
       # @rbs name: String
-      #: (String, String) -> Hash[String, Array[Page]?]
-      def pages(view, name)
+      # @rbs dispatches: bool -- whether code of the app runs an action that no route names
+      #: (String, String, ?dispatches: bool) -> Hash[String, Array[Page]?]
+      def pages(view, name, dispatches: true)
+        @dispatches = dispatches
         return {} if @moved || @written.include?(name)
 
         members = @templates.select { Templates.view_class(_1.owners, @facts.views) == view && @read.fetch(_1.path).include?(name) }
@@ -639,8 +670,8 @@ module Sigfactory
       #: (Facts::Controller, String, String) -> Array[Page]?
       def pages_in(controller, full, action)
         # Rails renders a page that has no action of its name too, with no code
-        # of an action before it.
-        return unless controller.actions.include?(action)
+        # of an action before it, where a request may name it.
+        return if !controller.actions.include?(action) && routed?(controller.name, action)
 
         controller.actions.sort.filter_map do |each|
           own = each == action
@@ -655,6 +686,19 @@ module Sigfactory
           return nil if calls.any? { |call| OutsideRenders::RENDERS.include?(call.name) && ViewVariables.target(call).kind == :unknown }
 
           Page.new(controller: controller.name, owner: found.first, action: each.to_sym, found: found.last, calls:, ends: own)
+        end
+      end
+
+      # Whether a request may name the action: a route gives it, or gives no
+      # one name, or other code of the app runs actions by name.
+      # @rbs controller: String
+      # @rbs action: String
+      #: (String, String) -> bool
+      def routed?(controller, action)
+        return true if @dispatches || @code.find(controller, action.to_sym)
+
+        @facts.routes.any? do |route|
+          route.controller == "*" || (route.controller == controller && (route.action == action || route.reason == "the action is not fixed"))
         end
       end
 
