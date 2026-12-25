@@ -82,6 +82,22 @@ class TimesBesideOtherCodeTest < Minitest::Test
     end
   end
 
+  # The check may read the tests too, which changes nothing that they do. A
+  # controller that mixes in a module of Rails leaves this rule alone to say
+  # what a class is.
+  def test_what_a_checked_test_does_elsewhere
+    clock = { "app/models/clock.rb" => "class Clock\nend\n", "app/controllers/streams.rb" => "class Streams\n  include ActionController::Live\nend\n" }
+    browser = Shop.facts.namespaces.find { _1.kind == "class" }.with(name: "Library::Browser", superclass: "Object", includes: [], extends: [], prepends: [], defined_methods: [])
+    code = "module Reset\n  def reset! = nil\nend\n\nLibrary::Browser.prepend Reset\n"
+    assert kept?(clock.merge("test/browser_test.rb" => code), held: [browser])
+    { "a file that the boot may run" => ["app/models/browser.rb", code, [browser]], "a class that the app does not know" => ["test/browser_test.rb", code, []],
+      "a second name of a time" => ["test/browser_test.rb", "Library::Browser = Time\n#{code}class Library::Browser\n  def change = nil\nend\n", [browser]],
+      "a class below a time" => ["test/browser_test.rb", code, [browser.with(superclass: "Time")]],
+      "a file that another loads" => ["test/browser_test.rb", "#{code}load \"test/browser_test.rb\"\n", [browser]] }.each do |label, (path, text, held)|
+      refute kept?(clock.merge(path => text), held:), label
+    end
+  end
+
   # A test's method is on the test, and a prepend to the class of a browser on
   # that class.
   def test_what_the_files_that_the_check_leaves_out_do_elsewhere

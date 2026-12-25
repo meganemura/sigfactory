@@ -1,0 +1,1 @@
+- With `Sigfactory.check_tests = true`, a test that prepends a module to a class of a library, such as a browser's, no longer takes away the types of `String#parameterize` and other methods of Ruby and of libraries. Such a test already took none away where the check left the tests out.

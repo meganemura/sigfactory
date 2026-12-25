@@ -1748,7 +1748,8 @@ module Sigfactory
       resting = resting_members(expanded)
       # A file that a load runs is code of the checked files too. All of it
       # runs after the boot, so a mixin anywhere in it is a late one.
-      loaded = closed.empty? ? Set.new : Redefined.loaded(whole) - texts.keys #: Set[String]
+      run_later = closed.empty? ? Set.new : Redefined.loaded(whole) #: Set[String]
+      loaded = run_later - texts.keys
       mixing = loaded.sort.find { whole.fetch(_1).match?(ClosedWorld::MIXING) }
       # What the texts show of a module is in the definitions below, so one
       # that they show whole says nothing by being mixed in. The files that the
@@ -1767,7 +1768,9 @@ module Sigfactory
       end
       # All that answered_ahead asks of a definition with no name.
       inventory = ClosedWorld.first_unnamed(inventory) { [_1.path, _1.owners, _1.singleton, _1.label.match?(ClosedWorld::UNSEEN_BODY)] }
-      unread, inventory = inventory.partition { others.key?(_1.path) && !loaded.include?(_1.path) }
+      # A test that the check reads says no more of the booted app than one
+      # that it leaves out, so the types do not hang on the check's reach.
+      unread, inventory = inventory.partition { |each| (others.key?(each.path) || each.path.start_with?("test/", "spec/")) && !run_later.include?(each.path) }
       # A load of a path that an initializer computes runs a file of the texts,
       # which are all here.
       unread = unread.reject { _1.label.start_with?("load of a computed path") }
