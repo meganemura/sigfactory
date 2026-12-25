@@ -16,3 +16,5 @@ At 4d1f7f81a, beside main 1c4ae4306, in a booted shop:
 | a parameter, by position, by keyword, handed on twice, sent | untyped | untyped |
 
 `run.rb` names 37 ways that no name leads to on both, such as `send(:wait)`, `opts[:wait] = 1.hour`, and `define_method(:wait)`. In the shop some of them are untyped for another reason, so a miss there is a candidate only.
+
+At 71a98aba3 the rule holds each of the 78 forms that Ruby gives a length for, and each row of the table above is untyped. `more_forms.rb` adds ten: `Net::HTTP.start` with an option, a computed name, a method object, a proc of a symbol, the variable, `tap`, `max` of two, a value that may be a number, a hash of options, and the control. None is wrong, and the control keeps its type.

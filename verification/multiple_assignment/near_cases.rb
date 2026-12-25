@@ -1,0 +1,41 @@
+# Near the forms that were wrong: writers made by a fold, modules that every object gets, short names of modules, and returns in the branches of a pattern.
+w = ->(way, more = "") { "class Q\n  def initialize = @x = 1\n  def get = @x\nend\n#{more}class Go\n  def go\n    q = Q.new\n    #{way}\n    q.x = \"s\"\n    q.get\n  end\nend\n" }
+o = ->(mix) { "module Loud\n  def tone = \"s\"\nend\nclass Q\n  include Comparable\n  def get = low\n  def low = Low.new.tone\nend\nclass Up\n  def method_missing(*) = 1\n  def respond_to_missing?(*) = true\nend\nclass Low\n  def tune = 1\nend\nmodule Soft\n  def tone = 1\nend\nclass Low\n  include Soft\nend\n#{mix}\n" }
+s = ->(cond) { "class Q\n  def get(v = [1])\n    #{cond}\n  end\nend\n" }
+CASES = [
+  ["reduce(:attr_accessor)", w["[Q, :x].reduce(:attr_accessor)"], "Go.new.go", "Q#get"],
+  ["inject(:attr_writer)", w["[Q, :x].inject(:attr_writer)"], "Go.new.go", "Q#get"],
+  ["inject with a start", w["[:x].inject(Q, :attr_writer)"], "Go.new.go", "Q#get"],
+  ["reduce(&:attr_writer)", w["[Q, :x].reduce(&:attr_writer)"], "Go.new.go", "Q#get"],
+  ["each_slice and a fold", w["[Q, :x].each_slice(2).each { _1.reduce(:attr_writer) }"], "Go.new.go", "Q#get"],
+  ["sum by a name", w["Q.method(:attr_writer).to_proc.call(:x)"], "Go.new.go", "Q#get"],
+  ["then", w[":x.then(&Q.method(:attr_writer))"], "Go.new.go", "Q#get"],
+  ["a composed proc", w["(Q.method(:attr_writer) << ->(n) { n.to_sym }).call(\"x\")"], "Go.new.go", "Q#get"],
+  ["zip and a send", w["[[Q, :attr_writer]].each { |k, m| k.send(m, :x) }"], "Go.new.go", "Q#get"],
+  ["Object.include", o["Object.include(Loud)"], "Q.new.get", "Q#get"],
+  ["Kernel.include", o["Kernel.include(Loud)"], "Q.new.get", "Q#get"],
+  ["Low.include", o["Low.include(Loud)"], "Q.new.get", "Q#get"],
+  ["Low.include, a name", o["%w[Loud].each { |n| Low.include(Object.const_get(n)) }"], "Q.new.get", "Q#get"],
+  ["Low.send(:include)", o["Low.send(:include, Loud)"], "Q.new.get", "Q#get"],
+  ["Loud.append_features", o["Loud.send(:append_features, Low)"], "Q.new.get", "Q#get"],
+  ["Soft.include", o["Soft.prepend(Loud)"], "Q.new.get", "Q#get"],
+  ["class_exec include", o["Low.class_exec(Loud) { |m| include m }"], "Q.new.get", "Q#get"],
+  ["include two", o["Low.include(Loud, Comparable)"], "Q.new.get", "Q#get"],
+  ["instance_exec include", o["Low.instance_eval { include Loud }"], "Q.new.get", "Q#get"],
+  ["extend an object", o["class Q\n  def low = Low.new.extend(Loud).tone\nend"], "Q.new.get", "Q#get"],
+  ["return in in", s["case v\n    in [Integer] then return \"s\"\n    else 2\n    end\n    1"], "Q.new.get", "Q#get"],
+  ["return in a one-line in", s["return \"s\" if v in [Integer]\n    1"], "Q.new.get", "Q#get"],
+  ["return under a guard", s["case v\n    in [Integer => n] if n == 1 then (return \"s\" if n)\n    in _ then 2\n    end\n    1"], "Q.new.get", "Q#get"],
+  ["return in a block in in", s["case v\n    in [Integer] then v.each { return \"s\" }\n    end\n    1"], "Q.new.get", "Q#get"],
+  ["return in else", s["case v\n    in [String] then 1\n    else return \"s\"\n    end\n    1"], "Q.new.get", "Q#get"],
+  ["return in a when in in", s["case v\n    in [Integer]\n      case 1\n      when 1 then return \"s\"\n      end\n    end\n    1"], "Q.new.get", "Q#get"],
+  ["return in a rescue in in", s["case v\n    in [Integer]\n      begin\n        Integer(\"x\")\n      rescue ArgumentError\n        return \"s\"\n      end\n    end\n    1"], "Q.new.get", "Q#get"],
+  ["next in in", "class Q\n  def get = [1].map do |v|\n    case v\n    in Integer then next \"s\"\n    end\n    1\n  end.first\nend\n", "Q.new.get", "Q#get"],
+  ["break in in", "class Q\n  def get = [1].each do |v|\n    case v\n    in Integer then break \"s\"\n    end\n  end\nend\n", "Q.new.get", "Q#get"],
+  ["a local set in in", s["x = 1\n    case v\n    in [Integer] then x = \"s\"\n    end\n    x"], "Q.new.get", "Q#get"],
+  ["a local bound by in", s["x = 1.5\n    case [\"s\"]\n    in [x] then nil\n    end\n    x"], "Q.new.get", "Q#get"],
+  ["a local bound, no match", s["case [\"s\"]\n    in [Integer, x] then nil\n    else nil\n    end\n    x"], "Q.new.get", "Q#get"],
+  ["a local bound by =>", s["x = 1\n    { a: \"s\" } => { a: x }\n    x"], "Q.new.get", "Q#get"],
+  ["a control", s["1"], "Q.new.get", "Q#get"],
+  ["a control of Low", o[""], "Q.new.get", "Q#get"]
+].freeze

@@ -1,0 +1,14 @@
+# Values that a multiple assignment or a pattern gives
+
+Cases for `bin/probe`, with what they showed.
+
+| File | What it asks | At 1c4ae4306 | At 67a3c61ab |
+|---|---|---|---|
+| `list_writes_cases.rb` | a list written in 30 ways, then changed on another line | 23 of 120 wrong | none |
+| `first_alone_cases.rb` | `xs, = [1], 2`, handed to a method that changes it | wrong | none |
+| `ruby_values_cases.rb` | what Ruby's own calls give, through a local, a variable, a target | 1 wrong at 2a6471d54 | none |
+| `patterns_cases.rb` | variables and returns in `case` with `in`, and short names of modules | 7 of 20 wrong | none |
+| `near_cases.rb` | forms near those: folds that make a writer, modules mixed in, returns in branches | not run | 1 of 35 wrong |
+| `sent_writers_cases.rb` | `send` of a definer whose name is a value | 4 of 17 wrong | 4 of 17 wrong |
+
+A line that says `no variable Q@x in the signatures` means that the variable is untyped and left out.
