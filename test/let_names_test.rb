@@ -31,6 +31,27 @@ class LetNamesTest < Minitest::Test
     ["say(:verb)\n", "\xFFverb: 1\n", "def verb<%= x %>\n"].each { assert_empty of(SEND, LET, {}, [_1]), _1 }
   end
 
+  # A stub may put another value in place of what the let gives, under a name
+  # that its text does not spell.
+  def test_a_stub_of_a_name_the_text_does_not_spell
+    stub = ->(text) { of(SEND, LET, { "spec/a_spec.rb" => "RSpec.describe(\"a\") do\n#{text}\nend\n" }) }
+    ["before { allow(self).to receive(ENV.fetch(\"NAME\")).and_return(1) }", "before { allow(self).to receive_messages(JSON.parse(\"{}\")) }", "before { allow(late).to receive(name) }", "before { stubs(name) }",
+     "before { allow(self).to receive_messages(name => 1) }", "before { allow(self).to receive_messages(**all) }", "before { allow_any_instance_of(described_class).to receive(name) }", "before { allow(self).to receive(\"ve\#{x}\") }"].each { assert_empty stub.(_1), _1 }
+    ["before { allow(self).to receive(:other).with(name).and_return(1) }", "before { allow(Order).to receive(name) }", "before { %w[a b].each { |m| allow_any_instance_of(Shop::Logger).to receive(m) } }", "before { allow(late).to receive_messages(size: name) }"].each { assert_equal [["get"]], stub.(_1), _1 }
+  end
+
+  # Where a def is handed the name, what its callers write counts.
+  def test_a_stub_of_a_name_that_a_def_is_handed
+    text = ->(call, body = "allow(target).to receive(method).and_wrap_original { |original| original.call }", more = "") { "RSpec.describe(\"a\") do\n  def fail_first(target, method)\n    #{body}\n  end\n  it(\"x\") { #{call} }\n  #{more}\nend\n" }
+    held = ->(*given) { of(SEND, LET, { "spec/a_spec.rb" => text.(*given) }) }
+    right = "fail_first(Order, :create)"
+    assert_equal [["get"]], held.(right)
+    assert_equal [["get"]], held.(right, "allow(target).to receive(method)", "it(\"y\") { row.send(name) }")
+    ["fail_first(self, :verb)", "fail_first(self, name)", "fail_first(*rows)", "fail_first(Order, :create); send(:fail_first, self, name)", "fail_first(Order, \"create\")"].each { assert_empty held.(_1), _1 }
+    ["method = late\n allow(target).to receive(method)", "late { 1 }\n allow(target).to receive(method)", "while late\n allow(target).to receive(method)\n end", "binding.local_variable_set(:method, 1)\n allow(target).to receive(method)", "allow(target).to receive(late)"].each { assert_empty held.(right, _1), _1 }
+    ["it(\"y\") { row.send(name, self, late) }", "it(\"y\") { send(name, *rows) }", "alias other fail_first"].each { assert_empty held.(right, "allow(target).to receive(method)", _1), _1 }
+  end
+
   # Self is no example there, or another object is what the send runs on.
   def test_a_send_that_does_not_run_on_an_example
     ["send(verb, path)", "def go = send(verb, path)", "before { late.send(verb, path) }", "before { late.instance_eval { send(verb, path) } }", "before { -> { send(verb, path) } }",

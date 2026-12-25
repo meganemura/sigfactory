@@ -82,6 +82,9 @@ module Sigfactory
           found << node.name.to_s unless quiet.include?(node)
         when Prism::CallNode then quiet << node.receiver unless HANDS.include?(node.name)
         when Prism::ConstantReadNode then found << node.name.to_s unless quiet.include?(node)
+        # Under a second name it may be Object, whose constants are Ruby's own.
+        when Prism::ConstantWriteNode, Prism::ConstantTargetNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode then found << node.name.to_s
+        when Prism::ConstantPathWriteNode then found << node.target.name.to_s
         when Prism::SymbolNode, Prism::StringNode then found << node.unescaped.split("::").last.to_s if node.unescaped.valid_encoding? && node.unescaped.match?(/\A[A-Z:][\w:]*\z/)
         end
       end
@@ -108,7 +111,7 @@ module Sigfactory
           path = node.constant_path
           space = path.parent if path.is_a?(Prism::ConstantPathNode)
           name = path.slice.split("::").last.to_s
-          found << (space.is_a?(Prism::ConstantReadNode) || space.is_a?(Prism::ConstantPathNode) ? "#{space.name}::#{name}" : name)
+          found << ((space.is_a?(Prism::ConstantReadNode) || space.is_a?(Prism::ConstantPathNode)) && space.name != :Object ? "#{space.name}::#{name}" : name)
           found << "Rails" if roots?(node)
         when Prism::SingletonClassNode then found << top(node.expression).to_s
         when Prism::DefNode

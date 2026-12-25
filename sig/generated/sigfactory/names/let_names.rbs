@@ -73,6 +73,38 @@ module Sigfactory
     # : (Prism::Node, Symbol) -> bool
     def self.spells?: (Prism::Node, Symbol) -> bool
 
+    # Whether a text may stub one of the names on an example under a name that
+    # it does not spell there: `allow(self).to receive(name)`. One on a
+    # constant's class changes the objects of that class alone, and an
+    # example's has no name. Where a def is handed the name, its callers say it.
+    # @rbs texts: Hash[String, String]
+    # @rbs names: Array[Symbol]
+    # @rbs sends: Hash[String, Array[[Prism::CallNode, Array[Symbol]]]]
+    # : (Hash[String, String], Array[Symbol], Hash[String, Array[[Prism::CallNode, Array[Symbol]]]]) -> bool
+    def self.stubbed?: (Hash[String, String], Array[Symbol], Hash[String, Array[[ Prism::CallNode, Array[Symbol] ]]]) -> bool
+
+    # What the stubs of a tree take for a name and do not spell.
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.unsaid: (Prism::Node) -> Array[Prism::Node]
+
+    # The names that the callers of the def around a read write for it, each as
+    # a symbol in its place; nil where one writes something else, or where a
+    # text may call the def by its name.
+    # settled holds the names that the sends take.
+    # : (Prism::Node, Prism::LocalVariableReadNode, Hash[String, String], Hash[String, Array[Prism::CallNode]]) -> Array[Symbol]?
+    def self.handed: (Prism::Node, Prism::LocalVariableReadNode, Hash[String, String], Hash[String, Array[Prism::CallNode]]) -> Array[Symbol]?
+
+    # What may run an earlier line of a def once more.
+    AGAIN: Array[Class]
+
+    STUBBED: Regexp
+
+    # Whether the text spells each name that a stub takes: its first argument,
+    # or the keys of a hash. What a stub says of it, as `with(row)` does, is
+    # no argument of its own.
+    # : (Prism::Node) -> bool
+    def self.spelled?: (Prism::Node) -> bool
+
     # Whether the text names a method with a `let` whose name it computes, runs
     # `let` by its name, or answers any name on an object that no class
     # shows, as a module that the examples hold may.

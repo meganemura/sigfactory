@@ -29,6 +29,11 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[String, Hash[Integer, String]]
     def self.of: (Hash[String, String]) -> Hash[String, Hash[Integer, String]]
 
+    # Whether a class of the tree may stand above or below one of the names,
+    # Rails' own above it aside.
+    # : (Prism::Node, Set[String]) -> bool
+    def self.related?: (Prism::Node, Set[String]) -> bool
+
     # @rbs path: String
     # @rbs tree: Prism::Node
     # @rbs own: ^(String) -> bool

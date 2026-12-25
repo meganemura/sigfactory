@@ -2647,6 +2647,12 @@ module Sigfactory
       known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") }, plain: plain_names(facts), mailed: {}, loads: listed_loads(every), procs: false)
       lets = @library_names ? let_names(every, unread, known) : {} #: Hash[String, [String, Hash[Integer, Array[String]]]]
       known = known.with(sent: joined(known.sent, lets))
+      # Which definitions there are hangs on the sends, and these on the loads.
+      unless known.loads.empty? || loads_of_ruby?(every, known)
+        known = known.with(sent: names.sent(every), loads: {})
+        lets = @library_names ? let_names(every, unread, known) : {}
+        known = known.with(sent: joined(known.sent, lets))
+      end
       known = known.with(mailed: record_mails(every, unread, facts, known))
       known = known.with(procs: procs_of_ruby?(every, unread, known))
       certain = joined(names.sent(every, blocks: false), lets)
@@ -2725,6 +2731,33 @@ module Sigfactory
         [path, [texts.fetch(path), shown]] unless shown.empty?
       end.to_h
     end
+
+    # Whether no text may give the object that runs such a load a `load` of its
+    # own. That is the class around the load, or for the block of rake_tasks an
+    # engine of it, so a method of another class's objects says nothing, nor does
+    # one that a class or a module holds itself. A class of the app above or
+    # below that one could, so there may be none.
+    # @rbs texts: Hash[String, String]
+    # @rbs known: GivenNames::Known
+    #: (Hash[String, String], GivenNames::Known) -> bool
+    def loads_of_ruby?(texts, known)
+      around = known.loads.flat_map { |_, (text, found)| found.keys.filter_map { Redefined.nesting_at(Trees.of(text).value, _1)&.split("::")&.last } }.to_set
+      return false if texts.each_value.any? { |text| around.any? { text.include?(_1) } && ListedLoads.related?(Trees.of(text).value, around) }
+
+      GivenNames.knowing(known) do
+        Redefined.definitions(texts).none? do |each|
+          next false if each.label == Redefined::COMPUTED_LOAD || each.label.match?(/\Aprepend of (?:::)?[A-Z][\w:]*\z/) || !may_give?(each, ["load"])
+
+          on = each.owners&.map { _1.delete_prefix("::") }
+          next true if on.nil? || on.empty? || on.any? { _1 == Redefined::ANY || _1.start_with?("Rails") || around.include?(_1.split("::").last) || EVERY_CLASS.include?(_1) || Redefined::Hierarchy::OBJECTS.include?(_1) }
+
+          each.singleton != true && !on.all? { known.plain.include?(_1) }
+        end
+      end
+    end
+
+    # What gives its methods to a class itself, or to everything.
+    EVERY_CLASS = %w[Kernel Module Class].freeze #: Array[String]
 
     # The calls by which a record of Devise sends its own mail (RecordMails),
     # each with the classes that one may define a method on. The booted app
