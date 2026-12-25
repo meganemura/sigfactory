@@ -1,13 +1,12 @@
-# A block that a method of the group, or an example, runs on another object.
+# A block of an example that code of the project runs on another object.
 # [name, nil, run-time value, target]
 SHOP = {
   "config" => ["Sigfactory.check_tests = true"],
   "insert" => [
     ["app/models/coupon.rb", "  # A class-level switch", <<~RUBY.gsub(/^(?=.)/, "  ")]
-      def self.gh1(given) = [given]
-      def self.gh2(given) = [given]
-      def self.gh3(given) = [given]
-      def self.gh4(given) = [given]
+      def self.take_ga1(given) = given || nil
+      def self.take_ga2(given) = given || nil
+      def self.take_ga3(given) = given || nil
 
     RUBY
   ],
@@ -17,26 +16,29 @@ SHOP = {
       require "rails_helper"
 
       RSpec.describe "turned" do
-        let(:zname) { "a" }
-        def turned(&run) = Struct.new(:zname).new(1).instance_exec(&run)
+        let(:zga1) { "a" }
+        def turned(&run) = Struct.new(:zga1).new(1).instance_exec(&run)
+        it { turned { Coupon.take_ga1(zga1) } }
+      end
 
-        it { turned { Coupon.gh1(zname) } }
+      RSpec.describe "a lambda" do
+        let(:zga2) { "a" }
         it do
-          run = -> { Coupon.gh2(zname) }
-          Struct.new(:zname).new(1).instance_exec(&run)
+          run = -> { Coupon.take_ga2(zga2) }
+          Struct.new(:zga2).new(1).instance_exec(&run)
         end
-        it do
-          run = proc { Coupon.gh3(zname) }
-          turned(&run)
-        end
-        it { turned { [1].each { Coupon.gh4(zname) } } }
+      end
+
+      RSpec.describe "turned" do
+        let(:zga3) { "a" }
+        def turned(&run) = Struct.new(:zga3).new(1).instance_exec(&run)
+        it { turned { [1].each { Coupon.take_ga3(zga3) } } }
       end
     RUBY
   }
 }.freeze
 CASES = [
-  ["gh1", nil, "[1]", "Coupon.gh1"],
-  ["gh2", nil, "[1]", "Coupon.gh2"],
-  ["gh3", nil, "[1]", "Coupon.gh3"],
-  ["gh4", nil, "[1]", "Coupon.gh4"]
+  ["ga1", nil, "1", "Coupon.take_ga1"],
+  ["ga2", nil, "1", "Coupon.take_ga2"],
+  ["ga3", nil, "1", "Coupon.take_ga3"]
 ].freeze

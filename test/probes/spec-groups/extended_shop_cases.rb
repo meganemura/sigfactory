@@ -1,36 +1,37 @@
-# A `context` of the project's own that runs its block on another object.
+# A `context` of the project's own, whose block runs on a class that is no group.
 # [name, nil, run-time value, target]
 SHOP = {
   "config" => ["Sigfactory.check_tests = true"],
   "insert" => [
     ["app/models/coupon.rb", "  # A class-level switch", <<~RUBY.gsub(/^(?=.)/, "  ")]
-      def self.gj0(given) = [given]
-      def self.gj1(given) = [given]
+      def self.take_ge0(given) = given || nil
+      def self.take_ge1(given) = given || nil
 
     RUBY
   ],
   "write" => {
-    "spec/rails_helper.rb" => <<~'RUBY',
-      require "rspec/rails"
-      module Turned
-        def context(*, &run) = Struct.new(:zname).new(1).instance_exec(&run)
-      end
-      RSpec.configure { |config| config.extend Turned }
-    RUBY
+    "spec/rails_helper.rb" => "require \"rspec/rails\"\nmodule Turned\n  def context(*, &run) = Class.new(Struct.new(:id) { def self.zge0 = 1; def zge1 = 1 }, &run)\nend\nRSpec.configure { |config| config.extend Turned }\n",
     "spec/models/probe_spec.rb" => <<~'RUBY'
       require "rails_helper"
 
-      RSpec.describe "turned" do
-        def self.zname = "a"
+      RSpec.describe "a context of the project's own" do
+        def self.zge0 = "a"
         context "own" do
-          [Coupon.gj0(zname)].each { |kept| kept.size }
-          [1].each { Coupon.gj1(zname) }
+          kept = Coupon.take_ge0(zge0)
+          it { kept.to_s }
+        end
+      end
+
+      RSpec.describe "a context of the project's own" do
+        let(:zge1) { "a" }
+        context "own" do
+          define_method(:run) { Coupon.take_ge1(zge1) }
         end
       end
     RUBY
   }
 }.freeze
 CASES = [
-  ["gj0 extended", nil, "[1]", "Coupon.gj0"],
-  ["gj1 extended, in a block", nil, "[1]", "Coupon.gj1"]
+  ["ge0", nil, "1", "Coupon.take_ge0"],
+  ["ge1", nil, "1", "Coupon.take_ge1"]
 ].freeze
