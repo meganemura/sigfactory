@@ -7029,7 +7029,8 @@ def self.check_scripts = @check_scripts
     #: (untyped, bool) -> (String | Symbol)
     def self.normalizer(type, null)
       block = type.normalizer
-      file, line = block.source_location if block.is_a?(Proc)
+      # A Proc may have a `call` of its own.
+      file, line = block.source_location if block.instance_of?(Proc) && Reflect.ask(block, :method, :call).owner.equal?(Proc)
       return "sigfactory cannot read what the object of its normalizes gives" unless file && line && File.file?(file)
 
       require_relative "normalizers"
