@@ -103,6 +103,8 @@ require_relative "rails/conversions"
 require_relative "required_constants"
 require_relative "receivers"
 require_relative "replaced"
+require_relative "doubts/listed_records"
+require_relative "doubts/nil_readers"
 require_relative "doubts/ruby_signatures"
 require_relative "spec_constants"
 require_relative "super_reads"
@@ -5199,6 +5201,8 @@ module Sigfactory
       held_names = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
       class_tests = ClassTests.new(whole, facts.stand_ins, Interfaces.replaced(Redefined.definitions(whole), whole, held_names))
       tested = texts.select { |_, text| class_tests.may?(text) || text.scrub.match?(MisreadForms::TAKES_APART) }.keys
+      nil_writers = NilReaders.written(whole.values)
+      record_classes = facts.models.to_set { "::#{_1.name}" }
       declared_library = ->(name) { declared.library?(name) } #: ^(String) -> bool
       # Files that may hold an enumerator of two values (YieldedValues).
       paired = texts.select { |_, text| text.match?(YieldedValues::MAY) }
@@ -5514,7 +5518,8 @@ module Sigfactory
         helpers = facts.namespaces.map(&:name).select { writer.viewed?(_1) }.to_set { _1.delete_prefix("::") } unless kept_views
         extending = ClosedWorld.extending(every_text)
         extending = OtherBodies.carried(every_text, extending.compact.map { [nil, _1] }).map(&:last) | extending.reject { _1 }
-        ahead_later = Reading::Late.new(late.reject { at_boot.(_1) }, mixins: mixed_in, joined: ClosedWorld.joined(every_text), extending:, helpers:)
+        ahead_later = Reading::Late.new(late.reject { at_boot.(_1) }, mixins: mixed_in, joined: ClosedWorld.joined(every_text), extending:, helpers:,
+                                        beside: ->(helper, name) { writer.viewed?(helper) && !beside_views.(name).nil? })
         decisions = decisions.with(library: library_types(texts, apart, writer, project, facts, ahead_later))
       end
       restarted = Set.new #: Set[[String, String]]
@@ -5708,7 +5713,8 @@ module Sigfactory
           other_lines.merge(turned_lines)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
-        replaced_calls, on_lines = elsewhere.affected(observed, below: overridden.found(results, observed), wrong: RubySignatures.wrong(observed, hierarchy, lists: elsewhere.gives?(%w[to_a to_ary]), coerces: elsewhere.gives?(%w[coerce])),
+        said_less = ListedRecords.wrong(observed, record_classes)
+        replaced_calls, on_lines = elsewhere.affected(observed, below: overridden.found(results, observed), wrong: said_less + RubySignatures.wrong(observed, hierarchy, lists: elsewhere.gives?(%w[to_a to_ary]), coerces: elsewhere.gives?(%w[coerce]), written: nil_writers),
                                                                 kept: overridden.kept(observed))
         unless on_lines.empty?
           reasons = reasons.merge(doubted_defs.call(replaced_calls)) { |_, held, _| held }

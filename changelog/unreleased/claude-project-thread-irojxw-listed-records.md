@@ -1,0 +1,1 @@
+- A record that is made of a value of no known type stays untyped: `Coupon.create(rows)`, `build`, `first_or_create`, and `first_or_initialize` give a list of records where they are given one.

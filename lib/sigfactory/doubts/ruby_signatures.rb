@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "set"
+require_relative "nil_readers"
 require_relative "../parameters"
 require_relative "../receivers"
 require_relative "../results"
@@ -81,16 +82,19 @@ module Sigfactory
     # its name, or `self`, as the receiver, so every such name is held where
     # the project has one. lists says that the project gives some object a
     # to_a or a to_ary, and coerces that it gives some object a coerce.
+    # written holds the names of the writers that NilReaders finds in the texts.
     # @rbs calls: Array[Parameters::Call]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs lists: bool
     # @rbs coerces: bool
-    #: (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool) -> Array[[String, Integer, String]]
-    def self.wrong(calls, hierarchy, lists: false, coerces: false)
+    # @rbs written: Set[String]
+    #: (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool, ?written: Set[String]) -> Array[[String, Integer, String]]
+    def self.wrong(calls, hierarchy, lists: false, coerces: false, written: Set.new)
       own = hierarchy.parents.each_value.filter_map { _1&.delete_prefix("::") }.uniq.select { _1.start_with?("Enumerator") }
+      readers = NilReaders.of(calls, hierarchy, written)
       found = [] #: Array[[String, Integer, String]]
       calls.each do |call|
-        why = why(call, own, lists, coerces)
+        why = why(call, own, lists, coerces, readers)
         found << [call.path, call.line, "`#{call.name}` on line #{call.line} gives #{why}, which Ruby's signature does not say"] if why
       end
       found.uniq
@@ -100,11 +104,12 @@ module Sigfactory
     # @rbs own: Array[String]
     # @rbs lists: bool
     # @rbs coerces: bool
-    #: (Parameters::Call, Array[String], bool, bool) -> String?
-    def self.why(call, own, lists, coerces)
+    # @rbs readers: Set[String]
+    #: (Parameters::Call, Array[String], bool, bool, Set[String]) -> String?
+    def self.why(call, own, lists, coerces, readers)
       return unless call.kind == "typed"
 
-      left_out = call.reached.filter_map { LEFT_OUT[_1] }.first
+      left_out = call.reached.filter_map { LEFT_OUT[_1] }.first || NilReaders.why(call, readers)
       return left_out if left_out
       if coerces && call.reached.any? { COERCING.match?(_1) } && !Results.arms(call.arguments.first&.last.to_s).all? { NUMBER.match?(_1) }
         return "what the `coerce` of the other object leads to"

@@ -200,6 +200,16 @@ class ReadingTest < Minitest::Test
     assert_equal [%w[String Integer Integer], ["String", "Integer", nil], [nil, nil, nil]], given
   end
 
+  # A test, a script, or a page that holds a helper module may answer a name
+  # itself, ahead of the module that the booted app shows.
+  def test_a_name_that_the_holder_of_a_helper_answers
+    app = "module Quiet\n  def quiet = 1\n  def told = quiet\n  def other = 1\n  def more = other\nend\nclass Cart\n  include Quiet\n  def calm = quiet\nend\n"
+    late = Sigfactory::Reading::Late.new([], mixins: [], joined: Set.new, extending: [], helpers: nil, beside: ->(helper, name) { helper == "Quiet" && name == "quiet" })
+    read = nil
+    read = reader(app_text: app) { |entry, on| :late if late.answers?(entry, on, read.classes) }
+    assert_equal [nil, "Integer", "Integer"], [%w[Quiet told], %w[Quiet more], %w[Cart calm]].map { |owner, name| names(read.result(owner, false, name.to_sym))&.first }
+  end
+
   # A write by a name that comes from elsewhere: on an object that the app
   # hands on, and on self in a block that some method runs.
   def test_a_variable_that_a_computed_name_may_write

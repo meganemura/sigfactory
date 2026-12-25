@@ -1,0 +1,89 @@
+# Generated from lib/sigfactory/doubts/nil_readers.rb with RBS::Inline
+
+module Sigfactory
+  # The readers of Ruby's own classes that give nil where their signature in
+  # RBS names a class alone. Some hold nil until something sets them, as the
+  # `local_host` of a new `Net::HTTP` does. Others give back what the object
+  # was given, as `Net::HTTP.new(name).address` does: `new` takes a nil without
+  # a word, and the checkers let a value of no known type through. Pure: the
+  # checker's calls and the texts in, the wrong ones out. It knows Prism and
+  # nothing of files, Rails, or Steep.
+  #
+  # The names come from a run of Ruby 3.4.10 with rbs 4.3.0. It built an object
+  # of each class of the core and the standard library, once with a plain value
+  # for each argument and once with a nil in each place, gave each writer a
+  # nil, and asked each reader. What the checkers' signatures already say to be
+  # nil, as `Exception#backtrace`, is left out.
+  module NilReaders
+    # @rbs readers: Hash[String, Array[String]]
+    # : (Hash[String, Array[String]]) -> Set[String]
+    def self.named: (Hash[String, Array[String]]) -> Set[String]
+
+    # Those that hold nil until something sets them.
+    UNSET: Set[String]
+
+    # Those that give back a nil the object was given.
+    KEPT: Set[String]
+
+    # The methods that return the nil they were given.
+    HANDED_BACK: Set[String]
+
+    # What gives an object its values: a method of the class itself, the
+    # `initialize` that a class below calls, and a writer.
+    GIVES: Regexp
+
+    # What runs a method by a name, or writes the object itself.
+    SENT: Array[String]
+
+    # A class in a type.
+    CLASS: Regexp
+
+    # The readers whose nil the signature does not say, by the names that the
+    # checkers give what a call reached. An object may be built by the `new` of
+    # a class above its own, which lies in the same namespace, as each kind of
+    # node of Psych does: so a nil given to one class of a namespace counts
+    # for the others there. What a class of the project gives in its `super`
+    # is in no call, and a value by a name that is sent may go to any writer.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs written: Set[String] -- the names of `written`
+    # : (Array[Parameters::Call], Receivers::Hierarchy, Set[String]) -> Set[String]
+    def self.of: (Array[Parameters::Call], Receivers::Hierarchy, Set[String]) -> Set[String]
+
+    # The names of the writers that the texts call in a form that is in none of
+    # the checker's calls: `http.read_timeout, http.port = times`, a `for`, and
+    # `http.read_timeout &&= time`.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Set[String]
+    def self.written: (Array[String]) -> Set[String]
+
+    # What a call gives, where its signature does not say it.
+    # @rbs call: Parameters::Call
+    # @rbs readers: Set[String]
+    # : (Parameters::Call, Set[String]) -> String?
+    def self.why: (Parameters::Call, Set[String]) -> String?
+
+    # The classes that a call gives values. A checker that refuses the call
+    # names no method for it, so the type of the receiver says the class, or
+    # the one above it that the project does not define.
+    # @rbs call: Parameters::Call
+    # @rbs hierarchy: Receivers::Hierarchy
+    # : (Parameters::Call, Receivers::Hierarchy) -> Array[String]
+    def self.givers: (Parameters::Call, Receivers::Hierarchy) -> Array[String]
+
+    # @rbs name: String
+    # @rbs hierarchy: Receivers::Hierarchy
+    # : (String, Receivers::Hierarchy) -> String
+    def self.above: (String, Receivers::Hierarchy) -> String
+
+    # The namespace of a class, or the class where it lies in none.
+    # @rbs owner: String
+    # : (String) -> String
+    def self.space: (String) -> String
+
+    # Whether one of the values that a call gives may be nil.
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> bool
+    def self.may_give_nil?: (Parameters::Call) -> bool
+  end
+end

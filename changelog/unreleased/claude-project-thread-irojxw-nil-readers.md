@@ -1,0 +1,1 @@
+- A reader of Ruby's own classes that gives back a nil its object was given no longer has the type of its signature: `Net::HTTP.new(name).address` with a `name` that may be nil stays untyped, and so does one that holds nil until something sets it, such as `Net::HTTP#local_host`.

@@ -5,11 +5,11 @@ SHOP = {
   "write" => {
     "app/models/feeder.rb" => "class Feeder\n  def feed(one) = yield(one)\n  def lend(one, run) = run.call(one)\nend\n",
     "sig/feeder.rbs" => "class Feeder\n  def feed: (String) { (String) -> void } -> void | (Float) { (Float) -> void } -> void\n  def lend: (String, ^(String) -> void) -> void | (Float, ^(Float) -> void) -> void\nend\n",
-    "app/models/keep_box.rb" => "class KeepBox\n  def go = keep_item(1)\n  private def keep_item(item) = item\nend\n",
-    "app/models/stow_box.rb" => "class StowBox\n  def go\n    held = nil\n    any = JSON.parse(\"[1.5]\").first\n    Feeder.new.feed(any) { |one| held = one }\n    stow_item(held)\n  end\n  private def stow_item(item) = item\nend\n",
-    "app/models/pass_box.rb" => "class PassBox\n  def go\n    kept = nil\n    any = JSON.parse(\"[1.5]\").first\n    Feeder.new.feed(any) { |one| kept = pass_item(one) }\n    kept\n  end\n  private def pass_item(item) = item\nend\n",
-    "app/models/count_box.rb" => "class CountBox\n  def go\n    kept = nil\n    any = JSON.parse(\"[1.5]\").first\n    Feeder.new.feed(any) { kept = count_item(_1) }\n    kept\n  end\n  private def count_item(item) = item\nend\n",
-    "app/models/lend_box.rb" => "class LendBox\n  def go\n    kept = nil\n    any = JSON.parse(\"[1.5]\").first\n    Feeder.new.lend(any, ->(one) { kept = lend_item(one) })\n    kept\n  end\n  private def lend_item(item) = item\nend\n"
+    "app/models/keep_box.rb" => "class KeepBox\n  def go = keep_item(1)\n  private def keep_item(item) = [item].first\nend\n",
+    "app/models/stow_box.rb" => "class StowBox\n  def go\n    held = nil\n    any = JSON.parse(\"[1.5]\").first\n    Feeder.new.feed(any) { |one| held = one }\n    stow_item(held)\n  end\n  private def stow_item(item) = [item].first\nend\n",
+    "app/models/pass_box.rb" => "class PassBox\n  def go\n    kept = nil\n    any = JSON.parse(\"[1.5]\").first\n    Feeder.new.feed(any) { |one| kept = pass_item(one) }\n    kept\n  end\n  private def pass_item(item) = [item].first\nend\n",
+    "app/models/count_box.rb" => "class CountBox\n  def go\n    kept = nil\n    any = JSON.parse(\"[1.5]\").first\n    Feeder.new.feed(any) { kept = count_item(_1) }\n    kept\n  end\n  private def count_item(item) = [item].first\nend\n",
+    "app/models/lend_box.rb" => "class LendBox\n  def go\n    kept = nil\n    any = JSON.parse(\"[1.5]\").first\n    Feeder.new.lend(any, ->(one) { kept = lend_item(one) })\n    kept\n  end\n  private def lend_item(item) = [item].first\nend\n"
   }
 }.freeze
 CASES = [
