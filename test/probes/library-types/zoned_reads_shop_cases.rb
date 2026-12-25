@@ -45,5 +45,5 @@ CASES = [
   ["today?", nil, "true", "ZonedProbe#day"],
   ["before?", nil, "false", "ZonedProbe#before"],
   ["between?", nil, "true", "ZonedProbe#inside"],
-  ["a zoned time minus a number stays untyped", nil, "Object.new", "ZonedProbe#later"]
+  ["a zoned time minus a number", nil, "Instance[%w[ActiveSupport::TimeWithZone Object]]", "ZonedProbe#later"]
 ].freeze
