@@ -176,22 +176,28 @@ end
 def self.check_scripts = @check_scripts
 
   module Reflect
+    # What a date column's cast asks for its day.
+    DAY = "::Date | ::Time | ::ActiveSupport::TimeWithZone" #: String
+
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
     # looked up through its parent: an app's subclass can cast to anything.
+    # An assignment accepts each class that the cast turns into what a read
+    # gives and that code writes on purpose. A Float for an Integer column
+    # loses its fraction, and a text may name no date, so neither is here.
     BUILT_IN = {
       "ActiveModel::Type::BigInteger" => ["::Integer", "::Integer"],
       "ActiveModel::Type::Binary" => ["::String", "::String"],
       "ActiveModel::Type::Boolean" => ["bool", "bool"],
-      "ActiveModel::Type::Date" => ["::Date", "::Date"],
+      "ActiveModel::Type::Date" => ["::Date", DAY],
       "ActiveModel::Type::DateTime" => ["::Time", "::Time | ::ActiveSupport::TimeWithZone"],
-      "ActiveModel::Type::Decimal" => ["::BigDecimal", "::BigDecimal | ::Integer"],
-      "ActiveModel::Type::Float" => ["::Float", "::Float | ::Integer"],
+      "ActiveModel::Type::Decimal" => ["::BigDecimal", "::BigDecimal | ::Integer | ::Float"],
+      "ActiveModel::Type::Float" => ["::Float", "::Float | ::Integer | ::BigDecimal"],
       "ActiveModel::Type::ImmutableString" => ["::String", "::String"],
       "ActiveModel::Type::Integer" => ["::Integer", "::Integer"],
       "ActiveModel::Type::String" => ["::String", "::String"],
       "ActiveModel::Type::Time" => ["::Time", "::Time | ::ActiveSupport::TimeWithZone"],
-      "ActiveRecord::Type::Date" => ["::Date", "::Date"],
+      "ActiveRecord::Type::Date" => ["::Date", DAY],
       "ActiveRecord::Type::DateTime" => ["::Time", "::Time | ::ActiveSupport::TimeWithZone"],
       "ActiveRecord::Type::DecimalWithoutScale" => ["::Integer", "::Integer"],
       "ActiveRecord::Type::Text" => ["::String", "::String"],
@@ -208,6 +214,9 @@ def self.check_scripts = @check_scripts
     TIME_ZONE_CONVERTER = "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter" #: String
     ZONED = ["ActiveModel::Type::DateTime", "ActiveRecord::Type::DateTime", "ActiveModel::Type::Time", "ActiveRecord::Type::Time"].freeze #: Array[String]
     IN_ZONE = ["::ActiveSupport::TimeWithZone", "::ActiveSupport::TimeWithZone | ::Time"].freeze #: [String, String]
+    # The converter puts a Date, and so a DateTime, at that day's or its own
+    # time in the app's zone. For a time of day a Date says nothing.
+    DATED = ["ActiveModel::Type::DateTime", "ActiveRecord::Type::DateTime"].freeze #: Array[String]
 
     # Built-in types whose values have no shape sigfactory can name.
     SHAPELESS = {
@@ -5489,7 +5498,8 @@ def self.check_scripts = @check_scripts
     # runs many of the relation's methods, private ones too, and a replaced
     # `find_with_ids` changes what `find` gives. A method of the class is
     # named with `self.` in front. The app's own class methods are left out,
-    # since the model's namespace has them.
+    # since the model's namespace has them, but for the ones that make the
+    # records of every query. What a query is read from is named with its class.
     # @rbs klass: untyped
     #: (untyped) -> Hash[String, String]
     def self.replaced_queries(klass)
@@ -5502,10 +5512,37 @@ def self.check_scripts = @check_scripts
           next if records_own?(method) || method.source_location.nil?
 
           key = base == ActiveRecord::Base ? "self.#{name}" : name.to_s
-          found[key] ||= definer(method.owner) unless key.start_with?("self.") && method.owner.equal?(relation)
+          found[key] ||= definer(method.owner) unless key.start_with?("self.") && method.owner.equal?(relation) && !RECORD_MAKERS.include?(name)
         end
       end
-      found.sort.to_h
+      made = Reflect.ask(klass, :method, :allocate)
+      found["self.allocate"] = definer(made.owner) if made.source_location
+      found.merge(replaced_rows).sort.to_h
+    end
+
+    # The class methods of a model that make each record of a query.
+    RECORD_MAKERS = %i[find_by_sql _query_by_sql _load_from_sql instantiate instantiate_instance_of discriminate_class_for_record].freeze #: Array[Symbol]
+    # What holds the rows that a query reads its records and values from.
+    ROWS = %w[ActiveRecord::Result ActiveRecord::Result::IndexedRow ActiveModel::AttributeSet ActiveModel::AttributeSet::Builder ActiveModel::LazyAttributeSet].freeze #: Array[String]
+
+    # @rbs self.@replaced_rows: Hash[String, String]?
+
+    # The methods of those classes that something else answers.
+    #: () -> Hash[String, String]
+    def self.replaced_rows
+      none = {} #: Hash[String, String]
+      @replaced_rows ||= ROWS.each_with_object(none) do |path, found|
+        base = Object.const_defined?(path) ? Object.const_get(path) : next #: untyped
+        names = Module.instance_method(:instance_methods).bind_call(base) + Module.instance_method(:private_instance_methods).bind_call(base)
+        names.each do |name|
+          method = Module.instance_method(:instance_method).bind_call(base, name) #: untyped
+          next if method.source_location.nil? || records_own?(method)
+
+          below = method.super_method #: untyped
+          below = below.super_method until below.nil? || records_own?(below)
+          found["#{path}##{name}"] = definer(method.owner) if below
+        end
+      end
     end
 
     # @rbs self.@query_names: Hash[untyped, Array[Symbol]]?
@@ -7051,6 +7088,7 @@ def self.check_scripts = @check_scripts
         row[:writes] = spell(spelled.fetch(:writes))
       elsif type_name == TIME_ZONE_CONVERTER && ZONED.include?(type.__getobj__.class.name)
         row[:reads], row[:writes] = IN_ZONE
+        row[:writes] += " | ::Date" if DATED.include?(type.__getobj__.class.name)
       elsif type_name == DECIMAL && type.scale && !type.scale.is_a?(Integer)
         row[:untyped] = "its scale is #{type.scale.inspect}, and only an Integer says what its cast gives"
         untyped << { subject: "attribute #{name}", reason: row[:untyped], fix: "give attribute :#{name} an Integer as its scale" }

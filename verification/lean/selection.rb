@@ -348,7 +348,10 @@ module VerifiedGeneration
 
       # Only stored columns supply write types. Lean resolves aliases
       # and the Rails touch override before constructing all arms.
-      types = write_types(model.attributes) or return
+      # This write casts no Date for a column whose reader gives a time with
+      # a zone.
+      stored = model.attributes.map { _1.reads == "::ActiveSupport::TimeWithZone" ? _1.with(writes: (_1.writes.split(" | ") - ["::Date"]).join(" | ")) : _1 }
+      types = write_types(stored) or return
       return "updateColumns #{table(types)} #{touch}"
     end
     write = ASSIGNMENTS[name] or return

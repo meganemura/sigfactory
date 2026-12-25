@@ -38,8 +38,17 @@ module Sigfactory
     LENGTHS: Regexp
 
     # What Active Support makes take a Duration: a number hands a sum to the
-    # Duration's coerce, whose Scalar has these five and no other.
+    # Duration's coerce, whose Scalar has these five and what orders it, and
+    # no other.
+    ORDERS: Array[String]
+
+    SUMS: Array[String]
+
     SIGNS: Hash[String, Array[String]]
+
+    # The times that Active Support lets a Time be ordered beside, and
+    # subtract. A Date is none: Ruby refuses the first and raises for it.
+    TIMES: Set[String]
 
     NUMBERS: Set[String]
 
@@ -75,6 +84,13 @@ module Sigfactory
 
     WRITER: Regexp
 
+    # The column types that cast every value they are given: a length of time
+    # assigned to one is a String or a number when it is read. A date keeps
+    # the length, and so may the type of an enum.
+    CASTS: Regexp
+
+    CAST: Set[String]
+
     NO_OVERLOAD: Regexp
 
     # @rbs text: String
@@ -83,8 +99,23 @@ module Sigfactory
     # @rbs timed: bool -- whether Active Support may be loaded
     # @rbs library: ^(String) -> bool -- whether a signature of Ruby's or of a library declares the class, by its name
     # @rbs given: Set[String] -- the readers that may give a Duration (given)
-    # : (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String]) -> NextValues::Found
-    def self.scan: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String]) -> NextValues::Found
+    # @rbs columns: Set[String] -- the readers of the models' columns that never do, as a call says what it reached (columns)
+    # : (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String], ?columns: Set[String]) -> NextValues::Found
+    def self.scan: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String], ?columns: Set[String]) -> NextValues::Found
+
+    # The readers that Rails makes for the columns whose type casts all that
+    # it is given (CASTS), and that nothing of the app may answer instead.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def self.columns: (Facts) -> Set[String]
+
+    # Whether each call of the name on the line of the node reached the reader
+    # of such a column. A call with no row has no type either.
+    # @rbs node: Prism::CallNode
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs columns: Set[String]
+    # : (Prism::CallNode, Array[Parameters::Call], Set[String]) -> bool
+    def self.column?: (Prism::CallNode, Array[Parameters::Call], Set[String]) -> bool
 
     # Adds the lines of a class body or of a file that may carry the value of
     # the node. A statement there with no local of its own, as most tests are,
@@ -233,8 +264,21 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call] -- the calls on the diagnostic's line
     # @rbs text: String -- the text of its file
     # @rbs library: ^(String) -> bool -- as scan takes it
-    # : (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool) -> bool
-    def self.runs?: (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool) -> bool
+    # @rbs times: bool -- whether the app has loaded all of Active Support's times
+    # : (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool, ?times: bool) -> bool
+    def self.runs?: (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool, ?times: bool) -> bool
+
+    # Whether the message refuses a time of another class beside a Time, as
+    # in `Time.now - Time.current` and `at < Time.current`: Active Support
+    # lets a Time order each of TIMES, and subtract it to a Float.
+    # @rbs message: String
+    # @rbs calls: Array[Parameters::Call]
+    # : (String, Array[Parameters::Call]) -> bool
+    def self.beside?: (String, Array[Parameters::Call]) -> bool
+
+    # @rbs type: String
+    # : (String) -> bool
+    def self.times?: (String) -> bool
 
     # Whether the message refuses a Duration where a method of a library asks
     # for a whole number. A number's own methods are SIGNS's to answer: they

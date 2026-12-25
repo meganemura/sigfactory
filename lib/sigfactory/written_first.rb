@@ -47,8 +47,9 @@ module Sigfactory
     HANDLERS = %i[after_action prepend_after_action append_after_action around_action prepend_around_action append_around_action
                   rescue_from helper_method layout define_method alias_method].freeze #: Array[Symbol]
     # The macros whose names run nothing before a callback has run: what runs
-    # after the action, what a view asks for, and what no longer runs.
-    AFTERWARDS = %i[after_action append_after_action prepend_after_action skip_after_action skip_around_action helper_method layout
+    # after the action, what a view asks for, and what no longer runs. The
+    # method that names a layout runs as soon as an earlier callback renders.
+    AFTERWARDS = %i[after_action append_after_action prepend_after_action skip_after_action skip_around_action helper_method
                     private protected public].freeze #: Array[Symbol]
     # What decides which def an action runs, and whether its callbacks run
     # first, where a controller has a def of its own by the name.
@@ -603,6 +604,7 @@ module Sigfactory
       return false if (RubyCalls.may_call?(row.name) && !ACTIONS.include?(row.name)) || @library.call(controller.name, name)
 
       runs = controller.callbacks.each_index.select { controller.callbacks.fetch(_1).method == name }
+      return false if controller.arounds.any? { _1.method == name }
       return false unless runs.all? { |index| actions(controller, controller.callbacks.fetch(index)).all? { |action| ready?(controller, writers, action, index) } }
 
       if @hidden.call(row.owner.to_s, name)
@@ -621,7 +623,7 @@ module Sigfactory
         return false if controller.named.include?(name)
         return false unless controller.actions.include?(name) && ready?(controller, writers, name, controller.callbacks.size)
         # A public method may be a callback too, and then runs in its place.
-        return false if @texts.handled.fetch(name, []).any? { runs?(controller.name, _1) } || controller.arounds.any? { _1.method == name }
+        return false if @texts.handled.fetch(name, []).any? { runs?(controller.name, _1) }
 
         dispatched?(controller, row)
       end
