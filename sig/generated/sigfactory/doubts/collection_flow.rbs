@@ -536,8 +536,9 @@ module Sigfactory
     # @rbs path: String
     # @rbs target: Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode
     # @rbs value: Prism::Node?
-    # : (String, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?) -> bool
-    def listed?: (String, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?) -> bool
+    # @rbs whole: Prism::Node
+    # : (String, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?, Prism::Node) -> bool
+    def listed?: (String, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?, Prism::Node) -> bool
 
     # The names whose collection a value may be: the branches of a
     # condition, the sides of an `||`, and the value of a write.
