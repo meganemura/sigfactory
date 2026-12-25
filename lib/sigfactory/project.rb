@@ -29,6 +29,7 @@ require_relative "checker/declared_overloads"
 require_relative "checker/library_files"
 require_relative "checker/rake_files"
 require_relative "raises"
+require_relative "refusals/lent_nils"
 require_relative "reader_tests"
 require_relative "doubts/reassigned"
 require_relative "unchecked"
@@ -333,6 +334,7 @@ module Sigfactory
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
     # @rbs @locals_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
+    # @rbs @decided_types: Hash[String, Set[Set[String]]]
     # @rbs @in_place: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
     # @rbs @read_texts: Hash[String, String]
@@ -468,6 +470,7 @@ module Sigfactory
       @written_out = {}
       @mixed_at = {}
       @modules_at = {}
+      @decided_types = {}
       @raking = false
       @file_owners = {}
       @templates = {}
@@ -586,6 +589,16 @@ module Sigfactory
       found = read.to_set - files_of(steep_of(told))
       @only_read = [[told, read], found]
       found
+    end
+
+    # The tests, but for the previews of mails, that no target of the
+    # Steepfile itself names, whether sigfactory reports on them or not.
+    #: () -> Set[String]
+    def added_tests
+      return Set.new unless @tests
+
+      told = widen(written_steepfile, tests: false, db: @db, scripts: @scripts, beside: @beside).first
+      (checked_files.to_set - files_of(steep_of(told))).select { TestHelperSelf.test?(_1) && !_1.include?("/previews/") }.to_set
     end
 
     # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every
@@ -718,6 +731,14 @@ module Sigfactory
         lines = noted_text(path).lines
         [path, notes.select { |line, note| lines[line - 1].to_s.chomp.end_with?(Implements.local(note)) }]
       end
+    end
+
+    # Leaves the refusals of a nil out that a test passes where the rounds
+    # decided a type without it (LentNils).
+    # @rbs decided: Array[Parameters::Decision]
+    #: (Array[Parameters::Decision]) -> void
+    def lending(decided)
+      @decided_types = LentNils.types(decided)
     end
 
     # Has the checker read each named file as the text given, which says the
@@ -2892,13 +2913,31 @@ module Sigfactory
     def self.by_place(found) = found.each_with_index.sort_by { |(row, _), index| [row.line, row.column, index] }.map(&:first)
     
     # The diagnostics without the refusals of a Proc in the place of a block
-    # (PassedBlocks).
+    # (PassedBlocks), and of a nil that a test may pass (LentNils).
     # @rbs found: Array[[Diagnostic, (Call | Read)?]]
     #: (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_procs(found)
       rows = found.map(&:first).select { _1.path.end_with?(".rb") }.group_by(&:path)
-      gone = rows.flat_map { |path, some| PassedBlocks.procs(some) { source(path) } }.to_set
+      gone = rows.flat_map do |path, some|
+        PassedBlocks.procs(some) { source(path) } + LentNils.lent(some, @decided_types, -> { reached_at(path) }) { source(path) }
+      end.to_set
       gone.empty? ? found : found.reject { |row, _| gone.include?(row) }
+    end
+
+    # The methods that the calls of a file reach, refused ones too, by the
+    # line and the column where a call starts and its name (LentNils). The
+    # name is "" for a call whose method the checker does not know.
+    # @rbs path: String
+    #: (String) -> Hash[[Integer, Integer, String], Array[String]]
+    def reached_at(path)
+      typing = checked_file(Pathname(path)).typing or return {}
+      found = {} #: Hash[[Integer, Integer, String], Array[String]]
+      typing.method_calls.each do |node, call|
+        range = node.location&.expression or next
+        names = call.respond_to?(:method_decls) ? call.method_decls.map { _1.method_name.to_s } : [] #: Array[String]
+        (found[[range.line, range.column, call.method_name.to_s]] ||= []).concat(names.empty? ? [""] : names)
+      end
+      found
     end
 
     # @rbs path: Pathname

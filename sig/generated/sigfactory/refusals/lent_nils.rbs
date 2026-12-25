@@ -1,0 +1,57 @@
+# Generated from lib/sigfactory/refusals/lent_nils.rb with RBS::Inline
+
+module Sigfactory
+  # The refusals of a nil that a test may pass, where sigfactory itself left
+  # that nil out of the parameter's type (NilStops):
+  #
+  #     setup { @user = User.first }
+  #     test("sends") { Digest.new.perform(@user) }
+  #
+  # A type that the rounds decide is the union of what every call passes, the
+  # calls of the tests too. So where it lacks the nil of a test, the method
+  # raises on nil anyway, and the test would say so itself. A preview of a mail
+  # is run by hand and says nothing.
+  #
+  # The checker says which method each call reaches, since another method of
+  # the same name may take the same type and read the nil: a line about that
+  # one stays, and so does one about a call whose method is not known.
+  #
+  # It is pure: what the checker says of a text and the decided types in, the
+  # refusals to leave out out. It knows Prism and nothing of Steep or files.
+  module LentNils
+    PASSED: Regexp
+
+    # The class methods that hand what they take to an instance's. `new` is
+    # none here: NilStops leaves no nil out of what `initialize` takes.
+    RUNS: Hash[String, String]
+
+    # The arms of the decided types, by the method, as `::Digest#perform`.
+    # @rbs decided: Array[Parameters::Decision]
+    # : (Array[Parameters::Decision]) -> Hash[String, Set[Set[String]]]
+    def self.types: (Array[Parameters::Decision]) -> Hash[String, Set[Set[String]]]
+
+    # The refusals of such a nil, with the text they were said of.
+    # @rbs rows: Array[Diagnostic] -- of one file
+    # @rbs types: Hash[String, Set[Set[String]]] -- as types gives them
+    # @rbs reached: ^() -> Hash[[Integer, Integer, String], Array[String]] -- the methods that the calls of a name reach which start at a place, "" for one the checker does not know
+    # @rbs &text: () -> String
+    # : (Array[Diagnostic], Hash[String, Set[Set[String]]], ^() -> Hash[[Integer, Integer, String], Array[String]]) { () -> String } -> Array[Diagnostic]
+    def self.lent: (Array[Diagnostic], Hash[String, Set[Set[String]]], ^() -> Hash[[ Integer, Integer, String ], Array[String]]) { () -> String } -> Array[Diagnostic]
+
+    # The def that takes what a call of the method passes.
+    # @rbs name: String -- as `::Digest.perform_later`
+    # : (String) -> String
+    def self.def_of: (String) -> String
+
+    # What the parameter takes, where the value is refused for its nil alone.
+    # @rbs row: Diagnostic
+    # : (Diagnostic) -> Set[String]?
+    def self.without_nil: (Diagnostic) -> Set[String]?
+
+    # The calls that the value at each place is passed to, each by where it
+    # starts and its name.
+    # @rbs text: String
+    # : (String) -> Hash[[Integer, Integer], Array[[Integer, Integer, String]]]
+    def self.passed: (String) -> Hash[[ Integer, Integer ], Array[[ Integer, Integer, String ]]]
+  end
+end

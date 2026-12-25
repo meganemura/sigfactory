@@ -1,0 +1,1 @@
+- With `Sigfactory.infer_types = true`, a public method of an app that a test hands an instance variable which may be `nil`, as `ReminderJob.new.perform(@customer)` with `@customer = Customer.first`, gives the parameter the class without the `nil` where a `nil` would end in a `NoMethodError` before any code reads it. It stayed untyped before, and so did each parameter behind it.

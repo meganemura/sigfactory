@@ -1,0 +1,222 @@
+# Generated from lib/sigfactory/nil_stops.rb with RBS::Inline
+
+module Sigfactory
+  # The parameters whose nil no code can see, since every way through the
+  # method calls something on it that nil does not have:
+  #
+  #     def perform(user, force: false)
+  #       return if !force && skip?(user)       # skip? calls user.unsubscribed?
+  #
+  #       items = user.items_to_deliver         # raises on nil
+  #       Digest.new(user, items).deliver       # so no nil comes here
+  #     end
+  #
+  # A test that passes `User.first` may pass nil, as the checker reads it.
+  # The run then ends in a NoMethodError, so in the body, and in each method
+  # that the body hands the value to, it is a User wherever it is read.
+  #
+  # Each read of the parameter has to be one of these:
+  #
+  # - the receiver of a call that raises on nil, or that a test answers with
+  #   a def of its own on that very object (`def user.items = []`),
+  # - an argument of a call on self, where the same holds of the parameter
+  #   that takes it, in every def of the texts that may answer the call,
+  # - behind a statement that surely makes a call that raises.
+  #
+  # The caller's own file then gets a refusal where the checker reads a nil
+  # that a test in front of the call rules out, so only a caller that no check
+  # reports on is asked about (from).
+  #
+  # Any other read may see the nil: a test of it, a variable that keeps it, a
+  # method of a library. Code that reads the parameter through a Binding is
+  # not asked about, since what it gets has no type.
+  #
+  # It is pure: the app's texts, their definitions, and which classes run
+  # each other's methods in, whether a parameter is such a one out. It knows
+  # Prism and nothing of Steep, Rails, or files.
+  class NilStops
+    @found: Hash[[ String, String, String ], bool]
+
+    @defs: Hash[String, Hash[Integer, Prism::DefNode]]
+
+    @open: Array[Redefined::Definition]
+
+    @named: Hash[String, Array[Redefined::Definition]]
+
+    @above: ^(String) -> bool
+
+    @from: Set[String]
+
+    @hides: ^(String) -> bool
+
+    @raises: ^(String) -> bool
+
+    @related: Hash[String, Array[String]]
+
+    @texts: Hash[String, String]
+
+    # The classes whose methods Redefined gives a module made in place.
+    ROOTS: Array[String]
+
+    # A parameter of one def, in the class whose text holds the def.
+    class Place < Data
+      attr_reader node(): Prism::DefNode
+
+      attr_reader parameter(): Symbol
+
+      attr_reader home(): String?
+
+      def self.new: (Prism::DefNode node, Symbol parameter, String? home) -> instance
+                  | (node: Prism::DefNode, parameter: Symbol, home: String?) -> instance
+
+      def self.members: () -> [ :node, :parameter, :home ]
+
+      def members: () -> [ :node, :parameter, :home ]
+    end
+
+    # The app's texts, checked or not, what they define, and for each class of
+    # the app the others whose methods its objects may run.
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs related: Hash[String, Array[String]]
+    # @rbs above: ^(String) -> bool -- whether the name is one of a library's class
+    # @rbs hides: ^(String) -> bool -- whether a call of the name on nil raises, or runs a def written on that object alone
+    # @rbs from: Set[String] -- the files whose nil may be left out
+    # @rbs &raises: (String) -> bool -- whether a call of the name on nil raises, whatever runs
+    # : (Hash[String, String], Array[Redefined::Definition], Hash[String, Array[String]], above: ^(String) -> bool, hides: ^(String) -> bool, from: Set[String]) { (String) -> bool } -> void
+    def initialize: (Hash[String, String], Array[Redefined::Definition], Hash[String, Array[String]], above: ^(String) -> bool, hides: ^(String) -> bool, from: Set[String]) { (String) -> bool } -> void
+
+    # Whether a nil that a call in the file passes may be left out.
+    # @rbs path: String
+    # : (String) -> bool
+    def from?: (String) -> bool
+
+    # Whether no code sees a nil that a call passes for the parameter. A
+    # class method is named `self.name`, as Parameters names it.
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs parameter: String
+    # : (String, String, String) -> bool
+    def stops?: (String, String, String) -> bool
+
+    private
+
+    # Asks each place that the value may come to, once. Two methods that
+    # hand the value to each other show it to nobody else.
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs parameter: String
+    # : (String, String, String) -> bool
+    def every_place?: (String, String, String) -> bool
+
+    # The parameter in each def that gives the class the method, or nil where
+    # one of them is no def with a parameter of that name.
+    # @rbs owner: String
+    # @rbs singleton: bool
+    # @rbs name: String
+    # @rbs parameter: Symbol
+    # : (String, bool, String, Symbol) -> Array[Place]?
+    def own: (String, bool, String, Symbol) -> Array[Place]?
+
+    # The names a def has for its values, one by one.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Array[Symbol]
+    def named: (Prism::DefNode) -> Array[Symbol]
+
+    # The parameter that takes the value in each def that may answer the name
+    # on the object, or nil where something else may answer it, or where the
+    # class that calls has no def of its own: a library may then.
+    # @rbs owner: String
+    # @rbs singleton: bool
+    # @rbs name: String
+    # @rbs home: String?
+    # @rbs &takes: (Prism::DefNode) -> (Symbol | bool) -- false where nothing in the def can read it, true where that is not known
+    # : (String, bool, String, String?) { (Prism::DefNode) -> (Symbol | bool) } -> Array[Place]?
+    def places: (String, bool, String, String?) { (Prism::DefNode) -> (Symbol | bool) } -> Array[Place]?
+
+    # Whether the definition may be one that the object runs in place of the
+    # def in the class that calls. One of another class of the app, whose
+    # objects run no method of the owner's, is not, and neither is one of a
+    # library's class: it stands above the app's, if anywhere.
+    # @rbs definition: Redefined::Definition
+    # @rbs owner: String
+    # @rbs singleton: bool
+    # : (Redefined::Definition, String, bool) -> bool
+    def answers?: (Redefined::Definition, String, bool) -> bool
+
+    # @rbs definition: Redefined::Definition
+    # @rbs home: String
+    # : (Redefined::Definition, String) -> bool
+    def of?: (Redefined::Definition, String) -> bool
+
+    # The places that the def hands the value on to, or nil where a read of
+    # the parameter there may see a nil.
+    # @rbs place: Place
+    # @rbs owner: String
+    # @rbs singleton: bool
+    # : (Place, String, bool) -> Array[Place]?
+    def hidden: (Place, String, bool) -> Array[Place]?
+
+    # Whether the node is what a call is made on whose name is one of the
+    # asked. A call that `defined?` holds does not run.
+    # @rbs node: Prism::Node
+    # @rbs around: Array[Prism::Node]
+    # @rbs asked: ^(String) -> bool
+    # : (Prism::Node, Array[Prism::Node], ^(String) -> bool) -> bool
+    def on?: (Prism::Node, Array[Prism::Node], ^(String) -> bool) -> bool
+
+    # Whether a statement in front of the node, in its own list or in one
+    # around it, surely makes a call that raises on nil.
+    # @rbs node: Prism::Node
+    # @rbs around: Array[Prism::Node]
+    # @rbs parameter: Symbol
+    # : (Prism::Node, Array[Prism::Node], Symbol) -> bool
+    def behind?: (Prism::Node, Array[Prism::Node], Symbol) -> bool
+
+    # Whether the node, once it has run to its end, has made such a call: the
+    # parts that always run are asked, and no other.
+    # @rbs node: Prism::Node?
+    # @rbs parameter: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def surely?: (Prism::Node?, Symbol) -> bool
+
+    # The places that take the node as an argument of a call on self, or nil
+    # where it is no such argument.
+    # @rbs node: Prism::Node
+    # @rbs around: Array[Prism::Node]
+    # @rbs owner: String
+    # @rbs singleton: bool
+    # @rbs home: String?
+    # : (Prism::Node, Array[Prism::Node], String, bool, String?) -> Array[Place]?
+    def handed: (Prism::Node, Array[Prism::Node], String, bool, String?) -> Array[Place]?
+
+    # The parameter that takes the argument at the index, false where the def
+    # has no name for it and hands nothing on, or true where neither holds.
+    # @rbs node: Prism::DefNode
+    # @rbs index: Integer
+    # : (Prism::DefNode, Integer) -> (Symbol | bool)
+    def positional: (Prism::DefNode, Integer) -> (Symbol | bool)
+
+    # @rbs node: Prism::DefNode
+    # @rbs word: Symbol
+    # : (Prism::DefNode, Symbol) -> (Symbol | bool)
+    def keyword: (Prism::DefNode, Symbol) -> (Symbol | bool)
+
+    # Whether the rest is a `*` or a `**` with no name, in a def that hands
+    # it on to nothing.
+    # @rbs node: Prism::DefNode
+    # @rbs rest: Prism::Node?
+    # : (Prism::DefNode, Prism::Node?) -> bool
+    def nameless?: (Prism::DefNode, Prism::Node?) -> bool
+
+    # The defs of a text by the place each opens at.
+    # @rbs path: String
+    # : (String) -> Hash[Integer, Prism::DefNode]
+    def defs: (String) -> Hash[Integer, Prism::DefNode]
+
+    # @rbs path: String
+    # @rbs name: String
+    # : (String, String) -> Set[String]
+    def spelled: (String, String) -> Set[String]
+  end
+end
