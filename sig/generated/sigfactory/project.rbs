@@ -1418,6 +1418,13 @@ module Sigfactory
     # : (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_procs: (Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # The methods that the calls of a file reach, refused ones too, by the
+    # line and the column where a call starts and its name (LentNils). The
+    # name is "" for a call whose method the checker does not know.
+    # @rbs path: String
+    # : (String) -> Hash[[Integer, Integer, String], Array[String]]
+    def reached_at: (String) -> Hash[[ Integer, Integer, String ], Array[String]]
+
     # @rbs path: Pathname
     # @rbs target: untyped
     # @rbs file: untyped
