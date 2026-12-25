@@ -36,6 +36,20 @@ class MisreadFormsTest < Minitest::Test
     assert_empty scan("def initialize(x)\n  @a, @b = x\nend\ndef pair=(x)\n  @a, @b = x\nend\nc, d = 1").defs
   end
 
+  # Ruby takes an object with no `to_ary` whole, and the checkers call `to_a`.
+  def test_a_variable_that_takes_a_value_apart_which_nothing_shows_to_be_an_array
+    gives = lambda do |type|
+      Sigfactory::Parameters::Call.new(path: "a.rb", line: 2, name: "pair", kind: "typed", receiver: nil, receiver_type: nil, reached: [], arguments: [], keywords: {}, spread: nil, gives: type)
+    end
+    lines = ->(body, *types) { Sigfactory::MisreadForms.spread("def get(x)\n#{body}\nend", types.map(&gives)).lines.to_a }
+    ["@a, @b = { x: 1 }", "@a, b = 1..2", "*@a = nil", "a, (@b, c) = 1, { x: 1 }", "a, (@b, c) = *x, x", "x.a, b = 1..2", "x[0], b = 1..2", "@a, b = x"].each { assert_equal [2], lines.(_1), _1 }
+    assert_equal [3], lines.("a,\n@b = x")
+    ["@a, @b = 1, { x: 1 }", "@a, @b = *x", "a, b = x", "a, (@b, c) = 1, [2, 3]", "@a = x"].each { assert_empty lines.(_1), _1 }
+    ["::Array[::Integer]", "[::Integer, ::String] | nil", "::Array[::Integer] | [::Integer]"].each { assert_empty lines.("@a, @b = pair", _1), _1 }
+    [["::Hash[::Symbol, ::Integer]"], ["::Array[::Integer] | ::Range[::Integer]"], ["untyped"], [nil], ["::Array[::Integer]", "::Range[::Integer]"], []].each { assert_equal [2], lines.("@a, @b = pair", *_1), _1.inspect }
+    assert_equal [2], lines.("@a, (@b, @c) = pair", "::Array[::Hash[::Symbol, ::Integer]]")
+  end
+
   # A `Hash[pairs]` in no def gives the lines alone.
   def test_a_hash_made_of_pairs_by_the_call_the_checker_found
     call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 2, name: "[]", kind: "typed", receiver: "Hash", receiver_type: "singleton(::Hash)", reached: ["::Hash.[]"], arguments: [], keywords: {}, spread: nil)
