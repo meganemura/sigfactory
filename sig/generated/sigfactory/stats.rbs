@@ -196,7 +196,8 @@ module Sigfactory
     # @rbs nesting: Array[String]
     # @rbs typed: Set[String]
     # @rbs asked: Set[String]
-    # : (Array[untyped], Array[String], Set[String], ?Set[String]) -> void
-    def self.collect_typed: (Array[untyped], Array[String], Set[String], ?Set[String]) -> void
+    # @rbs hinted: Set[String]
+    # : (Array[untyped], Array[String], Set[String], ?Set[String], ?Set[String]) -> void
+    def self.collect_typed: (Array[untyped], Array[String], Set[String], ?Set[String], ?Set[String]) -> void
   end
 end

@@ -1,7 +1,9 @@
 # May the interface of a parameter name a method that only some ways through the body call?
 
-**Decided on December 24, 2026: no.** The parameter stays `untyped`, and the goals stay as they are.
-An interface names a method only where every run of the body calls it, so sigfactory refuses no call that runs well.
+**Decided on December 24, 2026: no.** An interface names a method only where every run of the body calls it, so sigfactory refuses no call that runs well.
+
+**Decided on December 26, 2026: such a parameter may carry a hint.** It is written `_May_need_verified | untyped`, which both checkers read as `untyped`, and it counts as `untyped`. [The goals](../goals.md#where-types-come-from) have the rule, for instance variables and results too.
+No rule of sigfactory writes the form yet. The counts already read it as `untyped` with a hint.
 
 ## What was unsure
 
@@ -18,7 +20,7 @@ They also say that `untyped` is as rare as possible, and a value with no `verifi
 
 ## What the code does now
 
-The parameter stays `untyped`, unless something else gives it a type:
+The parameter stays plain `untyped`, unless something else gives it a type:
 
 - every caller of the method is seen, and the values they pass have a class
 - the condition is another parameter that a caller writes as `true`, `false`, or `nil`: then the method gets one overload for each truth (`InterfaceFlags`)
@@ -40,4 +42,4 @@ The trial was not run on the other two, since the decision does not rest on the 
 
 ## What would open it again
 
-A way to say in a type that only some runs need the method, or a warning apart from the refusals of a call.
+A warning apart from the refusals of a call. The way to say in a type that only some runs need the method is the hint above, and it warns of nothing.

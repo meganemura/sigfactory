@@ -25,6 +25,8 @@ module Sigfactory
     # : (Array[String]) -> Array[String]
     def self.folders: (Array[String]) -> Array[String]
 
+    UNKNOWN: RBS::Types::Bases::Any
+
     KINDS: Hash[Symbol, String]
 
     # What each place has, apart: a class, an interface, `void`, and
@@ -32,6 +34,12 @@ module Sigfactory
     # @rbs row: Hash[Symbol, untyped] -- one kind of what measure gives
     # : (Hash[Symbol, untyped]) -> Hash[String, Integer]
     def self.parts: (Hash[Symbol, untyped]) -> Hash[String, Integer]
+
+    # The words of those counts. The untyped places whose signature says what
+    # the code may ask of the value (OpenType) stay among the untyped ones.
+    # @rbs row: Hash[Symbol, untyped]
+    # : (Hash[Symbol, untyped]) -> String
+    def self.said: (Hash[Symbol, untyped]) -> String
 
     # What a run ends with, in one line, or nil where no place was counted.
     # A run with no diagnostics says nothing of a call on an untyped value,
@@ -124,5 +132,12 @@ module Sigfactory
     # @rbs variables: Hash[[String, Symbol], untyped]
     # : (Array[untyped], String, Hash[String, Array[untyped]], Hash[[String, Symbol], untyped]) -> void
     def collect: (Array[untyped], String, Hash[String, Array[untyped]], Hash[[ String, Symbol ], untyped]) -> void
+
+    # A type goes ahead of a hint, whichever of two declarations holds it.
+    # @rbs variables: Hash[[String, Symbol], untyped]
+    # @rbs key: [String, Symbol]
+    # @rbs type: untyped
+    # : (Hash[[String, Symbol], untyped], [String, Symbol], untyped) -> void
+    def keep: (Hash[[ String, Symbol ], untyped], [ String, Symbol ], untyped) -> void
   end
 end
