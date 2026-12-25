@@ -2650,7 +2650,7 @@ module Sigfactory
       # Which definitions there are hangs on the sends, and these on the loads.
       unless known.loads.empty? || loads_of_ruby?(every, known)
         known = known.with(sent: names.sent(every), loads: {})
-        lets = @library_names ? let_names(every, unread, known) : {}
+        lets = let_names(every, unread, known) if @library_names
         known = known.with(sent: joined(known.sent, lets))
       end
       known = known.with(mailed: record_mails(every, unread, facts, known))

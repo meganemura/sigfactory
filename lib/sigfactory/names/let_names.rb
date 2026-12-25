@@ -189,7 +189,7 @@ module Sigfactory
         next unless target.size == 1 && (target.fetch(0).is_a?(Prism::ConstantReadNode) || target.fetch(0).is_a?(Prism::ConstantPathNode))
 
         stub = node.arguments&.arguments&.first
-        stub = stub.receiver while stub.is_a?(Prism::CallNode) && stub.receiver
+        stub = (_ = stub.receiver) while stub.is_a?(Prism::CallNode) && stub.receiver
         elsewhere << stub.location.start_offset if stub
       end
       nodes.flat_map do |node|
