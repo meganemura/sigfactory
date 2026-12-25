@@ -229,14 +229,16 @@ class WriterCallsTest < Minitest::Test
   def test_a_record_that_an_association_makes
     base = "class ApplicationRecord < ActiveRecord::Base; end; class Box < ApplicationRecord; end; class Desk < ApplicationRecord; %s; def make(row) = %s(row); end"
     row = ->(name) { [[1, name, nil, "::Desk", "::Hash[untyped, untyped]"]] }
-    held = ["has_one :box", "belongs_to :box, optional: true", "has_one \"box\"", "belongs_to :box, class_name: \"Shop::Box\"", "with_options(optional: true) { |it| it.belongs_to :box }",
+    held = ["has_one :box", "belongs_to :box, optional: true", "has_one \"box\"", "belongs_to :box, class_name: \"Shop::Box\"", "with_options(optional: true) { |it| it.belongs_to :box }", "with_options(optional: true) { belongs_to :box }", "has_one :box, class_name: \"Lid\"; Desk.has_one(NAME, class_name: \"Box\")",
             "belongs_to :box, **OPTIONS", "has_one(*NAMES)", "has_one :box, class_name: NAME", "belongs_to :box, class_name: \"ApplicationRecord\""]
     held.each do |line|
       %w[build_box create_box create_box!].each { |name| refute_nil why(format(base, line, name), rows: row.(name)), "#{line} #{name}" }
     end
     assert_nil why(format(base, "has_one :box, class_name: \"Lid\"", "build_box"), rows: row.("build_box"))
     assert_nil why(format(base, "has_one :lid", "build_lid"), rows: row.("build_lid"))
-    refute_nil why(format(base, "has_one :lid, class_name: \"Box\"", "build_lid"), rows: row.("build_lid"))
+    ["has_one :lid, class_name: \"Box\"", "with_options(class_name: \"Box\") { has_one :lid }", "has_one :lid; has_one NAME, class_name: \"Box\""].each do |line|
+      refute_nil why(format(base, line, "build_lid"), rows: row.("build_lid")), line
+    end
   end
 
   # A call on self in a method of a class makes or fills an object of that

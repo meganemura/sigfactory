@@ -568,7 +568,7 @@ module Sigfactory
     #: (String, Array[String]) -> bool
     def makes?(name, family)
       one = name[/\A(?:build|create)_(\w+?)!?\z/, 1] or return false
-      made = @ones[one] || @ones[""] or return false
+      made = [*@ones[one], *@ones[""]]
       kin = (family + over(family).to_a).to_set { plain(_1.split("::").last.to_s) }
       made.any? { |klass| klass.empty? || kin.include?(plain(klass.split("::").last.to_s)) }
     end
@@ -582,11 +582,14 @@ module Sigfactory
       found = {} #: Hash[String, Set[String]]
       asked = trees.select { |path, _| texts.fetch(path, "").match?(/\b(?:belongs_to|has_one)\b/) }
       asked.each do |_, tree|
+        # `with_options(class_name: "Box") { has_one :lid }` hands its options
+        # to the calls of its block.
+        lent = calls_in(tree).select { _1.name == :with_options }.flat_map { |call| calls_in(call.block) }.to_set
         calls_in(tree).each do |call|
           next unless %i[belongs_to has_one].include?(call.name) && (first = call.arguments&.arguments&.first)
 
           name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : ""
-          (found[name] ||= Set.new) << given_class(call, name)
+          (found[name] ||= Set.new) << (lent.include?(call) ? "" : given_class(call, name))
         end
       end
       found
@@ -601,8 +604,6 @@ module Sigfactory
       last = call.arguments&.arguments&.last
       options = last.is_a?(Prism::KeywordHashNode) ? last.elements : [] #: Array[Prism::AssocNode | Prism::AssocSplatNode]
       keys = options.to_h { |pair| [pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) ? key.unescaped : "", pair] }
-      # `with_options class_name: "Box" do |it|` hands its options to a call on
-      # its parameter.
       return "" if !call.receiver.nil? || keys.key?("") || keys.key?("polymorphic")
 
       given = keys["class_name"] or return name
