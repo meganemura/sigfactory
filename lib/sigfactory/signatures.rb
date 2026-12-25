@@ -9172,6 +9172,8 @@ module Sigfactory
         # source to name it, such as a column, keeps it.
         return nil if @written.include?([owner, singleton, name])
 
+        return behind(name) if singleton && owner == @model.name && behind?(name)
+
         # Code that runs after the boot, or a model below, may give the name
         # another body, with parameters of its own, so a call that Rails's
         # method refuses may be right.
@@ -9192,6 +9194,30 @@ module Sigfactory
         @skeleton.leave_on(owner, "method #{name}", "#{by} defines it, so the type Rails gives it does not hold") if by && !late
         @written << [owner, singleton, name]
         line
+      end
+
+      # The names that has_secure_password gives a finder by token.
+      TOKEN_FINDER = /\Afind_by_\w+_reset_token!?\z/ #: Regexp
+
+      # Whether a scope, an enum, or has_secure_password makes a class method
+      # of the name, which stands on the class itself, while a concern or a
+      # class above gives one too.
+      # @rbs name: String
+      #: (String) -> bool
+      def behind?(name)
+        return false unless scope_names.include?(name) || @model.enums.any? { _1.plural == name } || name.match?(TOKEN_FINDER)
+
+        !@skeleton.declares?(@model.name, :singleton, name) && !@skeleton.defines?(true, name) && @skeleton.inherits_class_method?(name)
+      end
+
+      # The line of such a method. A class below may put the concern's ahead
+      # again, so it has no type.
+      # @rbs name: String
+      #: (String) -> String
+      def behind(name)
+        @skeleton.leave("method self.#{name}", "a macro of the class makes it, and a concern or a class above defines it too, so sigfactory does not say which one Ruby runs")
+        @written << [@model.name, true, name]
+        "def self.#{Signatures.method_name(name)}: #{LATE_CALL}"
       end
 
       # Whether another method than Rails' own answers the name on a record,
