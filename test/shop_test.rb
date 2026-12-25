@@ -320,7 +320,7 @@ def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_the
       assert_equal [0, "", "0 diagnostics\n#{one}"], Shop.sigfactory(dir, "check", "--no-baseline", "app/models/line_item.rb")
       assert_equal [0, "", ""], Shop.sigfactory(dir, "check", "--no-baseline", "--json", "app/models/line_item.rb")
       row = "app/models/line_item.rb:18:8: LineItem#sku can be nil if label runs before the record is saved. nil has no method upcase.\n"
-      assert_equal [0, row, "1 read taken as a read of a saved record\n"], saved_reads(Shop.sigfactory(dir, "assumed"))
+      assert_equal [0, row, "36 types written by hand; 15 of them stand on the writer alone at some place\n1 read taken as a read of a saved record\n"], saved_reads(Shop.sigfactory(dir, "assumed"))
       assert_equal [0, "", "0 reads taken as reads of a saved record\n"], saved_reads(Shop.sigfactory(dir, "assumed", "app/models/order.rb"))
 
       File.write(item, File.read(item).sub("  def upcase_sku = self.sku = sku.to_s.upcase\n", <<~RUBY.gsub(/^(?=.)/, "  ")))
