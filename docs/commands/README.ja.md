@@ -142,6 +142,36 @@ facts と RBS を最新の状態に更新してから、`Steepfile` を使って
   kind を持たないため、書き換え対象外の診断と同様にベースラインに記録でき、RBS を修正するとベースラインが古いと分かります。
   RBS ファイルのパスを指定すると、そのファイルの分だけを出力します。
 
+### 最後の行の読み方
+
+`check` は最後に、アプリのコードの値についてどれだけ型が分かっているかを標準エラー出力に表示します。
+
+```
+0 diagnostics
+sigfactory: types of 153 places: 42 class or value, 0 interface, 9 void, 102 untyped; calls on an untyped value are not checked (sigfactory untyped lists why it has no type)
+```
+
+1 か所は、メソッドの戻り値、引数、インスタンス変数のどれか 1 つです。
+それぞれ意味が違うので、件数は合計せずに分けて表示します。
+
+- **class or value**
+  クラス、`nil`、リテラルのいずれかまで分かっていて、その値への呼び出しを検査します。
+  要素の型が分からない配列や、どんな値でも受け取れると分かった引数（`top`）もここに数えます。
+- **interface**
+  クラスは分からず、[その値に必要なメソッド](../signatures/README.ja.md)だけが分かっています。
+- **void**
+  戻り値を使う呼び出し元がありません。
+- **untyped**
+  何も分かっていないため、その値への呼び出しでメソッド名を間違えていても見分けられません。
+
+数えるのは `app/`、`lib/`、アプリが autoload するその他のディレクトリのコードです。
+型は `sig/` 配下から読み、自分で書いた RBS も含みます。
+[ダッシュボード](https://meganemura.github.io/sigfactory/ja/) と同じ数え方です。
+`PATH` を指定すると、そのファイルだけを数えます。
+この行は終了コードを変えません。
+`sigfactory rbs`、`baseline`、`init` も同じ行を表示し、`sigfactory stats` は戻り値・引数・インスタンス変数ごとの内訳を表示します。
+`check --json` が出力するのは診断だけなので、プログラムからは `sigfactory stats --json` の `types` を読んでください。
+
 ### check が置いている前提
 
 レコードが保存される前に Rails が実行しないモデルのメソッドは、保存済みレコードのコードとして検査します（[保存済みレコードの前提](../rules/README.ja.md#保存済みレコードの前提) を参照）。
@@ -285,10 +315,14 @@ app/models/story.rb:88:11: Story#score can be nil if gone? runs before the recor
 
 ## `sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]`
 
-検査対象ファイルについて、型カバレッジ、呼び出しカバレッジ、検証カバレッジを件数・分母・割合・対象範囲とともに表示します。
+検査対象ファイルについて、型の内訳、型カバレッジ、呼び出しカバレッジ、検証カバレッジを件数・分母・割合・対象範囲とともに表示します。
 
 ```
 $ bundle exec sigfactory stats
+Types: 12 class or value, 1 interface, 2 void, 6 untyped (21 places)
+  results: 3 class or value, 0 interface, 2 void, 5 untyped
+  parameters: 5 class or value, 1 interface, 0 void, 1 untyped
+  instance variables: 4 class or value, 0 interface, 0 void, 0 untyped
 Type coverage: 50.00% (5/10 methods)
   scope: 3 checked files (methods with a non-untyped return type count as typed; untyped skeletons and signatures with an untyped return type stay untyped)
 Call coverage: 80.00% (80/100 calls)
@@ -297,6 +331,10 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
   scope: all checked files
 ```
 
+- **型の内訳（Types）**
+  アプリのコードの戻り値・引数・インスタンス変数について、どこまで型が分かっているかを表示します。
+  数え方は [`check` の最後の行](#最後の行の読み方) と同じです。
+  `--json` では `types` に全体の `class_or_value`、`interface`、`void`、`untyped`、`total` が入り、`results`、`parameters`、`instance_variables` にそれぞれの内訳が入ります。
 - **型カバレッジ（Type coverage）**
   検査対象ファイルで定義されたアプリ自身のメソッドを対象に、`methods_typed / methods` を集計します（`docs/metrics.md` と同じ定義です）。
   RBS シグネチャのオーバーロードに `untyped` 以外の戻り値型が 1 つ以上あるメソッドを型ありとして数えます。

@@ -36,6 +36,57 @@ module Sigfactory
     #: (Array[String]) -> Array[String]
     def self.folders(patterns) = Init::CHECKED + Init.autoloaded(patterns)
 
+    KINDS = { results: "results", parameters: "parameters", ivars: "instance variables" }.freeze #: Hash[Symbol, String]
+
+    # What each place has, apart: a class, an interface, `void`, and
+    # `untyped` say different things of a value, so no two of them are added.
+    # @rbs row: Hash[Symbol, untyped] -- one kind of what measure gives
+    #: (Hash[Symbol, untyped]) -> Hash[String, Integer]
+    def self.parts(row)
+      typed, interface, total = row.values_at(:typed, :interface, :total)
+      void = row.fetch(:void, 0)
+      { "class_or_value" => typed - void, "interface" => interface, "void" => void, "untyped" => total - typed - interface, "total" => total }
+    end
+
+    # What a run ends with, in one line, or nil where no place was counted.
+    # A run with no diagnostics says nothing of a call on an untyped value,
+    # and this line is where a reader learns how many places that may be.
+    # @rbs report: Hash[Symbol, untyped]
+    #: (Hash[Symbol, untyped]) -> String?
+    def self.line(report)
+      row = report[:total] or return
+      parts = parts(row)
+      return if parts.fetch("total").zero?
+
+      said = "types of #{parts.fetch("total")} #{parts.fetch("total") == 1 ? "place" : "places"}: #{words(parts)}"
+      parts.fetch("untyped").zero? ? said : "#{said}; calls on an untyped value are not checked (sigfactory untyped lists why it has no type)"
+    end
+
+    # The same by kind of place, as `sigfactory stats` prints it.
+    # @rbs report: Hash[Symbol, untyped]
+    #: (Hash[Symbol, untyped]) -> String
+    def self.table(report)
+      row = report[:total] or return "Types: N/A (#{report[:reason]})\n"
+      parts = parts(row)
+      return "Types: N/A (no results, parameters, or instance variables in these files)\n" if parts.fetch("total").zero?
+
+      rows = KINDS.map { |kind, name| "  #{name}: #{words(parts(report.fetch(kind)))}\n" }
+      "Types: #{words(parts)} (#{parts.fetch("total")} #{parts.fetch("total") == 1 ? "place" : "places"})\n#{rows.join}"
+    end
+
+    # The counts for a program: all places, then each kind.
+    # @rbs report: Hash[Symbol, untyped]
+    #: (Hash[Symbol, untyped]) -> Hash[String, untyped]
+    def self.to_h(report)
+      return { "reason" => report[:reason] } unless report[:total]
+
+      parts(report.fetch(:total)).merge(KINDS.to_h { |kind, name| [name.tr(" ", "_"), parts(report.fetch(kind))] })
+    end
+
+    # @rbs parts: Hash[String, Integer]
+    #: (Hash[String, Integer]) -> String
+    def self.words(parts) = parts.except("total").map { |name, count| "#{count} #{name.tr("_", " ")}" }.join(", ")
+
     # @rbs files: Hash[String, String]
     #: (Hash[String, String]) -> void
     def initialize(files)
@@ -168,10 +219,9 @@ module Sigfactory
     # (Interfaces::ALONE): its untyped parameters hold no caller to anything,
     # and no caller fits it.
     # @rbs key: String
-    # @rbs decl: untyped
-    #: (String, untyped) -> Array[untyped]
-    def functions(key, decl)
-      types = decl.overloads.map(&:method_type)
+    # @rbs types: Array[untyped]
+    #: (String, Array[untyped]) -> Array[untyped]
+    def functions(key, types)
       types = types.reject { |type| type.block && type.block.type.return_type.to_s.end_with?("::#{Interfaces::ALONE}") } if @blockless.include?(key)
       types.map(&:type)
     end
@@ -231,11 +281,17 @@ module Sigfactory
           name = decl.name.to_s.delete_prefix("::")
           name = "#{owner}::#{name}" unless owner.empty? || decl.name.absolute?
           collect(decl.members, name, methods, variables)
-        when RBS::AST::Members::MethodDefinition
-          methods["#{owner}##{decl.name}"].concat(functions("#{owner}##{decl.name}", decl)) if decl.instance?
-          methods["#{owner}.#{decl.name}"].concat(functions("#{owner}.#{decl.name}", decl)) if decl.singleton?
+          Stats.declared_methods(decl.members).each do |method, instance, singleton, types|
+            methods["#{name}##{method}"].concat(functions("#{name}##{method}", types)) if instance
+            methods["#{name}.#{method}"].concat(functions("#{name}.#{method}", types)) if singleton
+          end
         when RBS::AST::Members::InstanceVariable
           variables[[owner, decl.name]] = decl.type if concrete?(decl.type)
+        when RBS::AST::Members::Attribute
+          # `attr_reader name: String` says the type of @name too, and
+          # `attr_reader name (): String` that there is no such variable.
+          variable = decl.ivar_name.nil? ? :"@#{decl.name}" : decl.ivar_name
+          variables[[owner, variable]] ||= decl.type if variable && decl.kind == :instance && concrete?(decl.type)
         end
       end
     end
