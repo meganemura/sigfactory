@@ -484,7 +484,7 @@ module Sigfactory
       procs = runner_objects?(trees.map(&:last))
       unnamed = unnamed_procs(trees, templates)
       found = [] #: Array[Definition]
-      hierarchy = Hierarchy.new(trees.map(&:last), handed, blocks: texts.each_value.all? { concern_blocks?(_1) })
+      hierarchy = Hierarchy.new(trees.map(&:last), handed, blocks: texts.each_value.all? { concern_blocks?(_1) }, traced: texts.each_value.any? { _1.match?(TRACES) })
       prepends = [] #: Array[[Definition, Array[String]?]]
       assigned = assigned_constants(trees.map(&:last))
       own = defined_names(trees.map(&:last))
@@ -516,6 +516,10 @@ module Sigfactory
       end
       [named, aliases, wild]
     end
+
+    # A tracer runs between any two lines and has the Binding of the frame it
+    # stops in, so it may write a local where the def calls nothing.
+    TRACES = /\bTracePoint\b|trace_func\b/ #: Regexp
 
     # Whether each line of the text that names class_methods calls it with
     # a block, so the text gives no other body to Active Support's method.
@@ -2261,12 +2265,17 @@ end
       # Whether the texts leave Active Support's class_methods as it is.
       attr_reader :blocks #: bool
 
+      # Whether a text names a tracer, which may write the locals of any def.
+      attr_reader :traced #: bool
+
       # @rbs trees: Array[Prism::Node]
       # @rbs handed: Hash[Prism::Node, Array[String]]
       # @rbs blocks: bool
-      #: (Array[Prism::Node], ?Hash[Prism::Node, Array[String]], ?blocks: bool) -> void
-      def initialize(trees, handed = {}, blocks: false)
+      # @rbs traced: bool
+      #: (Array[Prism::Node], ?Hash[Prism::Node, Array[String]], ?blocks: bool, ?traced: bool) -> void
+      def initialize(trees, handed = {}, blocks: false, traced: false)
         @blocks = blocks
+        @traced = traced
         @handed = handed
         @held = HeldConstants.new(trees)
         @renamed = false
@@ -3868,7 +3877,7 @@ end
       # @rbs guard: Guard
       #: (Prism::Node, Guard) -> bool
       def unexposed?(read, guard)
-        return false if guard.loops
+        return false if guard.loops || @hierarchy.traced
 
         call = @call
         statements = guard.statements

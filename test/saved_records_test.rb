@@ -44,9 +44,16 @@ class SavedRecordsTest < Minitest::Test
     (@order = Order.new(note: "a"); if @order.save then through; @order.created_at.to_date end)
     (@order = Order.new(note: "a"); if @order.save then send(:anew); @order.created_at.to_date end)
     (@order = Order.new(note: "a"); if @order.save then yield; @order.created_at.to_date end)
+    (@order = Order.new(note: "a"); if @order.save then self.order, _ = Order.new, 1; @order.created_at.to_date end)
+    (@order = Order.new(note: "a"); if @order.save then self.order &&= Order.new; @order.created_at.to_date end)
+    (@order = Order.new(note: "a"); if @order.save then @order[:created_at] = nil; @order.created_at.to_date end)
+    (order = Order.new(note: "a"); order.save!; order[:created_at] = nil; order.created_at.to_date)
+    (order = Order.new(note: "a"); order.save!; order.write_attribute(:created_at, nil); order.created_at.to_date)
+    (order = Order.new(note: "a"); order.save!; order.assign_attributes(created_at: nil); order.created_at.to_date)
+    (order = Order.new(note: "a"); order.save!; order.attributes = { created_at: nil }; order.created_at.to_date)
   RUBY
 
-  BESIDE = "  def anew = @order = Order.new\n  def through = anew\n"
+  BESIDE = "  def anew = @order = Order.new\n  def through = anew\n  attr_accessor :order\n"
 
   def test_the_columns_of_a_saved_record
     Shop.require!(self)
@@ -70,6 +77,7 @@ class SavedRecordsTest < Minitest::Test
     writers = ->(*texts) { Sigfactory::SavedRecords.rewriting(texts).call(:@order)&.grep(/\w/)&.sort }
     assert_equal %i[@order anew through], writers.call("def anew = @order = 1\ndef through(a) = a.anew\ndef other = @orders = @order\n", "@order = 2\n")
     assert_equal %i[@order], writers.call("def show = @order\n")
+    assert_equal %i[@order a b c order=], writers.call("attr_accessor :name, :order\ndef a = (self.order = 1)\ndef b = ((self.order, x = 1, 2))\ndef c = (self.order ||= 1)\nattr_reader :order\n")
     assert_equal %i[@order a b c d], writers.call("define_method(:a) { @order = 1 }\nalias b a\nalias_method :c, :b\ndef d = send(:c)\n")
     assert_equal %i[@order a b], writers.call("def a(name) = instance_variable_set(name, 1)\ndef b(name) = send(name)\ndef c = send(:d)\n")
     ["instance_variable_set(:@order, 1)\n", "names = [\"@order\"]\n", "class_eval \"def a = @order = 1\"\n", "define_method(name) { @order = 1 }\n"].each do |text|

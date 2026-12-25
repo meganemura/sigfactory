@@ -2463,6 +2463,8 @@ def self.check_scripts = @check_scripts
         # every text of the app on each run (Workspace#handed_concerns), since
         # tests and pages are no input of the facts.
         observed = observed.merge("shared" => shared(dispatched, root))
+        reading = summary.fetch("modules").slice(*observed.fetch("shared").keys).values.flat_map { |entry| entry.fetch("reads").filter_map { _1.fetch("method") } }.uniq #: Array[String]
+        observed = observed.merge("by_callback" => RouteReach.by_callback(reading, texts.values, [*libraries.values, *views.values]))
         reads = RouteReach.held(summary, observed, calls.merge("writes" => false), direct:)
         reads = reads.transform_values { |list| list.map { (_1.fetch("key") || "").match?(KEY) || _1["reason"] ? _1 : _1.merge("reason" => "the key is no plain name") } }
         parents = owners.to_h { [_1, parent(_1, root)] } #: Hash[String, String?]
@@ -2640,7 +2642,8 @@ def self.check_scripts = @check_scripts
       end
 
       # The classes and modules of the app among a dispatched class's
-      # ancestors, and the key params wrapping writes for it.
+      # ancestors, the key params wrapping writes for it, and the methods that
+      # its callbacks run by name, each with its actions.
       # @rbs name: String
       # @rbs root: String
       #: (String, String) -> Hash[String, untyped]
@@ -2651,7 +2654,33 @@ def self.check_scripts = @check_scripts
         options = klass.respond_to?(:_wrapper_options) ? klass._wrapper_options : nil #: untyped
         wrapper = options && options.format.any? ? options.name&.to_s : nil
         helpers = klass.respond_to?(:_helper_methods) ? klass._helper_methods : [] #: untyped
-        { "ancestors" => ancestors, "modules" => modules, "wrapper" => wrapper, "helpers" => helpers.map(&:to_s) }
+        callbacks = %i[before after around].flat_map { |kind| Reflect.action_callbacks(klass, kind) }.filter_map { _1.values_at(:method, :only, :except) if _1[:method] }
+        { "ancestors" => ancestors, "modules" => modules, "wrapper" => wrapper, "helpers" => helpers.map(&:to_s), "callbacks" => callbacks, "acts" => acts(klass, root) }
+      end
+
+      # What Rails calls between the route and the action, with the action's
+      # name, and what gives that name.
+      ACTS = %i[dispatch process process_action method_for_action send_action action_name].freeze #: Array[Symbol]
+
+      # Where the app defines one of them for the class in a way that may run
+      # another action than the route's, nil where it does not.
+      # @rbs klass: untyped
+      # @rbs root: String
+      #: (untyped, String) -> String?
+      def self.acts(klass, root)
+        ACTS.each do |name|
+          method = Reflect.ask(klass, :instance_method, name) #: untyped
+          while method
+            path, line = method.source_location
+            path = path[/\A\(eval at (.+):\d+\)\z/, 1] || path if path
+            return "#{Reflect.ask(method.owner, :name)}##{name}" if path && within?(path, root) && !(File.file?(path) && RouteReach.hands_action_on?(Inputs.text(path), line))
+
+            method = method.super_method
+          end
+        rescue NameError
+          next
+        end
+        nil
       end
 
       # The modules of the app that the dispatched controllers include and

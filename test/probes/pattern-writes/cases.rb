@@ -14,8 +14,11 @@ CASES = [
   ["the value that in matches", write.("case { v: (@x = 1) }\n    in { v: }\n      v\n    end")],
   ["the guard of in", write.("case 1\n    in Integer if (@x = 1)\n      2\n    end")],
   ["the value of a rightward pattern", write.("{ v: (@x = 1) } => { v: }")],
+  ["two writes on one line", write.("@x = 2; case 1; in Integer then @x = 1; end")],
   ["the value of a pattern that asks", write.("(@x = [1].first) in Integer")]
 ].map { |name, source| [name, source, "Q.new.got", "Q#got"] }.push(
+  ["a variable in the value of a safe write", "class Q\n  attr_accessor :n\n\n  def get(q)\n    q&.n ||= (@x = :s)\n    @x\n  end\n\n  def w = @x = 1\nend\n", "q = Q.new; q.w; q.get(q)"],
+  ["a local in the value of a safe write", "class Q\n  attr_accessor :n\n\n  def get(q)\n    y = 1\n    q&.n ||= (y = :s)\n    y\n  end\nend\n", "Q.new.get(Q.new)"],
   ["a return in a branch of in", "class Q\n  def get\n    case 1\n    in Integer then return 1\n    end\n    \"s\"\n  end\nend\n", "Q.new.get"],
   ["control: a return in a branch of when", "class Q\n  def get\n    case 1\n    when Integer then return 1\n    end\n    \"s\"\n  end\nend\n", "Q.new.get"]
 ).freeze

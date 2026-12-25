@@ -103,6 +103,8 @@ require_relative "rails/conversions"
 require_relative "required_constants"
 require_relative "receivers"
 require_relative "replaced"
+require_relative "doubts/listed_records"
+require_relative "doubts/nil_readers"
 require_relative "doubts/ruby_signatures"
 require_relative "spec_constants"
 require_relative "super_reads"
@@ -4263,6 +4265,20 @@ module Sigfactory
     # The label of a send of a name that the text does not give.
     SENDS_ANY = /\A\w+ of a computed name\z/ #: Regexp
 
+    # Whether a text holds the name of a maker of writers, or a part of one, as
+    # a value: `[[Order, :attr_writer, :note]].each { |on, make, name| ... }`.
+    # @rbs text: String
+    #: (String) -> bool
+    def self.spells_maker?(text)
+      return false unless text.scrub.include?("attr_")
+
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped.scrub.include?("attr_") && node.unescaped != "attr_reader"
+      end
+    end
+
     # The attribute writers that no outline shows, as variable_sets gives the
     # writes by a name: `attr_accessor(*FIELDS)` may make a writer of any
     # variable of its class, and `Order.attr_writer :note` stands outside the
@@ -4279,11 +4295,12 @@ module Sigfactory
       all = nil #: String?
       own = {} #: Hash[[String, String?], String]
       shown = attributes.to_set
+      spelled = texts.each_value.any? { spells_maker?(_1) }
       Redefined.definitions(texts).each do |definition|
         # `Order.send(made, :note)` may be `Order.attr_writer(:note)`. With
         # neither a class nor a name in the text it is most often a call of a
-        # record's own method, and it holds the methods already.
-        sent = definition.label.match?(SENDS_ANY) && (definition.names || definition.owners)
+        # record's own method, unless a text holds the maker's name as a value.
+        sent = definition.label.match?(SENDS_ANY) && (definition.names || definition.owners || spelled)
         next if definition.singleton || !(sent || %w[attr_writer attr_accessor].include?(definition.label))
 
         place = "#{definition.path}:#{definition.line}"
@@ -4429,6 +4446,21 @@ module Sigfactory
         mixins[name] = own.select { hierarchy.modules.include?(_1) }
       end
       hierarchy.with(hosts:, parents:, below: Receivers.below(parents), mixins:)
+    end
+
+    # The modules mixed in, each path that no module of the app ends with
+    # cut to its last name where a module has that one: `Till::Keeps` may be
+    # the Keeps that an ancestor of Till holds.
+    # @rbs mixins: Array[[String?, String]]
+    # @rbs modules: Set[String]
+    #: (Array[[String?, String]], Set[String]) -> Array[[String?, String]]
+    def self.held_mixins(mixins, modules)
+      ends = ->(path) { modules.any? { "::#{_1}".end_with?("::#{path}") } } #: ^(String) -> bool
+      mixins.map do |path, place|
+        bare = path&.delete_prefix("::")
+        last = bare&.split("::")&.last
+        [bare && last && bare != last && !ends.call(bare) && ends.call(last) ? last : path, place]
+      end
     end
 
     # A module's def that a text mixes in where no static mixin says so
@@ -5169,6 +5201,8 @@ module Sigfactory
       held_names = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
       class_tests = ClassTests.new(whole, facts.stand_ins, Interfaces.replaced(Redefined.definitions(whole), whole, held_names))
       tested = texts.select { |_, text| class_tests.may?(text) || text.scrub.match?(MisreadForms::TAKES_APART) }.keys
+      nil_writers = NilReaders.written(whole.values)
+      record_classes = facts.models.to_set { "::#{_1.name}" }
       declared_library = ->(name) { declared.library?(name) } #: ^(String) -> bool
       # Files that may hold an enumerator of two values (YieldedValues).
       paired = texts.select { |_, text| text.match?(YieldedValues::MAY) }
@@ -5271,6 +5305,7 @@ module Sigfactory
       renamed = texts.sort.flat_map { |path, text| Outline.renamed_mixins(text, seconds, stated, known: shown.fetch(path, Set.new)).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       mixins += renamed
       mixins += page_mixins(facts, hierarchy)
+      mixins = Workspace.held_mixins(mixins, hierarchy.modules)
       # What the booted app says of its classes stands; the rest is as the
       # texts settle it.
       placed = Placed.scan(every_text, hierarchy, templates: facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h, second: seconds, booted: facts.read_from == "text" ? Set.new : facts.namespaces.to_set(&:name), known: shown)
@@ -5483,7 +5518,8 @@ module Sigfactory
         helpers = facts.namespaces.map(&:name).select { writer.viewed?(_1) }.to_set { _1.delete_prefix("::") } unless kept_views
         extending = ClosedWorld.extending(every_text)
         extending = OtherBodies.carried(every_text, extending.compact.map { [nil, _1] }).map(&:last) | extending.reject { _1 }
-        ahead_later = Reading::Late.new(late.reject { at_boot.(_1) }, mixins: mixed_in, joined: ClosedWorld.joined(every_text), extending:, helpers:)
+        ahead_later = Reading::Late.new(late.reject { at_boot.(_1) }, mixins: mixed_in, joined: ClosedWorld.joined(every_text), extending:, helpers:,
+                                        beside: ->(helper, name) { writer.viewed?(helper) && !beside_views.(name).nil? })
         decisions = decisions.with(library: library_types(texts, apart, writer, project, facts, ahead_later))
       end
       restarted = Set.new #: Set[[String, String]]
@@ -5677,7 +5713,8 @@ module Sigfactory
           other_lines.merge(turned_lines)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
-        replaced_calls, on_lines = elsewhere.affected(observed, below: overridden.found(results, observed), wrong: RubySignatures.wrong(observed, hierarchy, lists: elsewhere.gives?(%w[to_a to_ary]), coerces: elsewhere.gives?(%w[coerce])),
+        said_less = ListedRecords.wrong(observed, record_classes)
+        replaced_calls, on_lines = elsewhere.affected(observed, below: overridden.found(results, observed), wrong: said_less + RubySignatures.wrong(observed, hierarchy, lists: elsewhere.gives?(%w[to_a to_ary]), coerces: elsewhere.gives?(%w[coerce]), written: nil_writers),
                                                                 kept: overridden.kept(observed))
         unless on_lines.empty?
           reasons = reasons.merge(doubted_defs.call(replaced_calls)) { |_, held, _| held }

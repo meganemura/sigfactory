@@ -42,6 +42,18 @@ module Sigfactory
     # The calls that may run any method of self.
     SENDS: Array[Symbol]
 
+    # The calls of a record that write a column by a name, besides its writers.
+    NAMED_WRITES: Array[Symbol]
+
+    # The macros that make a writer of an instance variable.
+    WRITERS: Array[Symbol]
+
+    # `self.order, other = ...`, `self.order ||= ...` and the like, each a call
+    # of the writer.
+    CALLED_WRITES: Array[singleton(Prism::Node)]
+
+    INDEX_WRITES: Array[singleton(Prism::Node)]
+
     # What stands for a name that the text does not give, and for a method
     # whose name it does not.
     UNSAID: Symbol
@@ -121,6 +133,18 @@ module Sigfactory
     # @rbs methods: Set[Symbol]
     # : (Prism::Node, Set[Symbol]) -> bool
     def self.rewrites?: (Prism::Node, Set[Symbol]) -> bool
+
+    # The writer that one of CALLED_WRITES calls.
+    # @rbs node: untyped
+    # : (untyped) -> Symbol
+    def self.writer: (untyped) -> Symbol
+
+    # Whether a node writes a column of the variable's record, which may leave
+    # it nil: `order.note = nil`, `order[:note] = nil`, `order.attributes = row`.
+    # @rbs node: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> bool
+    def self.writes_column?: (untyped, Symbol) -> bool
 
     # Whether a text may end a save without an error and without a row.
     # @rbs text: String

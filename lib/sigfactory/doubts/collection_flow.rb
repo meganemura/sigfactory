@@ -40,9 +40,15 @@ module Sigfactory
     REFLECTS = %i[method public_method singleton_method define_singleton_method instance_eval instance_exec
                   instance_variable_get extend singleton_class].freeze #: Array[Symbol]
 
+    # The calls that read or write a variable of self by its name.
+    BY_NAME = %i[instance_variable_get instance_variable_set].freeze #: Array[Symbol]
+
     # The calls that read or write the locals of the frame they run in,
     # through a binding or a string.
     FRAMES = %i[binding eval instance_eval class_eval module_eval].freeze #: Array[Symbol]
+
+    # The calls that run a text.
+    TEXT_RUNS = %i[eval instance_eval class_eval module_eval].freeze #: Array[Symbol]
 
     # The methods of Array and Hash, and of every object, that can give
     # back their receiver itself, as `to_h` on a Hash or `itself` does,
@@ -687,23 +693,25 @@ module Sigfactory
     # object's own methods' text, as `instance_variable_get(:@x)`, with
     # ANY_VARIABLE for a name the text does not give. Code outside the
     # texts reading a variable by reflection is outside what sigfactory
-    # sees, as a write by reflection there is.
+    # sees, as a write by reflection there is. A text that is run, as
+    # `instance_eval("@x")`, reads the variables it spells.
     # @rbs texts: Array[String]
     #: (Array[String]) -> Set[String]
     def self.reflected(texts)
       found = Set.new #: Set[String]
       texts.each do |text|
-        next unless text.include?("instance_variable_get") || text.match?(/\b(?:send|__send__|method)\b/)
+        next unless text.include?("instance_variable_get") || text.match?(/\b(?:send|__send__|method)\b|eval\b/)
 
         nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
-            found << ANY_VARIABLE if node.unescaped == "instance_variable_get"
+            found << ANY_VARIABLE if node.unescaped == "instance_variable_get" || TEXT_RUNS.include?(node.unescaped.to_sym)
             next
           end
           next unless node.is_a?(Prism::CallNode)
 
+          found.merge(spelled_in(node)) if TEXT_RUNS.include?(node.name) && node.arguments
           # A send by a name the text does not give may be
           # instance_variable_get, and one by a literal name is a mention of
           # that name, read above.
@@ -719,6 +727,21 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # The variables that the text a call runs may read. A class_eval mostly
+    # defines methods, and one that only fills in their names reads the
+    # variables it spells.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Set[String]
+    def self.spelled_in(call)
+      given = call.arguments&.arguments&.first
+      parts = given.is_a?(Prism::InterpolatedStringNode) ? given.parts : [given]
+      texts = parts.map { |part| part.is_a?(Prism::StringNode) ? part.unescaped : nil }
+      names = texts.compact.flat_map { _1.scan(/@\w+/).flatten.compact }.to_set
+      defines = %i[class_eval module_eval].include?(call.name) && texts.any?
+      cut = texts.each_cons(2).any? { |text, after| after.nil? && text&.match?(/@\w*\z/) }
+      texts.include?(nil) && (!defines || cut) ? names << ANY_VARIABLE : names
     end
 
     # exposed holds, by owner, the instance variables an attribute reader
@@ -835,8 +858,13 @@ module Sigfactory
             # The checkers do not say of every such write what it stores.
             unless !container?(node.value) && @typed.flat.include?([entry.path, node.location.start_line, at])
               arrays << to
-              references(fn.name, node.value).each { edges << [to, _1] }
+              # Not every guard that follows a local reads these writes, so
+              # what one of them stores counts as changed.
+              changed << to if local
             end
+            # The type of the value may itself leave out a list that another
+            # such write kept.
+            references(fn.name, node.value).each { edges << [to, _1] }
           when Prism::LocalVariableOperatorWriteNode, Prism::InstanceVariableOperatorWriteNode
             if @typed.refused.include?([entry.path, node.location.start_line, "#{node.binary_operator}="])
               to = node.is_a?(Prism::LocalVariableOperatorWriteNode) ? "#{fn.name}:#{node.name}" : node.name.to_s
@@ -907,6 +935,11 @@ module Sigfactory
                Prism::OptionalKeywordParameterNode
             changed.merge(kept_elsewhere(fn, node.value))
           when Prism::CallNode
+            if BY_NAME.include?(node.name) && (held_as = reference(fn.name, node)) && held_as.start_with?("@")
+              references(fn.name, node.arguments&.arguments&.[](1)).each { edges << [held_as, _1] }
+              arrays << held_as
+              reads << held_as
+            end
             formals = params[node.name]
             flats = flat_arguments(entry.path, node)
             plain.merge(flats)
@@ -967,10 +1000,11 @@ module Sigfactory
             named = [(node.receiver if stores), (node.arguments if @typed.handed.include?(at))].compact #: Array[Prism::Node]
             if stores || named.any?
               held = leading(entry.path, named, flats).flat_map { |part| references(fn.name, part) }
-              if held.empty?
+              # One branch of a receiver may have a name, and another none.
+              if held.empty? || (stores && node.receiver && CollectionFlow.ends(node.receiver).any? { references(fn.name, _1).empty? })
                 open << entry
                 @nameless << node
-                held = [fn.name.to_s]
+                held |= [fn.name.to_s]
               end
               [arrays, changed, reads].each { _1.merge(held) }
             end
@@ -1002,28 +1036,18 @@ module Sigfactory
         end
         if framed
           open << entry
-          nodes.each { changed << "#{fn.name}:#{_1.name}" if _1.is_a?(Prism::LocalVariableWriteNode) || _1.is_a?(Prism::LocalVariableTargetNode) }
+          named = nodes.filter_map { _1.name if _1.is_a?(Prism::LocalVariableWriteNode) || _1.is_a?(Prism::LocalVariableTargetNode) } | parameter_names(fn)
+          named.each { changed << "#{fn.name}:#{_1}" }
+          # `binding.local_variable_get(:rows)` gives any of them.
+          named.each { edges << [fn.name.to_s, "#{fn.name}:#{_1}"] } if nodes.any? { _1.is_a?(Prism::CallNode) && _1.name == :local_variable_get }
         end
         # A method's result leaves the texts unless it is private: code
         # outside them may change a collection it hands out, or one held in
         # it. new hands out the object, not what initialize ends with.
         if (entry.visibility != :private || @named.include?(fn.name.to_s) || @named.include?(ANY_NAME)) && fn.name != :initialize
-          last = fn.body.is_a?(Prism::StatementsNode) ? fn.body.body.last : fn.body
-          outs = [last] #: Array[Prism::Node?]
-          nodes.each { outs << _1.arguments&.arguments&.first if _1.is_a?(Prism::ReturnNode) }
-          outs.each { (out = handed(fn.name, _1, flat)) && exposing << out }
+          given_out(fn, nodes).each { exposing.merge(handed(fn.name, _1, flat)) }
         end
-        body = fn.body
-        if body.is_a?(Prism::StatementsNode)
-          last = body.body.last
-          ends = [last] #: Array[Prism::Node?]
-          nodes.each { ends << _1.arguments&.arguments&.first if _1.is_a?(Prism::ReturnNode) }
-          ends.each do |out|
-            out = out.body.body.last if out.is_a?(Prism::ParenthesesNode) && out.body.is_a?(Prism::StatementsNode)
-            results = KEEPS.include?(out.class) ? references(fn.name, out) : [reference(fn.name, out)].compact #: Array[String]
-            results.each { edges << [fn.name.to_s, _1] }
-          end
-        end
+        given_out(fn, nodes).each { |out| references(fn.name, out).each { edges << [fn.name.to_s, _1] } }
       end
       # A name of no known type may be one of a set that another name holds.
       grow(sets, edges)
@@ -1400,7 +1424,10 @@ module Sigfactory
     def references(method, node)
       case node
       when nil then []
-      when Prism::ParenthesesNode, Prism::StatementsNode, Prism::BeginNode, Prism::IfNode, Prism::UnlessNode, Prism::ElseNode, Prism::CaseNode, Prism::CaseMatchNode,
+      # What a condition asks is not what it gives.
+      when Prism::IfNode, Prism::UnlessNode, Prism::CaseNode
+        (node.compact_child_nodes - [node.predicate]).flat_map { references(method, _1) }
+      when Prism::ParenthesesNode, Prism::StatementsNode, Prism::BeginNode, Prism::ElseNode, Prism::CaseMatchNode,
            Prism::WhenNode, Prism::InNode, Prism::OrNode, Prism::AndNode, Prism::RescueNode, Prism::RescueModifierNode, Prism::EnsureNode
         node.compact_child_nodes.flat_map { references(method, _1) }
       when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
@@ -1428,8 +1455,9 @@ module Sigfactory
     #: (Prism::CallNode) -> Array[Prism::Node]
     def yielded_back(call)
       receiver = call.receiver
+      receiver = CollectionFlow.ends(receiver).first if receiver.is_a?(Prism::ParenthesesNode)
       found = receiver.is_a?(Prism::CallNode) ? yielded_back(receiver) : [] #: Array[Prism::Node]
-      [call.block, *call.arguments&.arguments].each do |given|
+      [(receiver if receiver.is_a?(Prism::LambdaNode)), call.block, *call.arguments&.arguments].each do |given|
         given = given.expression if given.is_a?(Prism::BlockArgumentNode)
         next unless given.is_a?(Prism::BlockNode) || given.is_a?(Prism::LambdaNode)
 
@@ -1853,31 +1881,67 @@ module Sigfactory
       end
     end
 
-    # The name whose collection a value may be, or hold, as a method hands
+    # The names whose collection a value may be, or hold, as a method hands
     # it out: the variable itself, a call on it that can give back its
     # receiver, or an element of one not known to hold only scalars.
     # @rbs method: Symbol
     # @rbs node: Prism::Node?
     # @rbs flat: Set[String]
-    #: (Symbol, Prism::Node?, Set[String]) -> String?
+    #: (Symbol, Prism::Node?, Set[String]) -> Array[String]
     def handed(method, node, flat)
+      none = [] #: Array[String]
       case node
-      when Prism::LocalVariableReadNode, Prism::LocalVariableWriteNode then "#{method}:#{node.name}"
-      when Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode then node.name.to_s
-      when Prism::ParenthesesNode then handed(method, node.body, flat)
-      when Prism::StatementsNode then handed(method, node.body.last, flat)
+      when Prism::LocalVariableReadNode, Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode then ["#{method}:#{node.name}"]
+      when Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode then [node.name.to_s]
       when Prism::CallNode
-        return node.name.to_s if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
-        return if @apiece.include?(node)
-
-        receiver = handed(method, node.receiver, flat)
-        return unless receiver
+        return [node.name.to_s] if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+        return none if @apiece.include?(node)
 
         named = SENDS.include?(node.name) ? sent_name(node) : node.name
         returns_self = named.nil? || node.block || named.end_with?("!") || SELF_RETURNING.include?(named) ||
                        MUTATORS.include?(named) || REFLECTS.include?(named) || SENDS.include?(named)
-        returns_self || !flat.include?(receiver) ? receiver : nil
+        handed(method, node.receiver, flat).select { returns_self || !flat.include?(_1) } | yielded_back(node).flat_map { handed(method, _1, flat) }
+      else
+        ends = CollectionFlow.ends(node)
+        ends == [node] ? none : ends.flat_map { handed(method, _1, flat) }
       end
+    end
+
+    # What a def may give back: what its body ends with, and what each
+    # `return` gives.
+    # @rbs fn: Prism::DefNode
+    # @rbs nodes: Array[Prism::Node]
+    #: (Prism::DefNode, Array[Prism::Node]) -> Array[Prism::Node]
+    def given_out(fn, nodes)
+      returned = nodes.flat_map { _1.is_a?(Prism::ReturnNode) ? _1.arguments&.arguments || [] : [] } #: Array[Prism::Node]
+      [fn.body, *returned].flat_map { CollectionFlow.ends(_1) }
+    end
+
+    # The parts that a value may be: the last statement of a body, each
+    # branch of a condition, both sides of an `||`, what a rescue gives in
+    # place of the body, and what a `break` leaves a loop with.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Array[Prism::Node]
+    def self.ends(node)
+      parts = case node
+      when nil then return []
+      when Prism::StatementsNode then [node.body.last]
+      when Prism::ParenthesesNode then [node.body]
+      when Prism::IfNode then [node.statements, node.subsequent]
+      when Prism::UnlessNode then [node.statements, node.else_clause]
+      when Prism::ElseNode, Prism::WhenNode, Prism::InNode then [node.statements]
+      when Prism::CaseNode, Prism::CaseMatchNode then [*node.conditions, node.else_clause]
+      when Prism::OrNode, Prism::AndNode then [node.left, node.right]
+      when Prism::BeginNode then [node.statements, node.rescue_clause, node.else_clause]
+      when Prism::RescueNode then [node.statements, node.subsequent]
+      when Prism::RescueModifierNode then [node.expression, node.rescue_expression]
+      when Prism::WhileNode, Prism::UntilNode, Prism::ForNode
+        inner = [node] #: Array[Prism::Node]
+        inner.each { inner.concat(_1.compact_child_nodes) }
+        inner.flat_map { _1.is_a?(Prism::BreakNode) ? _1.arguments&.arguments || [] : [] }
+      else return [node]
+      end #: Array[Prism::Node?]
+      parts.flat_map { ends(_1) }
     end
 
     # Whether a send may store in its receiver. The checker looks at nothing
@@ -1959,7 +2023,9 @@ module Sigfactory
         return if CONVERSIONS.include?(node.name) && !@code.defines?(node.name)
 
         if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
-          node.name.to_s
+          # `instance_variable_set(:@rows, list)` gives the list back, and
+          # `instance_variable_get(:@rows)` gives it again.
+          (CollectionFlow.literal_name(node.arguments&.arguments&.first) if BY_NAME.include?(node.name))&.to_s || node.name.to_s
         else
           reference(method, node.receiver)
         end

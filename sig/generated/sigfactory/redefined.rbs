@@ -355,6 +355,10 @@ module Sigfactory
     # : (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.analyze: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]
 
+    # A tracer runs between any two lines and has the Binding of the frame it
+    # stops in, so it may write a local where the def calls nothing.
+    TRACES: Regexp
+
     # Whether each line of the text that names class_methods calls it with
     # a block, so the text gives no other body to Active Support's method.
     # @rbs text: String
@@ -1156,11 +1160,15 @@ module Sigfactory
       # Whether the texts leave Active Support's class_methods as it is.
       attr_reader blocks: bool
 
+      # Whether a text names a tracer, which may write the locals of any def.
+      attr_reader traced: bool
+
       # @rbs trees: Array[Prism::Node]
       # @rbs handed: Hash[Prism::Node, Array[String]]
       # @rbs blocks: bool
-      # : (Array[Prism::Node], ?Hash[Prism::Node, Array[String]], ?blocks: bool) -> void
-      def initialize: (Array[Prism::Node], ?Hash[Prism::Node, Array[String]], ?blocks: bool) -> void
+      # @rbs traced: bool
+      # : (Array[Prism::Node], ?Hash[Prism::Node, Array[String]], ?blocks: bool, ?traced: bool) -> void
+      def initialize: (Array[Prism::Node], ?Hash[Prism::Node, Array[String]], ?blocks: bool, ?traced: bool) -> void
 
       # The classes and modules that extend one of the modules, with the
       # extenders of each module that includes it, or nil where an extend

@@ -377,8 +377,8 @@ module Sigfactory
     # The calls that mix a module into RSpec's example groups alone, as
     # `config.include Signing` in `RSpec.configure do |config|`, by their
     # places: RSpec runs them on groups that match, and a group is a class
-    # that RSpec makes itself. Only a statement of the block itself, at the
-    # top of the text, on the block's own parameter, which nothing writes.
+    # that RSpec makes itself. The block is at the top of the text, and the
+    # call is on its own parameter, which nothing writes, in a loop too.
     # `config.extend` puts its module on the classes themselves, which are
     # values of any class, so it counts as one that may go anywhere.
     # @rbs program: Prism::ProgramNode
@@ -395,14 +395,16 @@ module Sigfactory
         config = parameters&.requireds&.first
         next unless config.is_a?(Prism::RequiredParameterNode) && !written?(block, config.name)
 
-        body = block.body
-        next unless body.is_a?(Prism::StatementsNode)
+        pending = [[block.body, 0]] #: Array[[Prism::Node?, Integer]]
+        while (part, depth = pending.pop)
+          next if part.nil? || part.is_a?(Prism::DefNode)
 
-        body.body.each do |each|
-          next unless each.is_a?(Prism::CallNode) && %i[include prepend].include?(each.name)
-
-          receiver = each.receiver
-          found[[each.location.start_offset, each.location.end_offset]] = GROUPS if receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == config.name
+          if part.is_a?(Prism::CallNode) && %i[include prepend].include?(part.name)
+            receiver = part.receiver
+            found[[part.location.start_offset, part.location.end_offset]] = GROUPS if receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == config.name && receiver.depth == depth
+          end
+          inside = part.is_a?(Prism::BlockNode) || part.is_a?(Prism::LambdaNode) ? depth + 1 : depth
+          part.compact_child_nodes.each { pending << [_1, inside] }
         end
       end
       found

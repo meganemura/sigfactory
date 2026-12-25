@@ -33,7 +33,8 @@ module Sigfactory
     # The writes that leave some values of the local where they are.
     KEEPS: Hash[singleton(Prism::Node), Symbol]
 
-    # The types that hold no other value.
+    # The types that say nothing of what the value holds: one of Ruby's plain
+    # values, or an object by its class alone, as a record is.
     SINGLE: Regexp
 
     # The nodes that may run a part of what they hold, and the ones by which
@@ -350,6 +351,16 @@ module Sigfactory
     # : (Prism::Node, Array[Symbol]) -> Array[Symbol]
     def self.copied: (Prism::Node, Array[Symbol]) -> Array[Symbol]
 
+    # The locals that a node writes as targets.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Symbol]
+    def self.targets: (Prism::Node) -> Array[Symbol]
+
+    # The names that a block has for what the call hands it.
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> Array[Symbol]
+    def self.given_to: (Prism::BlockNode) -> Array[Symbol]
+
     # The local named of the def, with its first write where the shape lets
     # the checker's types of its writes settle what it holds: the first
     # write in the text one the checker follows, and no target among them.
@@ -404,9 +415,9 @@ module Sigfactory
     # : (Array[Check], Hash[[Integer, Integer], LocalWrite], Set[Integer]) -> Array[Check]
     def self.followed: (Array[Check], Hash[[ Integer, Integer ], LocalWrite], Set[Integer]) -> Array[Check]
 
-    # Whether each value of the type is one of Ruby's plain ones. A list that a
-    # `||=` gives a local may be changed later, and the guards of changed lists
-    # read the plain writes of a local alone, so its type is not kept.
+    # Whether the type says nothing of what its values hold. A list that a `||=`
+    # gives a local may be changed later, and the guards of changed lists read
+    # the plain writes of a local alone, so its type is not kept.
     # @rbs type: String
     # : (String) -> bool
     def self.single?: (String) -> bool
