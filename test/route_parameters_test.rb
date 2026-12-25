@@ -177,8 +177,8 @@ class RouteParametersTest < Minitest::Test
 
   def test_the_methods_that_nothing_but_a_callback_runs
     found = ->(*texts) { Sigfactory::RouteReach.by_callback(["set_leaf"], ["module M\n  included { before_action :set_leaf, only: :show }\n  def set_leaf = 1\nend", *texts]) }
-    ["", "class A\n  skip_before_action :set_leaf, :other\nend", "x = :reset_leaf", "<%= leaf %>"].each { assert_equal ["set_leaf"], found.(_1), _1 }
-    ["def go = set_leaf", "class A\n  def set_leaf = super\nend", "send(:set_leaf)", "helper_method :set_leaf", "before_action :load, if: :set_leaf", "# set_leaf", "<%= controller.set_leaf %>",
+    ["", "class A\n  skip_before_action :set_leaf, :other\nend", "x = :reset_leaf", "<%= leaf %>", "module N\n  included { before_action :set_leaf }\n  def set_leaf = 2\nend", "class A\n  def set_leaf = super\nend"].each { assert_equal ["set_leaf"], found.(_1), _1 }
+    ["def go = set_leaf", "class A\n  def set_leaf = set_leaf(1)\nend", "send(:set_leaf)", "helper_method :set_leaf", "before_action :load, if: :set_leaf", "# set_leaf", "<%= controller.set_leaf %>",
      "Other.before_action :set_leaf", "before_action \"set_leaf\"", "before_action [:set_leaf]"].each { assert_empty found.(_1), _1 }
     # The booted app runs in one environment, so its list of actions says what
     # another runs only where the text writes the list out with no condition.

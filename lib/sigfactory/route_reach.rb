@@ -797,9 +797,11 @@ module Sigfactory
     MACROS = [*CALLBACKS, :set_callback, :skip_callback].freeze #: Array[Symbol]
 
     # Which of the names nothing but a callback runs: over all the texts, the
-    # word stands in the one def of the name and as a symbol straight among
+    # word stands in the defs of the name and as a symbol straight among
     # the arguments of a macro of callbacks, and nowhere else, a comment or a
-    # page included. The actions come from the booted app, which runs in one
+    # page included. Two concerns may each have a def of the name: whichever
+    # one a class runs, the booted app says for which actions that class runs
+    # the name. The actions come from the booted app, which runs in one
     # environment, so each of those calls stands straight in the body of a
     # class or a module, or in an `included` block, and writes its actions
     # out: no condition around it and no name in it says another thing in
@@ -817,7 +819,6 @@ module Sigfactory
 
       names.select do |name|
         word = /(?<!\w)#{Regexp.escape(name)}(?!\w)/
-        defs = 0
         named = 0
         [*own, *others].all? do |text|
           count = text.scan(word).size
@@ -834,7 +835,6 @@ module Sigfactory
             when Prism::DefNode
               next unless node.name.to_s == name
 
-              defs += 1
               count -= 1
             when Prism::CallNode
               next unless plain && node.receiver.nil? && CALLBACKS.include?(node.name) && written_out?(node)
@@ -844,7 +844,7 @@ module Sigfactory
               count -= here
             end
           end
-          count.zero? && defs < 2
+          count.zero?
         end && named.positive?
       end
     end
