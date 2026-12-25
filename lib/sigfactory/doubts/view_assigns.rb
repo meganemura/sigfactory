@@ -47,7 +47,7 @@ module Sigfactory
     def self.names(node)
       case node
       when Prism::DefNode then [nil] if node.name == ANSWER
-      when Prism::AliasMethodNode then [nil] if spelled(node.old_name) == NAME.to_s
+      when Prism::AliasMethodNode then [nil] if spelled(node.new_name) == ANSWER.to_s || spelled(node.old_name) == NAME.to_s
       when Prism::BlockArgumentNode then [nil] if spelled(node.expression) == NAME.to_s
       when Prism::AssocNode then keys(node.value) if spelled(node.key) == KEYWORD
       when Prism::IndexOperatorWriteNode, Prism::IndexOrWriteNode, Prism::IndexAndWriteNode
@@ -61,6 +61,9 @@ module Sigfactory
     def self.given(node)
       name = node.name
       arguments = node.arguments&.arguments || []
+      # `define_method(:view_assigns)` answers it too, as any other macro may
+      # that takes the name.
+      return [nil] if !ClosedWorld::SENDS.include?(name) && arguments.any? { spelled(_1) == ANSWER.to_s }
       return [nil] if name == :[]= && spelled(arguments.first) == KEYWORD
       return [nil] if TAKES.include?(name) && arguments.any? { spelled(_1) == NAME.to_s }
 
