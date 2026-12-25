@@ -1200,7 +1200,40 @@ module Sigfactory
         notes = Guarded.notes(texts, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others:, replaced:, typing:, replaceable: @workspace.replaceable, made: @workspace.made_elsewhere(files, facts), published: facts.read_from == "text")
         notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } }
       end #: ^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]]
-      [noted.call(files), made, noted]
+      held = noted.call(files)
+      return [held, made, noted] if typing
+
+      # A write may hold a value only where an earlier note stands, as
+      # `User.find(@user.id)` gives a user once @user is known to hold one.
+      # Each pass stands on the notes of the pass before it alone.
+      nilable = variables.filter_map { |_, name, type| name if Results.arms(type).include?("nil") || type.end_with?("?") }.to_set
+      NOTE_PASSES.times do
+        asked = writes.select { nilable.include?(_1.name) && held.key?(_1.path) && _1.type != "nil" && !written.include?([_1.path, _1.line, _1.name]) }.map(&:path).uniq
+        break if asked.empty?
+
+        project.held_at(held)
+        again = project.answering_results.assignments(asked)
+        project.reread
+        more = written | valued(again)
+        break if more == written
+
+        written = more
+        writes = writes.reject { asked.include?(_1.path) } + again
+        made = built(facts, files, variables, written)
+        held = noted.call(files)
+      end
+      [held, made, noted]
+    end
+
+    # How often the writes that stand under a note are asked for again.
+    NOTE_PASSES = 2 #: Integer
+
+    # The writes whose every value the checker typed as one that is there.
+    # @rbs assignments: Array[Results::Assignment]
+    #: (Array[Results::Assignment]) -> Set[[String, Integer, String]]
+    def valued(assignments)
+      places = assignments.group_by { [_1.path, _1.line, _1.name] }.select { |_, rows| rows.all? { holds_value?(_1.type) } }.keys.to_set #: Set[[String, Integer, String]]
+      places
     end
 
     # The variables whose type holds a nil only for an object that no `new`
@@ -1248,9 +1281,7 @@ module Sigfactory
       failed = answering.failed.merge(project.failed).select { |path, _| files.key?(path) }
       @unanswered.merge!(answering.failed.select { |path, _| files.key?(path) }) unless answering.equal?(project)
       project.reread
-      written = assignments.group_by { [_1.path, _1.line, _1.name] }
-                           .select { |_, rows| rows.all? { holds_value?(_1.type) } }
-                           .keys.to_set #: Set[[String, Integer, String]]
+      written = valued(assignments)
       # The name that a test gives `expects`, or `only:` gives a callback,
       # runs nothing, as the rounds read it (DataNames).
       names = files.flat_map { |path, text| Parameters.names_in(path, text, data: true) }

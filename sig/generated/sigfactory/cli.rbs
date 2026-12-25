@@ -438,6 +438,14 @@ module Sigfactory
     # : (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool) -> [Hash[String, Hash[Integer, [String, String]]], Set[[String, String]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]])?]
     def held_lines: (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool) -> [ Hash[String, Hash[Integer, [ String, String ]]], Set[[ String, String ]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [ String, String ]]])? ]
 
+    # How often the writes that stand under a note are asked for again.
+    NOTE_PASSES: Integer
+
+    # The writes whose every value the checker typed as one that is there.
+    # @rbs assignments: Array[Results::Assignment]
+    # : (Array[Results::Assignment]) -> Set[[String, Integer, String]]
+    def valued: (Array[Results::Assignment]) -> Set[[ String, Integer, String ]]
+
     # The variables whose type holds a nil only for an object that no `new`
     # made: initialize writes each before any read, and the checker typed
     # every value written to it without nil.
