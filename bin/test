@@ -19,6 +19,10 @@
 #
 # With --collection, only the files that may read the installed RBS
 # collection run (test/collection_readers.rb), as CI's collection job does.
+#
+# With --changed, only the tests that the branch touches run, for a look
+# before a push (test/changed_tests.rb); --changed=REF compares with REF in
+# place of origin/main.
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__), File.expand_path("../test", __dir__)
 require "etc"
 require "json"
@@ -29,6 +33,14 @@ files, options = ARGV.partition { _1.end_with?(".rb") }
 shard = options.find { _1.start_with?("--shard=") }
 options.delete(shard)
 collection = !options.delete("--collection").nil?
+changed = options.find { _1 == "--changed" || _1.start_with?("--changed=") }
+options.delete(changed)
+if changed
+  require "changed_tests"
+  files |= ChangedTests.files(changed[/=(.+)/, 1] || "origin/main")
+  abort "bin/test: the change touches no test" if files.empty?
+  puts files.map { _1.delete_prefix("#{ChangedTests::ROOT}/") }
+end
 whole = files.empty?
 if whole
   require "collection_readers"

@@ -992,8 +992,6 @@ module Sigfactory
       # what a call on it gives.
       GIVEN: Array[String]
 
-      @helper_views: Hash[String, Array[Facts::View]]
-
       @models: Hash[String, Model]
 
       @shared: Hash[String, Array[String]]
@@ -1039,6 +1037,10 @@ module Sigfactory
 
       @ahead_answers: Hash[[ Array[String], String ], String?]
 
+      @late: Hash[String, Array[[ Regexp, String ]]]
+
+      @helper_views: Hash[String, Array[Facts::View]]
+
       @handed_parameters: Hash[[ String, String ], String]
 
       @handed: Hash[String, Array[[ [ String, String ], String ]]]?
@@ -1083,10 +1085,6 @@ module Sigfactory
 
       @facts: Facts
 
-      @record_hosts: Set[String]?
-
-      @column_tags: Hash[bool, Hash[String, Integer]]
-
       @view_helpers: Hash[Array[String], Set[String]]
 
       @base_helpers: Array[String]
@@ -1119,6 +1117,12 @@ module Sigfactory
 
       @patches_by_name: Hash[String, Facts::Patch]?
 
+      @class_lines: Hash[String, [ Array[String], Array[String] ]]?
+
+      @handed_on: Hash[[ String, String ], String?]?
+
+      @texts: Array[[ Results::Decisions, Array[String], Hash[String, String] ]]?
+
       @answer_index: Hash[[ String?, String? ], Facts::TypedMethod]?
 
       @indexed_answers: Array[Facts::TypedMethod]?
@@ -1126,8 +1130,6 @@ module Sigfactory
       @shipped_contract_names: Set[[ String, String ]]?
 
       @resting: Array[[ String, Contracts::Contract ]]
-
-      @late: Hash[String, Array[[ Regexp, String ]]]
 
       @below: Hash[[ String, bool ], Hash[String?, String]]
 
@@ -1170,6 +1172,10 @@ module Sigfactory
       @parameters: Hash[[ String, String ], Hash[String, String]]
 
       @writer_chains: Array[[ Array[String], Array[String] ]]?
+
+      @record_hosts: Set[String]?
+
+      @column_tags: Hash[bool, Hash[String, Integer]]
 
       attr_reader files: Hash[String, String]
 
@@ -1233,6 +1239,10 @@ module Sigfactory
       # @rbs hypotheses: Array[String]
       # : (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
       def files_for: (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
+
+      # How many decisions back the texts are kept. On the shop, the ones
+      # asked for again are one to three back.
+      KEPT_TEXTS: Integer
 
       # Gives each parameter that has an interface the type of it, where no
       # call gave it one.
@@ -2741,6 +2751,13 @@ module Sigfactory
       # : (String, String) -> bool
       def inherits_class_method?: (String, String) -> bool
 
+      # What Signatures.handed_on gives, once for each text: the rounds write
+      # a model many times, and few of its lines change between two of them.
+      # @rbs text: String
+      # @rbs model: String
+      # : (String, String) -> String?
+      def handed_on: (String, String) -> String?
+
       # Whether the app's own code defines the method on the class or module
       # named itself.
       # @rbs owner: String
@@ -3906,6 +3923,11 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> bool
       def inherits_class_method?: (String) -> bool
+
+      # @rbs text: String
+      # @rbs model: String
+      # : (String, String) -> String?
+      def handed_on: (String, String) -> String?
 
       # @rbs name: String
       # : (String) -> Array[[String, String]]
