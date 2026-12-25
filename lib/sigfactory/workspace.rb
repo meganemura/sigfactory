@@ -4366,6 +4366,10 @@ module Sigfactory
     # How often the rounds ask which reads a guard keeps from a nil.
     GUARD_ASKS = 5 #: Integer
 
+    # How often the records are asked for before a type that goes away under
+    # them takes them away for good.
+    RECORD_ASKS = 3 #: Integer
+
     # The most rounds that run while each only adds classes to the types
     # there are (Results.grown?).
     LONGEST = 60 #: Integer
@@ -5732,6 +5736,10 @@ module Sigfactory
       twice = keyed.empty? ? Set.new : texts.each_value.reduce(Set.new) { |names, text| names | RecordEnds.repeated(text) } #: Set[String]
       record_scopes = keyed.empty? ? {} : texts.transform_values { TupleEnds.scopes(_1, RecordEnds::READS) } #: Hash[String, Array[TupleEnds::Scope]]
       records = {} #: Hash[[String, String, bool], Array[Symbol]]
+      # The types that stood when the records were asked for, and how often
+      # they were taken back because one of those went away.
+      stood = {} #: Hash[Array[String | bool], String]
+      taken_back = 0
       sure = keyed.empty? ? {} : texts.flat_map { |path, text| RecordEnds.scan(text).map { [[path, _1.line, _1.name], _1.sure] } }.to_h.slice(*keyed.keys) #: Hash[[String, Integer, String], Set[Symbol]]
       own = keyed.empty? ? {} : texts.each_value.reduce(Set.new) { |names, text| names | RecordEnds.defined(text) }.to_h { [_1, []] } #: Hash[String, Array[String]]
       methods.each { own[_1.name]&.push("#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}") }
@@ -6173,6 +6181,20 @@ module Sigfactory
             records.merge!(hashes.slice(*rows.keys))
             given = given.merge(rows)
             decisions = decisions.with(methods: decisions.methods.map { |row| (type = given.fetch([row.owner, row.name, row.singleton], nil)) ? row.with(type: type, reason: nil) : row })
+            stood = Workspace.standing(decisions)
+            last = rounds + ROUNDS
+            next
+          end
+          # The checker reads a hash against the record its def is declared
+          # as, and there it gives a value with no type the type that the
+          # record says. So a record would keep a type that its value has
+          # lost since, and it is asked for again from the types that stand.
+          if !records.empty? && Workspace.lost?(stood, decisions)
+            taken_back += 1
+            decisions = decisions.with(methods: decisions.methods.map { records.key?([_1.owner, _1.name, _1.singleton]) ? _1.with(type: nil, pure: false) : _1 })
+            asked.subtract(records.keys) if taken_back < RECORD_ASKS
+            records.clear
+            earlier = nil
             last = rounds + ROUNDS
             next
           end
@@ -6321,7 +6343,11 @@ module Sigfactory
           bounded = true
           more = Workspace.moving(decisions, found) - moving
           decisions = Workspace.without_moving(found, moving.merge(more)).with(blocks: [], library: decisions.library)
-          break if more.empty?
+          if more.empty?
+            # No round is left to ask for the records again.
+            decisions = Workspace.without_moving(decisions, records.keys.to_set) if !records.empty? && Workspace.lost?(stood, decisions)
+            break
+          end
 
           project.locals_at(local_notes.notes)
           earlier = nil
@@ -8808,6 +8834,24 @@ module Sigfactory
     def self.moving(before, after)
       old = moving_rows(before)
       moving_rows(after).reject { |key, row| old.fetch(key, nil) == row }.keys.to_set
+    end
+
+    # The type of each row that has one.
+    # @rbs found: Results::Decisions
+    #: (Results::Decisions) -> Hash[Array[String | bool], String]
+    def self.standing(found) = moving_rows(found).filter_map { |key, row| (type = row.type) && [key, type] }.to_h
+
+    # Whether a row that had a type has none now, or one that holds a part
+    # with no type.
+    # @rbs stood: Hash[Array[String | bool], String]
+    # @rbs found: Results::Decisions
+    #: (Hash[Array[String | bool], String], Results::Decisions) -> bool
+    def self.lost?(stood, found)
+      now = standing(found)
+      stood.any? do |key, type|
+        held = now[key]
+        held.nil? || (held != type && held.include?("untyped"))
+      end
     end
 
     # The decisions with the rows untyped, for the reason above.

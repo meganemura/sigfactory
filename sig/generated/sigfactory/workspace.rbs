@@ -1877,6 +1877,10 @@ module Sigfactory
     # How often the rounds ask which reads a guard keeps from a nil.
     GUARD_ASKS: Integer
 
+    # How often the records are asked for before a type that goes away under
+    # them takes them away for good.
+    RECORD_ASKS: Integer
+
     # The most rounds that run while each only adds classes to the types
     # there are (Results.grown?).
     LONGEST: Integer
@@ -3282,6 +3286,18 @@ module Sigfactory
     # @rbs after: Results::Decisions
     # : (Results::Decisions, Results::Decisions) -> Set[Array[String | bool]]
     def self.moving: (Results::Decisions, Results::Decisions) -> Set[Array[String | bool]]
+
+    # The type of each row that has one.
+    # @rbs found: Results::Decisions
+    # : (Results::Decisions) -> Hash[Array[String | bool], String]
+    def self.standing: (Results::Decisions) -> Hash[Array[String | bool], String]
+
+    # Whether a row that had a type has none now, or one that holds a part
+    # with no type.
+    # @rbs stood: Hash[Array[String | bool], String]
+    # @rbs found: Results::Decisions
+    # : (Hash[Array[String | bool], String], Results::Decisions) -> bool
+    def self.lost?: (Hash[Array[String | bool], String], Results::Decisions) -> bool
 
     # The decisions with the rows untyped, for the reason above.
     # @rbs found: Results::Decisions

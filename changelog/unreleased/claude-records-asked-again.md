@@ -1,0 +1,2 @@
+- Where a method is typed as a record, `{ at: ::Integer }`, a value that loses its type later no longer keeps the type that the record gave it.
+- An instance variable keeps no type that leaves out a write in a module that is opened under a second name, as `Held = Kept; module Held`, or in a module or a superclass that `const_missing` gives.

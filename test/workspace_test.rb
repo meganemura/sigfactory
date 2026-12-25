@@ -5,6 +5,19 @@ require "test_helper"
 # sigfactory owns sig/sigfactory/: it writes what the facts give, leaves a file
 # that is already right untouched, and removes what the facts no longer give.
 class WorkspaceTest < Minitest::Test
+  def test_a_type_that_went_away_is_seen_beside_the_ones_that_only_grew
+    decided = lambda do |types|
+      rows = types.map { |name, type| Sigfactory::Results::Variable.new(owner: "::Desk", name:, type:, reason: nil) }
+      Sigfactory::Results::Decisions.new(methods: [], variables: rows, parameters: [], interfaces: [], blocks: [], answers: [], library: [], read: [])
+    end
+    stood = Sigfactory::Workspace.standing(decided.({ "@a" => "::Integer", "@b" => nil, "@c" => "::Array[untyped]" }))
+    assert_equal [["::Desk", "@a"], ["::Desk", "@c"]], stood.keys
+    lost = ->(types) { Sigfactory::Workspace.lost?(stood, decided.(types)) }
+    refute lost.({ "@a" => "::Integer | nil", "@b" => "::String", "@c" => "::Array[untyped]" })
+    assert lost.({ "@a" => nil, "@c" => "::Array[untyped]" })
+    assert lost.({ "@a" => "::Array[untyped]", "@c" => "::Array[untyped]" })
+  end
+
   def test_writing_twice_changes_nothing_the_second_time
     Dir.mktmpdir do |dir|
       workspace = Sigfactory::Workspace.new(dir)
