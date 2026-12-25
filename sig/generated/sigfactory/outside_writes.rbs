@@ -44,7 +44,8 @@ module Sigfactory
 
     @block_writes: Set[String]
 
-    @handed: Set[String]
+    # each def whose code hands self on, by its path and place; no place for a block outside of a def, and no path either for one in a module
+    @handed: Set[[ String?, Integer? ]]
 
     @module_defs: Array[Assigned::Def]
 
