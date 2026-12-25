@@ -68,6 +68,18 @@ class JapaneseTest < Minitest::Test
     assert_empty missing, "add the Japanese of each to verification/metrics/page.ja.txt"
   end
 
+  # sigfactory's rules derive a type. Lean proves rules about a model, so
+  # the page must not call a typed place a theorem.
+  def test_a_typed_place_is_derived_and_not_called_a_theorem
+    english = pages.first
+    japanese, = Japanese.page(english)
+
+    refute_match(/\(a (?:conditional )?theorem\)/, english)
+    refute_match(/\((?:条件つきの)?定理\)/, japanese)
+    assert_includes english, %(<h3 id="derived">Derived is not proved</h3>)
+    assert_includes japanese, "「導出済み」は「証明済み」ではない"
+  end
+
   def test_the_numbers_and_the_places_are_the_same
     pages.each do |english|
       japanese, = Japanese.page(english)

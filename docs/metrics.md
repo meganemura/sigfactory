@@ -80,6 +80,8 @@ With types from bodies on: `methods` and `methods_typed`, `ivars` and `ivars_typ
 
 ### What the types stand on (`gamma`)
 
+A typed method is derived: sigfactory's rules worked its type out. Neither count below says that Lean proved the rules that gave the type.
+
 [`gamma_split.rb`](../verification/targets/README.md#split-the-typed-methods-by-the-hypotheses-they-stand-on) writes the signatures again in a copy of the app whose config withdraws every hypothesis a shipped contract assumes, and compares the methods the gem's own rounds type in the two copies.
 
 | Key | Meaning |
