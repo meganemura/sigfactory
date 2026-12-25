@@ -288,14 +288,6 @@ module Sigfactory
         # The call returned, so the variable was not nil.
         after || @raising.call(node.name)
       end
-
-      # What runs more than once finds what its own writes left.
-      # @rbs node: Prism::Node?
-      # @rbs state: Guarded::Path::state
-      #: (Prism::Node?, Guarded::Path::state) -> Guarded::Path::state
-      def maybe(node, state)
-        super(node, node && state != :gone && writes?(node) ? false : state)
-      end
     end
   end
 end

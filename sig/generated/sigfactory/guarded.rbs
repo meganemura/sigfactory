@@ -317,8 +317,8 @@ module Sigfactory
       def callback_type: (Facts::Controller, String, Array[Results::Assignment]) -> String?
 
       # Whether a call on self from the class can write the variable: the
-      # def it reaches in the class or in a module of the app clears the
-      # guard, or it is the writer attr_writer makes. A name no text of
+      # def it reaches in the class, in a subclass, or in a module of the app
+      # clears the guard, or it is the writer attr_writer makes. A name no text of
       # the app defines is a library's, and a library writes no variable
       # that the app names but through instance_variable_set, which clears
       # wherever it is called on self.
@@ -348,6 +348,11 @@ module Sigfactory
       # receiver that is not handed self cannot.
       # : (String, Prism::CallNode) -> bool
       def clearing?: (String, Prism::CallNode) -> bool
+
+      # Whether the node alone writes through a method of self's, as
+      # `self.parcel, found = nil, true` and `self.parcel &&= nil` do.
+      # : (String, Prism::Node) -> bool
+      def assigning?: (String, Prism::Node) -> bool
 
       # Whether a block that a local holds can write the variable.
       # : (String) -> bool
@@ -393,8 +398,8 @@ module Sigfactory
       def unwalked?: (Symbol) -> bool
 
       # An action that each controller running it reaches only through
-      # before_actions that leave the variable guarded. nil when no controller
-      # runs it.
+      # before_actions that leave the variable guarded, under each name that an
+      # alias gives it. nil when no controller runs it.
       # : (String, Symbol, Assigned::Def) -> bool?
       def action?: (String, Symbol, Assigned::Def) -> bool?
 
@@ -416,6 +421,12 @@ module Sigfactory
       # : (Facts::Controller, String, ?ahead: String?) -> bool
       def guards?: (Facts::Controller, String, ?ahead: String?) -> bool
 
+      # Whether the def that the classes' texts give the callback's name is the
+      # one that the booted app runs: a module put in front of the class may
+      # have its own.
+      # : (Facts::Controller, String) -> bool
+      def answered?: (Facts::Controller, String) -> bool
+
       # Whether an around callback of the action can write the variable
       # beside what its yield runs.
       # : (Facts::Controller, String) -> bool
@@ -436,6 +447,10 @@ module Sigfactory
     # variable is guarded: true, false, or :gone where the path has ended.
     class Path
       type state = bool | :gone
+
+      # The nodes, beside the ones that step names, whose every part runs
+      # once. Any other, as `x ||= value` or a `for`, may leave a part out.
+      RUNS: Array[singleton(Prism::Node)]
 
       # The reads that need a value and are not guarded.
       attr_reader bare: Array[Prism::Location]
@@ -469,7 +484,8 @@ module Sigfactory
       def meet: (state, state) -> state
 
       # The state after a part that may not run, or may run more than
-      # once: a write there, or a call that can write, ends the guard.
+      # once: a write there, or a call that can write, ends the guard, and
+      # the part itself may find what its own write left.
       # : (Prism::Node?, state) -> state
       def maybe: (Prism::Node?, state) -> state
 
@@ -516,6 +532,10 @@ module Sigfactory
       # store raises comes from a statement after it.
       # : (Prism::BeginNode) -> bool
       def made?: (Prism::BeginNode) -> bool
+
+      # Whether a clause runs the body again.
+      # : (Prism::Node?) -> bool
+      def retried?: (Prism::Node?) -> bool
 
       # Whether each clause names errors that only a store raises.
       # : (Prism::RescueNode?) -> bool

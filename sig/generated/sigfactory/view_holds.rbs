@@ -199,12 +199,6 @@ module Sigfactory
       # @rbs state: Guarded::Path::state
       # : (Prism::CallNode, Guarded::Path::state) -> Guarded::Path::state
       def call: (Prism::CallNode, Guarded::Path::state) -> Guarded::Path::state
-
-      # What runs more than once finds what its own writes left.
-      # @rbs node: Prism::Node?
-      # @rbs state: Guarded::Path::state
-      # : (Prism::Node?, Guarded::Path::state) -> Guarded::Path::state
-      def maybe: (Prism::Node?, Guarded::Path::state) -> Guarded::Path::state
     end
   end
 end

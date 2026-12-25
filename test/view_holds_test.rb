@@ -53,9 +53,10 @@ class ViewHoldsTest < Minitest::Test
     end
   RUBY
 
-  def held(text = PARCELS, files: {}, pages: %w[show confirm sent], actions: %w[show create update], more: [], written: Set.new, routes: [], nils: %w[nil? to_s inspect])
+  def held(text = PARCELS, files: {}, pages: %w[show confirm sent], actions: %w[show create update], more: [], written: Set.new, routes: [], nils: %w[nil? to_s inspect], places: {})
     path = "app/controllers/parcels_controller.rb"
     defined = text.lines.each_with_index.filter_map { |line, at| (name = line[/def (\w+)/, 1]) && [name, Sigfactory::Facts::Place.new(path:, line: at + 1)] }.to_h
+    defined.merge!(places.transform_values { |(file, line)| Sigfactory::Facts::Place.new(path: file, line:) })
     callback = Sigfactory::Facts::ActionCallback.new(method: "find_parcel", only: nil, except: ["show"], conditional: false)
     controller = Sigfactory::Facts::Controller.new(name: OWNER, actions:, callbacks: [callback], defined:)
     view = Sigfactory::Facts::View.new(owner: OWNER, helpers: [], helper_methods: [])
@@ -134,6 +135,40 @@ class ViewHoldsTest < Minitest::Test
     assert_equal %w[edit index], held(text, **pages)
     assert_equal %w[index], held(text.sub("  private\n", "  def list = (@parcel = nil; edit)\n  private\n").sub("def list = render(:index)", "def shown = render(:index)"), pages: %w[edit index], actions: %w[edit list shown])
     assert_equal [], held(text.sub("head(:not_found) unless @parcel", "logger.info(1) unless @parcel"), **pages)
+  end
+
+  # Code that Ruby may leave out has tested nothing, and what a def leaves
+  # behind counts, not what its last test said.
+  def test_code_that_may_not_run_stands_for_no_test
+    kept = ->(body, more = "") {
+      text = "class ParcelsController < ApplicationController\n  def show\n    @parcel = Parcel.find_by(code: 1)\n    #{body}\n  end\n#{more}end\n"
+      held(text, pages: %w[show], actions: %w[show]).empty?
+    }
+    stop = "return head(:not_found) unless @parcel"
+
+    ["@title = @parcel.weight", "all = [1, *@parcel.weight]", "@title = \"a \#{@parcel.weight}\"", stop, "#{stop}\n    title ||= @parcel.weight"].each { refute kept.(_1), _1 }
+    ["title ||= @parcel.weight", "@title ||= @parcel.weight", "@title &&= @parcel.weight", "$title ||= @parcel.weight", "TITLE ||= @parcel.weight", "params[:title] ||= @parcel.weight", "other.title ||= @parcel.weight",
+     "@other&.fill(@parcel.weight)", "for one in params[:all] do @parcel.weight end", "@title = defined?(@parcel.weight)", "1 if (params[:a])..(@parcel.weight)", "case 1\n    when 2, @parcel.weight then 3\n    end",
+     "/\#{@parcel.weight}/o", "for one in params[:all] do #{stop} end", "begin\n      render_to_string(:show)\n    end while @parcel.weight"].each { assert kept.(_1), _1 }
+    ["ensure\n    @parcel = nil", "begin\n      1\n    ensure\n      @parcel = nil\n    end", "(@one, @parcel), @two = params[:all]", "self.parcel, @one = nil, 1", "self.parcel &&= nil", "self.parcel ||= nil", "self[:a] ||= 1",
+     "begin\n      @parcel = nil\n    end while params[:one]", "case 1\n    when (@parcel = nil) then 3\n    else 4\n    end"].each { assert kept.("#{stop}\n    #{_1}", "  attr_writer :parcel\n  def []=(name, value) = @parcel = nil\n"), _1 }
+  end
+
+  # The callback of `show` alone says nothing of the same def under another
+  # name, and a module in front of the class, or a subclass, may answer the
+  # calls that the def makes.
+  def test_a_def_that_another_stands_in_for_keeps_the_nil
+    text = "class ParcelsController < ApplicationController\n  before_action :find_parcel\n  def edit = notice\n  private\n  def notice = nil\n" \
+           "  def find_parcel\n    @parcel = Parcel.find_by(code: 1)\n    head(:not_found) unless @parcel\n  end\nend\n"
+    kept = ->(places = {}, files: {}) { held(text, files:, pages: %w[edit], actions: %w[edit show], places:) }
+    writes = "\n  def notice = @parcel = nil\nend\n"
+
+    assert_equal %w[edit], kept.()
+    # find_parcel runs for every action but show.
+    assert_equal [], kept.({ "show" => ["app/controllers/parcels_controller.rb", 3] })
+    assert_equal [], kept.({ "find_parcel" => ["app/controllers/concerns/loose.rb", 2] })
+    assert_equal [], kept.(files: { "app/controllers/concerns/loose.rb" => "module Loose#{writes}" })
+    assert_equal [], kept.(files: { "app/controllers/crates_controller.rb" => "class CratesController < ParcelsController#{writes}" })
   end
 
   # A call that nil does not answer has raised where the variable held nil.
