@@ -2706,7 +2706,9 @@ module Sigfactory
     def apart_of_procs?(texts, facts, owners)
       owners = owners&.map { _1.delete_prefix("::") } or return false
       named, settled = known_classes(facts)
-      return false if owners.empty? || owners.any? { |name| %w[Object Kernel BasicObject Module Class].include?(name) || named[name]&.kind != "class" }
+      # The mailer of Devise is a class that the facts may name there alone.
+      mailers = (facts.expansions&.fetch(RecordMails::EXPANSION, nil) || []).map { _1.fetch("listed") }
+      return false if owners.empty? || owners.any? { |name| %w[Object Kernel BasicObject Module Class].include?(name) || !(named[name]&.kind == "class" || mailers.include?(name)) }
 
       bodies = texts.each_value.flat_map { |text| text.match?(/\b(?:proc|lambda)\b/) ? Elsewhere.classes_with_procs(Trees.of(text).value) : [] }.uniq
       bodies.all? do |last|
