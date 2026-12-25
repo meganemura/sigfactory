@@ -531,3 +531,27 @@ RUBY
     def size: () -> untyped
   end
 RBS
+
+# The same faults one step deeper.
+form :assumed_deeper, false, <<~'RUBY', <<~RBS
+  require "json"
+  class Desk
+    def nested(sizes = [[JSON.parse("1")]]) = sizes.to_s
+    def splat(sizes = [*JSON.parse("1")]) = sizes.to_s
+    def spread(sizes: { **JSON.parse("1") }) = sizes.to_s
+    def keyed(sizes = { JSON.parse("1") => 1 }) = sizes.to_s
+    def held(sizes = [LIMIT]) = sizes.to_s
+    def plain(sizes = [1, [2]], names: { a: 1 }) = "#{sizes} #{names}"
+    LIMIT = JSON.parse("1")
+  end
+RUBY
+  class Desk
+    LIMIT: untyped
+    def nested: (?::Array[::Array[::Integer]] sizes) -> ::String
+    def splat: (?::Array[::Integer] sizes) -> ::String
+    def spread: (?sizes: ::Hash[::Symbol, ::Integer]) -> ::String
+    def keyed: (?::Hash[::Symbol, ::Integer] sizes) -> ::String
+    def held: (?::Array[::Integer] sizes) -> ::String
+    def plain: (?::Array[::Integer | ::Array[::Integer]] sizes, ?names: ::Hash[::Symbol, ::Integer]) -> ::String
+  end
+RBS

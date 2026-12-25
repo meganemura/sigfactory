@@ -23,3 +23,5 @@ Asked again of ad43da910: every row of the table is closed, and `guard_of_anothe
 
 - A list or a hash that is written out counts as agreeing, also where it holds a value with no type: `sizes = [JSON.parse(text)]`.
 - Two calls of one name on one line share what the last one gives, so `one = Tray.new.size, two = Desk.new.size` takes the untyped one for typed.
+
+Asked again of 41111ea16, where only `assumed` changed: both are closed, also one step deeper (`assumed_deeper`: nested lists, splats, keys, constants).
