@@ -19,7 +19,7 @@ end
 # platforms only, so sigfactory uses it where it is installed and does not
 # depend on it. The tests run with it where the bundle holds it.
 group :scarp do
-  gem "scarp", "0.4.6", require: false
+  gem "scarp", "0.4.8", require: false
 end
 
 # mutineer breaks a rule in small ways and asks whether its test notices. It is

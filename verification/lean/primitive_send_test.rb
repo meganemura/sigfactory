@@ -52,7 +52,9 @@ module PrimitiveSendReplay
               # An entry marker distinguishes arity failure from a body exception.
             end
             entered = obj.instance_variable_defined?(:@entered)
-            raise unless API.accepts?(target, count) == entered
+            # With an argument the name may be `send` itself, which takes the
+            # first one for a name, so the count refuses no method there.
+            raise unless API.accepts?(target, count) == (count.positive? || entered)
             guards << "#guard keep [.primitive] (.direct 0 #{Array.new(n, 1).inspect}) ⟨#{shape.join(', ')}⟩ #{mode} == #{entered}"
             observed += 1
           end

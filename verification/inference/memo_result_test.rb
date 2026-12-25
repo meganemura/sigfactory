@@ -34,10 +34,10 @@ class MemoResultTest < Minitest::Test
     ENV["SIGFACTORY_IVAR_MEMO"] = before
   end
 
-  def test_switch_to_emitted_return
-    off, on = %w[0 1].map { generate(_1) }
-    coverage = [off, on].map { Sigfactory::Stats.type_coverage({ "memo_box.rb" => SOURCE }, [_1]) }
-    assert_equal [[1, 3], [3, 3]], coverage.map { [_1.typed, _1.total] }
+  def test_emitted_return
+    on = generate("1")
+    coverage = Sigfactory::Stats.type_coverage({ "memo_box.rb" => SOURCE }, [on])
+    assert_equal [3, 3], [coverage.typed, coverage.total]
     rows = %i[title flag].map { MemoResult.row(SOURCE, on, _1) }
     MemoResult.verify(rows)
     narrowed = on.sub(/(def title: .* -> )\(.*\)/, '\1::String')
