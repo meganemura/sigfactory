@@ -709,7 +709,7 @@ module Sigfactory
         fresh &&= node.expression.is_a?(Prism::SelfNode) if node.is_a?(Prism::SingletonClassNode)
         block = (node.block if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode))
         if block && node.is_a?(Prism::CallNode)
-          maker = node.receiver&.slice&.delete_prefix("::") if node.name == :new
+          maker = (node.receiver&.slice&.delete_prefix("::") if node.name == :new)
           # A class made from another shares its objects' calls.
           made = maker == "Module" || (maker == "Class" && node.arguments.nil?)
           made ||= spec && spec_self?(node)

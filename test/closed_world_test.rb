@@ -286,6 +286,13 @@ end
     end
   end
 
+  # A module that the text makes in one place says nothing of the next block.
+  def test_a_block_beside_a_made_module_is_read_by_itself
+    text = "class Low\n  def self.go = [1].each { include(Loud) }\n  MADE = Module.new { def one = 1 }\nend\n"
+    boot = Sigfactory::ClosedWorld.boot({ "lib/late.rb" => text }, {}, [])
+    assert_equal [[nil, "Loud"]], Sigfactory::ClosedWorld.mixins_later({ "lib/late.rb" => text }, ran: Set["lib/late.rb"], held: Set["Low"], boot: boot)&.uniq
+  end
+
   def test_the_classes_that_a_text_joins_to_others
     text = "class Low < Other\nend\nclass Own\n  def one = 1\nend\nclass Script\n  include Loud\nend\nShop::Late.extend(Loud)\n"
     assert_equal Set["Low", "Script", "Late"], Sigfactory::ClosedWorld.joined({ "lib/late.rb" => text })
