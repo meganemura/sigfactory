@@ -6913,9 +6913,14 @@ def self.check_scripts = @check_scripts
       unless name.match?(KEYWORD)
         untyped << { subject: "keyword #{name}", reason: "RBS cannot spell the name as a keyword, so conditions and assignments leave it out", fix: nil }
       end
+      shown = normalized(klass.attribute_types.fetch(name), column.null)
+      row[:null] ||= shown == :nilable
       if (reason = displaced_reader(klass, name, made))
         row[:untyped] = reason
         untyped << { subject: "attribute #{name}", reason: reason, fix: nil }
+      elsif shown.is_a?(String)
+        row[:untyped] = shown
+        untyped << { subject: "attribute #{name}", reason: shown, fix: nil }
       elsif type_name == ENUM_TYPE
         labels = klass.defined_enums.fetch(name).keys
         row[:reads] = labels.map(&:inspect).join(" | ")
@@ -6995,6 +7000,59 @@ def self.check_scripts = @check_scripts
         return "#{owner.name || model.name} answers _read_attribute, which Rails calls to read it" unless owner.name == "ActiveRecord::AttributeMethods::Read"
       end
       nil
+    end
+
+    # The types whose cast hands the value to a block of the app's.
+    NORMALIZED = WRAPPERS.grep(/Normalization/).freeze #: Array[String]
+
+    # What the blocks of `normalizes` say of what a column reads: nil where it
+    # has none, :shown where each gives a String for the String it is handed
+    # (Normalizers), :nilable where one may give nil too, and else why the
+    # value may be of any class.
+    # @rbs type: untyped
+    # @rbs null: bool
+    #: (untyped, bool) -> (String | Symbol)?
+    def self.normalized(type, null)
+      answers = [] #: Array[String | Symbol]
+      while WRAPPERS.include?(type.class.name)
+        answers << normalizer(type, null) if NORMALIZED.include?(type.class.name)
+        type = type.cast_type
+      end
+      return nil if answers.empty?
+      return "its values go through a block of normalizes, which sigfactory reads for text alone" unless BUILT_IN.fetch(type.class.name.to_s, []).first == "::String"
+
+      answers.grep(String).first || (answers.include?(:nilable) ? :nilable : :shown)
+    end
+
+    # @rbs type: untyped
+    # @rbs null: bool
+    #: (untyped, bool) -> (String | Symbol)
+    def self.normalizer(type, null)
+      block = type.normalizer
+      # A Proc may have a `call` of its own.
+      file, line = block.source_location if block.instance_of?(Proc) && Reflect.ask(block, :method, :call).owner.equal?(Proc)
+      return "sigfactory cannot read what the object of its normalizes gives" unless file && line && File.file?(file)
+
+      require_relative "normalizers"
+      place = "#{file.delete_prefix("#{Rails.root}/")}:#{line}"
+      reading = Normalizers.read(Inputs.text(file), line, handed_nil: null && type.normalize_nil?)
+      return "the block of normalizes at #{place} is not shown to give a String" unless reading
+
+      other = reading.calls.find { !own_text?(_1) }
+      return "the block of normalizes at #{place} calls #{other}, which is not Ruby's or Active Support's own" if other
+
+      reading.nilable ? :nilable : :shown
+    end
+
+    # Whether a String answers the method with Ruby's own or Active Support's.
+    # @rbs name: Symbol
+    #: (Symbol) -> bool
+    def self.own_text?(name)
+      file, = Reflect.ask(String, :instance_method, name).source_location
+      support = Gem.loaded_specs["activesupport"]&.full_gem_path
+      file.nil? || file.start_with?("<internal:") || (!support.nil? && file.start_with?("#{support}/"))
+    rescue NameError
+      false
     end
 
     # @rbs type: untyped
