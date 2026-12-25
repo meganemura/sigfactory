@@ -243,7 +243,11 @@ module Sigfactory
     # the app only opens again, and the classes whose objects are no modules,
     # as the booted app holds them. mailed holds the calls by which a record of
     # Devise sends its mails, each with the classes that one may define a
-    # method on (RecordMails).
+    # method on (RecordMails), and beside the modules that the mailer's class or
+    # an object of it may have, by their last names, nil for any. loads holds
+    # the ones that run files of the app that are all among the texts
+    # (ListedLoads). procs says that in the body of a class or a module
+    # `proc { }` is Ruby's own, as `lambda { }` is.
     class Known < Data
       attr_reader sent(): Hash[String, [ String, Hash[Integer, Array[String]] ]]
 
@@ -253,12 +257,18 @@ module Sigfactory
 
       attr_reader mailed(): Hash[String, [ String, Hash[Integer, Array[String]] ]]
 
-      def self.new: (Hash[String, [ String, Hash[Integer, Array[String]] ]] sent, Set[String] libraries, Set[String] plain, Hash[String, [ String, Hash[Integer, Array[String]] ]] mailed) -> instance
-                  | (sent: Hash[String, [ String, Hash[Integer, Array[String]] ]], libraries: Set[String], plain: Set[String], mailed: Hash[String, [ String, Hash[Integer, Array[String]] ]]) -> instance
+      attr_reader beside(): Array[String]?
 
-      def self.members: () -> [ :sent, :libraries, :plain, :mailed ]
+      attr_reader loads(): Hash[String, [ String, Hash[Integer, Array[String]] ]]
 
-      def members: () -> [ :sent, :libraries, :plain, :mailed ]
+      attr_reader procs(): bool
+
+      def self.new: (Hash[String, [ String, Hash[Integer, Array[String]] ]] sent, Set[String] libraries, Set[String] plain, Hash[String, [ String, Hash[Integer, Array[String]] ]] mailed, Array[String]? beside, Hash[String, [ String, Hash[Integer, Array[String]] ]] loads, bool procs) -> instance
+                  | (sent: Hash[String, [ String, Hash[Integer, Array[String]] ]], libraries: Set[String], plain: Set[String], mailed: Hash[String, [ String, Hash[Integer, Array[String]] ]], beside: Array[String]?, loads: Hash[String, [ String, Hash[Integer, Array[String]] ]], procs: bool) -> instance
+
+      def self.members: () -> [ :sent, :libraries, :plain, :mailed, :beside, :loads, :procs ]
+
+      def members: () -> [ :sent, :libraries, :plain, :mailed, :beside, :loads, :procs ]
     end
 
     class Known
@@ -266,8 +276,11 @@ module Sigfactory
       # @rbs libraries: Set[String]
       # @rbs plain: Set[String]
       # @rbs mailed: Hash[String, [String, Hash[Integer, Array[String]]]]
-      # : (sent: Hash[String, [String, Hash[Integer, Array[String]]]], libraries: Set[String], ?plain: Set[String], ?mailed: Hash[String, [String, Hash[Integer, Array[String]]]]) -> void
-      def initialize: (sent: Hash[String, [ String, Hash[Integer, Array[String]] ]], libraries: Set[String], ?plain: Set[String], ?mailed: Hash[String, [ String, Hash[Integer, Array[String]] ]]) -> void
+      # @rbs beside: Array[String]?
+      # @rbs loads: Hash[String, [String, Hash[Integer, Array[String]]]]
+      # @rbs procs: bool
+      # : (sent: Hash[String, [String, Hash[Integer, Array[String]]]], libraries: Set[String], ?plain: Set[String], ?mailed: Hash[String, [String, Hash[Integer, Array[String]]]], ?beside: Array[String]?, ?loads: Hash[String, [String, Hash[Integer, Array[String]]]], ?procs: bool) -> void
+      def initialize: (sent: Hash[String, [ String, Hash[Integer, Array[String]] ]], libraries: Set[String], ?plain: Set[String], ?mailed: Hash[String, [ String, Hash[Integer, Array[String]] ]], ?beside: Array[String]?, ?loads: Hash[String, [ String, Hash[Integer, Array[String]] ]], ?procs: bool) -> void
     end
 
     NONE: Known
@@ -301,6 +314,20 @@ module Sigfactory
     # module, or a text there, and raises for the record.
     # : (String, String) -> Set[Integer]
     def self.mails_in: (String, String) -> Set[Integer]
+
+    # The files that each load of a list runs, by the offset of the load, for
+    # this text at the path.
+    # : (String, String) -> Hash[Integer, Array[String]]
+    def self.loads_in: (String, String) -> Hash[Integer, Array[String]]
+
+    # The loads themselves, by their nodes in the text's tree.
+    # : (String, String, Prism::Node) -> Array[Prism::Node]
+    def self.loads: (String, String, Prism::Node) -> Array[Prism::Node]
+
+    # Whether the node reads a local, or calls a method by its bare name as a
+    # read of a `let` does (LetNames).
+    # : (Prism::Node?) -> bool
+    def self.read?: (Prism::Node?) -> bool
 
     # The same by the read's node in the text's tree.
     # : (String, String, Prism::Node) -> Hash[Prism::Node, Array[String]]

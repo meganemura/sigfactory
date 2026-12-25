@@ -63,6 +63,27 @@ class RouteParametersTest < Minitest::Test
     end
   end
 
+  # A controller test hands the key of the path itself. A column that the
+  # facts show to read a String gives one, and a list from anywhere does not.
+  def test_a_controller_test_may_hand_the_key_a_string_column
+    { "tracking_shipments(:one).number" => true, "[tracking_shipments(:one).number]" => false }.each do |given, typed|
+      Dir.mktmpdir do |dir|
+        Shop.copy(dir, database: true)
+        File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\nSigfactory.check_tests = true\n", mode: "a")
+        config = File.join(dir, "config/application.rb")
+        File.write(config, File.read(config).sub('require "rails"', "require \"rails\"\nrequire \"action_controller/railtie\""))
+        FileUtils.mkdir_p([File.join(dir, "app/controllers"), File.join(dir, "test/controllers"), File.join(dir, "test/fixtures/tracking")])
+        File.write(File.join(dir, "test/fixtures/tracking/shipments.yml"), "one:\n  number: N1\n")
+        File.write(File.join(dir, "config/routes.rb"), "Rails.application.routes.draw do\n  resources :parcels, only: :show\nend\n")
+        File.write(File.join(dir, "app/controllers/parcels_controller.rb"), "class ParcelsController < ActionController::Base\n  def show = @code = params[:id]\nend\n")
+        File.write(File.join(dir, "test/controllers/parcels_controller_test.rb"), "class ParcelsControllerTest < ActionController::TestCase\n  test \"it shows one\" do\n    get :show, params: { id: #{given} }\n  end\nend\n")
+        status, out, err = Shop.sigfactory(dir, "rbs")
+        assert_equal 0, status, out + err
+        assert_equal typed, File.read(File.join(dir, "sig/sigfactory/parcels_controller.rbs")).match?(/^  @code: ::String$/), given
+      end
+    end
+  end
+
   # A concern's method runs on each controller that includes it, so its read
   # holds only where every route of all of them gives the key.
   def test_a_concern_reads_the_key_that_all_its_controllers_get

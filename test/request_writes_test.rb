@@ -65,7 +65,7 @@ class RequestWritesTest < Minitest::Test
   }.freeze
 
   # @rbs texts: Hash[String, String]
-  def places(texts, strings = []) = Sigfactory::RequestWrites.places(texts, Set["id", "goods_id"], strings.to_set)
+  def places(texts, strings = []) = Sigfactory::RequestWrites.places(texts, Set["id", "goods_id"], strings.to_h { [_1, Set["Good"]] }, makers: { %w[create good] => "Good", %w[goods one] => "Good", %w[create mail] => "Mail" })
 
   def test_each_other_use_of_the_parameters_counts
     WRITES.each { |name, text| assert_equal %w[id goods_id], places("lib/a.rb" => text).keys, name }
@@ -98,7 +98,7 @@ class RequestWritesTest < Minitest::Test
       { "test/goods_test.rb" => "class GoodsControllerTest < ActionController::TestCase\n#{beside}  def test_show\n    #{body}\n  end\nend\n" }
     end
     given = ->(*parts) { places(texts.(*parts), ["slug"]).keys }
-    ["1", "goods(:one).id", ":new", "\"a-\#{name}\"", "Good.first.slug", "[1, 2].join(\"-\")"].each do |value|
+    ["1", "goods(:one).id", ":new", "\"a-\#{name}\"", "goods(:one).slug", "[1, 2].join(\"-\")"].each do |value|
       assert_empty given.("get :show, params: { id: #{value} }"), value
       assert_empty given.("one = #{value}\n    get :show, params: { id: one }"), value
       assert_empty given.("@one ||= #{value}\n    get :show, params: { id: @one }"), value
@@ -157,11 +157,53 @@ class RequestWritesTest < Minitest::Test
     assert_equal ["id"], test.("@picked", "  setup { @picked = 1 }\n  attr_writer :picked\n")
   end
 
+  # A column's name is one that a mail or a hash answers too, so the value it
+  # is read of must be a record that the text shows a library to give.
+  def test_a_column_is_a_string_of_a_record_alone
+    test = lambda do |value, beside = "", more = {}|
+      places({ "spec/controllers/goods_spec.rb" => "RSpec.describe GoodsController, type: :controller do\n#{beside}  it(\"shows\") { get :show, params: { id: #{value} } }\nend\n" }.merge(more), ["to"]).keys
+    end
+    lets = ->(value) { "  let(:good) { #{value} }\n" }
+    assert_empty test.("good.to", lets.("create(:good)"))
+    assert_empty test.("good.to", lets.("create(:good, name: \"a\")"))
+    assert_empty test.("create(:good).to")
+    assert_empty test.("goods(:one).to")
+    assert_empty test.("one.to", "  let(:one) { good }\n#{lets.("create(:good)")}")
+    ["Mail.new(to: list)", "{ to: [1] }", "create(:mail)", "create(kind)", "create(:good, *more)", "create(:good) { _1 }", "create(:good).mail", "create", "build(:good)", "one ? create(:good) : list", "good", "other"].each do |value|
+      assert_equal ["id"], test.("good.to", lets.(value)), value
+    end
+    assert_equal ["id"], test.("good.to")
+    assert_equal ["id"], test.("good&.to", lets.("create(:good)"))
+    assert_equal ["id"], test.("good.to(1)", lets.("create(:good)"))
+    assert_equal ["id"], test.("good.to", "#{lets.("create(:good)")}  context(\"a\") { let(:good) { list } }\n")
+    ["  def create(kind) = Mail.new\n", "  let(:create) { 1 }\n", "  let(name) { 1 }\n", "  define_method(:create) { |kind| Mail.new }\n", "  define_method(name) { |kind| Mail.new }\n", "  alias_method :create, :make\n", "  alias create make\n"].each do |beside|
+      assert_equal ["id"], test.("good.to", lets.("create(:good)") + beside), beside
+    end
+    assert_equal ["id"], test.("good.to", lets.("create(:good)"), "spec/support/makes.rb" => "module Makes\n  def create(kind) = Mail.new\nend\n")
+    assert_empty test.("good.to", lets.("create(:good)"), "app/controllers/goods_controller.rb" => "class GoodsController\n  def create = head(:ok)\nend\n")
+    assert_equal ["id"], test.("good.to", lets.("create(:good)"), "app/controllers/concerns/makes.rb" => "module Makes\n  def create(kind) = Mail.new\nend\n")
+    assert_equal ["id"], test.("good.to", lets.("create(:good)"), "app/models/good.rb" => "class Good\n  def to = [1]\nend\n")
+  end
+
+  # What a def of the app gives on self is a column where the class is a model
+  # that has it.
+  def test_a_def_that_reads_a_column_on_self_is_one_of_the_model
+    ["class Good\n  def word = to\nend", "class Good < ApplicationRecord\n  def word = self.to\nend"].each { |text| assert_empty places({ "test/goods_test.rb" => ASKS, "app/models/good.rb" => text }, ["to"]).keys, text }
+    ["class Note\n  def word = to\nend", "module Good\n  def word = to\nend", "module Old\n  class Good\n    def word = to\n  end\nend", "class Good\n  class << self\n    def word = to\n  end\nend",
+     "Note = Class.new do\n  def word = to\nend", "class Good\n  def word = to\n  def to = [super]\nend", "class Good\n  prepend Listed\n  def word = to\nend\nmodule Listed\n  def to = [super]\nend",
+     "class Good\n  def word = to\n  define_method(:to) { [super()] }\nend", "class Good\n  def word = to\n  after_initialize { def self.to = [super] }\nend",
+     "class Good\n  def word = to\n  define_method([\"t\", \"o\"].join) { [super()] }\nend", "class Good\n  def self.word = to\nend",
+     "class Good\n  def word = to\n  def method_missing(name) = [name]\nend", "class Good\n  def word = tap { to }.then { to }\n  def self.made\n    def word = to\n  end\nend"].each do |text|
+      assert_equal ["id"], places({ "test/goods_test.rb" => ASKS, "app/models/good.rb" => text }, ["to"]).keys, text
+    end
+  end
+  ASKS = "class GoodsControllerTest < ActionController::TestCase\n  def test_show = get(:show, params: { id: goods(:one).word })\nend\n"
+
   # `id` is one value on a record alone.
   def test_an_object_that_answers_id_with_what_it_was_given
     test = lambda do |value, beside = "", more = {}, listed: false|
       Sigfactory::RequestWrites.places({ "test/goods_test.rb" => "class GoodsControllerTest < ActionController::TestCase\n#{beside}  def test_show = get(:show, params: { id: #{value} })\nend\n" }.merge(more),
-                                       Set["id"], Set["slug"], listed:).keys
+                                       Set["id"], { "slug" => Set["Good"] }, makers: { %w[goods one] => "Good" }, listed:).keys
     end
     assert_empty test.("goods(:one).id")
     assert_empty test.("goods(:one).id", "", { "app/models/good.rb" => "class Good\n  belongs_to :slug\n  self.primary_key = :id\n  def self.old = where(id: [1]).pluck(:id, :slug)\n  def self.made(id) = Good.new(id: id)\nend" })
@@ -177,10 +219,10 @@ class RequestWritesTest < Minitest::Test
     ["OpenStruct.new(id: 1).id", "OpenStruct.new(name: [1]).id", "1.to_param", "goods(:one).id.to_param"].each { |value| assert_empty test.(value), value }
     assert_equal ["id"], test.("row.slug", "  Row = Struct.new(:slug)\n")
     listed = "  NAMES = %i[slug]\n"
-    assert_empty test.("good.slug", listed)
-    assert_empty test.("good.slug", "#{listed}  NAMES.each { |name| define_method(\"\#{name}?\") { true } }\n")
-    assert_equal ["id"], test.("good.slug", "#{listed}  NAMES.each { |name| define_method(name) { [1] } }\n")
-    assert_equal ["id"], test.("good.slug", "#{listed}  attr_reader(*NAMES)\n")
+    assert_empty test.("goods(:one).slug", listed)
+    assert_empty test.("goods(:one).slug", "#{listed}  NAMES.each { |name| define_method(\"\#{name}?\") { true } }\n")
+    assert_equal ["id"], test.("goods(:one).slug", "#{listed}  NAMES.each { |name| define_method(name) { [1] } }\n")
+    assert_equal ["id"], test.("goods(:one).slug", "#{listed}  attr_reader(*NAMES)\n")
   end
 
   # A controller under another name is asked with the parameters of no route.

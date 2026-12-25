@@ -383,6 +383,9 @@ module Sigfactory
     # it is put ahead of.
     TO_ANY = " to any class" #: String
 
+    # What ends the label of a call by which a record of Devise sends its mail.
+    TO_MAILER = " of a computed name to a mailer" #: String
+
     # Where a node sits: the namespaces around it, innermost last, the
     # side, whether it runs as the text loads, and the strings a block
     # parameter can hold where a literal table settles them. instance says
@@ -491,6 +494,8 @@ module Sigfactory
       handed = {} #: Hash[Prism::Node, Array[String]]
       trees.each { |path, tree| handed.merge!(GivenNames.reads(path, texts.fetch(path), tree)) }
       trees.each { |path, tree| handed.merge!(RecordMails.calls(GivenNames.known.mailed, path, texts.fetch(path), tree)) }
+      listed = Set.new.compare_by_identity #: Set[Prism::Node]
+      trees.each { |path, tree| listed.merge(GivenNames.loads(path, texts.fetch(path), tree)) }
       # The literal arguments of each method a string macro may be.
       macros = macro_calls(trees, handed)
       # A walk reads the aliases of runners the walk before it found, until
@@ -507,7 +512,7 @@ module Sigfactory
       walks = 0
       loop do
         walks += 1
-        found = runners(trees, templates, aliases:, procs:, own:) + unnamed
+        found = runners(trees, templates, aliases:, procs:, own:, listed:) + unnamed
         pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
         prepends = []
         trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code, macros, handed).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "module", held: false)) }
@@ -526,7 +531,7 @@ module Sigfactory
       named = prepended(found, prepends, hierarchy)
       if gem_bin_reopened?(named, trees)
         places = found.to_set { [_1.path, _1.offset] }
-        found.concat(runners(trees, templates, aliases:, procs:, gem_bin: false, own:).reject { places.include?([_1.path, _1.offset]) })
+        found.concat(runners(trees, templates, aliases:, procs:, gem_bin: false, own:, listed:).reject { places.include?([_1.path, _1.offset]) })
         named = prepended(found, prepends, hierarchy)
       end
       [named, aliases, wild]
@@ -798,8 +803,9 @@ module Sigfactory
     # @rbs procs: bool
     # @rbs gem_bin: bool
     # @rbs own: ^(String) -> bool
-    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool, ?own: ^(String) -> bool) -> Array[Definition]
-    def self.runners(trees, templates, aliases: nil, procs: true, gem_bin: true, own: defined_names(trees.map(&:last)))
+    # @rbs listed: Set[Prism::Node] -- the loads whose files are all among the texts (ListedLoads)
+    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool, ?own: ^(String) -> bool, ?listed: Set[Prism::Node]) -> Array[Definition]
+    def self.runners(trees, templates, aliases: nil, procs: true, gem_bin: true, own: defined_names(trees.map(&:last)), listed: Set.new)
       found = [] #: Array[Definition]
       paths = trees.map { |path, _| File.expand_path(path, "/") }
       code = RUNNERS + CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
@@ -832,7 +838,7 @@ module Sigfactory
                   when :result, :run, :result_with_hash, :def_method, :def_class, :def_module then "#{name} of a template" if template?(node.receiver, templates, path)
                   when :load
                     if kernel?(node.receiver) && !into_main?(arguments) then "load into a module"
-                    elsif kernel?(node.receiver) && computed?(arguments.first) && !(gem_bin && gem_bin?(arguments.first)) &&
+                    elsif kernel?(node.receiver) && computed?(arguments.first) && !listed.include?(node) && !(gem_bin && gem_bin?(arguments.first)) &&
                        !(aliases && !procs && script_load?(arguments.first, tree, path, paths, aliases)) &&
                        !(arguments.first.is_a?(Prism::CallNode) && (file = AppPaths.new(path, tree, linked: true, own:).placed(arguments.first)) && paths.include?("/#{file}"))
                       COMPUTED_LOAD
@@ -892,6 +898,7 @@ module Sigfactory
       calls = texts.filter_map { |path, text| [path, Trees.of(text).value] if text.match?(/\bload\b/) } #: Array[[String, Prism::Node]]
       own = defined_names([]) #: ^(String) -> bool
       calls.each do |path, tree|
+        found.merge(GivenNames.loads_in(path, texts.fetch(path)).values.flatten)
         nodes = [tree] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
@@ -3259,7 +3266,7 @@ end
 
           # A record of Devise that sends its own mail (RecordMails).
           if (classes = @handed[node])
-            add(node, scope, classes, nil, nil, "#{name} of a computed name to a mailer")
+            add(node, scope, classes, nil, nil, "#{name}#{TO_MAILER}")
             return
           end
 
@@ -3497,6 +3504,7 @@ end
       def names(node, scope)
         case node
         when Prism::SymbolNode, Prism::StringNode then [node.unescaped]
+        when Prism::CallNode then @handed[node] if node.variable_call?
         when Prism::LocalVariableReadNode
           return @handed[node] if @handed.key?(node)
 

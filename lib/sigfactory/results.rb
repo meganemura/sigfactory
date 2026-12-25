@@ -1092,6 +1092,32 @@ module Sigfactory
       variables.select { _1.type.nil? && _1.reason != NO_WRITE_TYPED && names.include?(_1.name) }
     end
 
+    # The variables that no write ever typed (NO_WRITE_TYPED), where another
+    # variable has a type and a write of it still waits for one of them. A
+    # write waits because its cycle may type what it reads later. Once the
+    # rounds have settled nothing will, and the type leaves out what that
+    # write gives: with `@tag = one ? @other : :plain`, the symbol.
+    # @rbs assignments: Array[Assignment]
+    # @rbs reads: Array[[String, Integer, String, String]]
+    # @rbs variables: Array[Variable]
+    # @rbs related: Hash[String, Array[String]]
+    #: (Array[Assignment], Array[[String, Integer, String, String]], Array[Variable], Hash[String, Array[String]]) -> Array[Variable]
+    def self.never_typed(assignments, reads, variables, related)
+      never = variables.select { _1.type.nil? && _1.reason == NO_WRITE_TYPED }
+      return [] if never.empty?
+
+      reading = reading_of(reads)
+      cycles = cycles_of(assignments, reading)
+      writes = assignments.group_by(&:name)
+      decisions = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
+      left_out = variables.any? do |row|
+        next false if row.type.nil?
+
+        [[row.owner], [row.owner, *related.fetch(row.owner, [])]].any? { |owners| waiting(writes.fetch(row.name, []), owners, reading, cycles, decisions).any? }
+      end
+      left_out ? never : []
+    end
+
     # The variables that have a type in one of two rounds and none in the
     # other, each with its type.
     # @rbs before: Array[Variable]
@@ -1154,6 +1180,10 @@ module Sigfactory
 
     # The reason a variable of a cycle keeps while no write gets a type.
     NO_WRITE_TYPED = "no write was typed: each write reads a variable of its cycle that no write from outside the cycle types, so sigfactory leaves it untyped" #: String
+
+    # The reason of such a variable once the rounds have settled without a
+    # type for it, so the writes that read it wait no longer.
+    NEVER_TYPED = "no write was typed, and other variables read it, so sigfactory leaves it untyped" #: String
 
     # For each variable name, the names of the variables in its cycle: the
     # ones its writes read, directly or through other writes, that read it

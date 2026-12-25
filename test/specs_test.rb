@@ -10,6 +10,27 @@ require "sigfactory/checker/implements"
 # defs and the memoized helpers of its block, and Implements says on the
 # block's line that the block is that class's.
 class SpecsTest < Minitest::Test
+  # A def is read for what it does with its block, where these say nothing.
+  def test_a_call_that_opens_a_group_and_that_a_text_may_make_again
+    apart = ->(text) { Sigfactory::Specs.opened_apart?(Sigfactory::Redefined.definitions({ "a.rb" => text })) }
+    ["RSpec::Core::ExampleGroup.define_singleton_method(:context) { 1 }", "module Turned\n  define_method(:describe) { 1 }\nend", "module Turned\n  alias context turned\nend",
+     "class Base\n  class << self\n    alias_method :feature, :turned\n  end\nend"].each { |text| assert apart.(text), text }
+    ["def context = 1", "class Page\n  attr_reader :context\n  delegate :feature, to: :page\nend", "let(:context) { 1 }", "define_method(:around) { 1 }"].each { |text| refute apart.(text), text }
+  end
+
+  def test_a_let_or_a_step_of_it_that_a_text_writes_again
+    again = lambda do |text|
+      classes = Sigfactory::Outline.of(text).select { _1.kind == "class" }.to_set { _1.name.delete_prefix("::") }
+      Sigfactory::Specs.written_again?(Sigfactory::Redefined.definitions({ "a.rb" => text }), { "a.rb" => text }, classes)
+    end
+    ["module RSpec::Core::MemoizedHelpers::ClassMethods\n  def let(name, &) = 1\nend", "RSpec::Core::MemoizedHelpers::ThreadsafeMemoized.prepend(Module.new { def fetch_or_store(*) = 1 })",
+     "module Loud\n  def let(name, &) = super(name) { 1 }\nend", "Extra = Module.new { def subject(*) = 1 }", "class RSpec::Core::ExampleGroup\n  def self.before(*) = 1\nend",
+     "class RSpec::Core::ExampleGroup\n  def instance_exec(*) = 1\nend", "RSpec::Core::ExampleGroup.define_singleton_method(:let) { |name| name }", "class Module\n  def it(*) = 1\nend",
+     "module Loud\n  [:let, :given].each { |name| define_method(name) { 1 } }\nend", "module Loud\n  attr_reader :subject\nend"].each { |text| assert again.(text), text }
+    ["class Page\n  attr_reader :subject\n  scope :pending, -> { 1 }\n  def before = 1\n  def self.example = 1\nend", "module Loud\n  def letter = 1\nend",
+     "RSpec.describe Page do\n  let(:before) { 1 }\n  subject { 2 }\nend"].each { |text| refute again.(text), text }
+  end
+
   # The files a new RSpec app has: .rspec names the helper, and the helper
   # loads each file of the support folder.
   def loads_support(dir)

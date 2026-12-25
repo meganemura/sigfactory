@@ -100,7 +100,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 143 #: Integer
+    FORMAT = 144 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -521,6 +521,7 @@ module Sigfactory
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "routes" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "above" => /\A[A-Z]\w*(?:::[A-Z]\w*)*(?: [A-Z]\w*(?:::[A-Z]\w*)*)*\z/, "told" => /\A(?:plain|own)\z/,
+      "beside" => /\A[A-Z]\w*(?:::[A-Z]\w*)*(?: [A-Z]\w*(?:::[A-Z]\w*)*)*\z/,
       "apart" => /\A(?:[A-Z]\w*(?: [A-Z]\w*)*)?\z/, "hooked" => /\A(?:[A-Z]\w*(?: [A-Z]\w*)*)?\z/
     }.freeze #: Hash[String, Regexp]
 

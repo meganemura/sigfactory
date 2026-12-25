@@ -14,6 +14,7 @@ require_relative "doubts/captured_self"
 require_relative "outline"
 require_relative "results"
 require_relative "placed_arguments"
+require_relative "names/listed_names"
 require_relative "names/ruby_calls"
 require_relative "names/settled_sends"
 require_relative "specs"
@@ -57,7 +58,8 @@ module Sigfactory
       :keywords, #: Hash[String, String]
       :spread, #: String?
       :placed, #: PlacedArguments::Placed?
-      :gives #: String?
+      :gives, #: String?
+      :beside #: Array[String]?
     )
 
     class Call
@@ -73,8 +75,9 @@ module Sigfactory
       # @rbs spread: String?
       # @rbs placed: PlacedArguments::Placed? -- what a splat leaves in its place, nil where that is not known
       # @rbs gives: String? -- the type of its result, nil where it holds for one overload alone or is not known
-      #: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?) -> void
-      def initialize(path:, line:, name:, kind:, receiver:, receiver_type:, reached:, arguments:, keywords:, spread:, placed: nil, gives: nil) = super
+      # @rbs beside: Array[String]? -- by their last names, the only modules whose methods the class it runs on may answer with, nil where any may be among them
+      #: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?, ?beside: Array[String]?) -> void
+      def initialize(path:, line:, name:, kind:, receiver:, receiver_type:, reached:, arguments:, keywords:, spread:, placed: nil, gives: nil, beside: nil) = super
     end
 
     # The methods a typed call reached. The checkers write the places of a
@@ -102,7 +105,9 @@ module Sigfactory
     # A "published" name is one a `public` or `protected` names, so a call on
     # any receiver may reach the method it makes callable there, nil where
     # the text does not give it. A "hides" name is a def of the app's own
-    # that takes the place of `private` or its kind. A "block" name is one a call with no
+    # that takes the place of `private` or its kind. A "published by each" name
+    # says that the ones beside it are the symbols of a list whose `each` is
+    # Ruby's own, and an "iterates" one where a text may have changed that. A "block" name is one a call with no
     # receiver, or on self, writes in a block: the checker reads it on the
     # self of the code around, and instance_eval may run it on another. It
     # is "iterated" where only calls of KEEPERS take the blocks around it,
@@ -243,7 +248,8 @@ module Sigfactory
       :kind, #: String
       :name, #: String?
       :sure, #: bool
-      :data #: Hash[Prism::Node, Array[String]]
+      :data, #: Hash[Prism::Node, Array[String]]
+      :tree #: Prism::Node?
     )
 
     # What was decided for one parameter: its type, or nil with the reason.
@@ -779,8 +785,11 @@ module Sigfactory
         open = call.kind != "typed" || call.reached.empty? || call.reached.any? { _1[/\A(.+?)[#.][^#.]*\z/, 1].to_s.split("::").last.to_s.start_with?("_") }
         open ||= (call.receiver.nil? || call.receiver == "self") && moved.include?([call.path, call.line]) && !call.reached.include?(target)
         open && takes?(method, call)
-      end
+      end - reaching(method, { called_as(method) => calls })
     end
+
+    # The interfaces that Signatures writes for the records of a model.
+    RECORDS = %w[_Unsaved _Record].freeze #: Array[String]
 
     # The lines where a block that may run on another object calls the name on
     # self.
@@ -894,12 +903,17 @@ module Sigfactory
     #: (Method) -> String
     def self.word_of(method) = called_as(method).chomp("=")
 
+    # The calls that the checker says run the method. The signatures of a model
+    # write its methods once more in the interfaces of a record that may not be
+    # saved, `::Order & ::Order::_Unsaved`, and a call that reaches one of those
+    # runs the model's own def.
     # @rbs method: Method
     # @rbs by_name: Hash[String, Array[Call]]
     #: (Method, Hash[String, Array[Call]]) -> Array[Call]
     def self.reaching(method, by_name)
       target = target(method)
       targets = [target, *method.forwarders]
+      targets += RECORDS.map { "#{method.owner}::#{_1}##{method.name}" } if target.include?("#")
       by_name.fetch(called_as(method), []).select { |call| call.kind == "typed" && call.reached.any? { targets.include?(_1) } }
     end
 
@@ -1010,8 +1024,10 @@ module Sigfactory
       return if method.name == "initialize"
 
       anywhere = EVERYONES.include?(method.owner) || names.said(%w[copied]).any?
-      name = names.spelled(["published", "published here"], [nil, method.name]).find do |each|
-        anywhere || each.how == "published" || method.callers.include?(each.owner.to_s)
+      ways = ["published", "published here"]
+      ways << "published by each" if names.said(%w[iterates]).any?
+      name = names.spelled(ways, [nil, method.name]).find do |each|
+        anywhere || each.how != "published here" || method.callers.include?(each.owner.to_s)
       end
       return unless name
 
@@ -1129,7 +1145,7 @@ module Sigfactory
       unbound = builds || %w[instance_method public_instance_method].include?(call.name)
       arms.any? do |arm|
         next true if ANY.include?(arm)
-        next true if of && on_a_class?(arm, of)
+        next true if of && on_a_class?(arm, of, call.beside)
         # No public_send reaches the initialize of an object that is there.
         next true if callers.include?(arm) && !(builds && PUBLIC_BY_NAME.include?(call.name))
         next false unless unbound
@@ -1141,12 +1157,15 @@ module Sigfactory
     # Whether an object of the type runs the method though no class of the
     # callers says so. Each object runs a method of Object, and a class runs
     # those of Module and of each module it is extended with. The extend may
-    # run late or stand in a library's hook, so no class counts as free of it.
+    # run late or stand in a library's hook, so no class counts as free of it but
+    # one that the caller asked the booted app about (Call#beside).
     # @rbs arm: String
     # @rbs method: Method
-    #: (String, Method) -> bool
-    def self.on_a_class?(arm, method)
+    # @rbs beside: Array[String]?
+    #: (String, Method, ?Array[String]?) -> bool
+    def self.on_a_class?(arm, method, beside = nil)
       return true if EVERYONE.include?(method.owner)
+      return false if method.mixed && beside && !beside.include?(method.owner.split("::").last.to_s)
 
       (method.mixed || %w[::Module ::Class].include?(method.owner)) && (arm.start_with?("singleton(") || %w[::Module ::Class].include?(arm))
     end
@@ -1465,7 +1484,8 @@ module Sigfactory
     def self.names_in(path, text, data: false)
       found = [] #: Array[Name]
       tree = Trees.of(text).value
-      walk(tree, [], path, found, false, nil, Frame.new(kind: "loose", name: nil, sure: false, data: data ? DataNames.in(tree) : NO_DATA))
+      walk(tree, [], path, found, false, nil, Frame.new(kind: "loose", name: nil, sure: false, data: data ? DataNames.in(tree) : NO_DATA, tree:))
+      ListedNames.each_changed(tree)&.then { found << Name.new(path: path, line: _1.location.start_line, owner: nil, name: nil, how: "iterates", passes: nil, around: []) }
       found.concat(DataNames.taking(tree).map { Name.new(path: path, line: _1.location.start_line, owner: nil, name: nil, how: "loose", passes: nil, around: []) }) if data
       # The macro that takes the name may stand in any class, since a hash or
       # a call can hand it on.
@@ -1636,7 +1656,11 @@ module Sigfactory
         # Straight in the body of a class or a module, the call publishes for
         # the objects of that one and of the ones below it.
         here = own && !blocked && frame.sure && frame.name.nil? && %w[class module].include?(frame.kind)
-        publishes(node).each { note.(_1, here ? "published here" : "published") }
+        listed = ListedNames.reads(frame.tree) if frame.tree && PUBLISHING.include?(Redefined.sent(node).first.to_s)
+        names = publishes(node, listed || {})
+        names.each { note.(_1, here ? "published here" : "published") }
+        # The names of a list hold as long as Array has Ruby's own `each`.
+        note.(nil, "published by each") if listed && names != publishes(node)
         # A copy of a class is another class with the same methods.
         copied = COPIES.include?(node.name.to_s) && (own ? frame.name.nil? || frame.kind != "class" : node.receiver.is_a?(Prism::ConstantReadNode) || node.receiver.is_a?(Prism::ConstantPathNode))
         note.(nil, "copied") if copied && !node.receiver&.slice&.match?(/(?:\A|::)[A-Z][A-Z\d_]{4,}\z/)
@@ -2023,8 +2047,9 @@ module Sigfactory
     # and a call around one (`public attr_reader :price`) give the names
     # they define, which are no private method's.
     # @rbs node: Prism::CallNode
-    #: (Prism::CallNode) -> Array[String?]
-    def self.publishes(node)
+    # @rbs listed: Hash[Integer, Array[String]] -- what ListedNames says of a read
+    #: (Prism::CallNode, ?Hash[Integer, Array[String]]) -> Array[String?]
+    def self.publishes(node, listed = {})
       # `send(:public, *names)` publishes as `public(*names)` does.
       called, given = Redefined.sent(node)
       return [] unless PUBLISHING.include?(called.to_s)
@@ -2034,6 +2059,7 @@ module Sigfactory
         case part
         when Prism::SymbolNode, Prism::StringNode then [part.unescaped]
         when Prism::DefNode then nil
+        when Prism::LocalVariableReadNode then listed.fetch(part.location.start_offset, [nil])
         when Prism::CallNode
           defines = !part.receiver && (part.arguments&.arguments || []).any? { _1.is_a?(Prism::DefNode) || _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
           defines ? nil : [nil]

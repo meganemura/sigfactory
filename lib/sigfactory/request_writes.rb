@@ -157,10 +157,11 @@ module Sigfactory
     # controller test for the keys it gives.
     # @rbs texts: Hash[String, String]
     # @rbs keys: Set[String]
-    # @rbs strings: Set[String] -- the columns that hold a String in each model that has them
+    # @rbs strings: Hash[String, Set[String]] -- the columns that hold a String in each model that has them, with those models
+    # @rbs makers: Hash[[String, String], String] -- the calls of a test that give a record, as `create(:message)` does, by their name and what they ask for, with its model
     # @rbs listed: bool -- whether the id of a model is a list of columns
-    #: (Hash[String, String], Set[String], ?Set[String], ?listed: bool) -> Hash[String, String]
-    def self.places(texts, keys, strings = Set.new, listed: false) = new(texts, keys, strings, listed:).places
+    #: (Hash[String, String], Set[String], ?Hash[String, Set[String]], ?makers: Hash[[String, String], String], ?listed: bool) -> Hash[String, String]
+    def self.places(texts, keys, strings = {}, makers: {}, listed: false) = new(texts, keys, strings, makers:, listed:).places
 
     # The key that stands for every key, in what a library may write.
     ANY = "*" #: String
@@ -253,7 +254,9 @@ module Sigfactory
 
     # @rbs @texts: Hash[String, String]
     # @rbs @keys: Set[String]
-    # @rbs @strings: Set[String]
+    # @rbs @strings: Hash[String, Set[String]]
+    # @rbs @remade: Hash[Symbol, bool]
+    # @rbs @makers: Hash[[String, String], String]
     # @rbs @listed: bool
     # @rbs @given: Hash[[String?, Symbol], Array[Given]]?
     # @rbs @members: Hash[Symbol, bool]
@@ -272,18 +275,21 @@ module Sigfactory
 
     # @rbs texts: Hash[String, String]
     # @rbs keys: Set[String]
-    # @rbs strings: Set[String]
+    # @rbs strings: Hash[String, Set[String]]
+    # @rbs makers: Hash[[String, String], String]
     # @rbs listed: bool
     # @rbs library: ^(String) -> Array[String] | nil
-    #: (Hash[String, String], Set[String], ?Set[String], ?listed: bool, ?library: (^(String) -> Array[String])?) -> void
-    def initialize(texts, keys, strings = Set.new, listed: false, library: nil)
+    #: (Hash[String, String], Set[String], ?Hash[String, Set[String]], ?makers: Hash[[String, String], String], ?listed: bool, ?library: (^(String) -> Array[String])?) -> void
+    def initialize(texts, keys, strings = {}, makers: {}, listed: false, library: nil)
       @library = library
       @makes = Set.new #: Set[String]
       @texts = texts
       @keys = keys
       @strings = strings
+      @makers = makers
       @listed = listed
       @members = {} #: Hash[Symbol, bool]
+      @remade = {} #: Hash[Symbol, bool]
       parents = {} #: Hash[Prism::Node, Prism::Node]
       @parents = parents.compare_by_identity
       @asked = Set.new #: Set[[Prism::DefNode, Symbol]]
@@ -730,7 +736,7 @@ module Sigfactory
         return own.all? { text?(last(_1.node.body)) && !returns?(_1.node) } if own.any?
         return one?(value.receiver, path, asked) if value.name == :to_param
 
-        TEXTS.include?(value.name) || (!opaque? && ((value.name == :id && !@listed) || @strings.include?(value.name.to_s)))
+        TEXTS.include?(value.name) || (!opaque? && ((value.name == :id && !@listed) || column?(value, path)))
       when Prism::LocalVariableReadNode then named_one?(value.name, path, asked)
       when Prism::InstanceVariableReadNode
         reader = value.name.to_s.delete_prefix("@").to_sym
@@ -752,6 +758,82 @@ module Sigfactory
       found.any? && found.all? { one?(_1.value, _1.path, [*asked, name]) }
     end
 
+    # Whether a call reads a column that holds a String, of what is surely a
+    # record. Another object may answer the name with a list, as a mail does
+    # `to`.
+    # @rbs call: Prism::CallNode
+    # @rbs path: String
+    #: (Prism::CallNode, String) -> bool
+    def column?(call, path)
+      models = @strings[call.name.to_s]
+      return false if models.nil? || !call.arguments.nil? || !call.block.nil? || computes_name?(call.name.to_s)
+
+      model = record(call.receiver, path, [])
+      !model.nil? && models.include?(model)
+    end
+
+    # The model of the record that a value surely is: what a call of a test
+    # makes or finds by a name it spells, or a name whose every value in the
+    # texts is a record of that model.
+    # @rbs value: Prism::Node?
+    # @rbs path: String
+    # @rbs asked: Array[Symbol]
+    #: (Prism::Node?, String, Array[Symbol]) -> String?
+    def record(value, path, asked)
+      case value
+      when Prism::ParenthesesNode, Prism::StatementsNode then record(last(value), path, asked)
+      when Prism::LocalVariableReadNode then named_record(value.name, path, asked)
+      when Prism::InstanceVariableReadNode
+        reader = value.name.to_s.delete_prefix("@").to_sym
+        named_record(value.name, path, asked) unless spelled_name?(value.name) || member?(reader)
+      when Prism::CallNode
+        return unless value.receiver.nil? && value.block.nil?
+
+        given = value.arguments&.arguments
+        return (named_record(value.name, path, asked) if answers?(value, path)) if given.nil?
+
+        model = @makers[[value.name.to_s, word(given.first).to_s]]
+        model if model && given.drop(1).all? { literal?(_1) || hash_elements(_1) } && !remade?(value.name)
+      end
+    end
+
+    # @rbs name: Symbol
+    # @rbs path: String
+    # @rbs asked: Array[Symbol]
+    #: (Symbol, String, Array[Symbol]) -> String?
+    def named_record(name, path, asked)
+      return if asked.include?(name)
+
+      models = held(name, path).map { record(_1.value, _1.path, [*asked, name]) }.uniq
+      models.first if models.size == 1
+    end
+
+    # Whether the texts may give a test another method in place of the
+    # library's that makes or finds a record. An action of a controller has
+    # such a name too, and no test runs it on itself.
+    # @rbs name: Symbol
+    #: (Symbol) -> bool
+    def remade?(name)
+      @remade.fetch(name) do
+        @remade[name] = given.key?([nil, :let]) || given.key?([nil, name]) || defs.fetch(name, []).any? { !_1.path.start_with?("app/controllers/") || mixed_in?(_1.node) } || computes_name?(name.to_s) || defined_by_name?(name.to_s)
+      end
+    end
+
+    # Whether a definer or an alias of the texts spells the name.
+    # @rbs name: String
+    #: (String) -> bool
+    def defined_by_name?(name)
+      @texts.any? do |path, text|
+        text.match?(/\b(?:define_\w*method|attr\w*|alias\w*|delegate)\b/) && !path.end_with?(".haml", ".slim") && nodes(text).any? do |node|
+          case node
+          when Prism::AliasMethodNode then word(node.new_name) == name
+          when Prism::CallNode then DEFINERS.include?(node.name) && (node.arguments&.arguments || []).any? { word(_1) == name }
+          else false
+          end
+        end
+      end
+    end
+
     # Whether a call with no receiver gives one String: a def or a `let` of
     # the class body or the block around it answers it, and so may each other
     # of the name, but no method that a module of the app, a reader, or a
@@ -760,12 +842,18 @@ module Sigfactory
     # @rbs path: String
     # @rbs asked: Array[Symbol]
     #: (Prism::CallNode, String, Array[Symbol]) -> bool
-    def called_one?(call, path, asked)
+    def called_one?(call, path, asked) = answers?(call, path) && named_one?(call.name, path, asked)
+
+    # Whether a def or a `let` that the texts show around a call with no
+    # receiver answers it.
+    # @rbs call: Prism::CallNode
+    # @rbs path: String
+    #: (Prism::CallNode, String) -> bool
+    def answers?(call, path)
       at = call.location.start_offset
       return false unless held(call.name, path).any? { _1.path == path && _1.scope&.cover?(at) }
-      return false if member?(call.name) || given.key?([nil, :let]) || defs.fetch(call.name) { [] }.any? { _1.path.start_with?("app/", "config/") }
 
-      named_one?(call.name, path, asked)
+      !member?(call.name) && !given.key?([nil, :let]) && defs.fetch(call.name) { [] }.none? { _1.path.start_with?("app/", "config/") }
     end
 
     # The calls that take the name of a method or a column and make no reader
@@ -1000,10 +1088,35 @@ module Sigfactory
       case value
       when Prism::StringNode, Prism::InterpolatedStringNode, Prism::NilNode then true
       when Prism::CallNode
-        TEXTS.include?(value.name) || ((value.receiver.nil? || value.receiver.is_a?(Prism::SelfNode)) && @strings.include?(value.name.to_s))
+        TEXTS.include?(value.name) || ((value.receiver.nil? || value.receiver.is_a?(Prism::SelfNode)) && of_model?(value))
       when Prism::SuperNode, Prism::ForwardingSuperNode then true
       else false
       end
+    end
+
+    # Whether a call on self in an instance method of a model reads a column
+    # of it that holds a String. The model, or a module in front of it, may
+    # answer the name with a method of its own, which `super` calls the column
+    # from. A class of the last name in another module counts as another one.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def of_model?(call)
+      models = @strings[call.name.to_s] or return false
+      return false if opaque? || defs.key?(call.name) || member?(call.name) || computes_name?(call.name.to_s)
+
+      around = @parents[call]
+      around = @parents[around] until around.nil? || around.is_a?(Prism::DefNode) || around.is_a?(Prism::BlockNode)
+      return false unless around.is_a?(Prism::DefNode) && around.receiver.nil?
+
+      around = @parents[around]
+      around = @parents[around] until around.nil? || around.is_a?(Prism::DefNode) || around.is_a?(Prism::ClassNode) || around.is_a?(Prism::ModuleNode) || around.is_a?(Prism::SingletonClassNode) || around.is_a?(Prism::BlockNode)
+      return false unless around.is_a?(Prism::ClassNode)
+
+      names = [around.constant_path.slice.delete_prefix("::")] #: Array[String]
+      while (around = @parents[around])
+        names.unshift(around.constant_path.slice) if around.is_a?(Prism::ClassNode) || around.is_a?(Prism::ModuleNode)
+      end
+      models.include?(names.join("::"))
     end
 
     # @rbs text: String

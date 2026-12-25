@@ -91,6 +91,16 @@ module Sigfactory
     # Ruby's own calls that hand their block what the receiver holds.
     ITERATORS: Array[String]
 
+    # The calls of Active Record that hand their block records of the model they
+    # are called on, and the macros that hand theirs the record they run for. The
+    # macros of validation are not among them: Active Model gives them to any class.
+    RECORDS: Array[String]
+
+    RECORD_CALLBACKS: Regexp
+
+    # What gives a class macros of those names for objects of another kind.
+    CHAINS: Array[String]
+
     # Those that hand it the receiver.
     ITSELF: Array[String]
 
@@ -136,29 +146,29 @@ module Sigfactory
       def members: () -> [ :owner, :space, :object, :name, :given, :hook, :routes ]
     end
 
-    @texts: Hash[String, String]
-
-    @leaks: Set[String]
-
-    @foreign: Hash[String, Set[Symbol]]
-
-    @path: String
-
-    @classes: Set[String]
-
-    @macros: Set[String]
-
-    @built: bool
-
-    @handed: Set[Prism::Node]
-
-    @strange: Set[[ String, Integer ]]
-
-    @nodes: Array[Prism::Node]
+    @calls: Hash[String, Array[Prism::CallNode]]
 
     @defs: Hash[String, Array[Prism::DefNode]]
 
-    @calls: Hash[String, Array[Prism::CallNode]]
+    @nodes: Array[Prism::Node]
+
+    @strange: Set[[ String, Integer ]]
+
+    @handed: Set[Prism::Node]
+
+    @built: bool
+
+    @macros: Set[String]
+
+    @classes: Set[String]
+
+    @path: String
+
+    @foreign: Hash[String, Set[Symbol]]
+
+    @leaks: Set[String]
+
+    @texts: Hash[String, String]
 
     @spelled: Set[String]
 
@@ -404,6 +414,13 @@ module Sigfactory
     # @rbs value: bool
     # : (Prism::CallNode, Scope, bool) -> void
     def call: (Prism::CallNode, Scope, bool) -> void
+
+    # Whether a call of the name hands its block a record of a model, or a
+    # list of them. A name that the app gives a body of its own may hand it
+    # anything.
+    # @rbs name: String
+    # : (String) -> bool
+    def records?: (String) -> bool
 
     # Whether the call may give a controller of any class.
     # @rbs node: Prism::CallNode

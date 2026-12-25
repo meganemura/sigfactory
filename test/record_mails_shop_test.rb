@@ -50,14 +50,18 @@ class RecordMailsShopTest < Minitest::Test
   RUBY
 
   # A private method of a module: the mailer's class runs it where the module
-  # extends it, a class above it, or, in production alone, another mailer.
+  # extends it or a class above it, in production alone too. Another mailer, or
+  # the views, do not.
   COUNTED = {
     "Extended" => ["app/mailers/letter_mailer.rb", "LetterMailer.extend(Extended)\n"],
     "Included" => ["app/mailers/root_mailer.rb", "class << RootMailer\n  include Included\nend\n"],
     "Late" => ["config/initializers/late.rb", "ActiveSupport.on_load(:action_mailer) { extend Late }\n"],
+    "Production" => ["config/initializers/production.rb", "Rails.application.config.to_prepare { LetterMailer.extend(Production) if Rails.env.production? }\n"],
+    "Mixed" => ["app/mailers/letter_mailer.rb", "class LetterMailer\n  include Mixed\nend\n"],
+    "Viewed" => ["app/helpers/application_helper.rb", "module ApplicationHelper\n  include Viewed\nend\n"],
     "Elsewhere" => ["config/initializers/elsewhere.rb", "Rails.application.config.to_prepare { Devise::Mailer.extend(Elsewhere) }\n"]
   }.freeze
-  def results(more, roles: nil)
+  def results(more, roles: nil, files: {})
     Dir.mktmpdir do |top|
       dir = File.join(top, "shop")
       FileUtils.mkdir_p(dir)
@@ -71,6 +75,7 @@ class RecordMailsShopTest < Minitest::Test
         Probe.write(dir, "app/models/#{name.downcase}.rb", "module #{name}\n  private def tally(_customer, count) = count\n  def total = tally(nil, 1)\nend\n")
         File.write(File.join(dir, path), line, mode: "a")
       end
+      files.each { |path, text| Probe.write(dir, path, text) }
       model = File.join(dir, "app/models/customer.rb")
       File.write(model, "#{"require \"roles\"\n" if roles}#{File.read(model).sub(/^end\s*\z/) { "\n#{SENDS}#{more}end\n" }}")
       status, _out, err = Shop.sigfactory(dir, "rbs")
@@ -90,7 +95,31 @@ class RecordMailsShopTest < Minitest::Test
     assert_equal [nil, nil], variables.values_at("@seat", "@base")
     assert_nil rows.fetch("parameters").find { _1["method"] == "letter" }&.fetch("type")
     counted = rows.fetch("parameters").select { _1["parameter"] == "count" }
-    assert_equal COUNTED.keys.sort.to_h { ["::#{_1}", nil] }, counted.to_h { [_1["owner"], _1["type"]] }.sort.to_h
+    assert_equal COUNTED.keys.sort.to_h { ["::#{_1}", ("::Integer" if %w[Elsewhere Viewed].include?(_1))] }, counted.to_h { [_1["owner"], _1["type"]] }.sort.to_h
+  end
+
+  # A page that mixes a module in, and a concern whose ClassMethods code sets.
+  { "page" => ["app/views/orders/free.html.erb", "<% LetterMailer.extend(Elsewhere) %>\n"],
+    "constant" => ["config/initializers/wide.rb", "Rails.application.config.to_prepare { Rooted.const_set(:ClassMethods, Elsewhere) }\n"] }.each do |name, (path, text)|
+    define_method("test_a_#{name}_that_may_mix_a_module_into_the_mailer_counts_for_all") do
+      Shop.require!(self)
+      rows = results("", files: { path => text, "app/mailers/rooted.rb" => "module Rooted\n  extend ActiveSupport::Concern\nend\n" })
+      assert_nil rows.fetch("parameters").find { _1["parameter"] == "count" && _1["owner"] == "::Elsewhere" }.fetch("type")
+    end
+  end
+
+  # `reject_if: proc { }` in a model takes Ruby's own proc: what the line may
+  # define is on the mailer, and what the loop defines on the objects of Loop.
+  BASKET = "class Basket < ApplicationRecord\n  self.table_name = \"customers\"\n  has_many :orders, foreign_key: :customer_id\n  accepts_nested_attributes_for :orders, reject_if: proc { |row| row[\"note\"].blank? }\nend\n"
+  GREETS = "module GreetsHelper\n  def greeting = tidy(\"Dear\", 1)\n\n  private\n\n  def tidy(word, size) = word * size\nend\n"
+  { "stands_beside_the_line" => ["app/models/loop.rb", "class Loop\n  ENV.to_a.first(1).each { |name, _| define_method(name) { 1 } }\nend\n", "::String"],
+    "of_a_mailer_does_not" => ["app/mailers/letter_mailer.rb", "#{WRITTEN}class LetterMailer\n  OPTIONS = { reject_if: proc { 1 } }\nend\n", nil] }.each do |name, (path, text, type)|
+    define_method("test_a_proc_#{name}") do
+      Shop.require!(self)
+      rows = results("", files: { "app/models/basket.rb" => BASKET, "app/helpers/greets_helper.rb" => GREETS, path => text })
+      found = rows.fetch("parameters").find { _1["parameter"] == "word" && _1["owner"] == "::GreetsHelper" }
+      assert_equal [type], [found.fetch("type")], found["reason"]
+    end
   end
 
   # Ruby asks the record for a name, and it gives one: `define_method` works.

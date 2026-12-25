@@ -21,6 +21,11 @@ module Sigfactory
     # hash they are given, on the object or on one that they make.
     FILLS: Regexp
 
+    # Those of them that fill the object itself, or make one of its own class.
+    # `build_box` and `create_box` make one of the class that an association
+    # names.
+    OWN_FILLS: Regexp
+
     # The calls by which a relation takes in a hash of its own parts, whose
     # `create_with` fills what it makes later. A Hash answers them too.
     MERGES: Array[Symbol]
@@ -56,6 +61,10 @@ module Sigfactory
     ABOVE_ALL: Array[String]
 
     LOOSE_TYPE: Regexp
+
+    # A record of a model with an interface that sigfactory writes for that
+    # model, which says how the record was made: still an object of the class.
+    MADE: Regexp
 
     # The calls that run at once the method that they are given the name of.
     RUNS: Set[Symbol]
@@ -190,6 +199,12 @@ module Sigfactory
 
     type place = [ String, Integer, String ]
 
+    # those of them that a method of the class around them calls on self
+    @homes: Set[Prism::Node]
+
+    # a place that hands on the name of a call of FILLS
+    @handed: String?
+
     # what the keys that a call joins from parts look like, where it has no other unspelled key
     @shaped: Hash[place, Array[Regexp]]
 
@@ -300,8 +315,14 @@ module Sigfactory
 
     @scope: Prism::Node?
 
+    # those of them that are written on self in a method of that class
+    @selves: Set[place]
+
     # the constant that the call is written on
     @asked: Hash[place, String]
+
+    # the class of the record that each association of one record gives, by the association's name, "" where the text does not say
+    @ones: Hash[String, Set[String]]
 
     # the associations that give one record, and that no text defines a method for
     @linked: Set[String]
@@ -321,9 +342,6 @@ module Sigfactory
 
     # a call of Object#with whose keys no text spells
     @swaps: String?
-
-    # a place that hands on the name of a call of FILLS
-    @handed: String?
 
     # mixed names each module that the booted app mixes into something. A
     # module that is not one of them may still be put into any class. answers
@@ -376,6 +394,13 @@ module Sigfactory
     # : (Prism::Node) -> bool
     def into?: (Prism::Node) -> bool
 
+    # Whether the call is on the class around it, on an object of it, or on
+    # one of a class below: it stands in a method of the class, and in no block
+    # that another method may run on another object.
+    # @rbs receiver: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def home?: (Prism::Node?) -> bool
+
     # @rbs argument: Prism::Node
     # @rbs runs: bool -- whether the call may run a method of the reader
     # : (Prism::Node, bool) -> bool
@@ -422,6 +447,27 @@ module Sigfactory
     # @rbs calls: Hash[place, Array[Parameters::Call]]
     # : (place, String?, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
     def merges?: (place, String?, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+
+    # Whether the call may make a record of the family for an association, as
+    # `build_box` does: what it is called on is of another class.
+    # @rbs name: String
+    # @rbs family: Array[String]
+    # : (String, Array[String]) -> bool
+    def makes?: (String, Array[String]) -> bool
+
+    # The classes that the associations of one record give, by the names of
+    # those. A name that a text computes stands under "".
+    # @rbs texts: Hash[String, String]
+    # @rbs trees: Array[[String, Prism::ProgramNode]]
+    # : (Hash[String, String], Array[[String, Prism::ProgramNode]]) -> Hash[String, Set[String]]
+    def ones: (Hash[String, String], Array[[ String, Prism::ProgramNode ]]) -> Hash[String, Set[String]]
+
+    # The class that the association names, by its own name where its options
+    # are written out and none names another, "" where the text does not say.
+    # @rbs call: Prism::CallNode
+    # @rbs name: String
+    # : (Prism::CallNode, String) -> String
+    def given_class: (Prism::CallNode, String) -> String
 
     # Whether the receiver may be of the family. A call with no receiver is on
     # the class around it, or on an object of it.

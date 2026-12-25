@@ -26,6 +26,8 @@ module Sigfactory
       GIVES_NIL = "implicitly-returns-nil" #: String
       # Two of these answer alike: RBS writes a method of all objects at one.
       EVERY = %w[Object Kernel BasicObject].freeze #: Array[String]
+      # The folder of the signatures of Ruby's own classes.
+      CORE = RBS::EnvironmentLoader::DEFAULT_CORE_ROOT.to_s #: String
       # What the signatures of a model add to one that has no row, whose
       # readers may give nil.
       UNSAVED = :_Unsaved #: Symbol
@@ -217,6 +219,9 @@ module Sigfactory
         names = value.map { written_atom(_1) || (return nil) }.uniq
         return nil if names.empty?
 
+        # A union says no more of a class than of the one above it.
+        names = names.reject { |name| names.any? { _1 != name && above(name).include?(_1) } }
+
         both = %w[::TrueClass ::FalseClass]
         names = names - both + ["bool"] if (both - names).empty?
         # The checker takes no object of ::TrueClass for a bool, as it takes true.
@@ -227,6 +232,17 @@ module Sigfactory
         type = names.one? ? names.fetch(0) : "(#{names.sort.join(" | ")})"
         none ? "#{type}?" : type
       end
+
+      # The classes above the one that a type names, with no type argument, as
+      # the signatures say.
+      # @rbs type: String
+      #: (String) -> Array[String]
+      def above(type)
+        return [] unless type.match?(/\A::[\w:]+\z/)
+
+        definition(type.delete_prefix("::"), false)&.ancestors&.ancestors.to_a.filter_map { _1.name.to_s if _1.is_a?(RBS::Definition::Ancestor::Instance) && _1.name.class? } - [type]
+      end
+      private :above
 
       # @rbs atom: Atom
       #: (Atom) -> String?
@@ -249,12 +265,23 @@ module Sigfactory
 
         method = definition(entry.owner, entry.itself)&.methods&.[](entry.name)
         owner = method&.implemented_in&.then { plain(_1) }
-        stands = owner && (owner == entry.owner || (EVERY.include?(owner) && EVERY.include?(entry.owner)))
+        stands = owner && (owner == entry.owner || (EVERY.include?(owner) && (EVERY.include?(entry.owner) || (entry.place == 0 && core?(entry.owner)))))
         @methods[key] = if method && stands
           method.defs.map { |one| one.each_annotation.any? { _1.string == GIVES_NIL } ? or_nil(one.type) : one.type }
         end
       end
       private :overloads
+
+      # Whether the class or module is Ruby's own. Its signature leaves out a
+      # method of C that it writes over and that keeps what the signature of
+      # Object says, as String#dup and Set#eql? do.
+      # @rbs owner: String
+      #: (String) -> bool
+      def core?(owner)
+        entry = @env.class_decls[RBS::TypeName.parse("::#{owner}")]
+        !entry.nil? && entry.primary_decl.location&.buffer&.name.to_s.start_with?("#{CORE}/")
+      end
+      private :core?
 
       # @rbs type: RBS::MethodType
       #: (RBS::MethodType) -> RBS::MethodType

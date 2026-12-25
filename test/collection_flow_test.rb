@@ -21,6 +21,20 @@ class CollectionFlowTest < Minitest::Test
     assert_equal({ a: "1" }, pairs.("a, self.b, c[0], $d = 1, 2, 3, 4"))
   end
 
+  # The checker says that `x` holds the value of `x ||= value`, though it may
+  # hold what it held before: each name that takes it is no surer.
+  def test_the_names_that_carry_a_local_that_a_memo_keeps
+    carried = lambda do |body|
+      nodes = [Prism.parse("def go(x)\n  x ||= 1\n#{body}\nend").value.statements.body.first]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      found = Sigfactory::CollectionFlow.carried(nodes)
+      found && %i[a b c @d].select { |name| nodes.any? { |node| found.include?(node) && node.respond_to?(:name) && node.name == name } }
+    end
+    { "a = 1; b = a" => [], "a = x" => %i[a], "a = 1; b = a; a = x" => %i[a b], "a = [1]; a[0] = x" => %i[a], "fill(a = 1, x)" => %i[a], "[x].each { |a| b = 1 }" => %i[a b], "a = 1; a = 2 if x.zero?" => %i[a], "a, b = 1, x" => %i[a b],
+      "a = 1; yield(a, x)" => %i[a], "b = 3; a = b; a << x; c = 1" => %i[a b], "a[0], c = x, 1; b = 1" => %i[c], "[x].each { b = _1 }" => %i[b], "@d = x; b = @d; c = 1" => %i[b @d], "case x\nin [a] then b = 1\nend" => %i[a b], "a = 1 if b = 2" => [] }.each { |body, names| assert_equal names, carried.(body), body }
+    ["return 1 if x.zero?", "raise unless x", "@d ||= 1", "binding", "eval(\"a = x\")", "send(:go, x)", "loop { break if x }"].each { |body| assert_nil carried.(body), body }
+  end
+
   # A class below an Array gives its elements a type that its name does not
   # say. One that stands beside a collection in a union is not shown to be.
   def test_a_class_is_a_collection_where_a_call_on_it_alone_reaches_one
@@ -637,6 +651,15 @@ end
     held, = Sigfactory::CollectionFlow.held_hashes([text.sub(/^  def other.*\n/, "")])
     assert_includes held, "@seen"
     assert_empty Sigfactory::CollectionFlow.reflected([text])
+  end
+
+  # instance_variable_get asks for the variable's name, so a send of a name
+  # alone never is one, whatever the name.
+  def test_a_send_of_a_name_alone_reads_no_variable_by_name
+    any = Set[Sigfactory::CollectionFlow::ANY_VARIABLE]
+    ["send(k)", "row.public_send(k)", "send(\"old_\#{k}\")", "send(k) { 1 }", "send"].each { |text| assert_empty Sigfactory::CollectionFlow.reflected([text]), text }
+    ["send(k, name)", "row.public_send(k, \"@rows\")", "send(*given)", "send(k, *given)", "send(:instance_variable_get, name)", "def hand(...) = send(...)",
+     "send(k, **given)"].each { |text| assert_equal any, Sigfactory::CollectionFlow.reflected([text]), text }
   end
   def test_a_result_that_cannot_carry_the_collection_keeps_its_type
     Dir.mktmpdir do |root|

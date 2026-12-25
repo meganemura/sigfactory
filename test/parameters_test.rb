@@ -928,6 +928,18 @@ end
     assert_equal ["extra"], Courier.instance_method(:take).bind_call(box, "extra")
   end
 
+  # The checker names the interface of a record that may not be saved as the
+  # owner of the method, which is the model's own def all the same.
+  def test_a_call_on_a_record_that_may_not_be_saved_reaches_the_models_own_method
+    found = P::Method.new(owner: "::Crate", name: "stow", parameters: [parameter("req", "item")], callers: ["::Crate"], open: nil)
+    on = ->(type, line, held) { call("stow", [["lvar", type]], line:, reached: ["::Crate::#{held}#stow"], receiver: "lvar", receiver_type: "::Crate & ::Crate::#{held}") }
+    assert_equal({ "item" => "::Integer | ::String" }, public_decide(found, [on.("::Integer", 1, "_Unsaved"), on.("::String", 2, "_Record")]))
+    assert_equal({ "item" => "::Integer" }, decide(found, [on.("::Integer", 1, "_Unsaved")]))
+    other = call("stow", [["lvar", "::String"]], line: 3, reached: ["::Shelf::_Unsaved#stow"], receiver: "lvar", receiver_type: "::Shelf & ::Shelf::_Unsaved")
+    # The other model may be a class below, which has the method from here.
+    assert_match(/passes ::String and may reach it/, public_decide(found, [on.("::Integer", 1, "_Unsaved"), other]).fetch("item"))
+  end
+
   def test_a_class_method_takes_the_calls_on_its_class_and_on_the_relations_that_forward_to_it
     found = P::Method.new(owner: "::Crate", name: "self.stow", parameters: [parameter("req", "item")],
                           callers: ["::Crate", "singleton(::Crate)", "::Crate::ActiveRecord_Relation"], open: nil,

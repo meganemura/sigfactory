@@ -1097,6 +1097,10 @@ module Sigfactory
     class Flow
       type state = bool | :gone
 
+      # The nodes, beside the ones that step names, whose every part runs
+      # once. Any other, as `one ||= value` or a `for`, may leave a part out.
+      RUNS: Array[singleton(Prism::Node)]
+
       # Where the variable is read while it may be unset.
       attr_reader early_return: bool
 
@@ -1146,8 +1150,18 @@ module Sigfactory
       # : (state, state) -> state
       def meet: (state, state) -> state
 
+      # The state after a part that may not run: a write there says nothing of
+      # what comes next, and neither does a return.
+      # : (Prism::Node?, state) -> state
+      def maybe: (Prism::Node?, state) -> state
+
       # : (Prism::Node?, state) -> state
       def step: (Prism::Node?, state) -> state
+
+      # Whether a break or a next may leave the part of a loop. One of a loop
+      # in it counts too, and one of a block or a def does not.
+      # : (Prism::Node?) -> bool
+      def left?: (Prism::Node?) -> bool
 
       # : (Prism::RescueNode?, state) -> state
       def rescues: (Prism::RescueNode?, state) -> state
@@ -1187,9 +1201,10 @@ module Sigfactory
       # : (Prism::Node, state) -> void
       def inline_super: (Prism::Node, state) -> void
 
-      # Whether the super reaches the def that writes the variable.
-      # : (Prism::Node) -> bool
-      def writes_through?: (Prism::Node) -> bool
+      # Whether the super reaches the def that writes the variable, and that
+      # def runs to its end: a break in the block it is given leaves it before.
+      # : (Prism::SuperNode | Prism::ForwardingSuperNode) -> bool
+      def writes_through?: (Prism::SuperNode | Prism::ForwardingSuperNode) -> bool
 
       # : (String, Prism::DefNode, Set[Prism::DefNode]) -> void
       def inline_def: (String, Prism::DefNode, Set[Prism::DefNode]) -> void

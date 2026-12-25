@@ -50,6 +50,19 @@ class WriterCallsTest < Minitest::Test
     assert_nil held.("kinds.each { |kind| kind.new(data) }", [1, "new", "kind", "singleton(::Lid)", data]), "a class beside it"
   end
 
+  # What `create!` gives is a record of the class all the same.
+  def test_a_record_with_the_interface_of_how_it_was_made
+    data = "::Hash[::String, untyped]"
+    held = ->(type) { why("#{BASE}one.update(data)", rows: [[1, "update", "one", type, data]]) }
+
+    assert_nil held.("::Lid & ::Lid::_Unsaved")
+    assert_nil held.("(::Lid | ::Lid & ::Lid::_Unsaved | nil)")
+    assert_nil held.("::Lid & ::Lid::_Record")
+    refute_nil held.("::Box & ::Box::_Unsaved")
+    refute_nil held.("::Lid | ::Box & ::Box::_Unsaved")
+    ["::Lid::_Unsaved", "::Lid & ::Box::_Unsaved", "::_Saves", "::Object & ::Object::_Unsaved", "::ApplicationRecord & ::ApplicationRecord::_Unsaved"].each { refute_nil held.(_1), _1 }
+  end
+
   def test_a_string_that_runs_as_code_spells_its_words
     assert_equal "a hash may hand it to size= by the name at a.rb:1", why("eval(\"Box.new(size: 1)\")")
     assert_equal "the code that instance_eval runs at a.rb:1 hands on the name of a method that fills an object from a hash", why("box.instance_eval(\"go(\#{name})\")")
@@ -222,6 +235,48 @@ class WriterCallsTest < Minitest::Test
     end
     assert_equal "a hash may hand it to size= by the name at the text of a query",
                  why("def make; row = Lid.connection.exec_query(\"select 1 as size\").first; Box.new(row); end")
+  end
+
+  # `build_box` makes a record of the class that the association names, not of
+  # the class of what it is called on, which is all that the checker says.
+  def test_a_record_that_an_association_makes
+    base = "class ApplicationRecord < ActiveRecord::Base; end; class Box < ApplicationRecord; end; class Desk < ApplicationRecord; %s; def make(row) = %s(row); end"
+    row = ->(name) { [[1, name, nil, "::Desk", "::Hash[untyped, untyped]"]] }
+    held = ["has_one :box", "belongs_to :box, optional: true", "has_one \"box\"", "belongs_to :box, class_name: \"Shop::Box\"", "with_options(optional: true) { |it| it.belongs_to :box }", "with_options(optional: true) { belongs_to :box }", "has_one :box, class_name: \"Lid\"; Desk.has_one(NAME, class_name: \"Box\")",
+            "belongs_to :box, **OPTIONS", "has_one(*NAMES)", "has_one :box, class_name: NAME", "belongs_to :box, class_name: \"ApplicationRecord\""]
+    held.each do |line|
+      %w[build_box create_box create_box!].each { |name| refute_nil why(format(base, line, name), rows: row.(name)), "#{line} #{name}" }
+    end
+    assert_nil why(format(base, "has_one :box, class_name: \"Lid\"", "build_box"), rows: row.("build_box"))
+    assert_nil why(format(base, "has_one :lid", "build_lid"), rows: row.("build_lid"))
+    ["has_one :lid, class_name: \"Box\"", "with_options(class_name: \"Box\") { has_one :lid }", "has_one :lid; has_one NAME, class_name: \"Box\""].each do |line|
+      refute_nil why(format(base, line, "build_lid"), rows: row.("build_lid")), line
+    end
+  end
+
+  # A call on self in a method of a class makes or fills an object of that
+  # class or of one below it, also where the checker does not know the call.
+  def test_a_call_on_self_fills_the_class_around_it
+    base = "class Desk; end; class ApplicationRecord < ActiveRecord::Base; end; class Box < ApplicationRecord; end; "
+    ["class Desk; def self.build(all) = all.map { |row| new(**row) }; end", "class Desk; class << self; def make(row) = self.new(row); end; end",
+     "class Shop; class Desk; def self.make(row) = new(row); end; end", "class Lid < ApplicationRecord; def fill(row) = update(row); end"].each do |text|
+      assert_nil why(base + text), text
+    end
+    ["class Box; def self.make(row) = new(row); end", "class ApplicationRecord; def self.make(row) = new(row); end", "class Desk; def Box.make(row) = new(row); end",
+     "class Desk; def self.make(row) = Box.instance_eval { new(row) }; end", "class Desk; def self.make(row) = Box.then_on { new(row) }; end", "class Desk; class << Box; def make(row) = new(row); end; end",
+     "module Makes; def make(row) = new(row); end", "Class.new(Box) { def self.make(row) = new(row) }", "class Desk; Class.new(Box) { def self.make(row) = new(row) }; end", "def make(row) = new(row)",
+     "class Object; def make(row) = new(row); end", "class Desk; RUN = ->(row) { new(row) }; end", "class Desk; def self.make(row) = new(row); Box.go { def self.make(row) = new(row) }; end",
+     "class Desk; class << self; delegate :new, to: :Box; def make(row) = new(row); end; end", "class Desk; extend Gem::Makes; def self.make(row) = new(row); end",
+     "Lid ||= Box; class Lid; def self.make(row) = new(row); end", "Lid, Two = Box, 1; class Lid; def self.make(row) = new(row); end",
+     "module Shop; end; Shop::Lid ||= Box; class Shop::Lid; def self.make(row) = new(row); end", "module Shop; end; Shop::Lid, Two = Box, 1; class Shop::Lid; def self.make(row) = new(row); end",
+     "class Desk; def self.make(row) = [new(row), Box.new(row)]; end"].each do |text|
+      assert_equal HELD, why(base + text), text
+    end
+    ["build_box(row)", "create_box!(row)", "self.box_attributes = row"].each do |call|
+      refute_nil why(base + "class Desk < ApplicationRecord; has_one :box; def make(row) = #{call}; end"), call
+    end
+    below = "class Low < ApplicationRecord; def self.make(row) = new(row); end; class Box < Low; end"
+    assert_equal HELD, why("class ApplicationRecord < ActiveRecord::Base; end; #{below}")
   end
 
   # The constant that a call is written on says the class, also where the

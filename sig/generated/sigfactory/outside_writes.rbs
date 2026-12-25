@@ -10,7 +10,8 @@ module Sigfactory
   # Other code reaches the object by a method that it calls on a receiver, by
   # a name it holds as a symbol or a string (a callback, a send), or by a block
   # that writes the variable and runs later. A controller is reached by its own
-  # code alone, unless that hands self on. A write whose value the checker
+  # code alone, unless that hands self on, or a page or a helper calls a method
+  # on `controller`, which a render in the middle of an action runs. A write whose value the checker
   # typed without nil takes no value away.
   #
   # It is pure: the app's Ruby texts, the classes that Assigned read, the
@@ -26,7 +27,11 @@ module Sigfactory
     # The calls that only read the variable whose name they are given.
     READS: Array[Symbol]
 
-    @code: Assigned::Code
+    # What a page, a helper, or a test calls the controller by.
+    HOLDERS: Array[Symbol]
+
+    # The calls that give their receiver on, or run a block on it.
+    HANDS: Set[Symbol]
 
     @controllers: Set[String]
 
@@ -44,9 +49,13 @@ module Sigfactory
 
     @block_writes: Set[String]
 
-    @handed: Set[String]
+    # each def whose code hands self on, by its path and place; no place for a block outside of a def, and no path either for one in a module. A def that code does not hold, as one under a condition or the first of two of a name, stands under the last part of its class's name, with the place 0
+    @handed: Set[[ String?, Integer? ]]
 
     @module_defs: Array[Assigned::Def]
+
+    # the defs that code holds, by path and place
+    @known: Set[[ String, Integer ]]
 
     @open: Hash[[ String, String, bool ], bool]
 
@@ -56,7 +65,18 @@ module Sigfactory
 
     @made: bool
 
+    # the names that a text calls on `controller`
+    @sent: Set[String]
+
+    # whether a text hands `controller` on
+    @passed: bool
+
+    # whether one calls a name on it that the text does not give
+    @any: bool
+
     @revived: bool
+
+    @code: Assigned::Code
 
     # @rbs code: Assigned::Code
     # @rbs files: Hash[String, String] -- the texts that code was made of
@@ -122,6 +142,17 @@ module Sigfactory
     # @rbs on: Prism::Node
     # : (Prism::CallNode, Prism::Node) -> void
     def called: (Prism::CallNode, Prism::Node) -> void
+
+    # Whether the node names the controller of a page, `controller` or
+    # `view.controller`.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def holder?: (Prism::Node) -> bool
+
+    # Keeps what a call on `controller` runs.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> void
+    def sent: (Prism::CallNode) -> void
 
     # @rbs text: String
     # : (String) -> void

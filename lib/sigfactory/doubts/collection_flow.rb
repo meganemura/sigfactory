@@ -371,6 +371,7 @@ module Sigfactory
         on = row.receiver_type || "untyped"
         found[[*at, :on]] << says.(on)
         found[[*at, :value]] << (says.(on) && Results.arms(on).all? { _1.match?(FLAT) })
+        found[[*at, :gives]] << ((result = row.gives) && says.(result))
         found[[*at, :parts]] << ((given = row.gives) && parts.(given))
         found[[*at, :each]] << (SINGLY.include?(row.name.to_sym) && (elements = on[/\A::(?:Array|Set|Enumerator)\[(.*)\]\z/, 1]) ? says.(elements) : says.(on))
         found[[*at, :one]] << (row.kind == "typed" && !row.reached.empty? ? one.(on) : false)
@@ -700,7 +701,7 @@ module Sigfactory
     def self.reflected(texts)
       found = Set.new #: Set[String]
       texts.each do |text|
-        next unless text.include?("instance_variable_get") || text.match?(/\b(?:send|__send__|method)\b|eval\b/)
+        next unless text.include?("instance_variable_get") || text.match?(/send\b|__send__|\bmethod\b|eval\b/)
 
         nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each do |node|
@@ -716,8 +717,7 @@ module Sigfactory
           # instance_variable_get, and one by a literal name is a mention of
           # that name, read above.
           if SENDS.include?(node.name)
-            name = node.arguments&.arguments&.first
-            found << ANY_VARIABLE unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+            found << ANY_VARIABLE if hands_name?(node.arguments&.arguments || [])
             next
           end
           next unless node.name == :instance_variable_get
@@ -727,6 +727,17 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # Whether a send by a name the text does not give may read a variable by
+    # name. instance_variable_get, and each call that runs a text, asks for an
+    # argument, so `send(name)` alone is none of them: Ruby raises there.
+    #: (Array[Prism::Node]) -> bool
+    def self.hands_name?(given)
+      name = given.first
+      return false if name.nil? || name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+
+      given.size > 1 || name.is_a?(Prism::SplatNode) || name.is_a?(Prism::ForwardingArgumentsNode)
     end
 
     # The variables that the text a call runs may read. A class_eval mostly
@@ -793,7 +804,7 @@ module Sigfactory
       # known here, so any list a variable of theirs holds counts as changed.
       others.each do |(_, own_object), defs|
         found = scan(defs, everywhere | [ANY_VARIABLE])
-        mixed |= found unless own_object
+        mixed |= found - [ANY_VARIABLE] unless own_object
       end
       code.classes.each do |name, body|
         family = related.fetch(name, []).flat_map { first.fetch(_1, Set.new).to_a + own.fetch(_1, Set.new).to_a }
@@ -855,8 +866,10 @@ module Sigfactory
             reads << to
             edges << [to, to.delete_prefix("@")] unless local
             literal << to if container?(node.value)
-            # The checkers do not say of every such write what it stores.
-            unless !container?(node.value) && @typed.flat.include?([entry.path, node.location.start_line, at])
+            # The checkers do not say of every such write what it stores, but
+            # they do of what a call gives.
+            single = node.value.is_a?(Prism::CallNode) && node.value.block.nil? && says?(entry.path, node.value, :gives)
+            unless single || (!container?(node.value) && @typed.flat.include?([entry.path, node.location.start_line, at]))
               arrays << to
               # Not every guard that follows a local reads these writes, so
               # what one of them stores counts as changed.
@@ -1160,13 +1173,14 @@ module Sigfactory
     # The nodes of the defs where the checker's type of a value says nothing:
     # it takes the type of `x ||= value` from the value written and leaves out
     # the old one, which may be a list, and any other name may carry it on. A
-    # method that such a def hands an argument to is one of them. The memo a
+    # method that such a def hands one of those to is one of them, and one with
+    # no parameters, as an action has none, is handed nothing. The memo a
     # def ends with is none, since its result is joined with the variable's
     # type (MemoEnds).
     #: (Array[Assigned::Def]) -> Set[Prism::Node]
     def unsure(methods)
       found = Set.new.compare_by_identity #: Set[Prism::Node]
-      named = methods.group_by { _1.node.name }
+      named = methods.select { _1.node.parameters }.group_by { _1.node.name }
       nodes = {} #: Hash[Assigned::Def, Array[Prism::Node]]
       nodes.compare_by_identity
       methods.each do |entry|
@@ -1174,18 +1188,97 @@ module Sigfactory
         inner.each { inner.concat(_1.compact_child_nodes) }
         nodes[entry] = inner
       end
-      queue = methods.select do |entry|
+      queue = [] #: Array[Assigned::Def]
+      methods.each do |entry|
         body = entry.node.body
         last = body.body.last if body.is_a?(Prism::StatementsNode)
-        nodes.fetch(entry).any? { |node| KEEPS.include?(node.class) && !(node.equal?(last) && node.is_a?(Prism::InstanceVariableOrWriteNode)) }
+        inner = nodes.fetch(entry)
+        next if inner.none? { |node| KEEPS.include?(node.class) && !(node.equal?(last) && node.is_a?(Prism::InstanceVariableOrWriteNode)) }
+        next queue << entry unless (carried = CollectionFlow.carried(inner))
+
+        found.merge(carried)
+        inner.each { |node| queue.concat(named.fetch(node.name, [])) if node.is_a?(Prism::CallNode) && node.arguments && carried.include?(node.arguments) }
       end
+      whole = Set.new.compare_by_identity #: Set[Prism::Node]
       queue.each do |entry|
-        next if found.include?(entry.node)
+        next unless whole.add?(entry.node)
 
         found.merge(nodes.fetch(entry))
         nodes.fetch(entry).each { |node| queue.concat(named.fetch(node.name, [])) if node.is_a?(Prism::CallNode) && node.arguments }
       end
       found
+    end
+
+    # The nodes that ask a value which part of them runs.
+    BRANCHES = [Prism::IfNode, Prism::UnlessNode, Prism::WhileNode, Prism::UntilNode, Prism::CaseNode, Prism::CaseMatchNode,
+                Prism::AndNode, Prism::OrNode, Prism::RescueNode].freeze #: Array[untyped]
+    # The nodes that hand a value on to another name, beside the writes.
+    HANDS = [Prism::CallNode, Prism::YieldNode, Prism::SuperNode, Prism::ForNode, Prism::CaseMatchNode, Prism::MatchPredicateNode, Prism::MatchRequiredNode].freeze #: Array[untyped]
+    # The nodes and the calls that leave a branch.
+    LEAVES = [Prism::ReturnNode, Prism::BreakNode, Prism::NextNode, Prism::RedoNode, Prism::RetryNode].freeze #: Array[untyped]
+    STOPS = %i[raise fail throw exit exit! abort].freeze #: Array[Symbol]
+
+    # The nodes of a def that carry a local that `||=` writes on: the ones
+    # around a name of it, and around each name that one of those writes,
+    # fills, or hands to a block. The checker may take a branch that asks it
+    # for one that never runs, so a name written there is one too. Nil where
+    # that cannot be told by names: another kind of memo, a frame handed
+    # out, or such a branch that leaves.
+    #: (Array[Prism::Node]) -> Set[Prism::Node]?
+    def self.carried(nodes)
+      names = Set.new #: Set[Symbol]
+      nodes.each do |node|
+        return if node.is_a?(Prism::CallNode) && (FRAMES.include?(node.name) || SENDS.include?(node.name))
+        next unless KEEPS.include?(node.class)
+        return unless node.is_a?(Prism::LocalVariableOrWriteNode) || node.is_a?(Prism::LocalVariableAndWriteNode)
+
+        names << node.name
+      end
+      inner = {} #: Hash[Prism::Node, Array[Prism::Node]]
+      inner.compare_by_identity
+      nodes.reverse_each { |node| inner[node] = [node, *node.compact_child_nodes.flat_map { inner.fetch(_1) }] }
+      loop do
+        found = Set.new.compare_by_identity #: Set[Prism::Node]
+        nodes.each { |node| found << node if inner.fetch(node).any? { |each| named_by(each).any? { names.include?(_1) } } }
+        before = names.size
+        nodes.each do |node|
+          next unless found.include?(node)
+
+          around = inner.fetch(node)
+          # What takes such a value may keep it in anything it reaches, and a
+          # name of a part of that may stand on either side of a write.
+          names.merge(around.flat_map { named_by(_1) }) if HANDS.include?(node.class) || node.class.name.to_s.match?(/(?:Write|ParameterNode|Target)/)
+          next unless BRANCHES.include?(node.class)
+          next unless node.compact_child_nodes.any? { |child| found.include?(child) && !child.is_a?(Prism::StatementsNode) && !child.is_a?(Prism::ElseNode) }
+          return if around.any? { LEAVES.include?(_1.class) || (_1.is_a?(Prism::CallNode) && STOPS.include?(_1.name)) }
+
+          names.merge(around.flat_map { written_by(_1) })
+        end
+        return found if names.size == before
+      end
+    end
+
+    # The names of the variables that a node reads or writes itself.
+    #: (Prism::Node) -> Array[Symbol]
+    def self.named_by(node)
+      case node
+      when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode, Prism::ClassVariableReadNode, Prism::GlobalVariableReadNode then [node.name]
+      when Prism::ItLocalVariableReadNode then [:it]
+      else written_by(node)
+      end
+    end
+
+    # The names of the variables that a node writes itself, the parameters of
+    # a block among them.
+    #: (Prism::Node) -> Array[Symbol]
+    def self.written_by(node)
+      return [:it] if node.is_a?(Prism::ItParametersNode)
+      return %i[_1 _2 _3 _4 _5 _6 _7 _8 _9] if node.is_a?(Prism::NumberedParametersNode)
+
+      name = node.class.name.to_s
+      return [] unless name.match?(/(?:Local|Instance|Class|Global)Variable\w*(?:Write|Target)Node\z|ParameterNode\z|BlockLocalVariableNode\z/) && node.respond_to?(:name)
+
+      [node.__send__(:name)].compact
     end
 
     # The calls on a value that holds no collection. What one gives comes

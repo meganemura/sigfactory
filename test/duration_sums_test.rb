@@ -107,7 +107,7 @@ class DurationSumsTest < Minitest::Test
     one = model.with(attributes: [attribute.("port", text, "::String"), attribute.("size", "ActiveModel::Type::Integer", "::Integer"), attribute.("moved", text, "::String"), attribute.("total_cents", text, nil),
                                   attribute.("due", "ActiveRecord::Type::Date", "::Date"), attribute.("kind", "ActiveRecord::Enum::EnumType", "\"a\" | \"b\""), attribute.("wait", "ActiveRecord::Type::Interval", "::String")],
                      virtual_attributes: [], replaced: { "moved" => "Moves" })
-    assert_equal Set["::Order#port", "::Order#size"], Sums.columns(Shop.facts.with(models: [one]))
+    assert_equal Set[*["", "::_Record", "::_Unsaved"].flat_map { ["::Order#{_1}#port", "::Order#{_1}#size"] }], Sums.columns(Shop.facts.with(models: [one]))
     # A method of the app's by the same name may stand ahead.
     own = Shop.facts.namespaces.flat_map(&:defined_methods).reject(&:singleton).first.name
     assert_empty Sums.columns(Shop.facts.with(models: [one.with(attributes: [attribute.(own, text, "::String")])]))

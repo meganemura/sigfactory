@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "controller_reach"
 
+require_relative "doubts/made_objects"
 require_relative "literal"
 require_relative "trees"
 
@@ -52,7 +53,8 @@ module Sigfactory
     # is how many positional arguments the call may pass, nil where that is
     # not shown, keys says that it writes a keyword, open that it
     # reaches no private method, and apart that the receiver's text names no
-    # controller (ControllerReach).
+    # controller (ControllerReach). on is a receiver that the checker gave no
+    # type.
     Place = Data.define(
       :name, #: String
       :how, #: String
@@ -62,7 +64,8 @@ module Sigfactory
       :counts, #: Array[Integer]?
       :keys, #: bool
       :open, #: bool
-      :apart #: bool
+      :apart, #: bool
+      :on #: Prism::Node?
     )
 
     # A method the caller asks about: where its defs open, whether it may be
@@ -223,6 +226,7 @@ module Sigfactory
     # @rbs @above: Hash[String, String?]
     # @rbs @reach: ControllerReach
     # @rbs @page: bool
+    # @rbs @made: MadeObjects?
 
     # What says of a receiver whether it may be a controller.
     attr_reader :reach #: ControllerReach
@@ -267,6 +271,7 @@ module Sigfactory
       @yields = {}
       @above = {}
       @page = false
+      @made = nil
       @definitions = definitions.reject { _1.def || _1.label.start_with?("prepend") }
       @remade = {}
       @given = {}
@@ -303,12 +308,15 @@ module Sigfactory
 
     # The methods whose value nobody reads: the largest set in which each
     # one is only read by another of the set, since a ring of methods that
-    # give each other's value gives it to nobody.
+    # give each other's value gives it to nobody. called says of the class a
+    # call stands in whether it, or an object of it, answers with the owner's
+    # methods, as a class does with those of a concern's `class_methods`.
     # @rbs asked: Array[Asked]
     # @rbs related: ^(String?, String) -> bool
-    #: (Array[Asked], ^(String?, String) -> bool) -> Array[Asked]
-    def dropped(asked, related)
-      left = asked.select { |method| candidate?(method, related) }
+    # @rbs called: ^(String?, String) -> bool
+    #: (Array[Asked], ^(String?, String) -> bool, ?called: ^(String?, String) -> bool) -> Array[Asked]
+    def dropped(asked, related, called: related)
+      left = asked.select { |method| candidate?(method, related, called) }
       loop do
         lines = left.flat_map(&:places).to_set
         kept = left.select { |method| places(method, related).all? { |place| place.how != "given" || lines.include?([place.path, place.line]) } }
@@ -423,8 +431,9 @@ module Sigfactory
     # gives shows at its calls alone.
     # @rbs method: Asked
     # @rbs related: ^(String?, String) -> bool
-    #: (Asked, ^(String?, String) -> bool) -> bool
-    def candidate?(method, related)
+    # @rbs called: ^(String?, String) -> bool
+    #: (Asked, ^(String?, String) -> bool, ^(String?, String) -> bool) -> bool
+    def candidate?(method, related, called)
       return false if (method.places.empty? && !method.name.match?(/\w=\z/)) || method.places.any? { @opened[_1] > 1 }
       return false if method.through == RUNS_CHANNEL && @named.key?(EVERY)
       return false if GIVES.fetch(method.through, []).any? { |name| @named.fetch(name, []).any? { _1.line.nil? && _1.counts.nil? && _1.how != "dropped" } }
@@ -435,7 +444,7 @@ module Sigfactory
       found = places(method, related)
       # A call that only the method itself makes, as its own super, does not
       # say that the app is what calls it.
-      return false if !method.action && found.none? { !(_1.how == "given" && method.places.include?([_1.path, _1.line])) && reaches?(_1.owner, method.owner, related) }
+      return false if !method.action && found.none? { !(_1.how == "given" && method.places.include?([_1.path, _1.line])) && reaches?(_1.owner, method.owner, called) }
       found.all? { |place| %w[dropped given].include?(place.how) || (method.action && place.how == "symbol" && @computing.fetch(place.path, []).none? { reaches?(_1, method.owner, related) }) }
     end
 
@@ -509,7 +518,13 @@ module Sigfactory
       # `perform` of a value with no type may be a job's: few names are as
       # rare on other objects.
       job = method.through == RUNS_JOB #: bool
-      found.select { |place| (place.owner != UNKNOWN || job) && !(apart && place.apart) && at_home?(place) && (place.owner != LOOSE || method.through != RUNS_MIGRATION) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
+      # An action of an object that a text makes from a class it does not name
+      # runs with no callback ahead of it.
+      made = lambda do |place|
+        on = place.on
+        method.through == RUNS_ACTION && !on.nil? && (@made ||= MadeObjects.new(@texts.merge(@pages))).made?(place.path, on)
+      end #: ^(Place) -> bool
+      found.select { |place| (made.call(place) || ((place.owner != UNKNOWN || job) && !(apart && place.apart))) && at_home?(place) && (place.owner != LOOSE || method.through != RUNS_MIGRATION) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
     end
 
     # Whether self may be a controller at the place: outside every class and
@@ -686,11 +701,12 @@ module Sigfactory
     # @rbs keys: bool
     # @rbs open: bool
     # @rbs apart: bool
-    #: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool, ?apart: bool) -> void
-    def note(name, how, line, frame, counts: nil, keys: false, open: false, apart: false)
+    # @rbs on: Prism::Node?
+    #: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool, ?apart: bool, ?on: Prism::Node?) -> void
+    def note(name, how, line, frame, counts: nil, keys: false, open: false, apart: false, on: nil)
       # Two defs on a line cannot be told apart.
       how = "read" if how == "given" && line && @opened[[@path, line]] > 1
-      @found << Place.new(name: name, how: how, path: @path, line: line, owner: frame.owner, counts: counts, keys: keys, open: open, apart: apart)
+      @found << Place.new(name: name, how: how, path: @path, line: line, owner: frame.owner, counts: counts, keys: keys, open: open, apart: apart, on: on)
     end
 
     # Reads a node whose value has the fate that how says.
@@ -711,10 +727,11 @@ module Sigfactory
         inner = inside(node, frame.owner)
         # A module may be mixed into any class, so it is not in the list.
         @above[inner] = node.superclass&.slice&.then { "::#{_1.delete_prefix("::")}" } if node.is_a?(Prism::ClassNode) && (node.superclass || !@above.key?(inner))
-        body(node.body, Frame.new(owner: inner, line: nil, name: nil, body: true, block: false))
+        # `LIST = class Page ... end` takes the value of its last statement.
+        walk(node.body, how == "dropped" ? how : "read", Frame.new(owner: inner, line: nil, name: nil, body: true, block: false))
       when Prism::SingletonClassNode
         walk(node.expression, "read", frame)
-        body(node.body, frame.with(line: nil, name: nil, body: false, block: false))
+        walk(node.body, how == "dropped" ? how : "read", frame.with(line: nil, name: nil, body: false, block: false))
       when Prism::DefNode
         inner = frame.with(line: node.location.start_line, name: node.name.to_s, body: false, block: false)
         (@overrides[node.name.to_s] ||= []) << [frame.owner, passes?(node.body)] if RUNS.include?(node.name.to_s)
@@ -846,12 +863,13 @@ module Sigfactory
       last = given.last
       keys = last.is_a?(Prism::KeywordHashNode) && last.elements.any? { _1.is_a?(Prism::AssocNode) }
       receiver = node.receiver
-      apart = !receiver.nil? && !@types.key?([@path, node.location.start_line, name]) && @reach.apart?(@path, receiver)
+      untyped = !@types.key?([@path, node.location.start_line, name])
+      apart = !receiver.nil? && untyped && @reach.apart?(@path, receiver)
       # `shop.name = value` gives the value on its right wherever it stands,
       # to Ruby and to the checker, and never what `name=` returns.
       fate = node.attribute_write? ? "dropped" : how
       on.each do |place|
-        note(name, fate, frame.line, place, counts: counts, keys: keys, open: !node.receiver.nil? && !node.receiver.is_a?(Prism::SelfNode), apart: apart)
+        note(name, fate, frame.line, place, counts: counts, keys: keys, open: !node.receiver.nil? && !node.receiver.is_a?(Prism::SelfNode), apart: apart, on: (receiver if untyped || place.owner == UNKNOWN))
       end
       hands_on(node, name, given, how, on, frame)
       walk(node.receiver, "read", frame)

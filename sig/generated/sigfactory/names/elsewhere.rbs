@@ -162,10 +162,26 @@ module Sigfactory
 
     # The places where a text puts a value that it computes under one of these
     # keys. Any hash counts, since it may be a macro's options later, and so
-    # does any call, since it may hand them on.
+    # does any call, since it may hand them on. `proc { }` straight in the body
+    # of a class is no name where no text gives a class another `proc`.
     # @rbs tree: Prism::Node
     # : (Prism::Node) -> Array[Prism::Node]
     def self.handlers: (Prism::Node) -> Array[Prism::Node]
+
+    # Each `proc { }` and `lambda { }` that the body of a class or a module
+    # runs itself, so on the class. In a def or a block self may be any object,
+    # whose class may have a method of the name.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.procs: (Prism::Node) -> Array[Prism::Node]
+
+    # The last names of the classes whose bodies hold such a call, and of what
+    # each is written below, "" for one that is no constant.
+    # : (Prism::Node) -> Array[String]
+    def self.classes_with_procs: (Prism::Node) -> Array[String]
+
+    # The calls that make a callable of their block.
+    PROCS: Array[Symbol]
 
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool

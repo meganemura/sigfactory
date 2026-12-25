@@ -221,6 +221,76 @@ class GuardedTest < Minitest::Test
     assert_equal ["refuse_heavy"], chained(others: { "config/initializers/a.rb" => "ParcelsController.skip_before_action :refuse_heavy" })
   end
 
+  PASSED = <<~RUBY
+    class ParcelsController < ApplicationController
+      before_action :find_parcel, only: [:show]
+
+      def show
+        @parcel.label
+      end
+
+      private
+
+      def find_parcel
+        @parcel = Parcel.find_by(code: params[:code])
+        refuse(@parcel)
+      end
+
+      def refuse(parcel)
+        if !parcel&.sent_to?(params[:address])
+          render :unknown, status: :bad_request
+        elsif parcel.heavy?
+          head :forbidden
+        end
+      end
+    end
+  RUBY
+
+  def passed?(text)
+    callback = Sigfactory::Facts::ActionCallback.new(method: "find_parcel", only: %w[show], except: [], conditional: false)
+    defined = %w[show find_parcel refuse].to_h { |name| [name, Sigfactory::Facts::Place.new(path: "parcels.rb", line: text.lines.index { _1.include?("def #{name}") } + 1)] }
+    controller = PARCELS_CONTROLLER.with(actions: %w[show], callbacks: [callback], defined:)
+    Sigfactory::Guarded.notes({ "parcels.rb" => text }, [controller], VARIABLES.take(1)).any? { text.lines.fetch(_1.line - 1).include?("def show") }
+  end
+
+  # The value that a callback hands to a method is the one that the method
+  # stops the request for.
+  def test_a_method_that_stops_the_request_for_what_it_is_given_guards_the_action
+    assert passed?(PASSED)
+    {
+      "a plain test" => ["if !parcel&.sent_to?(params[:address])", "if parcel.nil?"],
+      "a second place" => ["refuse(@parcel)", "refuse(1, @parcel)", "def refuse(parcel)", "def refuse(_, parcel)"],
+      "one more method" => ["def refuse(parcel)\n", "def refuse(given) = deny(given)\n\n  def deny(parcel)\n"],
+      "keywords beside it" => ["refuse(@parcel)", "refuse(@parcel, now: 1)", "def refuse(parcel)", "def refuse(parcel, now:)"]
+    }.each { |what, change| assert passed?(change.each_slice(2).reduce(PASSED) { |text, (from, to)| text.sub(from) { to } }), what }
+  end
+
+  def test_a_method_that_may_go_on_with_nil_guards_nothing
+    {
+      "a test that nil passes" => ["if !parcel&.sent_to?(params[:address])", "if parcel&.lost?"],
+      "a safe question for nil" => ["if !parcel&.sent_to?(params[:address])", "if parcel&.nil?"],
+      "no stop" => ["render :unknown, status: :bad_request", "logger.info(\"unknown\")"],
+      "another value" => ["refuse(@parcel)", "refuse(Parcel.first)"],
+      "the other parameter" => ["refuse(@parcel)", "refuse(Parcel.first, @parcel)", "def refuse(parcel)", "def refuse(parcel, _)"],
+      "a splat ahead of it" => ["refuse(@parcel)", "refuse(*list, @parcel)", "def refuse(parcel)", "def refuse(_, parcel)"],
+      "a parameter written again" => ["def refuse(parcel)\n", "def refuse(parcel)\n    parcel ||= Parcel.first\n"],
+      "a default that writes it" => ["def refuse(parcel)", "def refuse(parcel, other = (parcel ||= Parcel.first))"],
+      "a keyword's default that writes it" => ["def refuse(parcel)", "def refuse(parcel, other: (parcel ||= Parcel.first))"],
+      "two parameters of one name" => ["refuse(@parcel)", "refuse(Parcel.first, @parcel)", "def refuse(parcel)", "def refuse(_, _)", "if !parcel&.sent_to?(params[:address])", "if !_&.sent_to?(params[:address])", "elsif parcel.heavy?", "elsif _.heavy?"],
+      "a Binding by a send" => ["def refuse(parcel)\n", "def refuse(parcel)\n    send(:binding).local_variable_set(:parcel, Parcel.first)\n"],
+      "a Binding of a block" => ["def refuse(parcel)\n", "def fill(&block) = block.binding.local_variable_set(:parcel, Parcel.first)\n\n  def refuse(parcel)\n    fill { parcel }\n"],
+      "one written in a pattern" => ["def refuse(parcel)\n", "def refuse(parcel)\n    params => { parcel: }\n"],
+      "a way out ahead of the test" => ["def refuse(parcel)\n", "def refuse(parcel)\n    return if params[:quick]\n"],
+      "a call under a condition" => ["refuse(@parcel)", "refuse(@parcel) if params[:strict]"],
+      "a variable taken away in the method" => ["def refuse(parcel)\n", "def refuse(parcel)\n    @parcel = nil\n"],
+      "a variable taken away after the call" => ["refuse(@parcel)\n", "refuse(@parcel)\n    @parcel = nil\n"],
+      "an argument that takes it away" => ["refuse(@parcel)", "refuse(@parcel, (@parcel = nil))", "def refuse(parcel)", "def refuse(parcel, _)"],
+      "a block that takes it away" => ["refuse(@parcel)", "refuse(@parcel) { @parcel = nil }"],
+      "a default ahead of the write" => ["if !parcel&.sent_to?(params[:address])", "if !parcel&.sent_to?(@parcel = nil)"],
+      "another object's method" => ["refuse(@parcel)", "policy.refuse(@parcel)"]
+    }.each { |what, change| refute passed?(change.each_slice(2).reduce(PASSED) { |text, (from, to)| text.sub(from) { to } }), what }
+  end
+
   # `create` builds the object first, so an error of the store finds it.
   def test_a_rescue_of_a_store_finds_the_object_built_first
     text = <<~RUBY
@@ -344,16 +414,16 @@ end
     assert_includes notes(taken: { "parcels.rb" => Set[4] }), ["parcels.rb", 5, "@parcel", "::Parcel"]
   end
 
-  # `@folder&.nil?` is nil for nil and false for a value, so its no says
-  # nothing of the folder.
+  # `@folder&.nil?` and `@folder&.!` are nil for nil and false for a value, so
+  # their no says nothing of the folder.
   def test_a_safe_question_whose_no_nil_gives_too_guards_nothing
     lines = lambda do |test|
       text = "class Courier\n  def path\n    if #{test}\n      1\n    else\n      @folder.size\n    end\n  end\nend\n"
       Sigfactory::Guarded.notes({ "courier.rb" => text }, [], VARIABLES).map(&:line)
     end
 
-    %w[@folder.nil? @folder.blank? !@folder&.present? !@folder].each { refute_empty lines.call(_1), _1 }
-    %w[@folder&.nil? @folder&.blank? !!@folder&.nil? @folder&.! !@folder&.!.!].each { assert_empty lines.call(_1), _1 }
+    %w[@folder.nil? @folder.blank? !@folder&.present? !@folder !@folder&.nil? !@folder&.any?(1) !@folder&.!].each { refute_empty lines.call(_1), _1 }
+    %w[@folder&.nil? @folder&.blank? !!@folder&.nil? @folder&.! !@folder&.!.! !(@folder&.present?)&.!].each { assert_empty lines.call(_1), _1 }
   end
 
   def test_a_type_without_nil_needs_no_note
@@ -452,6 +522,124 @@ end
     assert_empty noted.("ask_item", 15)
     assert_empty noted.("require_item", 9, "gem.rb")
     assert_empty noted.("require_item", 8, "pages.rb", "  def require_item = nil\n")
+  end
+
+  # A finding may stand on the callbacks alone, but a type needs to hear that
+  # nothing else runs the action.
+  def test_a_type_stands_on_the_callbacks_of_a_controller_where_every_way_in_is_known
+    text = "class Pages\n  def show\n    keep(@item)\n  end\n\n  private\n\n  def set_item = @item = Item.find_by(id: 1)\n\n  def require_item\n    head :not_found unless @item\n  end\n\n  def keep(item) = nil\nend\n"
+    callbacks = %w[set_item require_item].map { Sigfactory::Facts::ActionCallback.new(method: _1, only: nil, except: [], conditional: false) }
+    defined = { "show" => 2, "set_item" => 8, "require_item" => 10 }.transform_values { Sigfactory::Facts::Place.new(path: "pages.rb", line: _1) }
+    controller = Sigfactory::Facts::Controller.new(name: "::Pages", actions: ["show"], callbacks:, defined:)
+    noted = lambda do |**given|
+      Sigfactory::Guarded.notes({ "pages.rb" => text }, [controller], [["::Pages", "@item", "::Item | nil"]], typing: true, **given).map(&:line)
+    end
+    asked = []
+    assert_equal [2], noted.(ways_known: ->(*one) { asked << one })
+    assert_includes asked, ["::Pages", :show, "@item"]
+    assert_empty noted.(ways_known: ->(_, name, _) { name != :show })
+    assert_empty noted.()
+
+    # The action stands among the callbacks too, ahead of the guard or after it.
+    own = Sigfactory::Facts::ActionCallback.new(method: "show", only: nil, except: [], conditional: false)
+    at = ->(chain) { Sigfactory::Guarded.notes({ "pages.rb" => text }, [controller.with(callbacks: chain)], [["::Pages", "@item", "::Item | nil"]], typing: true, ways_known: ->(*) { true }).map(&:line) }
+    assert_empty at.([own, *callbacks])
+    assert_equal [2], at.([*callbacks, own])
+  end
+
+  # The last write of the callbacks says what an action reads, but not where a
+  # callback runs that action ahead of the write.
+  def test_an_action_that_a_callback_runs_too_does_not_take_the_type_of_the_last_write
+    text = "class Pages\n  def show\n    @kept = @item\n  end\n\n  private\n\n  def set_item = @item = Item.new\nend\n"
+    defined = { "show" => 2, "set_item" => 8 }.transform_values { Sigfactory::Facts::Place.new(path: "pages.rb", line: _1) }
+    writes = [Sigfactory::Results::Assignment.new(owner: "::Pages", name: "@item", singleton: false, type: "::Item", within: "set_item", path: "pages.rb", line: 8)]
+    at = lambda do |*names|
+      chain = names.map { Sigfactory::Facts::ActionCallback.new(method: _1, only: nil, except: [], conditional: false) }
+      controller = Sigfactory::Facts::Controller.new(name: "::Pages", actions: ["show"], callbacks: chain, defined:)
+      Sigfactory::Guarded.notes({ "pages.rb" => text }, [controller], [["::Pages", "@item", "::Item | nil"]], writes:).map(&:line)
+    end
+    assert_equal [2], at.("set_item")
+    assert_empty at.("show", "set_item")
+  end
+
+  # What the walk says of each place that renders a page stands on the page.
+  def test_a_page_reads_a_value_where_each_render_of_it_is_guarded
+    callbacks = %w[set_item require_item].map { Sigfactory::Facts::ActionCallback.new(method: _1, only: ["show"], except: [], conditional: false) }
+    noted = lambda do |body, other = "1", pages: %i[show], ends: true, type: "::Item | nil", more: "", above: ->(_, name) { name == "default_render" }, raising: ->(name) { name == "label" }, sets: ->(_) { {} }, others: {}|
+      text = "class Pages\n  def show\n    #{body}\n  end\n  def other\n    #{other}\n  end\n\n  private\n\n  def set_item = @item = Item.find_by(id: 1)\n\n  def require_item\n    head :not_found unless @item\n  end\n#{more}\nend\n"
+      code = Sigfactory::Assigned::Code.new({ "pages.rb" => text })
+      places = (%w[show other set_item require_item] + code.classes["::Pages"].defs.keys.map(&:to_s)).uniq.to_h { |name| [name, Sigfactory::Facts::Place.new(path: "pages.rb", line: code.find("::Pages", name.to_sym).last.node.location.start_line)] }
+      controller = Sigfactory::Facts::Controller.new(name: "::Pages", actions: %w[show other], callbacks:, defined: places)
+      asked = pages.map do |name|
+        found = code.find("::Pages", name).last
+        calls = found.node.breadth_first_search_all { _1.is_a?(Prism::CallNode) && %i[render respond_to].include?(_1.name) }
+        Sigfactory::ViewVariables::Page.new(controller: "::Pages", owner: "::Pages", action: name, found:, calls:, ends: name == :show && ends)
+      end
+      variables = [["::Pages", "@item", type], ["::Sigfactory::Views::Pages", "@item", type]]
+      Sigfactory::Guarded.notes({ "pages.rb" => text }, [controller], variables, pages: ->(_, _) { { "show.erb" => asked } }, above:, raising:, others:, sets: sets.call(text)).select { _1.path == "show.erb" }.map { [_1.name, _1.type] }
+    end
+    held = [["@item", "::Item"]]
+    assert_equal held, noted.("1")
+    assert_equal held, noted.("render :show")
+    assert_equal held, noted.("return head(:ok) if @item.nil?")
+    ["@item = find", "@item = nil\nrender :show", "render(:show, locals: { a: (@item = nil) })", "respond_to { |format| @item = nil }"].each { |body| assert_empty noted.(body), body }
+    assert_empty noted.("1", "render :show", pages: %i[show other])
+    assert_equal held, noted.("1", "return unless @item\nrender :show", pages: %i[show other])
+
+    # A file that the check does not read may reach the controller between the
+    # action and its page.
+    wipe = "  def wipe = @item = nil\n  def keep = 1"
+    ["one.wipe", "one.item = nil", "one.send(:wipe)", "all.each(&:wipe)", "one.instance_variable_set(:@item, nil)"].each { |line| assert_empty noted.("1", more: wipe, others: { "config/a.rb" => "def run(one) = #{line}" }), line }
+    assert_equal held, noted.("1", more: wipe, others: { "config/a.rb" => "one.wipe" })
+    script = "#!/usr/bin/env ruby\ndef run(one) = one.wipe"
+    assert_equal held, noted.("1", more: wipe, others: { "script/sweep.rb" => script, "test/sweep_test.rb" => "require_relative \"../script/sweep\"" })
+    assert_empty noted.("1", more: wipe, others: { "script/sweep.rb" => script, "config/a.rb" => "require_relative \"../script/sweep\"" })
+    assert_equal held, noted.("1", more: wipe, others: { "test/a_test.rb" => "def run(one) = one.wipe" })
+    ["one.keep", "one.wipe(1)", "Page.wipe", "one.instance_variable_set(:@other, nil)"].each { |line| assert_equal held, noted.("1", more: wipe, others: { "config/a.rb" => "def run(one) = #{line}" }), line }
+
+    # A write by a computed name is one of the variable unless the caller says
+    # which it writes, and one by another name is none.
+    body = "instance_variable_set \"@\#{part}\", nil"
+    naming = ->(names) { ->(text) { { [text.index("instance_variable_set"), text.lines] => names } } }
+    assert_empty noted.(body)
+    assert_equal held, noted.(body, sets: naming.(%w[@other @third]))
+    assert_empty noted.(body, sets: naming.(%w[@other @item]))
+    assert_empty noted.(body, sets: ->(text) { { [text.index("instance_variable_set"), []] => %w[@other] } })
+    assert_equal held, noted.("instance_variable_set(:@other, nil)")
+    assert_empty noted.("instance_variable_set(:@item, nil)")
+
+    # A block that a model hands to its own macro runs on no controller.
+    after = ->(more) { noted.("1", more: "end\n#{more}\nclass Rest") }
+    ["class Parcel < Record\n  scope :late, -> { set_item }\nend", "class Parcel < Record\n  validate { @item = nil }\nend", "class Parcel < Record\n  rule(:item) { set_item }\nend"].each { |more| assert_equal held, after.(more), more }
+    ["class Base < ActionController::Base\n  etag { set_item }\nend", "class Pages\n  etag { set_item }\nend", "module Tags\n  included { set_item }\nend", "class Parcel < Record\n  WIPE = -> { @item = nil }\nend",
+     "class Parcel < Record\n  Pages.etag { @item = nil }\nend", "class Parcel < Record\n  WIPE = proc { @item = nil }\nend", "class Parcel\n  etag { set_item }\nend", "class Parcel < Record\n  module Tags\n    included { set_item }\n  end\nend",
+     "class Parcel < Record\n  class << self\n    keep { @item = nil }\n  end\nend"].each { |more| assert_empty after.(more), more }
+
+    # A call that nil does not answer leaves nothing of the way with nil.
+    ["@title = @item.label", "log { 1 }\n@item.label(1)", "@item.label.then { 1 }"].each { |line| assert_equal held, noted.("1", "#{line}\nrender :show", pages: %i[show other]), line }
+    ["@title = @item.size", "@item&.label", "item.label", "@item.label if ready?", "keep { @item.label }", "@item.label(@item = nil)", "@item.label\n@item = nil", "begin\n@item.label\nrescue\n1\nend"].each { |line| assert_empty noted.("1", "#{line}\nrender :show", pages: %i[show other]), line }
+    assert_empty noted.("1", "@item.label\nrender :show", pages: %i[show other], raising: ->(_) { false })
+
+    assert_empty noted.("1", type: "bool | nil")
+    assert_empty noted.("1", type: "::Item")
+
+    # Rails calls the method between the action and the page.
+    ["def default_render = (@item = nil; super)", "def default_render = drop\ndef drop = @item = nil", "def default_render = (instance_variable_set(:@item, nil); super)",
+     "if ENV[\"A\"]\n  def default_render = (@item = nil; super)\nend", "def wiping = @item = nil\nalias default_render wiping", "def wiping = @item = nil\nalias_method NAME, :wiping",
+     "def set_other = def self.default_render = (@item = nil; super)", "etag { @item = nil }", "layout -> { drop }\ndef drop = @item = nil", "etag { instance_variable_set(NAME, nil) }"].each { |more| assert_empty noted.("1", more:), more }
+    ["def default_render = render", "def wiping = @item = nil", "etag { @other = nil }", "etag { @item.id }"].each { |more| assert_equal held, noted.("1", more:), more }
+    assert_empty noted.("1", above: ->(_, _) { true })
+  end
+
+  # Ruby refuses the arguments of a call to a def that takes none.
+  def test_a_call_that_passes_a_value_reaches_only_a_def_that_takes_one
+    calls = ->(text) { Sigfactory::Guarded.unwalked({ "a.rb" => "class Pages\n  def create = 1\nend\n", "spec/a.rb" => text }) }
+    ["create(:order)", "create(:order, at: 1)", "create(at: 1)", "create(*names, 1)", "self.create(:order)", "define_method(:other) { |id| super() }\ncreate(1)"].each { |line| refute_includes calls.("go { #{line} }"), :create, line }
+    ["create", "create()", "create(*names)", "create(**names)", "create(&run)"].each { |line| assert_includes calls.("go { #{line} }"), :create, line }
+    ["def create(id) = super()", "def create(id = 1) = 1", "def create(*) = super()", "define_method(:create) { |id| super() }", "define_method(name) { |id| super() }"].each do |text|
+      assert_includes calls.("module Wide\n#{text}\nend\ngo { create(:order) }"), :create, text
+    end
+    refute_includes calls.("module Wide\ndefine_method(name) { |id| keep(id) }\nend\ngo { create(:order) }"), :create
   end
 
   def test_a_call_of_a_local_keeps_the_guard_where_no_block_writes

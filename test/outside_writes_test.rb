@@ -64,5 +64,34 @@ class OutsideWritesTest < Minitest::Test
     assert ask.("  def hand = Board.new(self)\n")
     assert ask.("  before_action { Board.new(self) }\n")
     assert open?(format(text, ""), "card.wipe", owner: "::CardsController")
+
+    # A page, a helper, or a test holds the controller.
+    ["controller.show", "card.wipe\ncontroller.action_name", "controller.send(:show)"].each { |more| refute ask.("", more), more }
+    ["controller.wipe", "@controller.wipe", "controller&.send(:wipe)", "view.controller.wipe", "controller.send(name)", "controller.instance_exec { wipe }", "controller.tap { |one| one.wipe }",
+     "held = controller\nheld.wipe", "Board.new(controller)\ncard.wipe", "controller.method(:wipe).call", "page(inline: \"<% controller.wipe %>\")", "controller.wipe ||= 1"].each { |more| assert ask.("", more), more }
+  end
+
+  # A def counts by itself, and a block outside of a def may run on any object
+  # of the class that its file writes, or, in a module, of any class.
+  def test_a_text_that_hands_on_another_self_says_nothing_of_a_controller
+    text = "class CardsController\n%s  def show = @top\n  def wipe\n    @top = nil\n  end\nend\n%s"
+    ask = ->(own: "", beside: "") { open?(format(text, own, beside), "card.wipe", owner: "::CardsController", controllers: ["::CardsController"]) }
+    refute ask.()
+    refute ask.(beside: "class Pack\n  def packed = [self].pack(\"m\")\nend\ndef plain = 1\n")
+    refute ask.(beside: "module Turns\n  def self.run = Board.new(self)\nend\n")
+    assert ask.(beside: "def keep = Board.new(self)\n")
+    assert ask.(beside: "module Turns\n  def keep = Board.new(self)\nend\n")
+    assert ask.(beside: "module Turns\n  included { Board.new(self) }\nend\n")
+    assert ask.(beside: "module Turns\n  def self.turn(kind) = kind.before_action { Board.new(self) }\nend\n")
+    assert ask.(own: "  def self.turn = before_action { Board.new(self) }\n")
+    assert ask.(own: "  define_method(:hand) { Board.new(self) }\n")
+    assert ask.(own: "  def hand = [1].each { Board.new(self) }\n")
+
+    # One that the class's own list of defs leaves out.
+    ["  if ENV[\"A\"]\n    def hand = Board.new(self)\n  end\n", "  with_options(a: 1) do\n    def hand = Board.new(self)\n  end\n", "  include(Module.new do\n    def hand = Board.new(self)\n  end)\n",
+     "  def hand = Board.new(self)\n  def hand = 1\n"].each { |own| assert ask.(own:), own }
+    assert ask.(beside: "class Low < CardsController\n  if ENV[\"A\"]\n    def hand = Board.new(self)\n  end\nend\n")
+    refute ask.(beside: "class Pack\n  if ENV[\"A\"]\n    def packed = [self].pack(\"m\")\n  end\nend\n")
+    assert open?(format(text, "", ""), "class CardsController\n  def hand = Board.new(self)\nend\ncard.wipe", owner: "::CardsController", controllers: ["::CardsController"])
   end
 end

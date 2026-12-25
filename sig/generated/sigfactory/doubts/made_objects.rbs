@@ -1,0 +1,110 @@
+# Generated from lib/sigfactory/doubts/made_objects.rb with RBS::Inline
+
+module Sigfactory
+  # Whether a value of no known type may be an object that some text makes
+  # from a class it does not name.
+  #
+  #   def open(kind)
+  #     page = kind.new
+  #     page.show
+  #   end
+  #
+  # Such an object may be a controller, and `show` then runs with no callback
+  # ahead of it. Rails gives a controller's class no argument, so a `new` with
+  # one makes something else. The value is followed by name alone: through
+  # locals, instance variables, constants, the parameters of a def that it is
+  # handed to, what a def gives or yields, and the blocks of a call on it. A
+  # name says more than it should and never less.
+  #
+  # It is pure: the texts in, an answer for a node of them out. It knows Prism
+  # and nothing of files, the checker, or what is a controller.
+  class MadeObjects
+    type key = [ String?, Symbol ]
+
+    NEWS: Array[String]
+
+    SENDS: Array[Symbol]
+
+    BARE: Array[Symbol]
+
+    WRITES: Array[singleton(Prism::Node)]
+
+    # What takes a value: the names that hold it once one of the sources does.
+    class Step < Data
+      attr_reader sources(): Set[key]
+
+      attr_reader made(): bool
+
+      attr_reader into(): Set[key]
+
+      def self.new: (Set[key] sources, bool made, Set[key] into) -> instance
+                  | (sources: Set[key], made: bool, into: Set[key]) -> instance
+
+      def self.members: () -> [ :sources, :made, :into ]
+
+      def members: () -> [ :sources, :made, :into ]
+    end
+
+    @params: Hash[Symbol, Set[key]]
+
+    @held: Set[key]?
+
+    @texts: Hash[String, String]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def initialize: (Hash[String, String]) -> void
+
+    # Whether the value of the node may be such an object.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # : (String, Prism::Node) -> bool
+    def made?: (String, Prism::Node) -> bool
+
+    private
+
+    # The names that may hold one: a local under its path, any other alone.
+    # : () -> Set[key]
+    def held: () -> Set[key]
+
+    # : (Prism::Node) -> Array[Prism::Node]
+    def all: (Prism::Node) -> Array[Prism::Node]
+
+    # : (String, Prism::DefNode) -> void
+    def parameters: (String, Prism::DefNode) -> void
+
+    # @rbs path: String
+    # @rbs node: Prism::Node?
+    # : (String, Prism::Node?) -> Array[key]
+    def names_of: (String, Prism::Node?) -> Array[key]
+
+    # : (String, Prism::Node) -> Array[Step]
+    def steps: (String, Prism::Node) -> Array[Step]
+
+    # A call hands its arguments to each def of its name, and to its receiver,
+    # as `list << page` does. Its block takes what the receiver holds or the
+    # method yields.
+    # : (String, Prism::CallNode) -> Array[Step]
+    def call: (String, Prism::CallNode) -> Array[Step]
+
+    # : (String, Array[Prism::Node], Array[key], ?extra: Array[key]) -> Step
+    def step: (String, Array[Prism::Node], Array[key], ?extra: Array[key]) -> Step
+
+    # The names that the nodes read, and whether one makes an object itself.
+    # : (String, Array[Prism::Node]) -> [Set[key], bool]
+    def read: (String, Array[Prism::Node]) -> [ Set[key], bool ]
+
+    # Whether the call makes an object of a class that it does not name.
+    # : (Prism::CallNode) -> bool
+    def news?: (Prism::CallNode) -> bool
+
+    # : (Prism::Node?) -> Symbol?
+    def literal: (Prism::Node?) -> Symbol?
+
+    # : (String, Prism::Node) -> key?
+    def target: (String, Prism::Node) -> key?
+
+    # : (String, Symbol) -> key
+    def key: (String, Symbol) -> key
+  end
+end

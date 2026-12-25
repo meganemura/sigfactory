@@ -30,6 +30,11 @@ module Sigfactory
     # hash they are given, on the object or on one that they make.
     FILLS = /\A(?:new|create!?|create_or_find_by!?|find_or_(?:create|initialize)_by!?|first_or_(?:create|initialize)!?|update!?|build|(?:build|create)_\w+!?|assign_attributes|attributes=|from_json|authenticate_by|where!?|rewhere|create_with!?|with|set|\w+_attributes=)\z/ #: Regexp
 
+    # Those of them that fill the object itself, or make one of its own class.
+    # `build_box` and `create_box` make one of the class that an association
+    # names.
+    OWN_FILLS = /\A(?:new|create!?|create_or_find_by!?|find_or_(?:create|initialize)_by!?|update!?|assign_attributes|attributes=)\z/ #: Regexp
+
     # The calls by which a relation takes in a hash of its own parts, whose
     # `create_with` fills what it makes later. A Hash answers them too.
     MERGES = %i[merge merge!].freeze #: Array[Symbol]
@@ -63,6 +68,10 @@ module Sigfactory
     # The classes above every class, and the types that may stand for any.
     ABOVE_ALL = %w[Object BasicObject Module Class].freeze #: Array[String]
     LOOSE_TYPE = /(?<![\w:])(?:self|instance|class|module|top)(?!\w)|::_\w+/ #: Regexp
+
+    # A record of a model with an interface that sigfactory writes for that
+    # model, which says how the record was made: still an object of the class.
+    MADE = /(::[\w:]+) & \1::_(?:Unsaved|Record)\b/ #: Regexp
 
     # The calls that run at once the method that they are given the name of.
     RUNS = (ClosedWorld::SENDS + ClosedWorld::TRIES + ComputedNames::SENDERS.keys).to_set.freeze #: Set[Symbol]
@@ -243,7 +252,9 @@ module Sigfactory
     # @rbs @over: Hash[Array[String], Set[String]]
     # @rbs @shells: Set[String] -- the scripts of a shell, which Ruby cannot read, so that `set -e` there is no call
     # @rbs @linked: Set[String] -- the associations that give one record, and that no text defines a method for
+    # @rbs @ones: Hash[String, Set[String]] -- the class of the record that each association of one record gives, by the association's name, "" where the text does not say
     # @rbs @asked: Hash[place, String] -- the constant that the call is written on
+    # @rbs @selves: Set[place] -- those of them that are written on self in a method of that class
     # @rbs @scope: Prism::Node?
     # @rbs @locals: Hash[Prism::Node, Hash[String, bool]]
     # @rbs @iterated: Prism::Node? -- the block of the last iterator, which runs on the self around it
@@ -261,6 +272,7 @@ module Sigfactory
     # @rbs @stated: Hash[String, Set[String]] -- the classes and modules that the texts open, by their last names
     # @rbs @lent: Set[String] -- the last names of the classes that mix in a module of a library's
     # @rbs @mixes: Array[[String, String]] -- the classes, each with a module that it mixes in
+    # @rbs @homes: Set[Prism::Node] -- those of them that a method of the class around them calls on self
     # @rbs @open: Array[[place, String?, Prism::CallNode, Prism::Node?]] -- those calls, each with the class and the method around it
 
     # mixed names each module that the booted app mixes into something. A
@@ -314,6 +326,7 @@ module Sigfactory
       @nested = Set.new
       @supers = {}
       @asked = {}
+      @selves = Set.new
       @scope = nil
       @iterated = nil
       locals = {} #: Hash[Prism::Node, Hash[String, bool]]
@@ -332,6 +345,7 @@ module Sigfactory
       @mixes = []
       @pairs = {}
       @open = []
+      @homes = Set.new.compare_by_identity
       @defs = {}
       fleeting = {} #: Hash[Prism::Node, bool]
       @fleeting = fleeting.compare_by_identity
@@ -340,6 +354,7 @@ module Sigfactory
         @reading = path
         defs(tree, [])
       end
+      @ones = ones(texts, trees)
       @linked = Set.new(texts.values.flat_map { |text| text.scan(/\b(?:belongs_to|has_one)[\s(]+:(\w+)/).flatten }) - @defined
       trees.each do |path, tree|
         @scope = tree
@@ -442,6 +457,17 @@ module Sigfactory
       node.compact_child_nodes.any? { into?(_1) }
     end
 
+    # Whether the call is on the class around it, on an object of it, or on
+    # one of a class below: it stands in a method of the class, and in no block
+    # that another method may run on another object.
+    # @rbs receiver: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def home?(receiver)
+      return false unless @inside && @around && (receiver.nil? || receiver.is_a?(Prism::SelfNode))
+
+      (scope = @scope).is_a?(Prism::DefNode) && (scope.receiver.nil? || scope.receiver.is_a?(Prism::SelfNode)) && !@adrift.include?(scope)
+    end
+
     # @rbs argument: Prism::Node
     # @rbs runs: bool -- whether the call may run a method of the reader
     #: (Prism::Node, bool) -> bool
@@ -505,10 +531,12 @@ module Sigfactory
     def fills?(place, above, family, calls)
       asked = @asked[place]
       return own?(@fills[place], family) if place[2] == "super"
-      return false if asked && own_new?(asked) && !nested?(asked.split("::").last.to_s) && family.none? { _1.split("::").last == asked.split("::").last }
+      # Self may be a class below the one around the call.
+      kin = @selves.include?(place) ? over(family) + family : family
+      return false if asked && own_new?(asked) && !nested?(asked.split("::").last.to_s) && kin.none? { _1.split("::").last == asked.split("::").last }
 
       calls.fetch(place) { return true }.any? do |call|
-        next false unless call.kind != "typed" || on?(call, @fills[place], above, family)
+        next false unless call.kind != "typed" || makes?(place[2], family) || on?(call, @fills[place], above, family)
 
         next true if @sure.include?(place)
 
@@ -537,6 +565,56 @@ module Sigfactory
       end
     end
 
+    # Whether the call may make a record of the family for an association, as
+    # `build_box` does: what it is called on is of another class.
+    # @rbs name: String
+    # @rbs family: Array[String]
+    #: (String, Array[String]) -> bool
+    def makes?(name, family)
+      one = name[/\A(?:build|create)_(\w+?)!?\z/, 1] or return false
+      made = [*@ones[one], *@ones[""]]
+      kin = (family + over(family).to_a).to_set { plain(_1.split("::").last.to_s) }
+      made.any? { |klass| klass.empty? || kin.include?(plain(klass.split("::").last.to_s)) }
+    end
+
+    # The classes that the associations of one record give, by the names of
+    # those. A name that a text computes stands under "".
+    # @rbs texts: Hash[String, String]
+    # @rbs trees: Array[[String, Prism::ProgramNode]]
+    #: (Hash[String, String], Array[[String, Prism::ProgramNode]]) -> Hash[String, Set[String]]
+    def ones(texts, trees)
+      found = {} #: Hash[String, Set[String]]
+      asked = trees.select { |path, _| texts.fetch(path, "").match?(/\b(?:belongs_to|has_one)\b/) }
+      asked.each do |_, tree|
+        # `with_options(class_name: "Box") { has_one :lid }` hands its options
+        # to the calls of its block.
+        lent = calls_in(tree).select { _1.name == :with_options }.flat_map { |call| calls_in(call.block) }.to_set
+        calls_in(tree).each do |call|
+          next unless %i[belongs_to has_one].include?(call.name) && (first = call.arguments&.arguments&.first)
+
+          name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : ""
+          (found[name] ||= Set.new) << (lent.include?(call) ? "" : given_class(call, name))
+        end
+      end
+      found
+    end
+
+    # The class that the association names, by its own name where its options
+    # are written out and none names another, "" where the text does not say.
+    # @rbs call: Prism::CallNode
+    # @rbs name: String
+    #: (Prism::CallNode, String) -> String
+    def given_class(call, name)
+      last = call.arguments&.arguments&.last
+      options = last.is_a?(Prism::KeywordHashNode) ? last.elements : [] #: Array[Prism::AssocNode | Prism::AssocSplatNode]
+      keys = options.to_h { |pair| [pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) ? key.unescaped : "", pair] }
+      return "" if !call.receiver.nil? || keys.key?("") || keys.key?("polymorphic")
+
+      given = keys["class_name"] or return name
+      value = given.value if given.is_a?(Prism::AssocNode)
+      value.is_a?(Prism::StringNode) ? value.unescaped : ""
+    end
+
     # Whether the receiver may be of the family. A call with no receiver is on
     # the class around it, or on an object of it.
     # @rbs call: Parameters::Call
@@ -547,7 +625,7 @@ module Sigfactory
     def on?(call, around, above, family)
       return own?(around, family) if [nil, "self"].include?(call.receiver)
 
-      type = call.receiver_type.to_s
+      type = call.receiver_type.to_s.gsub(MADE, '\1')
       return true if type.empty? || type.match?(/\buntyped\b/) || type.match?(LOOSE_TYPE) || type.match?(LIBRARY)
 
       names = type.scan(/[\w:]+/).map { _1.to_s.delete_prefix("::")[/\A(.+?)(?:::(?:ActiveRecord_\w+|ClassMethods))?\z/, 1].to_s }
@@ -673,8 +751,12 @@ module Sigfactory
       when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then written(node.write_name, path, line)
       when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::IndexTargetNode
         @added << [path, line, "[]="] unless (node.arguments&.arguments || []).all? { name?(_1) }
-      when Prism::ConstantWriteNode then @assigned << [*@nesting, node.name].join("::") unless data?(node.value) || struct?(node.value)
-      when Prism::ConstantPathWriteNode then @assigned << node.target.slice.delete_prefix("::")
+      when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode
+        @assigned << [*@nesting, node.name].join("::") unless data?(node.value) || struct?(node.value)
+      when Prism::ConstantTargetNode, Prism::ConstantOperatorWriteNode then @assigned << [*@nesting, node.name].join("::")
+      when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode
+        @assigned << node.target.slice.delete_prefix("::")
+      when Prism::ConstantPathTargetNode then @assigned << node.slice.delete_prefix("::")
       when Prism::ConstantReadNode, Prism::ConstantPathNode
         # A constant of FactoryBot's, or FactoryBot itself handed on, may reach
         # what makes its objects.
@@ -992,6 +1074,7 @@ module Sigfactory
       elsif node.name.match?(FILLS) && !given.empty? && !(node.name == :set && node.receiver.nil? && @shells.include?(path))
         @given[node.arguments] = node if node.arguments
         @open << [[path, line, node.name.to_s], @around, node, @scope]
+        @homes << node if node.name.match?(OWN_FILLS) && home?(node.receiver)
         @loose_requests << [path, line, node.name.to_s] if @adrift.include?(@scope)
       end
       merged([path, line, node.name.to_s], given) if MERGES.include?(node.name)
@@ -1142,6 +1225,10 @@ module Sigfactory
       @sure << place if given.any? { nests_unspelt?(_1) }
       on = node.receiver
       name = on.slice.delete_prefix("::") if on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode)
+      if @homes.include?(node)
+        name = around
+        @selves << place
+      end
       # Two calls of one name on a line are one place.
       if name && (!@fills.key?(place) || @asked[place] == name) then @asked[place] = name
       else @asked.delete(place)

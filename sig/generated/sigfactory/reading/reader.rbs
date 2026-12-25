@@ -14,6 +14,10 @@ module Sigfactory
       # More bodies than these at one call, or in one answer, are not read.
       BODIES: Integer
 
+      # A method that more classes than these below the receiver answer with is
+      # read with the whole receiver as self.
+      SELVES: Integer
+
       READINGS: Integer
 
       ROUNDS: Integer
@@ -21,6 +25,10 @@ module Sigfactory
       SENDS: Array[Symbol]
 
       RECORD: String
+
+      # The methods that a line may call that gives a constant of a library its
+      # value: arithmetic, and `freeze`, which gives its receiver back.
+      LOADED: Array[Symbol]
 
       # The classes whose library makes objects with allocate on a class that
       # its text does not show: a record that a query loads, and a connection
@@ -37,25 +45,30 @@ module Sigfactory
 
       attr_reader signed: Signed
 
-      @bodies: Hash[untyped, Body]
-
-      @withdrawn: Set[Symbol]
-
-      @standard: String
-
-      @replaced: ^(Entry, Set[Atom]) -> (:late | :signed)?
-
-      @held_variables: Set[[ String, Symbol ]]
-
-      @held: Set[[ String, bool, Symbol ]]
-
-      @writes: Writes
-
-      @sources: Sources
+      @classes: Classes
 
       @signed: Signed
 
-      @classes: Classes
+      @sources: Sources
+
+      @writes: Writes
+
+      @constants: Constants
+
+      # the constants whose lines are being read
+      @naming: Array[String]
+
+      @held: Set[[ String, bool, Symbol ]]
+
+      @held_variables: Set[[ String, Symbol ]]
+
+      @replaced: ^(Entry, Set[Atom]) -> (:late | :signed)?
+
+      @standard: String
+
+      @withdrawn: Set[Symbol]
+
+      @bodies: Hash[untyped, Body]
 
       @seen: Set[untyped]
 
@@ -79,19 +92,20 @@ module Sigfactory
 
       @lost_writes: Hash[Prism::Node, Unknown]
 
-      @answers: Hash[[ Atom, Symbol, String? ], Unknown | Array[Entry]]
+      @answers: Hash[[ Atom, Symbol, String? ], Unknown | Hash[Entry, Set[Atom]]]
 
       # @rbs classes: Classes
       # @rbs signed: Signed
       # @rbs sources: Sources
       # @rbs writes: Writes
+      # @rbs constants: Constants
       # @rbs held: Set[[String, bool, Symbol]] -- the methods whose body another rule does not trust
       # @rbs held_variables: Set[[String, Symbol]]
       # @rbs standard: String -- the folder of Ruby's own library
       # @rbs withdrawn: Set[Symbol] -- the premises that do not hold (Premises)
       # @rbs &replaced: (Entry, Set[Atom]) -> (:late | :signed)? -- why its body is not read on the value: code of the app may put another method in its place, or its signature speaks for it
-      # : (Classes, Signed, Sources, Writes, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]], ?standard: String, ?withdrawn: Set[Symbol]) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
-      def initialize: (Classes, Signed, Sources, Writes, ?held: Set[[ String, bool, Symbol ]], ?held_variables: Set[[ String, Symbol ]], ?standard: String, ?withdrawn: Set[Symbol]) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
+      # : (Classes, Signed, Sources, Writes, Constants, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]], ?standard: String, ?withdrawn: Set[Symbol]) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
+      def initialize: (Classes, Signed, Sources, Writes, Constants, ?held: Set[[ String, bool, Symbol ]], ?held_variables: Set[[ String, Symbol ]], ?standard: String, ?withdrawn: Set[Symbol]) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
 
       # What the method gives on an object of the class, or on the class
       # itself, whatever it is called with.
@@ -130,25 +144,39 @@ module Sigfactory
       # : (Unknown | Set[Atom], Symbol, Given?, (Block | :any)?, ?after: String?) -> (Unknown | Set[Atom])
       def call: (Unknown | Set[Atom], Symbol, Given?, (Block | :any)?, ?after: String?) -> (Unknown | Set[Atom])
 
-      # The methods that a call may reach, each with the receivers it runs on.
+      # The methods that a call may reach, each with the receivers whose call
+      # reaches it and what self is in it.
       # @rbs on: Set[Atom]
       # @rbs name: Symbol
       # @rbs after: String?
-      # : (Set[Atom], Symbol, String?) -> (Unknown | Hash[Entry, Set[Atom]])
-      def reached: (Set[Atom], Symbol, String?) -> (Unknown | Hash[Entry, Set[Atom]])
+      # : (Set[Atom], Symbol, String?) -> (Unknown | Hash[Entry, [Set[Atom], Set[Atom]]])
+      def reached: (Set[Atom], Symbol, String?) -> (Unknown | Hash[Entry, [ Set[Atom], Set[Atom] ]])
 
+      # The methods that a call on the atom may reach, each with what self is
+      # in it.
       # @rbs atom: Atom
       # @rbs name: Symbol
       # @rbs after: String?
-      # : (Atom, Symbol, String?) -> (Unknown | Array[Entry])
-      def answers: (Atom, Symbol, String?) -> (Unknown | Array[Entry])
+      # : (Atom, Symbol, String?) -> (Unknown | Hash[Entry, Set[Atom]])
+      def answers: (Atom, Symbol, String?) -> (Unknown | Hash[Entry, Set[Atom]])
+
+      # What self is in a method that a call on the atom reaches: the atom,
+      # where the method stands above it, and else the classes below it whose
+      # objects answer with the method. A body of SafeBuffer that a String may
+      # reach calls what SafeBuffer alone has.
+      # @rbs atom: Atom
+      # @rbs entry: Entry
+      # @rbs holders: Array[[String, bool]] -- the classes below the atom that answer with it
+      # : (Atom, Entry, Array[[String, bool]]) -> Set[Atom]
+      def narrowed: (Atom, Entry, Array[[ String, bool ]]) -> Set[Atom]
 
       # @rbs entry: Entry
-      # @rbs on: Set[Atom]
+      # @rbs asked: Set[Atom] -- the receivers of the call
       # @rbs given: Given?
       # @rbs block: Block | :any | nil
-      # : (Entry, Set[Atom], Given?, (Block | :any)?) -> (Unknown | Set[Atom])
-      def run: (Entry, Set[Atom], Given?, (Block | :any)?) -> (Unknown | Set[Atom])
+      # @rbs self_of: Set[Atom] -- those of them that the method runs on
+      # : (Entry, Set[Atom], Given?, (Block | :any)?, ?self_of: Set[Atom]) -> (Unknown | Set[Atom])
+      def run: (Entry, Set[Atom], Given?, (Block | :any)?, ?self_of: Set[Atom]) -> (Unknown | Set[Atom])
 
       # Whether the method has a text that shows what it does.
       # @rbs entry: Entry
@@ -236,12 +264,26 @@ module Sigfactory
       # : (Prism::DefNode, Set[Atom], Integer) -> bool
       def only_yields?: (Prism::DefNode, Set[Atom], Integer) -> bool
 
-      # What a constant holds: a class or a module, or what the app's
-      # signatures say of it.
+      # What a constant holds: a class or a module, what the app's signatures
+      # say of it, or what the line of a library that writes it gives.
       # @rbs written: String
       # @rbs nesting: Array[String]
       # : (String, Array[String]) -> (Unknown | Set[Atom])
       def constant: (String, Array[String]) -> (Unknown | Set[Atom])
+
+      # What the line that writes the constant gives, where the booted app
+      # holds such a value.
+      # @rbs path: String
+      # : (String) -> (Unknown | Set[Atom])
+      def constant_of_library: (String) -> (Unknown | Set[Atom])
+
+      # The value of a line that runs while a library loads: a literal, another
+      # constant, and what the methods of LOADED give on them. Any other call
+      # may have run another method then than the one that answers now.
+      # @rbs node: Prism::Node?
+      # @rbs nesting: Array[String]
+      # : (Prism::Node?, Array[String]) -> (Unknown | Set[Atom])
+      def given_by: (Prism::Node?, Array[String]) -> (Unknown | Set[Atom])
     end
   end
 end
