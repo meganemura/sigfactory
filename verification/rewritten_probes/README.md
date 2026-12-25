@@ -16,3 +16,7 @@ The six parts take about 12 minutes, four at a time, on 4 cores.
 | main 72664fcac, only those 12 rows | 11 |
 
 The 12: `parts/leaving_cases.rb` 4, `parts/shared_cases.rb` 5, `hash/cases2.rb` k9, `signed-lists/kept_values_cases.rb` "or, ivar", and `tuple-results/cases.rb` "a binding", the one that main has right.
+
+`other_spellings.rb` changes one form at a time: `targets` (`@x = v` as `@x, _ = (v), nil`), `safe` (`list&.push(x)`), `returns` (`return (...)` at the end of a def), and `parens` (`(list).push(x)`). About 13,300 rows in all. A row that is wrong is run again in its first spelling and on main, since some cases of `test/probes` are known to be wrong.
+
+    ruby other_spellings.rb targets <checkout> <folder> 6
