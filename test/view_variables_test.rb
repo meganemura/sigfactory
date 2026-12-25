@@ -121,6 +121,26 @@ class ViewVariablesTest < Minitest::Test
     assert_nil pages.("render \"parcels/edit\"", more: { "app/models/label.rb" => "class Label\n  def print = ApplicationController.render(\"parcels/edit\")\nend\n" })
   end
 
+  # A render of a value may name any partial until its type is known.
+  def test_a_partial_has_no_page_of_a_render_whose_records_name_another
+    base = Sigfactory::Facts::Controller.new(name: "::ApplicationController", actions: [], callbacks: [], defined: {})
+    index = PARCELS.sub("def index\n", "def index\n    @orders = Order.all\n")
+    known = facts([controller(index, %w[show index edit update]), base])
+    known = known.with(namespaces: [*known.namespaces, known.namespaces.first.with(name: "ApplicationController", superclass: "ActionController::Base", includes: [], prepends: [])])
+    pages = lambda do |*rows, more: {}|
+      templates = [template("app/views/parcels/_label.html.erb", "@parcel.weight\n", rendered_by: ["app/views/parcels/show.html.erb"]), template("app/views/parcels/show.html.erb", "render \"label\"\n"), template("app/views/parcels/index.html.erb", "render @orders\n")]
+      decision = Sigfactory::ViewVariables::Decision.new({ "app/controllers/parcels_controller.rb" => index, **more }, known, templates)
+      decision.decided(rows)
+      decision.pages(VIEW, "@parcel").fetch("app/views/parcels/_label.html.erb")&.map(&:action)
+    end
+    orders = row("::Order::ActiveRecord_Relation", name: "@orders")
+    assert_equal [:show], pages.(orders)
+    # The class above runs the page too, and what writes there may give any.
+    ["def load = @orders = [1]", "Object.new.instance_eval { @orders = [1] }"].each { |line| assert_equal %i[index show], pages.(orders, more: { "app/controllers/application_controller.rb" => "class ApplicationController < ActionController::Base\n  #{line}\nend\n" })&.sort, line }
+    assert_equal %i[index show], pages.()&.sort
+    assert_equal %i[index show], pages.(row(nil, name: "@orders", reason: "a write by its name may give it"))&.sort
+  end
+
   def test_what_runs_an_action_by_name
     ["ParcelsController.action(:label).call(env)", "controller.process(name)", "dispatch(:label, request, response)", "controller.public_send(:process, name)", "ParcelsController.method(:action)",
      "def method_for_action(name) = \"show\"", "def action_missing(name) = nil", "def process(name, *) = super(\"label\")"].each { |text| assert Sigfactory::ViewVariables.dispatches?(text), text }

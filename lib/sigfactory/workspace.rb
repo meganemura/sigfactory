@@ -8292,9 +8292,11 @@ module Sigfactory
     # may render, or whose view a helper may write the variable on.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    #: (Hash[String, String], Facts) -> ^(String, String) -> Hash[String, Array[ViewVariables::Page]?]
-    def pages(texts, facts)
+    # @rbs decided: Array[Results::Variable] -- the variables, as the signatures have them
+    #: (Hash[String, String], Facts, Array[Results::Variable]) -> ^(String, String) -> Hash[String, Array[ViewVariables::Page]?]
+    def pages(texts, facts, decided)
       views = @page_views ||= view_variables(texts, facts)
+      views&.decided(decided)
       # An action by another name renders the page of that name.
       return ->(_, _) { {} } if views.nil? || renames_action(texts.keys)
 

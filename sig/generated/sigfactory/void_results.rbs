@@ -44,7 +44,8 @@ module Sigfactory
     # is how many positional arguments the call may pass, nil where that is
     # not shown, keys says that it writes a keyword, open that it
     # reaches no private method, and apart that the receiver's text names no
-    # controller (ControllerReach).
+    # controller (ControllerReach). on is a receiver that the checker gave no
+    # type.
     class Place < Data
       attr_reader name(): String
 
@@ -64,12 +65,14 @@ module Sigfactory
 
       attr_reader apart(): bool
 
-      def self.new: (String name, String how, String path, Integer? line, String? owner, Array[Integer]? counts, bool keys, bool open, bool apart) -> instance
-                  | (name: String, how: String, path: String, line: Integer?, owner: String?, counts: Array[Integer]?, keys: bool, open: bool, apart: bool) -> instance
+      attr_reader on(): Prism::Node?
 
-      def self.members: () -> [ :name, :how, :path, :line, :owner, :counts, :keys, :open, :apart ]
+      def self.new: (String name, String how, String path, Integer? line, String? owner, Array[Integer]? counts, bool keys, bool open, bool apart, Prism::Node? on) -> instance
+                  | (name: String, how: String, path: String, line: Integer?, owner: String?, counts: Array[Integer]?, keys: bool, open: bool, apart: bool, on: Prism::Node?) -> instance
 
-      def members: () -> [ :name, :how, :path, :line, :owner, :counts, :keys, :open, :apart ]
+      def self.members: () -> [ :name, :how, :path, :line, :owner, :counts, :keys, :open, :apart, :on ]
+
+      def members: () -> [ :name, :how, :path, :line, :owner, :counts, :keys, :open, :apart, :on ]
     end
 
     # A method the caller asks about: where its defs open, whether it may be
@@ -246,7 +249,7 @@ module Sigfactory
 
     TOP: Frame
 
-    @page: bool
+    @opened: Hash[[ String, Integer ], Integer]
 
     @keyed: Set[[ String, Integer ]]
 
@@ -281,6 +284,10 @@ module Sigfactory
 
     @path: String
 
+    @made: MadeObjects?
+
+    @page: bool
+
     @reach: ControllerReach
 
     @above: Hash[String, String?]
@@ -314,8 +321,6 @@ module Sigfactory
 
     # the class and the name of each around callback of a job, "" for one that may read the value
     @jobs: Array[[ String?, String ]]
-
-    @opened: Hash[[ String, Integer ], Integer]
 
     # What says of a receiver whether it may be a controller.
     attr_reader reach: ControllerReach
@@ -524,8 +529,9 @@ module Sigfactory
     # @rbs keys: bool
     # @rbs open: bool
     # @rbs apart: bool
-    # : (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool, ?apart: bool) -> void
-    def note: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool, ?apart: bool) -> void
+    # @rbs on: Prism::Node?
+    # : (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool, ?apart: bool, ?on: Prism::Node?) -> void
+    def note: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool, ?apart: bool, ?on: Prism::Node?) -> void
 
     # Reads a node whose value has the fate that how says.
     # @rbs node: Prism::Node?
