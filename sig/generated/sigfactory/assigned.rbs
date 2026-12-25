@@ -1026,8 +1026,15 @@ module Sigfactory
       # : (String, Symbol, Def) -> bool
       def action?: (String, Symbol, Def) -> bool
 
-      # : (Facts::Controller, String) -> bool
-      def before?: (Facts::Controller, String) -> bool
+      # : (Facts::Controller, String, ?Array[Facts::ActionCallback]) -> bool
+      def before?: (Facts::Controller, String, ?Array[Facts::ActionCallback]) -> bool
+
+      # Whether a public def runs only after the write in its other lives too:
+      # as a before_action, each time after an earlier one that writes the
+      # variable, and at no time that the facts do not order (`named`), as by
+      # after_action, rescue_from, or helper_method.
+      # : (Symbol, Def) -> bool
+      def called_late?: (Symbol, Def) -> bool
 
       # Whether something may run the method with no call of it in the text:
       # a symbol names it, or Ruby calls a method of that name itself.

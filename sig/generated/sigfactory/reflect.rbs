@@ -2443,6 +2443,14 @@ module Sigfactory
     # : (untyped, String) -> bool
     def self.after_raise?: (untyped, String) -> bool
 
+    # The actions of the controller that the booted class also runs by name at
+    # a time that `callbacks` does not order: in another callback than a
+    # before_action, as a condition of any callback, on an error, for the
+    # layout, or as a helper of the view.
+    # @rbs klass: untyped
+    # : (untyped) -> Array[String]
+    def self.named_methods: (untyped) -> Array[String]
+
     # Whether a library's code runs as the callback. One whose code cannot
     # be found is taken to be the app's.
     # @rbs klass: untyped

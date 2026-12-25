@@ -115,6 +115,16 @@ class WrittenFirstTest < Minitest::Test
     assert_nil reason("app/controllers/concerns/order_scoped.rb" => SCOPED.sub("@order = Order.find(params[:order_id])", "params[:all] ? redirect_to(\"/\") : (@order = Order.first)")), "one that ends the request instead"
   end
 
+  # A public method that a macro names runs in a second way.
+  def test_an_action_that_a_macro_runs_as_well
+    set, open = CALLBACKS
+    show = ["show", nil, [], false]
+    refute_nil reason(callbacks: [show, set, open]), "ahead of the write"
+    refute_nil reason(callbacks: [["set_order", nil, [], true], show, set, open]), "after a write with a condition"
+    assert_nil reason(callbacks: [set, show, open]), "after the write"
+    refute_nil reason(named: ["show"]), "at a time that the facts do not order"
+  end
+
   # The booted app says what a macro did in a body that it loaded, and
   # nothing of a class made later or of a file loaded later.
   def test_a_macro_that_the_boot_did_not_run
@@ -157,10 +167,10 @@ class WrittenFirstTest < Minitest::Test
 
   def reason(**given) = rules(**given).reason("::ParcelsController", "@order")
 
-  def rules(callbacks: CALLBACKS, actions: %w[show update], replaced: Set.new, **changed)
+  def rules(callbacks: CALLBACKS, actions: %w[show update], replaced: Set.new, named: [], **changed)
     texts = { "app/controllers/concerns/order_scoped.rb" => SCOPED, "app/controllers/parcels_controller.rb" => PARCELS }.merge(changed)
     code = Sigfactory::Assigned::Code.new(texts)
-    controller = Sigfactory::Facts::Controller.new(name: "::ParcelsController", actions:, defined: defined_in(texts),
+    controller = Sigfactory::Facts::Controller.new(name: "::ParcelsController", actions:, named:, defined: defined_in(texts),
       callbacks: callbacks.map { |method, only, except, conditional| Sigfactory::Facts::ActionCallback.new(method:, only:, except:, conditional:) })
     held = { "::ParcelsController" => ["::ParcelsController", "::OrderScoped"], "::SmallController" => ["::SmallController", "::ParcelsController", "::OrderScoped"] }
     hierarchy = Sigfactory::Receivers.hierarchy(parents: { "ParcelsController" => nil, "ApplicationController" => nil }, modules: Set["OrderScoped"], mixins: { "ParcelsController" => ["OrderScoped"] })
