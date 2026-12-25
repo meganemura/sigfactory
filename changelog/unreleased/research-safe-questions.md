@@ -1,1 +1,1 @@
-- `sigfactory check` reports a call on nil where the only test ahead of it is `@order&.nil?`, `@order&.blank?`, or one of them in `reject`: for nil such a question gives nil, so its no does not show a value.
+- `sigfactory check` reports a call on nil where the only test ahead of it is `@order&.nil?`, `@order&.blank?`, `@order&.!`, or one of them in `reject`: for nil such a question gives nil, so its no does not show a value.

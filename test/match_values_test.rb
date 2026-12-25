@@ -78,6 +78,7 @@ class MatchValuesTest < Minitest::Test
      "WORD = /(a)/\nWORD = /(a)?/\nreturn unless line =~ WORD\n«$1».upcase\n", "return unless line =~ /\#{b}(a)/\n«$1».upcase\n",
      "return if line !~ /(a)/ && name\n«$1»\n", "return unless line !~ /(a)/\n«$1»\n", "return if line.empty? || line !~ /(a)/ || other =~ /b/\n«$1»\n", "line =~ /(a)/ or puts(1)\n«$1»\n",
      "return unless line =~ /(a)/\nreturn if name =~ /b/\n«$1»\n", "return unless line =~ /(a)/\nline[/b/] = \"c\"\n«$1»\n", "return unless line =~ /(a)/\nif other =~ /b/\n  «$1»\nend\n",
+     "return if (line =~ /(a)/)&.!\n«$1»\n",
      "begin\n  return unless line =~ /(a)/\nensure\n  «$1»\nend\n", "return unless line =~ /(a)/\n\"\#«$1»\"\n"].each { refute given?(_1), _1 }
     refute given?("return unless line =~ /(a)/\n«$1».upcase\n", defines: ["=~"])
     refute given?("line.gsub(/(a)/) { «$1».upcase }\n", defines: ["gsub"])

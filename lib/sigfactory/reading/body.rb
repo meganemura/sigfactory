@@ -355,7 +355,7 @@ module Sigfactory
         when Prism::OrNode then [{}, both(says(node.left)[1], says(node.right)[1])]
         when Prism::CallNode
           receiver = node.receiver
-          if node.name == :! && node.arguments.nil? && plain_not?(receiver)
+          if node.name == :! && node.arguments.nil? && !node.safe_navigation? && plain_not?(receiver)
             yes, no = says(receiver)
             [no, yes]
           elsif receiver.is_a?(Prism::LocalVariableReadNode) && plain_nil?(node) then [{ receiver.name => [:nil] }, { receiver.name => [:some] }]

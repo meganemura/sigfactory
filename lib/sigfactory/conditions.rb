@@ -81,7 +81,8 @@ module Sigfactory
       when Prism::OrNode then return said(condition.left, false) + said(condition.right, false) unless holds
       when Prism::CallNode
         receiver = condition.receiver
-        return receiver ? said(receiver, !holds) : [] if condition.name == :!
+        # `parcel&.!` is nil for nil too, so its no says nothing.
+        return receiver && (holds || !condition.safe_navigation?) ? said(receiver, !holds) : [] if condition.name == :!
       end
       [Held.new(test: condition, truth: holds, outside: false)]
     end

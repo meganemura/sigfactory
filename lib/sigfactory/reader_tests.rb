@@ -423,7 +423,7 @@ module Sigfactory
         return (column_of(test, locals) || body_of(test, locals))&.then { "#{_1} && " } unless test.name == :!
 
         inner = test.receiver
-        return unless inner.is_a?(Prism::CallNode) && joined != :and && test.message != "not"
+        return unless inner.is_a?(Prism::CallNode) && joined != :and && test.message != "not" && !test.safe_navigation?
 
         (column_of(inner, locals) || body_of(inner, locals))&.then { "!(#{_1}) || " }
       end
@@ -438,7 +438,7 @@ module Sigfactory
         return column_of(test, locals)&.then { " && #{_1}" } if test.safe_navigation?
 
         inner = test.receiver
-        return unless test.name == :! && test.message != "not" && inner.is_a?(Prism::CallNode) && inner.safe_navigation? && joined != :and
+        return unless test.name == :! && test.message != "not" && !test.safe_navigation? && inner.is_a?(Prism::CallNode) && inner.safe_navigation? && joined != :and
 
         column_of(inner, locals)&.then { " || !#{_1}" }
       end
