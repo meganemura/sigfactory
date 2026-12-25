@@ -105,6 +105,16 @@ class ReplacedCallsTest < Minitest::Test
 
   # A body of a class below the type holds the def the same way, whatever
   # the texts define on the library's own classes.
+  def test_what_may_give_a_name_to_a_list
+    given = lambda do |text, name|
+      Sigfactory::ReplacedCalls.new({ "a.rb" => text }, {}, Sigfactory::Receivers.hierarchy(parents: {}, modules: Set["Loud"], mixins: {}), ->(owner) { LIBRARY.include?(owner) }).on_library?(name)
+    end
+
+    refute given.("class Box\n  def note = 1\nend\n", "note")
+    ["class Array\n  def note = 1\nend\n", "class Object\n  def note = 1\nend\n", "def note = 1\n", "Array.define_method(:note) { 1 }\n", "module Loud\n  def note = 1\nend\nArray.include(Loud)\n", "class Array\n  def method_missing(name) = 1\nend\n",
+     "class Array\n  NAMES.each { |name| define_method(name) { 1 } }\nend\n"].each { |text| assert given.(text, "note"), text }
+  end
+
   def test_a_call_that_a_class_below_answers_holds_its_def
     texts = { "a.rb" => BOX }
     calls = Sigfactory::ReplacedCalls.new(texts, texts, Sigfactory::Receivers.hierarchy(parents: {}, modules: Set.new, mixins: {}), ->(name) { LIBRARY.include?(name) })

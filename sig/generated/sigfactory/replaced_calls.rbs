@@ -140,6 +140,12 @@ module Sigfactory
     # : (String) -> bool
     def answers?: (String) -> bool
 
+    # Whether a definition of the texts may give the name, or a method_missing,
+    # to an object of a library's class, as an Array is.
+    # @rbs name: String
+    # : (String) -> bool
+    def on_library?: (String) -> bool
+
     # The defs that hold such a call, each with the reason, and the lines
     # whose values stand on one. A def is held whole, since the value of the
     # call may go on in a local (HeldLines).

@@ -35,33 +35,79 @@ module Sigfactory
     # @rbs models: Set[String] -- with their leading colons
     # @rbs texts: Hash[String, String] -- the checked files
     # @rbs given: ^(String) -> bool -- whether an object of the app may answer the name
-    #: (Array[Parameters::Call], Set[String], Hash[String, String], given: ^(String) -> bool) -> Array[[String, Integer, String]]
-    def self.wrong(calls, models, texts, given:)
-      merged = Hash.new { |found, path| found[path] = merged_in(texts[path], given) } #: Hash[String, Set[[Integer, String]]]
+    # @rbs listed: ^(String) -> bool -- whether an Array may answer the name
+    #: (Array[Parameters::Call], Set[String], Hash[String, String], given: ^(String) -> bool, listed: ^(String) -> bool) -> Array[[String, Integer, String]]
+    def self.wrong(calls, models, texts, given:, listed:)
+      single = Hash.new { |found, path| found[path] = single_in(texts[path], given, listed) } #: Hash[String, Set[[Integer, String]]]
       calls.filter_map do |call| #$ [String, Integer, String]
         next unless ON_RELATION.include?(call.name) && unknown?(call)
         next unless call.reached.any? { makes?(_1, models) }
-        next if merged[call.path].include?([call.line, call.name])
+        next if single[call.path].include?([call.line, call.name])
 
         [call.path, call.line, "`#{call.name}` on line #{call.line} gives a list of records where it is given one, and the type of what it is given is not known"]
       end.uniq
     end
 
-    # The lines where each call of a name takes one value, which merges a
-    # hash written out into another. Two calls of one name on a line are told
-    # apart by nothing, so both have to.
+    # The lines where each call of a name makes one record by its text: it
+    # takes one value, which merges a hash written out into another, or the
+    # record is asked for what no Array answers before anything else sees it.
+    # Two calls of one name on a line are told apart by nothing, so both have
+    # to.
     # @rbs text: String?
     # @rbs given: ^(String) -> bool
-    #: (String?, ^(String) -> bool) -> Set[[Integer, String]]
-    def self.merged_in(text, given)
-      return Set.new if text.nil? || MERGES.none? { text.include?(_1.name) }
+    # @rbs listed: ^(String) -> bool
+    #: (String?, ^(String) -> bool, ^(String) -> bool) -> Set[[Integer, String]]
+    def self.single_in(text, given, listed)
+      return Set.new if text.nil?
 
       plain = MERGES.reject { given.call(_1.name) }
       found = Trees.nodes(Trees.of(text).value).grep(Prism::CallNode) #: Array[Prism::CallNode]
-      merging, other = found.select { ON_RELATION.include?(_1.name.name) }.partition { |node| merges?(node.arguments&.arguments || [], plain) }
-      merging.flat_map { places(_1) }.to_set - other.flat_map { places(_1) }
+      asked = found.filter_map { |node| node.receiver if (name = asks(node, given)) && !listed.call(name) } #: Array[Prism::Node]
+      one, other = found.select { ON_RELATION.include?(_1.name.name) }.partition { |node| asked.any? { _1.equal?(node) } || merges?(node.arguments&.arguments || [], plain) }
+      one.flat_map { places(_1) }.to_set - other.flat_map { places(_1) }
     end
-    private_class_method :merged_in
+    private_class_method :single_in
+
+    # The first name that a call asks its receiver for, but for a `tap`, which
+    # only hands it to the block: `made.tap(&:note)` and `made.tap { |each|
+    # each.note.strip }` ask for `note`. An Array that has no such method
+    # raises there, and nothing gets the Array.
+    # @rbs node: Prism::CallNode
+    # @rbs given: ^(String) -> bool
+    #: (Prism::CallNode, ^(String) -> bool) -> String?
+    def self.asks(node, given)
+      return if node.receiver.nil? || node.safe_navigation?
+      return node.name.name unless node.name == :tap
+      return if node.arguments || given.call("tap")
+
+      block = node.block
+      return ((passed = block.expression).is_a?(Prism::SymbolNode) ? passed.unescaped : nil) if block.is_a?(Prism::BlockArgumentNode)
+
+      first_asked(block) if block.is_a?(Prism::BlockNode)
+    end
+    private_class_method :asks
+
+    # What the first call of a block asks of its one parameter. The receiver
+    # of a call runs before its arguments. `|made, |` takes the first of a list.
+    # @rbs block: Prism::BlockNode
+    #: (Prism::BlockNode) -> String?
+    def self.first_asked(block)
+      taken = block.parameters
+      taken = taken.parameters if taken.is_a?(Prism::BlockParametersNode)
+      body = block.body
+      return unless taken.is_a?(Prism::ParametersNode) && body.is_a?(Prism::StatementsNode)
+
+      parameter = taken.requireds.first
+      return unless parameter.is_a?(Prism::RequiredParameterNode) && taken.compact_child_nodes.size == 1
+
+      node = body.body.first #: Prism::Node?
+      node = node.receiver while node.is_a?(Prism::CallNode) && node.receiver.is_a?(Prism::CallNode)
+      return unless node.is_a?(Prism::CallNode) && !node.safe_navigation?
+
+      on = node.receiver
+      node.name.name if on.is_a?(Prism::LocalVariableReadNode) && on.name == parameter.name && on.depth.zero?
+    end
+    private_class_method :first_asked
 
     # @rbs node: Prism::CallNode
     #: (Prism::CallNode) -> Array[[Integer, String]]

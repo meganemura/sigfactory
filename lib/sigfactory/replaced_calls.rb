@@ -180,6 +180,12 @@ module Sigfactory
     #: (String) -> bool
     def answers?(name) = gives?([name]) || @definitions.any? { ClosedWorld.gives?(_1, "method_missing") && !_1.label.start_with?("delegate_missing_to") }
 
+    # Whether a definition of the texts may give the name, or a method_missing,
+    # to an object of a library's class, as an Array is.
+    # @rbs name: String
+    #: (String) -> bool
+    def on_library?(name) = [name, "method_missing"].any? { !named(:library, _1, @giving).empty? || !named(:mixed, _1, @mixed).empty? }
+
     # The defs that hold such a call, each with the reason, and the lines
     # whose values stand on one. A def is held whole, since the value of the
     # call may go on in a local (HeldLines).
