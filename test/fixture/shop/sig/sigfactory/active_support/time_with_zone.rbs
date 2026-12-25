@@ -6,7 +6,7 @@ class ::ActiveSupport::TimeWithZone
   PRECISIONS: untyped
   SECONDS_PER_DAY: untyped
   def `+`: (untyped) -> ::ActiveSupport::TimeWithZone
-  def `-`: (untyped other) ?{ (untyped) -> untyped } -> untyped
+  def `-`: (bot) -> untyped | (::Time | ::ActiveSupport::TimeWithZone) -> (::Float | ::Rational) | (::ActiveSupport::Duration | ::Integer | ::Float | ::Rational) -> ::ActiveSupport::TimeWithZone | (untyped) -> untyped
   def `<=>`: (untyped other) ?{ (untyped) -> untyped } -> untyped
   def acts_like_time?: () ?{ (untyped) -> untyped } -> untyped
   def advance: (untyped) -> ::ActiveSupport::TimeWithZone

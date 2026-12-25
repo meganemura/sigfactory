@@ -78,6 +78,7 @@ module Contracts
         "ActiveSupport::TimeWithZone#change: self.class.new(nil, new_zone, new_time, periods.include?(period) ? period : nil)"
       ],
       "lib/active_support/core_ext/time/calculations.rb" => [
+        "Time#change: ::Time.new(new_year, new_month, new_day, new_hour, new_min, new_sec, utc_offset)",
         "Time#plus_with_duration: plus_without_duration(other)", "Time#advance: time_advanced_by_date.since(seconds_to_advance)",
         "Time#since: self + seconds", "Time#minus_with_duration: minus_without_duration(other)", "Time#minus_with_coercion: other = other.comparable_time if other.respond_to?(:comparable_time)"
       ],
@@ -163,7 +164,7 @@ module Contracts
     # Two times that hold a DateTime differ by a Rational.
     PUT_BACK = [*defs("method_missing", "wrap_with_time_zone"), "DateAndTime::Zones#in_time_zone", "DateAndTime::Zones#time_with_zone"].freeze
     reads "-", "(bot) -> untyped | (::Time | ::#{ZONED}) -> (::Float | ::Rational) | (::ActiveSupport::Duration | ::Integer | ::Float | ::Rational) -> ::#{ZONED} | (untyped) -> untyped",
-      by: ["Time#minus_with_coercion", "Time#minus_with_duration", "ActiveSupport::Duration#ago", *PUT_BACK], core: ["#{ZONED}#getutc", "Time#getutc", "Time#-", "Time#in_time_zone", "Time#advance", "Time#since", "Time#change",
+      by: ["Time#minus_with_coercion", "Time#minus_with_duration", "Time#change", "ActiveSupport::Duration#ago", *PUT_BACK], core: ["#{ZONED}#getutc", "Time#getutc", "Time#-", "Time#in_time_zone", "Time#advance", "Time#since", "Time#change",
         "Time::<<self#new", "Time::<<self#local", "ActiveSupport::Duration#until"],
       core_as: { "ActiveSupport::Duration#until" => "ActiveSupport::Duration#ago", **CORE_AS.slice("Time#-", "#{ZONED}#getutc"), "Time#+" => "Time#plus_with_duration", "Time#in_time_zone" => "DateAndTime::Zones#in_time_zone" }, makes: [ZONED]
 
