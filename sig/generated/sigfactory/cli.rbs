@@ -291,6 +291,16 @@ module Sigfactory
     # : (Array[String], json: bool) -> Integer
     def assumed: (Array[String], json: bool) -> Integer
 
+    # What the types read from the bodies of methods take for granted
+    # (Reading::Premises), with how many types and how many typed calls may
+    # stand on each. As JSON a row names the types; which of them stand on one
+    # premise shows once it is withdrawn.
+    # @rbs project: Project
+    # @rbs decisions: Results::Decisions
+    # @rbs json: bool
+    # : (Project, Results::Decisions, json: bool) -> void
+    def read_from_bodies: (Project, Results::Decisions, json: bool) -> void
+
     # Each send that counts for the names of the app's own callers. One that
     # may run any name could define any method, so each type from the code of
     # methods may stand on it: how many do shows once the premise is

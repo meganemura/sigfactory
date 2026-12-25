@@ -73,6 +73,8 @@ module Sigfactory
 
     @literal_constants: bool
 
+    @unread_premises: Set[Symbol]
+
     @hypotheses: Array[String]
 
     @closed_world_unread: Hash[String, String]?
@@ -521,6 +523,10 @@ module Sigfactory
     # calls.
     # : () -> Array[String]
     def sent_by_parameter: () -> Array[String]
+
+    # What the types read from the bodies of methods take for granted here.
+    # : () -> Array[String]
+    def reading_premises: () -> Array[String]
 
     # The parameters of public methods that have their type from the callers,
     # each of which stands on the premise CLOSED_WORLD.
@@ -2582,6 +2588,12 @@ module Sigfactory
     # @rbs types: Array[NewLines::Written]
     # : (Results::Decisions, Array[NewLines::Written]) -> Results::Decisions
     def self.bodied: (Results::Decisions, Array[NewLines::Written]) -> Results::Decisions
+
+    # Where the decisions hold a type that a body gave (Reading).
+    # @rbs decisions: Results::Decisions
+    # @rbs types: Array[NewLines::Written]
+    # : (Results::Decisions, Array[NewLines::Written]) -> Array[[String, String, bool]]
+    def self.read_places: (Results::Decisions, Array[NewLines::Written]) -> Array[[ String, String, bool ]]
 
     # The decisions without those types, which a rule after the rounds may
     # have made narrower and then keeps.

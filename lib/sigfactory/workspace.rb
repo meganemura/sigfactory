@@ -208,6 +208,7 @@ module Sigfactory
     # @rbs @closed_world: bool
     # @rbs @library_names: bool
     # @rbs @literal_constants: bool
+    # @rbs @unread_premises: Set[Symbol]
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @other_texts: Hash[String, String]?
@@ -250,6 +251,8 @@ module Sigfactory
       @closed_world = !plain? #: bool
       # Whether the premise of GivenNames#sent holds in the app.
       @library_names = true #: bool
+      # Those of Reading::Premises that do not.
+      @unread_premises = Set.new #: Set[Symbol]
       # Whether that of LiteralConstants does.
       @literal_constants = true #: bool
       config = File.join(@root, Init::CONFIG)
@@ -259,7 +262,8 @@ module Sigfactory
       @closed_world &&= !withdrawn.any? { _1.last == Parameters::CLOSED_WORLD }
       @library_names = withdrawn.none? { _1.last == GivenNames::PREMISE }
       @literal_constants = withdrawn.none? { _1.last == LiteralConstants::PREMISE }
-      @contracts, unknown = Contracts.withdraw(contracts, withdrawn.map(&:last) - [Parameters::CLOSED_WORLD, GivenNames::PREMISE, LiteralConstants::PREMISE])
+      @unread_premises = Reading::Premises.withdrawn(withdrawn.map(&:last))
+      @contracts, unknown = Contracts.withdraw(contracts, withdrawn.map(&:last) - [Parameters::CLOSED_WORLD, GivenNames::PREMISE, LiteralConstants::PREMISE, *Reading::Premises::SENTENCES.values])
       line = withdrawn.find { unknown.include?(_1.last) }&.first
       @unheld = "config/sigfactory.rb:#{line}: no type sigfactory ships assumes #{unknown.first.inspect}; copy the sentence from sigfactory assumed" if line
     rescue Plain::Unreadable => e
@@ -1108,6 +1112,10 @@ module Sigfactory
       texts = other_texts([]).filter_map { |path, text| text if Project.ruby?(path) }
       GivenNames.asked(texts) | WrittenOut.asked(texts) | SettledSends.asked(texts)
     end
+
+    # What the types read from the bodies of methods take for granted here.
+    #: () -> Array[String]
+    def reading_premises = Reading::Premises::SENTENCES.reject { |name, _| @unread_premises.include?(name) }.values
 
     # The parameters of public methods that have their type from the callers,
     # each of which stands on the premise CLOSED_WORLD.
@@ -5599,7 +5607,8 @@ module Sigfactory
           interfaces: [],
           blocks: decisions.blocks,
           answers: [],
-          library: decisions.library
+          library: decisions.library,
+          read: []
         )
         found = found.with(methods: found.methods.map { |row| (takes = row.singleton ? nil : handing[[row.owner, row.name]]) ? row.with(takes:) : row },
                            parameters: found.parameters.reject { handing.key?([_1.owner, _1.method]) } + delegate_rests(delegations, handing, undelegated, writer))
@@ -5822,6 +5831,7 @@ module Sigfactory
       decisions = steadied(decisions, methods, opened, called, texts, readers, declared, facts) if seen
       decisions = Workspace.clear_current(decisions) unless current.empty?
       decisions = Workspace.answering_views(decisions, asked_of_views)
+      decisions = decisions.with(read: Workspace.read_places(decisions, bodied))
       marked = write_wanted(needed(writer.files_for(decisions, hypotheses: @hypotheses), facts, declared, outlines, decisions, writes, project))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
@@ -6827,6 +6837,17 @@ module Sigfactory
       )
     end
 
+    # Where the decisions hold a type that a body gave (Reading).
+    # @rbs decisions: Results::Decisions
+    # @rbs types: Array[NewLines::Written]
+    #: (Results::Decisions, Array[NewLines::Written]) -> Array[[String, String, bool]]
+    def self.read_places(decisions, types)
+      by_place = types.to_h { [[_1.owner, _1.name, _1.singleton], _1.type] }
+      held = [*decisions.methods.map { [[_1.owner, _1.name, _1.singleton], _1.type] }, *decisions.variables.map { [[_1.owner, _1.name, false], _1.type] }] #: Array[[[String, String, bool], String?]]
+      places = decisions.library.map { [_1.owner, _1.name, _1.singleton] } #: Array[[String, String, bool]]
+      places + held.filter_map { |place, type| place if type && by_place[place] == type }
+    end
+
     # The decisions without those types, which a rule after the rounds may
     # have made narrower and then keeps.
     # @rbs decisions: Results::Decisions
@@ -6936,7 +6957,7 @@ module Sigfactory
       env = RBS::Environment.from_loader(loader).resolve_type_names
       root = File.realpath(@root)
       own = texts.keys.select { File.file?(File.join(root, _1)) }.map { File.join(root, _1) }
-      program = @program || Reading.open(File.join(@root, Reading::LOOKUP), own: own, pages: facts.templates.map { _1.code.to_s })
+      program = @program || Reading.open(File.join(@root, Reading::LOOKUP), own: own, pages: facts.templates.map { _1.code.to_s }, withdrawn: @unread_premises)
       return nil if program.nil?
 
       @program = program
@@ -7660,7 +7681,8 @@ module Sigfactory
         end,
         blocks: found.fetch("blocks", []).map { Results::Block.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), types: _1.fetch("types")) },
         answers: found.fetch("answers", []).map { ArgumentAnswers::Row.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), parameter: _1.fetch("parameter"), chain: _1.fetch("chain")) },
-        library: found.fetch("library", []).map { Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1.fetch("type"), reason: nil, pure: false, steady: false, takes: nil) }
+        library: found.fetch("library", []).map { Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1.fetch("type"), reason: nil, pure: false, steady: false, takes: nil) },
+        read: found.fetch("read", []).map { |owner, name, singleton| [owner, name, singleton] }
       )
     rescue JSON::ParserError, KeyError, NoMethodError, TypeError
       nil
@@ -8056,6 +8078,7 @@ module Sigfactory
       written[:blocks] = decisions.blocks.map(&:to_h) unless decisions.blocks.empty?
       written[:answers] = decisions.answers.map(&:to_h) unless decisions.answers.empty?
       written[:library] = decisions.library.map { _1.to_h.slice(:owner, :name, :singleton, :type) } unless decisions.library.empty?
+      written[:read] = decisions.read unless decisions.read.empty?
       written[:interfaces] = decisions.interfaces.map { |each| (each.kept ? each.to_h : each.to_h.except(:kept)).merge(given: each.given.map(&:to_h), **(Interfaces.any?(each) ? { any: true } : {}), **takes.call(each)) } unless decisions.interfaces.empty?
       text = JSON.pretty_generate(written)
       File.write(path, "#{text}\n")
@@ -8102,7 +8125,8 @@ module Sigfactory
         interfaces: [],
         blocks: [],
         answers: [],
-        library: before.library
+        library: before.library,
+        read: []
       )
     end
 

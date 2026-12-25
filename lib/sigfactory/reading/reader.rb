@@ -27,6 +27,10 @@ module Sigfactory
       ROUNDS = 20 #: Integer
       SENDS = Writes::SENDS #: Array[Symbol]
       RECORD = "ActiveRecord::Base" #: String
+      # The classes whose library makes objects with allocate on a class that
+      # its text does not show: a record that a query loads, and a connection
+      # in a test of Action Cable.
+      ALLOCATED = [RECORD, "ActionCable::Connection::Base"].freeze #: Array[String]
       # Calls whose block may run on another object, or later.
       REBINDS = %i[
         new proc lambda send public_send __send__ define_method define_singleton_method instance_exec instance_eval class_exec
@@ -46,6 +50,7 @@ module Sigfactory
       # @rbs @held_variables: Set[[String, Symbol]]
       # @rbs @replaced: ^(Entry, Set[Atom]) -> (:late | :signed)?
       # @rbs @standard: String
+      # @rbs @withdrawn: Set[Symbol]
       # @rbs @bodies: Hash[untyped, Body]
       # @rbs @seen: Set[untyped]
       # @rbs @open: Set[untyped] -- the bodies that are being read
@@ -65,9 +70,11 @@ module Sigfactory
       # @rbs held: Set[[String, bool, Symbol]] -- the methods whose body another rule does not trust
       # @rbs held_variables: Set[[String, Symbol]]
       # @rbs standard: String -- the folder of Ruby's own library
+      # @rbs withdrawn: Set[Symbol] -- the premises that do not hold (Premises)
       # @rbs &replaced: (Entry, Set[Atom]) -> (:late | :signed)? -- why its body is not read on the value: code of the app may put another method in its place, or its signature speaks for it
-      #: (Classes, Signed, Sources, Writes, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]], ?standard: String) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
-      def initialize(classes, signed, sources, writes, held: Set.new, held_variables: Set.new, standard: RbConfig::CONFIG["rubylibdir"].to_s, &replaced)
+      #: (Classes, Signed, Sources, Writes, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]], ?standard: String, ?withdrawn: Set[Symbol]) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
+      def initialize(classes, signed, sources, writes, held: Set.new, held_variables: Set.new, standard: RbConfig::CONFIG["rubylibdir"].to_s, withdrawn: Set.new, &replaced)
+        @withdrawn = withdrawn
         @classes = classes
         @signed = signed
         @sources = sources
@@ -372,7 +379,7 @@ module Sigfactory
 
         # The text of such a writer need not show the name.
         return Values.unknown("#{name} has a writer") if line.any? { @classes.writer?(_1, name) }
-        return Values.unknown("a loader may write #{name}") if @writes.revived?
+        return Values.unknown("a loader may write #{name}") if @withdrawn.include?(:restored) || @writes.revived?
         return Values.unknown("a library may write #{name} by a name of the app's") if @writes.handed?(name, line)
 
         found = @writes.of(name).reduce(Values::NONE) do |all, site|
@@ -441,7 +448,7 @@ module Sigfactory
       # @rbs name: Symbol
       #: (String, Symbol) -> bool
       def born?(owner, name)
-        return false if @writes.allocated?(owner)
+        return false if @withdrawn.include?(:allocated) || @writes.allocated?(owner) || @classes.ancestors(owner, false).intersect?(ALLOCATED)
 
         after = nil #: String?
         BODIES.times do
@@ -552,6 +559,8 @@ module Sigfactory
       # @rbs nesting: Array[String]
       #: (String, Array[String]) -> (Unknown | Set[Atom])
       def constant(written, nesting)
+        return Values.unknown("another value may be in #{written}") if @withdrawn.include?(:constants)
+
         path = @classes.constant(written, nesting)
         return path if path.is_a?(Unknown)
         return Set[Atom.new(itself: true, name: path, exact: true)].freeze if @classes.holds?(path)

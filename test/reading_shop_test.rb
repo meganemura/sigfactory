@@ -25,6 +25,20 @@ class ReadingShopTest < Minitest::Test
       results = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::RESULTS)))
       typed = results.fetch("library").map { "#{_1["owner"]}##{_1["name"]} #{_1["type"]}" }
       assert_includes typed, "::ActionDispatch::Flash::FlashHash#delete ::ActionDispatch::Flash::FlashHash"
+
+      # What those types take for granted has a name, and an app that says it
+      # does not hold gets none of them.
+      premise = Sigfactory::Reading::Premises::SENTENCES.fetch(:single_objects)
+      status, out, err = Shop.sigfactory(dir, "assumed", "--json")
+      assert_equal 0, status, err
+      rows = out.lines.map { JSON.parse(_1) }.select { _1.key?("types") }
+      assert_equal Sigfactory::Reading::Premises::SENTENCES.values, rows.map { _1.fetch("assumed") }
+      assert_includes rows.first.fetch("types"), "::ActionDispatch::Flash::FlashHash#delete"
+      assert_match(/\A\d+ types read from the bodies of methods, which \d+ calls get\z/, rows.first.fetch("method"))
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "Sigfactory.does_not_hold #{premise.inspect}\n", mode: "a")
+      status, out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, out + err
+      assert_match(/def stamp: .* -> untyped$/, File.read(File.join(dir, "sig/sigfactory/slip.rbs")))
     end
   end
 end
