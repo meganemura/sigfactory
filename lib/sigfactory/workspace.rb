@@ -8495,9 +8495,13 @@ module Sigfactory
       # An action by another name renders the page of that name.
       return ->(_, _) { {} } if views.nil? || renames_action(texts.keys)
 
-      run = texts.merge(other_texts(texts.keys)).reject { |path, _| path.start_with?("test/", "spec/", "features/") }
+      others = other_texts(texts.keys).reject { |path, _| path.start_with?("test/", "spec/", "features/") }
+      run = texts.reject { |path, _| path.start_with?("test/", "spec/", "features/") }.merge(others)
       dispatches = run.each_value.any? { ViewVariables.dispatches?(_1) }
-      ->(view, name) { views.pages(view, name, dispatches:) }
+      # The facts have the templates, each as the Ruby it compiles to.
+      templates = facts.templates.to_set(&:path)
+      away = others.reject { |path, _| templates.include?(path) || path.start_with?("app/views/") }
+      ->(view, name) { views.pages(view, name, dispatches:, away:) }
     end
 
     # The variables of the view classes: what the controllers that render

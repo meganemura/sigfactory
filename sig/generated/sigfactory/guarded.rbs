@@ -223,12 +223,14 @@ module Sigfactory
 
       attr_reader blocks(): Set[Symbol?]
 
-      def self.new: (Hash[Symbol, Array[Prism::DefNode]] defs, Hash[Symbol?, Array[Symbol]] aliases, Set[Symbol?] blocks) -> instance
-                  | (defs: Hash[Symbol, Array[Prism::DefNode]], aliases: Hash[Symbol?, Array[Symbol]], blocks: Set[Symbol?]) -> instance
+      attr_reader called(): Hash[Symbol, bool]
 
-      def self.members: () -> [ :defs, :aliases, :blocks ]
+      def self.new: (Hash[Symbol, Array[Prism::DefNode]] defs, Hash[Symbol?, Array[Symbol]] aliases, Set[Symbol?] blocks, Hash[Symbol, bool] called) -> instance
+                  | (defs: Hash[Symbol, Array[Prism::DefNode]], aliases: Hash[Symbol?, Array[Symbol]], blocks: Set[Symbol?], called: Hash[Symbol, bool]) -> instance
 
-      def members: () -> [ :defs, :aliases, :blocks ]
+      def self.members: () -> [ :defs, :aliases, :blocks, :called ]
+
+      def members: () -> [ :defs, :aliases, :blocks, :called ]
     end
 
     # @rbs files: Hash[String, String]
@@ -239,6 +241,14 @@ module Sigfactory
     # @rbs hosts: Set[String]?
     # : (Hash[String, String], Hash[String, String], Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], Set[String]?) -> Strays
     def self.strays: (Hash[String, String], Hash[String, String], Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller], Set[String]?) -> Strays
+
+    # The names that the texts call on another object, by a call, a send that
+    # spells the name, or a block made of it. An initializer may open a class
+    # of Rails that has the controller at hand, and run `controller.wipe`
+    # there between the action and its page.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[Symbol, bool]
+    def self.called_elsewhere: (Hash[String, String]) -> Hash[Symbol, bool]
 
     # The variables that the blocks of a text outside its defs write, and the
     # calls they make on self: a library may run one on an object at any time,
@@ -516,6 +526,11 @@ module Sigfactory
       # @rbs above: ^(String, String) -> bool
       # : (String, Strays, ^(String, String) -> bool) -> bool
       def cleared?: (String, Strays, ^(String, String) -> bool) -> bool
+
+      # Whether the controller's def of the name takes an argument. A call that
+      # passes one to a def with none raises before the def runs.
+      # : (String, Symbol) -> bool
+      def takes?: (String, Symbol) -> bool
 
       # The defs of the class and its subclasses, each with its class and name.
       # : () -> Array[[String, Symbol, Assigned::Def]]

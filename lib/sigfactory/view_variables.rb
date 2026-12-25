@@ -481,6 +481,7 @@ module Sigfactory
       # @rbs @places: PartialPlaces?
       # @rbs @pages: Hash[String, Array[Page]?] -- the places that render a template, by its path
       # @rbs @dispatches: bool
+      # @rbs @away: Array[Site]? -- the renders in files that the check does not read
       # @rbs @rendered: Hash[PartialPlaces::Place, Array[String]?] -- what each open render may render
       # @rbs @lands: (^(String, String) -> bool)?
       # @rbs @mixed: (^(String, String) -> bool)?
@@ -514,7 +515,7 @@ module Sigfactory
           [controller.name, places.to_set]
         end
         @sites = texts.sort.flat_map { |path, text| sites(path, Trees.parse(text).value, nil, nil) }
-        @sites.concat(outside_sites)
+        @sites.concat(outside_sites(texts.merge(@templates.to_h { [_1.path, _1.code.to_s] })))
         @folder_named = texts.each_value.any? { _1.include?("template_path") || MailFolders.computed?(_1) }
         @folder_moved = texts.each_value.any? { MailFolders.moved?(_1) }
         @moved = texts.any? { |_, text| OutsideRenders.moves_pages?(text) }
@@ -617,9 +618,11 @@ module Sigfactory
       # @rbs view: String
       # @rbs name: String
       # @rbs dispatches: bool -- whether code of the app runs an action that no route names
-      #: (String, String, ?dispatches: bool) -> Hash[String, Array[Page]?]
-      def pages(view, name, dispatches: true)
+      # @rbs away: Hash[String, String] -- the Ruby of the app that the check does not read, as an initializer
+      #: (String, String, ?dispatches: bool, ?away: Hash[String, String]) -> Hash[String, Array[Page]?]
+      def pages(view, name, dispatches: true, away: {})
         @dispatches = dispatches
+        @away ||= away_sites(away)
         return {} if @moved || @written.include?(name)
 
         members = @templates.select { Templates.view_class(_1.owners, @facts.views) == view && @read.fetch(_1.path).include?(name) }
@@ -641,7 +644,7 @@ module Sigfactory
       # @rbs seen: Set[String]
       #: (Facts::Template, Set[String]) -> Array[Page]?
       def pages_of(template, seen)
-        return unless seen.add?(template.path)
+        return if !seen.add?(template.path) || rendered_away?(template)
         return pages_of_page(template) unless partial?(template)
 
         renderers = template.rendered_by
@@ -650,6 +653,36 @@ module Sigfactory
         (renderers + further_places(template).map(&:path)).uniq.flat_map do |path|
           found = @by_path[path] or return nil
           pages_of(found, seen.dup) || (return nil)
+        end
+      end
+
+      # The renders in files that the check does not read. An initializer may
+      # give every controller a method that renders a page of any of them, as
+      # `class ActionController::Base; def action_missing(*) = render(:show); end`
+      # does, and no action comes before that one.
+      # @rbs away: Hash[String, String]
+      #: (Hash[String, String]) -> Array[Site]
+      def away_sites(away)
+        found = outside_sites(away)
+        away.each do |path, text|
+          sites(path, Trees.of(text).value, nil, nil).each { found << _1 if OutsideRenders::RENDERS.include?(_1.call.name) || DEFAULTS.include?(_1.call.name) } if text.include?("render")
+        end
+        found
+      end
+
+      # Whether one of those may render the template, by the last part of the
+      # name it gives.
+      # @rbs template: Facts::Template
+      #: (Facts::Template) -> bool
+      def rendered_away?(template)
+        named = File.basename(template.path).sub(/\..*\z/, "").delete_prefix("_")
+        (@away || []).any? do |site|
+          name = site.target.name
+          case site.target.kind
+          when :unknown, :default then true
+          when :other then partial?(template) && !site.call.arguments.nil? && site.call.arguments.slice.match?(/\bpartial\b/)
+          else name.nil? || File.basename(name) == named
+          end
         end
       end
 
@@ -735,9 +768,9 @@ module Sigfactory
       # The renders that no action and no method on self runs, each in no def,
       # so that no write comes before it. It counts as a render of every page
       # it can name, and one that a send runs names none.
-      #: () -> Array[Site]
-      def outside_sites
-        texts = @texts.merge(@templates.to_h { [_1.path, _1.code.to_s] })
+      # @rbs texts: Hash[String, String]
+      #: (Hash[String, String]) -> Array[Site]
+      def outside_sites(texts)
         found = texts.sort.flat_map { |path, text| OutsideRenders.scan(text).map { [path, _1] } } #: Array[[String, OutsideRenders::Found]]
         handed = found.any? { |_, each| !each.named } && texts.each_value.any? { OutsideRenders.hands_on?(_1) }
         own = OwnRenders.new(texts)
