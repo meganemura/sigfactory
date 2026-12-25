@@ -374,6 +374,7 @@ module Sigfactory
     # @rbs @asked: Hash[[String, Symbol], Array[[String, Integer?]]?]
     # @rbs @reasons: Hash[[String, Symbol], String?]
     # @rbs @surveys: Hash[[String, Symbol], Survey | String]
+    # @rbs @known: Hash[[String, Symbol, String], bool]
 
     # @rbs code: Assigned::Code
     # @rbs texts: Hash[String, String] -- every Ruby text that may run in the app
@@ -399,6 +400,7 @@ module Sigfactory
       @asked = {}
       @reasons = {}
       @surveys = {}
+      @known = {}
     end
 
     # Why some read of the variable may come before a write, on the
@@ -460,16 +462,8 @@ module Sigfactory
     # @rbs variable: String
     #: (String, Symbol, String) -> bool
     def known_ways?(owner, name, variable)
-      found = survey(owner, variable.to_sym)
-      return false if found.is_a?(String)
-
-      row = found.held.fetch(name, nil) or return false
-      controller = found.host.controller
-      callbacks = controller.callbacks.filter_map { |callback| (method = callback.method) && found.held.fetch(method.to_sym, nil) }
-      return false if [row, *callbacks].any? { @replaced.include?([_1.path, _1.line]) }
-
-      outside = @texts.calls.any? { _1.name == name && runs?(owner, _1.owner) }
-      !outside && ways_known?(found, row, controller.callbacks.any? { _1.method == name.to_s }, called: true)
+      key = [owner, name, variable] #: [String, Symbol, String]
+      @known.fetch(key) { @known[key] = shown_ways?(owner, name, variable) }
     end
 
     # Whether the owner is a controller of the booted app.
@@ -529,6 +523,23 @@ module Sigfactory
       first = unsettled(found, name) or return nil
 
       "#{first.join(":")} reads it before a write"
+    end
+
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # @rbs variable: String
+    #: (String, Symbol, String) -> bool
+    def shown_ways?(owner, name, variable)
+      found = survey(owner, variable.to_sym)
+      return false if found.is_a?(String)
+
+      row = found.held.fetch(name, nil) or return false
+      controller = found.host.controller
+      callbacks = controller.callbacks.filter_map { |callback| (method = callback.method) && found.held.fetch(method.to_sym, nil) }
+      return false if [row, *callbacks].any? { @replaced.include?([_1.path, _1.line]) }
+
+      outside = @texts.calls.any? { _1.name == name && runs?(owner, _1.owner) }
+      !outside && ways_known?(found, row, controller.callbacks.any? { _1.method == name.to_s }, called: true)
     end
 
     # @rbs owner: String

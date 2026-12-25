@@ -266,6 +266,8 @@ module Sigfactory
       def members: () -> [ :host, :held, :rows, :writers ]
     end
 
+    @known: Hash[[ String, Symbol, String ], bool]
+
     @surveys: Hash[[ String, Symbol ], Survey | String]
 
     @reasons: Hash[[ String, Symbol ], String?]
@@ -372,6 +374,12 @@ module Sigfactory
     # @rbs name: Symbol
     # : (String, Symbol) -> String?
     def decide: (String, Symbol) -> String?
+
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # @rbs variable: String
+    # : (String, Symbol, String) -> bool
+    def shown_ways?: (String, Symbol, String) -> bool
 
     # @rbs owner: String
     # @rbs name: Symbol

@@ -148,6 +148,28 @@ class WrittenFirstTest < Minitest::Test
     refute_nil reason(replaced: Set[["app/controllers/concerns/order_scoped.rb", line]])
   end
 
+  # Guarded takes the callbacks of an action for its only way in where this
+  # says so.
+  def test_the_ways_into_a_def_that_the_booted_app_shows
+    ways = ->(name = :update, **given) { rules(**given).known_ways?("::ParcelsController", name, "@order") }
+    %i[show update weigh ensure_open].each { |name| assert ways.(name), name }
+    refute ways.(:missing)
+    refute rules.known_ways?("::OtherController", :show, "@order")
+    more = ->(line) { PARCELS.sub("  private\n", "  #{line}\n\n  private\n") }
+    {
+      "another action calls it" => more.("def other = update"),
+      "another name" => more.("alias_method :other, :update"),
+      "rescue_from" => PARCELS.sub("  before_action", "  rescue_from ArgumentError, with: :update\n  before_action"),
+      "a block of rescue_from" => PARCELS.sub("  before_action", "  rescue_from(ArgumentError) { update }\n  before_action"),
+      "a callback taken away while an action runs" => more.("def other = self.class.skip_before_action(:ensure_open)")
+    }.each { |what, text| refute ways.("app/controllers/parcels_controller.rb" => text), what }
+    refute ways.(named: ["update"]), "a callback after another action"
+    refute ways.(:weigh, "app/controllers/parcels_controller.rb" => PARCELS.sub("  before_action", "  rescue_from ArgumentError, with: :weigh\n  before_action"))
+    # The def of a callback of the controller has to be the one that runs.
+    line = SCOPED.lines.index { _1.include?("def ensure_open") } + 1
+    refute ways.(replaced: Set[["app/controllers/concerns/order_scoped.rb", line]])
+  end
+
   # The same is asked of the concern itself, whose defs run on what takes it.
   def test_a_module_that_only_such_controllers_take_holds
     asked = ->(hosted, **changed) { rules(**changed).module_reason("::OrderScoped", "@order", hosted) }
