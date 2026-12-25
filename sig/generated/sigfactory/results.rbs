@@ -696,6 +696,18 @@ module Sigfactory
     # : (Array[Assignment], Array[[String, Integer, String, String]], Array[Variable]) -> Array[Variable]
     def self.stuck: (Array[Assignment], Array[[ String, Integer, String, String ]], Array[Variable]) -> Array[Variable]
 
+    # The variables that no write ever typed (NO_WRITE_TYPED), where another
+    # variable has a type and a write of it still waits for one of them. A
+    # write waits because its cycle may type what it reads later. Once the
+    # rounds have settled nothing will, and the type leaves out what that
+    # write gives: with `@tag = one ? @other : :plain`, the symbol.
+    # @rbs assignments: Array[Assignment]
+    # @rbs reads: Array[[String, Integer, String, String]]
+    # @rbs variables: Array[Variable]
+    # @rbs related: Hash[String, Array[String]]
+    # : (Array[Assignment], Array[[String, Integer, String, String]], Array[Variable], Hash[String, Array[String]]) -> Array[Variable]
+    def self.never_typed: (Array[Assignment], Array[[ String, Integer, String, String ]], Array[Variable], Hash[String, Array[String]]) -> Array[Variable]
+
     # The variables that have a type in one of two rounds and none in the
     # other, each with its type.
     # @rbs before: Array[Variable]
@@ -722,6 +734,10 @@ module Sigfactory
 
     # The reason a variable of a cycle keeps while no write gets a type.
     NO_WRITE_TYPED: String
+
+    # The reason of such a variable once the rounds have settled without a
+    # type for it, so the writes that read it wait no longer.
+    NEVER_TYPED: String
 
     # For each variable name, the names of the variables in its cycle: the
     # ones its writes read, directly or through other writes, that read it

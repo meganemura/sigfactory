@@ -674,6 +674,27 @@ end
     assert_operator ended.count(true), :>, 390
   end
 
+  # `@tag = one ? @other : :plain` waits for @other, which only `@other =
+  # @other && @tag` writes. No round types that one, so once they settle the
+  # symbol is in no type, and @tag may not keep the one of its other write.
+  def test_a_type_does_not_stand_on_a_write_that_waits_for_good
+    reads = [["app/models/parcel.rb", 6, "@tag", "@other"], ["app/models/parcel.rb", 7, "@other", "@other"], ["app/models/parcel.rb", 7, "@other", "@tag"]]
+    writes = [write("@tag", "::String", line: 5), write("@tag", "untyped", line: 6), write("@other", "untyped", line: 7)]
+    first = R.variables(writes, reads:)
+    assert_equal [["@other", nil], ["@tag", "::String | nil"]], first.map { [_1.name, _1.type] }
+    assert_equal first, R.variables(writes, reads:, before: R.waiting_rows(first, writes, reads, {})), "the rounds have settled"
+
+    never = R.never_typed(writes, reads, first, {})
+    assert_equal ["@other"], never.map(&:name)
+    left = R.variables(writes, reads:, before: first.map { never.include?(_1) ? _1.with(reason: R::NEVER_TYPED) : _1 })
+    assert_equal [nil, nil], left.map(&:type)
+    assert_empty R.never_typed(writes, reads, left, {})
+
+    # A variable that only reads itself takes nothing from another one.
+    alone = R.variables([write("@x", "untyped", line: 9), write("@tag", "::String", line: 5)], reads: [["app/models/parcel.rb", 9, "@x", "@x"]])
+    assert_empty R.never_typed([write("@x", "untyped", line: 9)], [["app/models/parcel.rb", 9, "@x", "@x"]], alone, {})
+  end
+
   def test_a_round_that_changes_nothing_is_settled
     one = R::Decision.new(owner: OWNER, name: "weight", singleton: false, type: "::Integer", reason: nil, pure: false)
     two = R::Decision.new(owner: OWNER, name: "label", singleton: false, type: nil, reason: "why", pure: false)

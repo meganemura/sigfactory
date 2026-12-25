@@ -5577,6 +5577,7 @@ module Sigfactory
         decisions = decisions.with(library: library_types(texts, apart, writer, project, facts, ahead_later))
       end
       restarted = Set.new #: Set[[String, String]]
+      never_typed = Set.new #: Set[[String, String]]
       # The lines that say which variables hold a value there (Guarded), the
       # rounds' own answers without them, and how often they were asked for.
       guarded = {} #: Hash[String, Hash[Integer, [String, String]]]
@@ -5873,6 +5874,7 @@ module Sigfactory
         assignments += stored
         seen = [results, reached, assignments, paged]
         last_variables = Results.waiting_rows(decisions.variables, assignments, reads, related)
+        last_variables = last_variables.map { never_typed.include?([_1.owner, _1.name]) && _1.type.nil? ? _1.with(reason: Results::NEVER_TYPED) : _1 } unless never_typed.empty?
         variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, reads: reads, before: last_variables, unchecked: unchecked,
                                       ancestors: ancestors, hosted: reached_hosts, mixins: hierarchy)
         variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: last_variables)
@@ -5950,6 +5952,13 @@ module Sigfactory
           unless stuck.empty?
             restarted.merge(stuck.map { [_1.owner, _1.name] })
             decisions = decisions.with(variables: decisions.variables - stuck)
+            earlier = nil
+            last = rounds + ROUNDS
+            next
+          end
+          never = Results.never_typed(assignments, reads, decisions.variables, related).reject { never_typed.include?([_1.owner, _1.name]) }
+          unless never.empty?
+            never_typed.merge(never.map { [_1.owner, _1.name] })
             earlier = nil
             last = rounds + ROUNDS
             next
