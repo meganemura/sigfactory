@@ -1003,7 +1003,8 @@ module Sigfactory
       #: (String, Symbol, bool, bool?, Array[bool]) -> bool
       def starts_guarded?(klass, name, open, action, sites)
         return false if action == false || !sites.all? || unwalked?(name)
-        return true if action
+        # An action can stand among the callbacks too, ahead of the guard.
+        return chained?(klass, name) != false if action
 
         ran = callback?(klass, name)
         return ran unless ran.nil?
@@ -1046,12 +1047,18 @@ module Sigfactory
       # a chain is not sure to run it, or no chain does.
       #: (String, Symbol) -> bool?
       def callback?(klass, name)
-        return nil if !@callbacks.include?(name) || RubyCalls.may_call?(name)
+        return nil if !@callbacks.include?(name) || RubyCalls.may_call?(name) || @outside&.runs?(klass, name.to_s)
 
+        chained?(klass, name)
+      end
+
+      # The same of the chains alone, nil when none runs the def.
+      #: (String, Symbol) -> bool?
+      def chained?(klass, name)
         found = @code.classes.fetch(klass).defs.fetch(name)
         place = Facts::Place.new(path: found.path, line: found.node.location.start_line)
         running = @controllers.select { |controller| controller.defined[name.to_s] == place && controller.callbacks.any? { _1.method == name.to_s } }
-        return nil if running.empty? || @outside&.runs?(klass, name.to_s)
+        return nil if running.empty?
 
         running.all? do |controller|
           own = controller.callbacks.select { _1.method == name.to_s }
