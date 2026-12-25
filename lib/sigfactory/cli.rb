@@ -1205,7 +1205,7 @@ module Sigfactory
         object.include?(name) || declared.answers?("Object", :instance, name) || writer.library_above?(owner, false, name, but: ["Object"]) || writer.replaces?(owner, false, name, but: ["Object"])
       end #: ^(String, String) -> bool
       noted = lambda do |texts|
-        notes = Guarded.notes(texts, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others:, replaced:, typing:, replaceable: @workspace.replaceable, made: @workspace.made_elsewhere(files, facts), published: facts.read_from == "text", ways_known: (->(owner, name, variable) { @workspace.ways_known?(owner, name, variable) } if typing), pages: @workspace.pages(files, facts, decisions.variables), above:, raising: @workspace.raising(facts, declared, files, others, project), sets: @workspace.named_sets(files, facts, typing:))
+        notes = Guarded.notes(texts, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others:, replaced:, typing:, replaceable: @workspace.replaceable, made: @workspace.made_elsewhere(files, facts), published: facts.read_from == "text", ways_known: (->(owner, name, variable) { @workspace.ways_known?(owner, name, variable) } if typing), pages: @workspace.pages(files, facts, decisions.variables), above:, raising: @workspace.raising(facts, declared, files, others, project), sets: @workspace.named_sets(files, facts, typing:), hosts: ForeignDefs.hosts(facts.controllers.map(&:name)) { |name| facts.namespace(name)&.superclass })
         notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } }
       end #: ^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]]
       [noted.call(files), made, noted]
