@@ -1193,8 +1193,23 @@ module Sigfactory
         body = entry.node.body
         last = body.body.last if body.is_a?(Prism::StatementsNode)
         inner = nodes.fetch(entry)
-        next if inner.none? { |node| KEEPS.include?(node.class) && !(node.equal?(last) && node.is_a?(Prism::InstanceVariableOrWriteNode)) }
-        next queue << entry unless (carried = CollectionFlow.carried(inner))
+        kept = inner.select { |node| KEEPS.include?(node.class) && !(node.equal?(last) && node.is_a?(Prism::InstanceVariableOrWriteNode)) }
+        next if kept.empty?
+
+        ones = holding_one(entry.path, inner, kept)
+        carried = nil #: Set[Prism::Node]?
+        loop do
+          break carried = Set.new.compare_by_identity if kept.all? { |node| node.is_a?(Prism::LocalVariableOrWriteNode) && ones.include?(node.name) }
+          break unless (carried = CollectionFlow.carried(inner, ones))
+
+          # A write that takes its value from one of the other names may store
+          # what the checker left out of it.
+          taken = inner.flat_map { |node| carried.include?(node) ? CollectionFlow.written_by(node) : [] }.select { ones.include?(_1) }
+          break if taken.empty?
+
+          ones -= taken
+        end
+        next queue << entry unless carried
 
         found.merge(carried)
         inner.each { |node| queue.concat(named.fetch(node.name, [])) if node.is_a?(Prism::CallNode) && node.arguments && carried.include?(node.arguments) }
@@ -1207,6 +1222,42 @@ module Sigfactory
         nodes.fetch(entry).each { |node| queue.concat(named.fetch(node.name, [])) if node.is_a?(Prism::CallNode) && node.arguments }
       end
       found
+    end
+
+    # The locals of a def that `||=` writes on where no write of the local, that
+    # one or another, stores a collection. The old value is one of those too, so
+    # what the checker leaves out is none.
+    # @rbs path: String
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs kept: Array[Prism::Node]
+    #: (String, Array[Prism::Node], Array[Prism::Node]) -> Set[Symbol]
+    def holding_one(path, nodes, kept)
+      names = kept.filter_map { _1.name if _1.is_a?(Prism::LocalVariableOrWriteNode) }.to_set
+      nodes.each do |node|
+        break if names.empty?
+        next if node.is_a?(Prism::LocalVariableReadNode)
+
+        CollectionFlow.written_by(node).each do |name|
+          next unless names.include?(name)
+
+          one = (node.is_a?(Prism::LocalVariableWriteNode) || node.is_a?(Prism::LocalVariableOrWriteNode)) && stores_one?(path, node)
+          names.delete(name) unless one
+        end
+      end
+      names
+    end
+
+    # @rbs path: String
+    # @rbs node: Prism::LocalVariableWriteNode | Prism::LocalVariableOrWriteNode
+    #: (String, Prism::LocalVariableWriteNode | Prism::LocalVariableOrWriteNode) -> bool
+    def stores_one?(path, node)
+      value = node.value
+      return false if container?(value)
+      # The checkers do not say of every `||=` what it stores, but they do of
+      # what a call gives.
+      return true if node.is_a?(Prism::LocalVariableOrWriteNode) && value.is_a?(Prism::CallNode) && value.block.nil? && said?(path, value, :gives)
+
+      @typed.flat.include?([path, node.location.start_line, node.location.start_character_column])
     end
 
     # The nodes that ask a value which part of them runs.
@@ -1224,15 +1275,17 @@ module Sigfactory
     # for one that never runs, so a name written there is one too. Nil where
     # that cannot be told by names: another kind of memo, a frame handed
     # out, or such a branch that leaves.
-    #: (Array[Prism::Node]) -> Set[Prism::Node]?
-    def self.carried(nodes)
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs ones: Set[Symbol] -- the locals that hold no collection (holding_one)
+    #: (Array[Prism::Node], ?Set[Symbol]) -> Set[Prism::Node]?
+    def self.carried(nodes, ones = Set.new)
       names = Set.new #: Set[Symbol]
       nodes.each do |node|
         return if node.is_a?(Prism::CallNode) && (FRAMES.include?(node.name) || SENDS.include?(node.name))
         next unless KEEPS.include?(node.class)
         return unless node.is_a?(Prism::LocalVariableOrWriteNode) || node.is_a?(Prism::LocalVariableAndWriteNode)
 
-        names << node.name
+        names << node.name unless ones.include?(node.name)
       end
       inner = {} #: Hash[Prism::Node, Array[Prism::Node]]
       inner.compare_by_identity
@@ -1300,8 +1353,12 @@ module Sigfactory
     # collection, or of its receiver that it is none.
     #: (String, Prism::CallNode, Symbol | Integer | String) -> bool
     def says?(path, call, value)
-      return false if @unsure.include?(call)
+      !@unsure.include?(call) && said?(path, call, value)
+    end
 
+    # The same, whatever the names that the call is written with carry.
+    #: (String, Prism::CallNode, Symbol | Integer | String) -> bool
+    def said?(path, call, value)
       at = [path, call.location.start_line, call.name.to_s] #: [String, Integer, String]
       @typed.flat.include?([*at, value]) && @typed.rows.fetch(at, 0) >= @alike[at]
     end

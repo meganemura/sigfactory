@@ -35,6 +35,16 @@ class CollectionFlowTest < Minitest::Test
     ["return 1 if x.zero?", "raise unless x", "@d ||= 1", "binding", "eval(\"a = x\")", "send(:go, x)", "loop { break if x }"].each { |body| assert_nil carried.(body), body }
   end
 
+  # A local whose writes each store one value is one of those after `||=`.
+  def test_a_memo_of_a_local_that_holds_no_collection_carries_nothing
+    nodes = [Prism.parse("def go(x)\n  x ||= 1\n  y ||= 2\n  a = x\n  b = y\nend").value.statements.body.first]
+    nodes.each { nodes.concat(_1.compact_child_nodes) }
+    written = ->(ones) { Sigfactory::CollectionFlow.carried(nodes, ones).filter_map { |node| node.name if node.is_a?(Prism::LocalVariableWriteNode) }.sort }
+    assert_equal %i[a b], written.(Set.new)
+    assert_equal %i[b], written.(Set[:x])
+    assert_equal [], written.(Set[:x, :y])
+  end
+
   # A class below an Array gives its elements a type that its name does not
   # say. One that stands beside a collection in a union is not shown to be.
   def test_a_class_is_a_collection_where_a_call_on_it_alone_reaches_one

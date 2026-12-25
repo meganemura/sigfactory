@@ -5757,10 +5757,10 @@ module Sigfactory
       end
       restarted = Set.new #: Set[[String, String]]
       never_typed = Set.new #: Set[[String, String]]
-      # The lines that say which variables hold a value there (Guarded), the
-      # rounds' own answers without them, and how often they were asked for.
       # The rows whose types kept changing, untyped from then on.
       moving = Set.new #: Set[Array[String | bool]]
+      # The lines that say which variables hold a value there (Guarded), the
+      # rounds' own answers without them, and how often they were asked for.
       guarded = {} #: Hash[String, Hash[Integer, [String, String]]]
       unguarded = nil #: Results::Decisions?
       guard_asks = 0
@@ -5778,10 +5778,12 @@ module Sigfactory
       typed = checked - project.without_nil(checked)
       displaced = displaced_arms(texts, facts, late, Redefined.definitions(apart.merge(texts)))
       # The locals that no type can settle have their note from the first
-      # round on.
+      # round on. One that only a `||=` or a rescue puts in doubt settles by
+      # the types of its writes alone (Reassigned.followed), and a note would
+      # hide those.
       local_notes = LocalNotes::Rounds.new(texts)
       unsaid_writes = UnsaidWrites.new(texts.slice(*typed))
-      open = reassigned.slice(*typed).to_h { |path, each| [path, each.checks.select { _1.first.nil? }] } #: Hash[String, Array[Reassigned::Check]]
+      open = reassigned.slice(*typed).to_h { |path, each| [path, each.checks.select { _1.first.nil? && !_1.short }] } #: Hash[String, Array[Reassigned::Check]]
       local_notes.take(Workspace.noted_locals(open, {}))
       project.locals_at(local_notes.notes)
       alike = every_value(facts, texts, apart, declared)
@@ -6126,11 +6128,11 @@ module Sigfactory
         end
         found = Workspace.answering_views(found, asked_of_views)
         found = Workspace.bodied(found, bodied) unless bodied.empty?
+        found = Workspace.without_moving(found, moving) unless moving.empty?
         named_same = raising_next == raising
         raising = raising_next
         if named_same && had_notes == local_notes.notes && Results.settled?(decisions, found) && !again
           # A cycle of variables that met a value with no type yet starts
-        found = Workspace.without_moving(found, moving) unless moving.empty?
           # again now that what it reads has settled, once for each.
           stuck = Results.stuck(assignments, reads, decisions.variables).reject { restarted.include?([_1.owner, _1.name]) }
           unless stuck.empty?
@@ -8504,8 +8506,6 @@ module Sigfactory
       [handed, closed, conversions]
     end
 
-    # The calls with the type of what they hand on from the parameters of a
-    # request, where the checker read `params` there as Parameters.
     # The finds of the checked files that give one record wherever the def
     # goes on (OneRecord): the model is one of the app's, whose `find` no text
     # gives a body, and no array of the booted app or of the texts answers
@@ -8538,6 +8538,8 @@ module Sigfactory
       end.to_set
     end
 
+    # The calls with the type of what they hand on from the parameters of a
+    # request, where the checker read `params` there as Parameters.
     # @rbs reached: Array[Parameters::Call]
     # @rbs found: Array[Parameters::Call]
     # @rbs requested: Hash[String, Hash[[Integer, String], RequestValues::Handed]]
@@ -8772,6 +8774,16 @@ module Sigfactory
       )
     end
 
+    #: (Results::Decisions) -> Hash[Array[String | bool], Results::Decision | Results::Variable | Parameters::Decision]
+    def self.moving_rows(found)
+      rows = {} #: Hash[Array[String | bool], Results::Decision | Results::Variable | Parameters::Decision]
+      found.methods.each { rows[[_1.owner, _1.name, _1.singleton]] = _1 }
+      found.variables.each { rows[[_1.owner, _1.name]] = _1 }
+      found.parameters.each { rows[[_1.owner, _1.method, _1.parameter]] = _1 }
+      rows
+    end
+    private_class_method :moving_rows
+
     # @rbs path: String
     #: (String) -> String?
     def held_text(path)
@@ -8807,16 +8819,6 @@ module Sigfactory
         Dir.rmdir(full) if Dir.empty?(full)
       end
     end
-
-    #: (Results::Decisions) -> Hash[Array[String | bool], Results::Decision | Results::Variable | Parameters::Decision]
-    def self.moving_rows(found)
-      rows = {} #: Hash[Array[String | bool], Results::Decision | Results::Variable | Parameters::Decision]
-      found.methods.each { rows[[_1.owner, _1.name, _1.singleton]] = _1 }
-      found.variables.each { rows[[_1.owner, _1.name]] = _1 }
-      found.parameters.each { rows[[_1.owner, _1.method, _1.parameter]] = _1 }
-      rows
-    end
-    private_class_method :moving_rows
 
     # The app boots with its own bundle, not with the one sigfactory runs in:
     # the environment from before Bundler, less the Gemfile it may name,

@@ -1,0 +1,1 @@
+- With types from bodies, a local written by `||=` keeps the type of its records and `nil`: `story ||= Story.new if admin?` no longer counts as a change of a list, and its type settles from its writes.

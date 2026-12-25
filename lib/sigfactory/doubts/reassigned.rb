@@ -41,8 +41,8 @@ module Sigfactory
     KEEPS = { Prism::LocalVariableOrWriteNode => :truthy, Prism::LocalVariableAndWriteNode => :falsy }.freeze #: Hash[singleton(Prism::Node), Symbol]
 
     # The types that say nothing of what the value holds: one of Ruby's plain
-    # values, or an object by its class alone, as a record is.
-    SINGLE = /\A(?:nil|bool|true|false|::[A-Z]\w*(?:::[A-Z]\w*)*)\z/ #: Regexp
+    # values, or an object by its class alone, as a record is, saved or not.
+    SINGLE = /\A(?:nil|bool|true|false|::[A-Z]\w*(?:::[A-Z]\w*)*|\(?(?<record>::[A-Z]\w*(?:::[A-Z]\w*)*) & \k<record>::_Unsaved\)?)\z/ #: Regexp
 
     # The nodes that may run a part of what they hold, and the ones by which
     # that part may not come to its end.

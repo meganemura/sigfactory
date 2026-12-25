@@ -483,6 +483,20 @@ module Sigfactory
     # : (Array[Assigned::Def]) -> Set[Prism::Node]
     def unsure: (Array[Assigned::Def]) -> Set[Prism::Node]
 
+    # The locals of a def that `||=` writes on where no write of the local, that
+    # one or another, stores a collection. The old value is one of those too, so
+    # what the checker leaves out is none.
+    # @rbs path: String
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs kept: Array[Prism::Node]
+    # : (String, Array[Prism::Node], Array[Prism::Node]) -> Set[Symbol]
+    def holding_one: (String, Array[Prism::Node], Array[Prism::Node]) -> Set[Symbol]
+
+    # @rbs path: String
+    # @rbs node: Prism::LocalVariableWriteNode | Prism::LocalVariableOrWriteNode
+    # : (String, Prism::LocalVariableWriteNode | Prism::LocalVariableOrWriteNode) -> bool
+    def stores_one?: (String, Prism::LocalVariableWriteNode | Prism::LocalVariableOrWriteNode) -> bool
+
     # The nodes that ask a value which part of them runs.
     BRANCHES: Array[untyped]
 
@@ -500,8 +514,10 @@ module Sigfactory
     # for one that never runs, so a name written there is one too. Nil where
     # that cannot be told by names: another kind of memo, a frame handed
     # out, or such a branch that leaves.
-    # : (Array[Prism::Node]) -> Set[Prism::Node]?
-    def self.carried: (Array[Prism::Node]) -> Set[Prism::Node]?
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs ones: Set[Symbol] -- the locals that hold no collection (holding_one)
+    # : (Array[Prism::Node], ?Set[Symbol]) -> Set[Prism::Node]?
+    def self.carried: (Array[Prism::Node], ?Set[Symbol]) -> Set[Prism::Node]?
 
     # The names of the variables that a node reads or writes itself.
     # : (Prism::Node) -> Array[Symbol]
@@ -521,6 +537,10 @@ module Sigfactory
     # collection, or of its receiver that it is none.
     # : (String, Prism::CallNode, Symbol | Integer | String) -> bool
     def says?: (String, Prism::CallNode, Symbol | Integer | String) -> bool
+
+    # The same, whatever the names that the call is written with carry.
+    # : (String, Prism::CallNode, Symbol | Integer | String) -> bool
+    def said?: (String, Prism::CallNode, Symbol | Integer | String) -> bool
 
     # The arguments of a call that hold no collection.
     # : (String, Prism::CallNode) -> Set[Prism::Node]
