@@ -976,7 +976,7 @@ def self.leaning(typed, members)
     next if member.by.empty?
 
     named = member.method_name
-    others = member.by.reject { asked_there?(member, _1) }.filter_map { shipped[_1] || answering[[member.owner, _1]] }.reject { _1.method_name == named }
+    others = member.by.filter_map { |method| (other = shipped[method] || answering[[member.owner, method]]) && !asked_there?(member, method) ? other : nil }.reject { _1.method_name == named }
     [member, others] unless others.empty?
   end
 end

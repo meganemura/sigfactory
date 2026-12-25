@@ -30,15 +30,21 @@ module Sigfactory
       # file may lie in a folder of extensions, under the same name.
       GEM = %r{.*/(?:gems|extensions/[^/]+/[^/]+)/([^/]+)/} #: Regexp
 
+      # The bytes of a word, of a number, and the one a variable starts with.
+      WORD = [*"a".."z", *"A".."Z", *"0".."9", "_"].to_set(&:ord) #: Set[Integer?]
+      DIGITS = (48..57) #: Range[Integer]
+      AT = 64 #: Integer
+
       # One compiled file: `root` names its gem with its version, nil where no
-      # layout shows it. `words` is nil where they run on, with the whole text
-      # beside it, or where no one can read the file.
+      # layout shows it. `text` is nil where no one can read the file. `words`
+      # keeps which names were asked for and whether the text spells them.
       Library = Data.define(
         :root, #: String?
         :writes, #: bool
         :makes, #: bool
         :builds, #: bool
-        :words, #: Set[String]?
+        :runs_on, #: bool
+        :words, #: Hash[String, bool]
         :text #: String?
       )
 
@@ -94,8 +100,32 @@ module Sigfactory
       # @rbs word: String
       #: (Library, String) -> bool
       def spells?(library, word)
-        words, text = library.words, library.text
-        words ? words.include?(word) : text.nil? || text.include?(word.b)
+        text = library.text or return true
+        library.words.fetch(word) { library.words[word] = library.runs_on ? text.include?(word.b) : apart?(text, word.b) }
+      end
+
+      # Whether the name stands in the text as a word of its own. Taking every
+      # word out of the files once was refused: they hold some 330,000, which
+      # took over two seconds of each run, and an app asks for about a hundred.
+      # A pattern with what may stand around the name took longer still. A
+      # digit starts no word, so what stands behind one is a word, unless the
+      # digit ends another.
+      # @rbs text: String
+      # @rbs word: String
+      #: (String, String) -> bool
+      def apart?(text, word)
+        from = 0
+        while (at = text.index(word, from))
+          from = at + 1
+          next if WORD.include?(text.getbyte(at + word.bytesize))
+          return true if word.start_with?("@")
+
+          front = at - 1
+          front -= 1 while front >= 0 && DIGITS.include?(text.getbyte(front))
+          next if front >= 0 && WORD.include?(text.getbyte(front))
+          return true if front < at - 1 || front.negative? || text.getbyte(front) != AT
+        end
+        false
       end
 
       # The gems whose text defines a method of the class.
@@ -109,17 +139,15 @@ module Sigfactory
       end
 
       #: () -> Array[Library]
-      def libraries = @libraries ||= @classes.compiled.map { read(_1) }
+      def libraries = @libraries ||= @classes.compiled.map { read(_1) }.select { _1.writes || _1.builds }
 
       # @rbs path: String
       #: (String) -> Library
       def read(path)
         text = File.binread(path)
-        runs_on = text.include?(RUNS_ON)
-        words = text.scan(/@?[A-Za-z_]\w*/n).flatten.to_set unless runs_on
-        Library.new(root: path[GEM, 1], writes: text.match?(WRITES), makes: text.match?(MAKES), builds: text.match?(BUILDS), words: words, text: (text if runs_on))
+        Library.new(root: path[GEM, 1], writes: text.match?(WRITES), makes: text.match?(MAKES), builds: text.match?(BUILDS), runs_on: text.include?(RUNS_ON), words: {}, text: text)
       rescue SystemCallError
-        Library.new(root: path[GEM, 1], writes: true, makes: true, builds: true, words: nil, text: nil)
+        Library.new(root: path[GEM, 1], writes: true, makes: true, builds: true, runs_on: false, words: {}, text: nil)
       end
     end
   end

@@ -30,9 +30,16 @@ module Sigfactory
       # file may lie in a folder of extensions, under the same name.
       GEM: Regexp
 
+      # The bytes of a word, of a number, and the one a variable starts with.
+      WORD: Set[Integer?]
+
+      DIGITS: Range[Integer]
+
+      AT: Integer
+
       # One compiled file: `root` names its gem with its version, nil where no
-      # layout shows it. `words` is nil where they run on, with the whole text
-      # beside it, or where no one can read the file.
+      # layout shows it. `text` is nil where no one can read the file. `words`
+      # keeps which names were asked for and whether the text spells them.
       class Library < Data
         attr_reader root(): String?
 
@@ -42,16 +49,18 @@ module Sigfactory
 
         attr_reader builds(): bool
 
-        attr_reader words(): Set[String]?
+        attr_reader runs_on(): bool
+
+        attr_reader words(): Hash[String, bool]
 
         attr_reader text(): String?
 
-        def self.new: (String? root, bool writes, bool makes, bool builds, Set[String]? words, String? text) -> instance
-                    | (root: String?, writes: bool, makes: bool, builds: bool, words: Set[String]?, text: String?) -> instance
+        def self.new: (String? root, bool writes, bool makes, bool builds, bool runs_on, Hash[String, bool] words, String? text) -> instance
+                    | (root: String?, writes: bool, makes: bool, builds: bool, runs_on: bool, words: Hash[String, bool], text: String?) -> instance
 
-        def self.members: () -> [ :root, :writes, :makes, :builds, :words, :text ]
+        def self.members: () -> [ :root, :writes, :makes, :builds, :runs_on, :words, :text ]
 
-        def members: () -> [ :root, :writes, :makes, :builds, :words, :text ]
+        def members: () -> [ :root, :writes, :makes, :builds, :runs_on, :words, :text ]
       end
 
       @reached: Hash[String, Array[Library]]
@@ -93,6 +102,17 @@ module Sigfactory
       # @rbs word: String
       # : (Library, String) -> bool
       def spells?: (Library, String) -> bool
+
+      # Whether the name stands in the text as a word of its own. Taking every
+      # word out of the files once was refused: they hold some 330,000, which
+      # took over two seconds of each run, and an app asks for about a hundred.
+      # A pattern with what may stand around the name took longer still. A
+      # digit starts no word, so what stands behind one is a word, unless the
+      # digit ends another.
+      # @rbs text: String
+      # @rbs word: String
+      # : (String, String) -> bool
+      def apart?: (String, String) -> bool
 
       # The gems whose text defines a method of the class.
       # @rbs name: String

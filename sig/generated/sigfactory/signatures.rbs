@@ -998,8 +998,6 @@ module Sigfactory
       # what a call on it gives.
       GIVEN: Array[String]
 
-      @helper_views: Hash[String, Array[Facts::View]]
-
       @shared: Hash[String, Array[String]]
 
       @nil_names: Set[String]?
@@ -1047,6 +1045,10 @@ module Sigfactory
 
       @below: Hash[[ String, bool ], Hash[String?, String]]
 
+      @mixed_helper_holders: Hash[String, Array[String]]?
+
+      @helper_views: Hash[String, Array[Facts::View]]
+
       @handed_parameters: Hash[[ String, String ], String]
 
       @handed: Hash[String, Array[[ [ String, String ], String ]]]?
@@ -1093,10 +1095,6 @@ module Sigfactory
 
       @models: Hash[String, Model]
 
-      @base_helpers: Array[String]
-
-      @mixed_helper_holders: Hash[String, Array[String]]?
-
       @tested: Hash[String, String]
 
       @read_fixtures: Set[String]?
@@ -1134,6 +1132,10 @@ module Sigfactory
       @answer_index: Hash[[ String?, String? ], Facts::TypedMethod]?
 
       @indexed_answers: Array[Facts::TypedMethod]?
+
+      @runner_index: Hash[[ String, String ], Facts::TypedMethod]?
+
+      @indexed_runners: Array[Facts::TypedMethod]?
 
       @shipped_contract_names: Set[[ String, String ]]?
 
@@ -1184,6 +1186,8 @@ module Sigfactory
       @column_tags: Hash[bool, Hash[String, Integer]]
 
       @view_helpers: Hash[Array[String], Set[String]]
+
+      @base_helpers: Array[String]
 
       attr_reader files: Hash[String, String]
 

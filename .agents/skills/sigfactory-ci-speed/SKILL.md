@@ -105,7 +105,8 @@ Shapes that gave real gains before:
 - What a rule says of one file, worked out again for each set of files that holds it. `Trees.once` keeps it with the tree: `Redefined.analyze` runs 14 times on nearly the same files before the first round.
 - The same text under a new String object in each round. `Trees.of` knows a text by its object, so a reader that reads the file again (`Project#own_text`) or writes the same notes again (`GenericTails.rewrite`) gives the object it gave before while the text is the same. With that, and `Trees.of` in the dozen rules of the rounds that still called `Prism.parse`, a whole run on Campfire went from 885 s to 748 s, both side by side on 4 cores.
 
-- More machines for the probes. One is ready in 45 seconds, so 20 in place of 12 split the same 270 minutes of a round for about 6 minutes more. The jobs of all rounds share one limit (38 ran side by side at most, 2026-12-25), so a round has to stay below it.
+- A search that a new rule brought back. In one day `rbs` on the shop grew by 18%: `who_runs` searched all the booted app's answers for each call of 1,000 new contract members (3.2 s), `held_lines` made a writer of its own for each question (5 s), and `Compiled` took 330,000 words out of the gems' compiled files to look up 82 (2.4 s). An index, `Signatures.reading`, and a search for the 82 took them back. To find such a growth, profile the same app on both commits, and sort the methods by the seconds they gained.
+- More machines for the probes. One is ready in 45 seconds, so 20 in place of 12 split the same 270 minutes of a round for about 6 minutes more. In the pull requests of the day after, a round took 27 to 31 minutes, and up to 50 where several ran at once: the cases had grown to 410 minutes. The jobs of all rounds share one limit (38 ran side by side at most, 2026-12-25), so a round has to stay below it.
 
 Measured and dropped (2026-12-25), so do not try them again without a new reason:
 
