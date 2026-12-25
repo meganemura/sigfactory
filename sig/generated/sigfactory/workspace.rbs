@@ -61,6 +61,11 @@ module Sigfactory
     # stand on, and the signatures are written by its answers.
     attr_reader contracts: Array[Contracts::Contract]
 
+    # The defs that other code may put another in the place of, by path and
+    # line, as the rounds found them. The guards read them, since what the
+    # def halts says nothing of the one that takes its place.
+    attr_reader replaceable: Set[[ String, Integer ]]
+
     @program: Reading::Program?
 
     @unheld: String?
@@ -103,6 +108,8 @@ module Sigfactory
     @all_definitions: [ Hash[String, String], Array[Redefined::Definition] ]?
 
     @replaced_halts: [ Facts, Hash[String, String], Set[Symbol] ]?
+
+    @made: Array[Redefined::Definition]
 
     @written_variables: [ Facts, Hash[String, String], Hash[String, String] ]?
 
@@ -1401,6 +1408,14 @@ module Sigfactory
     # : (Hash[String, String], Facts) -> Set[Symbol]
     def replaced_halts: (Hash[String, String], Facts) -> Set[Symbol]
 
+    # Whether something other than a def in a class or a module, such as a
+    # define_method, may give a method of the name to a class or to one
+    # below it. One on a class beside it does not.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> ^(String, Symbol) -> bool
+    def made_elsewhere: (Hash[String, String], Facts) -> ^(String, Symbol) -> bool
+
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # : (Hash[String, String], Facts) -> Set[Symbol]
@@ -1821,6 +1836,9 @@ module Sigfactory
     # of calls is one round away for each of its links (Results.grew?).
     ROUNDS: Integer
 
+    # How often the rounds ask which reads a guard keeps from a nil.
+    GUARD_ASKS: Integer
+
     # The most rounds that run while each only adds classes to the types
     # there are (Results.grown?).
     LONGEST: Integer
@@ -2210,8 +2228,8 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain), with its hints too (hints)
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
-    def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [ String, String ]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
 
     # The writes with each one in a block that Rails runs on the test told as
     # that of an instance method (BlockSelf.test_writes), where the checker
@@ -2263,8 +2281,8 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic]
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
-    def rounds: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    def rounds: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[ String, String ]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [ String, String ]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
 
     # The decisions with a mark on each result that can be nil and gives the
     # same value twice (SteadyResults).

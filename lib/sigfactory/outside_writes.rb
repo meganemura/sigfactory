@@ -1,0 +1,268 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "set"
+require_relative "assigned"
+require_relative "names/ruby_calls"
+require_relative "trees"
+
+module Sigfactory
+  # Says which instance variables other code may leave without a value while a
+  # method of their object runs: `return unless @top; board.clear; show(@top)`,
+  # where the board holds the object and calls `card.top = nil`. Guarded
+  # follows the calls on self alone. That is enough for a check, which then
+  # leaves a finding out, and not for a type, which would be wrong.
+  #
+  # Other code reaches the object by a method that it calls on a receiver, by
+  # a name it holds as a symbol or a string (a callback, a send), or by a block
+  # that writes the variable and runs later. A controller is reached by its own
+  # code alone, unless that hands self on. A write whose value the checker
+  # typed without nil takes no value away.
+  #
+  # It is pure: the app's Ruby texts, the classes that Assigned read, the
+  # controllers, and those writes in; a verdict for a variable out. It knows
+  # Prism, and nothing of Steep or files.
+  class OutsideWrites
+    # A name that a symbol or a string may give a method.
+    NAME = /\A[A-Za-z_]\w*[?!=]?\z/ #: Regexp
+
+    # The calls that run the method whose name they are given.
+    SENDS = %i[send __send__ public_send try try! method public_method].freeze #: Array[Symbol]
+
+    # The calls that only read the variable whose name they are given.
+    READS = %i[instance_variable_get instance_variable_defined?].freeze #: Array[Symbol]
+
+    # @rbs @code: Assigned::Code
+    # @rbs @controllers: Set[String]
+    # @rbs @written: Set[[String, Integer, String]]
+    # @rbs @spoken: Set[String]
+    # @rbs @published: bool
+    # @rbs @helpers: Set[String]
+    # @rbs @variables: Set[String]
+    # @rbs @blocks: Set[String]
+    # @rbs @block_writes: Set[String]
+    # @rbs @handed: Set[String]
+    # @rbs @module_defs: Array[Assigned::Def]
+    # @rbs @open: Hash[[String, String, bool], bool]
+    # @rbs @called: Set[String]
+    # @rbs @asked: Set[String]
+    # @rbs @made: bool
+    # @rbs @revived: bool
+
+    # @rbs code: Assigned::Code
+    # @rbs files: Hash[String, String] -- the texts that code was made of
+    # @rbs others: Hash[String, String] -- the app's other texts, and the Ruby of its templates
+    # @rbs controllers: Set[String]
+    # @rbs written: Set[[String, Integer, String]] -- the writes of a value that is not nil, by path, line, and variable
+    # @rbs published: bool -- whether code that is not among the texts calls the public methods, as with a gem
+    #: (Assigned::Code, Hash[String, String], Hash[String, String], Set[String], Set[[String, Integer, String]], ?published: bool) -> void
+    def initialize(code, files, others, controllers, written, published: false)
+      @published = published
+      @code = code
+      @controllers = controllers
+      @written = written
+      @spoken = Set.new
+      @helpers = Set.new
+      @variables = Set.new
+      @blocks = Set.new
+      @block_writes = Set.new
+      @handed = Set.new
+      @module_defs = []
+      @called = Set.new
+      @asked = Set.new
+      @made = false
+      @revived = false
+      @open = {}
+      files.merge(others).each { |path, text| read(path, Trees.of(text).value) }
+    end
+
+    # Whether code outside the object may take the variable's value away while
+    # one of its methods runs.
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs any: bool -- whether a write of another value counts too
+    #: (String, String, ?any: bool) -> bool
+    def open?(owner, name, any: false)
+      key = [owner, name, any] #: [String, String, bool]
+      @open.fetch(key) { @open[key] = @variables.include?(name) || (any ? @block_writes : @blocks).include?(name) || reached?(owner, name, any) }
+    end
+
+    # Whether some code may take a response back, so that a request that a
+    # callback has answered goes on to its action.
+    #: () -> bool
+    def revived? = @revived
+
+    # Whether a block, which may run at any time, takes the variable's value
+    # away.
+    # @rbs name: String
+    #: (String) -> bool
+    def block?(name) = @blocks.include?(name)
+
+    # Whether a text calls a method of the name on a receiver.
+    # @rbs name: String
+    #: (String) -> bool
+    def spoken?(name) = @spoken.include?(name)
+
+    # Whether other code may run an action of a controller by a call of its
+    # name, with no callback ahead of it. A name such as `create` is called
+    # on records all over an app, so a call counts only where other code can
+    # hold a controller: one is made in a text, or hands self on. A call on
+    # what is named a controller always counts.
+    # @rbs owner: String
+    # @rbs name: String
+    #: (String, String) -> bool
+    def runs?(owner, name)
+      return true if @asked.include?(name)
+
+      @called.include?(name) && (@made || !alone?(owner, (@code.family(owner) | @code.chain(owner)).filter_map { @code.classes.fetch(_1, nil) }))
+    end
+
+    private
+
+    # Reads what a text calls on a receiver, the names it spells, the variables
+    # its blocks empty, the files that hand self on, and the defs of modules.
+    # @rbs path: String
+    # @rbs root: Prism::Node
+    #: (String, Prism::Node) -> void
+    def read(path, root)
+      pending = [[root, false, false, false]] #: Array[[Prism::Node, bool, bool, bool]]
+      asked = Set.new.compare_by_identity #: Set[Prism::Node]
+      pending.each do |node, block, in_class, object|
+        on = nil #: Prism::Node?
+        @revived ||= revives?(node)
+        case node
+        when Prism::CallNode
+          on = node.receiver
+          asked.merge((node.arguments&.arguments || []).first(1)) if READS.include?(node.name)
+          @spoken << node.name.to_s if on && !on.is_a?(Prism::SelfNode)
+          called(node, on) if on && !on.is_a?(Prism::SelfNode)
+          @helpers.merge(literals(node)) if node.name == :helper_method
+        when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode
+          on = node.receiver
+          @spoken << node.read_name.to_s << node.write_name.to_s unless on.nil? || on.is_a?(Prism::SelfNode)
+        when Prism::CallTargetNode
+          on = node.receiver
+          @spoken << node.name.to_s unless on.is_a?(Prism::SelfNode)
+        when Prism::SymbolNode, Prism::StringNode
+          spelled(node.unescaped) unless asked.include?(node)
+        when Prism::SelfNode then @handed << path if object
+        when Prism::BlockNode, Prism::LambdaNode then block = object = true
+        when Prism::ClassNode, Prism::SingletonClassNode
+          in_class = true
+          object = false
+        when Prism::ModuleNode then in_class = object = false
+        when Prism::DefNode
+          @module_defs << Assigned::Def.new(node:, path:, visibility: :public) if !in_class && node.receiver.nil?
+          block = false
+          object = node.receiver.nil?
+          on = node.receiver
+        end
+        if block
+          @blocks.merge(emptied(path, node))
+          @block_writes.merge(emptied(path, node, any: true))
+        end
+        node.compact_child_nodes.each { |child| pending << [child, block, in_class, object] unless child.equal?(on) && on.is_a?(Prism::SelfNode) }
+      end
+    end
+
+    # Whether the node names what holds the response of a controller, or
+    # what asks for it.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def revives?(node)
+      case node
+      when Prism::CallNode, Prism::CallTargetNode then node.name == :response_body=
+      when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then node.write_name == :response_body=
+      when Prism::DefNode then %i[performed? response_body response_body=].include?(node.name)
+      when Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode, Prism::InstanceVariableAndWriteNode then node.name == :@_response_body
+      when Prism::SymbolNode, Prism::StringNode then %w[performed? response_body response_body= @_response_body].include?(node.unescaped)
+      else false
+      end
+    end
+
+    # The names that a call on a receiver runs, and whether it makes a
+    # controller.
+    # @rbs node: Prism::CallNode
+    # @rbs on: Prism::Node
+    #: (Prism::CallNode, Prism::Node) -> void
+    def called(node, on)
+      names = [node.name.to_s, *(literals(node).take(1) if SENDS.include?(node.name))] #: Array[String]
+      @called.merge(names)
+      return unless on.slice.scrub.match?(/controller\w*(?:\(\))?\z/i)
+
+      @asked.merge(names)
+      @made = true if %i[new allocate].include?(node.name)
+    end
+
+    # @rbs text: String
+    #: (String) -> void
+    def spelled(text)
+      name = text.scrub
+      if name.match?(NAME) then @spoken << name
+      elsif name.start_with?("@") then @variables << name
+      end
+    end
+
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[String]
+    def literals(node) = (node.arguments&.arguments || []).filter_map { _1.unescaped if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+
+    # The variables that the node itself may leave without a value.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # @rbs any: bool -- whether a write of another value counts too
+    #: (String, Prism::Node, ?any: bool) -> Array[String]
+    def emptied(path, node, any: false)
+      case node
+      when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
+           Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
+        name = node.name.to_s
+        !any && @written.include?([path, node.location.start_line, name]) ? [] : [name]
+      else []
+      end
+    end
+
+    # Whether a method that may empty the variable can be called on the object
+    # from elsewhere.
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs any: bool
+    #: (String, String, bool) -> bool
+    def reached?(owner, name, any)
+      classes = (@code.family(owner) | @code.chain(owner)).filter_map { @code.classes.fetch(_1, nil) }
+      defs = classes.flat_map { _1.defs.values } + @module_defs
+      emptying = Set["#{name.delete_prefix("@")}="] #: Set[String]
+      calls = {} #: Hash[Assigned::Def, Set[String]]
+      defs.each do |found|
+        nodes = [found.node] #: Array[Prism::Node]
+        nodes.each { nodes.concat(_1.compact_child_nodes) }
+        # Nothing holds the object before initialize ends but what it is
+        # handed to, and no read of another method comes ahead of that.
+        emptying << found.node.name.to_s if found.node.name != :initialize && nodes.any? { emptied(found.path, _1, any:).include?(name) }
+        calls[found] = nodes.filter_map { |node| node.name.to_s if node.is_a?(Prism::CallNode) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) }.to_set
+      end
+      loop do
+        size = emptying.size
+        calls.each { |found, names| emptying << found.node.name.to_s if emptying.intersect?(names) }
+        break if emptying.size == size
+      end
+      return emptying.intersect?(@helpers) if alone?(owner, classes)
+
+      return true if @published && defs.any? { emptying.include?(_1.node.name.to_s) && _1.visibility == :public }
+
+      emptying.intersect?(@spoken) || emptying.any? { RubyCalls.may_call?(_1.to_sym) }
+    end
+
+    # Whether the objects are all controllers whose code hands self to nobody.
+    # @rbs owner: String
+    # @rbs classes: Array[Assigned::Body]
+    #: (String, Array[Assigned::Body]) -> bool
+    def alone?(owner, classes)
+      return false unless @code.family(owner).all? { @controllers.include?(_1) }
+
+      paths = classes.flat_map { _1.defs.values.map(&:path) } + @module_defs.map(&:path)
+      paths.uniq.none? { @handed.include?(_1) }
+    end
+  end
+end

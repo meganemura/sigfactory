@@ -211,6 +211,11 @@ module Sigfactory
     # stand on, and the signatures are written by its answers.
     attr_reader :contracts #: Array[Contracts::Contract]
 
+    # The defs that other code may put another in the place of, by path and
+    # line, as the rounds found them. The guards read them, since what the
+    # def halts says nothing of the one that takes its place.
+    attr_reader :replaceable #: Set[[String, Integer]]
+
     # @rbs @program: Reading::Program?
     # @rbs @unheld: String?
     # @rbs @written_out: Hash[String, String]
@@ -232,6 +237,7 @@ module Sigfactory
     # @rbs @linked: bool
     # @rbs @all_definitions: [Hash[String, String], Array[Redefined::Definition]]?
     # @rbs @replaced_halts: [Facts, Hash[String, String], Set[Symbol]]?
+    # @rbs @made: Array[Redefined::Definition]
     # @rbs @written_variables: [Facts, Hash[String, String], Hash[String, String]]?
     # @rbs @known_names: [Facts, Array[String], bool, GivenNames::Known]?
     # @rbs @foreign: [Hash[String, String], String?]?
@@ -254,6 +260,8 @@ module Sigfactory
       @linked = false
       # The hypotheses the types of a run stand on, recorded with them.
       @hypotheses = [] #: Array[String]
+      @replaceable = Set.new
+      @made = []
       # Whether every caller of a public method is known, so that its
       # parameters are decided (Parameters.decide_public). A gem has callers
       # that nobody reads.
@@ -3249,6 +3257,32 @@ module Sigfactory
       knowing(texts.keys, facts) { halts_replaced(texts, facts) }
     end
 
+    # Whether something other than a def in a class or a module, such as a
+    # define_method, may give a method of the name to a class or to one
+    # below it. One on a class beside it does not.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> ^(String, Symbol) -> bool
+    def made_elsewhere(texts, facts)
+      replaced_halts(texts, facts)
+      classes = facts.namespaces.select { _1.kind == "class" }.to_h { [_1.name.delete_prefix("::"), _1.superclass&.delete_prefix("::")] } #: Hash[String, String?]
+      lines = Hash.new do |all, name|
+        line = [name] #: Array[String]
+        line.each { |each| (above = classes[each]) && !line.include?(above) && line << above }
+        all[name] = line
+      end #: Hash[String, Array[String]]
+      lambda do |klass, name|
+        klass = klass.delete_prefix("::")
+        near = @made.select do |one|
+          one.owners.nil? || one.owners.any? do |owner|
+            owner = owner.delete_prefix("::")
+            !classes.key?(owner) || lines[klass].include?(owner) || lines[owner].include?(klass)
+          end
+        end
+        ClosedWorld.may_define?({}, name.to_s, definitions: near)
+      end #: ^(String, Symbol) -> bool
+    end
+
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     #: (Hash[String, String], Facts) -> Set[Symbol]
@@ -3265,12 +3299,23 @@ module Sigfactory
       held = lines.values.flat_map(&:to_a).uniq.select { _1.start_with?("ActionController::", "AbstractController::") }
       apart = aside(facts, lines, held)
       later = Hash.new { |kept, path| kept[path] = Redefined.run_later(trees.fetch(path)) } #: Hash[String, Array[Range[Integer]]]
-      definitions = Redefined.definitions(every).reject do |definition|
+      all = Redefined.definitions(every)
+      definitions = all.reject do |definition|
         (definition.names && definition.singleton == true && !definition.owners&.include?(Redefined::ANY) && later[definition.path].none? { _1.cover?(definition.offset) }) ||
           Redefined.told_apart?(definition, modules, trees.fetch(definition.path), ahead:)
       end
       answering = definitions.reject { |definition| (owners = definition.owners) && !owners.empty? && owners.all? { apart.include?(_1.delete_prefix("::")) } }
       names = Assigned::HALTS.select { |name| ClosedWorld.may_define?(every, name.to_s, definitions: Assigned::ENDS.include?(name) ? definitions : answering) }.to_set
+      # A def of a class body is read where a call reaches it. One in a method
+      # or a block may stand on one object, or replace the one that was read.
+      inner = Hash.new { |kept, path| kept[path] = Redefined.run_inside(trees.fetch(path)) } #: Hash[String, Array[Range[Integer]]]
+      @made = all.reject do |definition|
+        calm = inner[definition.path].none? { _1.cover?(definition.offset) }
+        next calm if definition.label == "def"
+
+        (calm && definition.names && definition.singleton == true && !definition.owners&.include?(Redefined::ANY)) ||
+          Redefined.told_apart?(definition, modules, trees.fetch(definition.path), ahead:)
+      end
       @replaced_halts = [facts, texts, names]
       names
     end
@@ -4136,6 +4181,9 @@ module Sigfactory
     # of calls is one round away for each of its links (Results.grew?).
     ROUNDS = 12 #: Integer
 
+    # How often the rounds ask which reads a guard keeps from a nil.
+    GUARD_ASKS = 5 #: Integer
+
     # The most rounds that run while each only adds classes to the types
     # there are (Results.grown?).
     LONGEST = 60 #: Integer
@@ -4903,10 +4951,10 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain), with its hints too (hints)
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
-    def settle(project, facts, declared, outlines, settled: [], &check)
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    def settle(project, facts, declared, outlines, settled: [], guards: nil, &check)
       writing_out(project, facts) do
-        knowing(project.checked_files, facts, declared) { rounds(project, facts, declared, outlines, settled:, &check) }
+        knowing(project.checked_files, facts, declared) { rounds(project, facts, declared, outlines, settled:, guards:, &check) }
       end
     end
 
@@ -5009,8 +5057,8 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic]
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
-    def rounds(project, facts, declared, outlines, settled:, &check)
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    def rounds(project, facts, declared, outlines, settled:, guards: nil, &check)
       # A plain project's type comments are its author's claims, which the
       # checker takes as given: the rounds read the text without them
       # (Asserted), so a body gives only the type its code gives.
@@ -5084,7 +5132,7 @@ module Sigfactory
       attributes = attribute_places.keys
       generated, publics = publics.partition { writer.stores?(_1) && attribute_places.key?([_1.owner, "@#{_1.name.delete_suffix("=")}"]) }
       generated.map! { _1.with(parameters: [Facts::Parameter.new(kind: "req", name: STORED)]) }
-      keyed_writers = KeyedWriters.new(checked.to_h { [_1, code_text(_1)] }.merge(unseen, read_pages.to_h { [_1.path, _1.text] }), mixed: writer.mixed) if (generated + publics).any? { _1.name.end_with?("=") }
+      keyed_writers = KeyedWriters.new(checked.to_h { [_1, code_text(_1)] }.merge(unseen, read_pages.to_h { [_1.path, _1.text] }), mixed: writer.mixed, answers: facts.controllers.to_h { |one| [one.name.delete_prefix("::"), one.defined.keys.to_set] }) if (generated + publics).any? { _1.name.end_with?("=") }
       around = (generated + publics).select { _1.name.end_with?("=") }.to_h do |method|
         holders = method.name.start_with?("self.") ? [] : [method.owner, *method.callers].map { _1.delete_prefix("::") }.uniq #: Array[String]
         [[method.owner, method.name], writer.around(holders)]
@@ -5288,6 +5336,7 @@ module Sigfactory
         # it in later.
         redefined = OtherBodies.reasons(every_text, plain? ? late : Redefined.definitions(every_text), elsewhere.given, made: ->(name) { overrides.made_with(name) }).merge(redefined)
       end
+      @replaceable = redefined.keys.to_set
       aliases = lasting_aliases(texts, late, redefined)
       responding = responders(texts, facts)
       shown = shown_mixers(apart.merge(texts), facts)
@@ -5523,6 +5572,11 @@ module Sigfactory
         decisions = decisions.with(library: library_types(texts, apart, writer, project, facts, ahead_later))
       end
       restarted = Set.new #: Set[[String, String]]
+      # The lines that say which variables hold a value there (Guarded), the
+      # rounds' own answers without them, and how often they were asked for.
+      guarded = {} #: Hash[String, Hash[Integer, [String, String]]]
+      unguarded = nil #: Results::Decisions?
+      guard_asks = 0
       # A call that reaches a model's copy of a concern's method runs the
       # concern's def, which the methods and their families go by.
       copied = writer.module_copies
@@ -5950,6 +6004,26 @@ module Sigfactory
               next
             end
           end
+          # A guard keeps a nil from a read, by the types of the values that
+          # are written, and those may stand on such a read. So the notes are
+          # made again until they are the ones that the types stand on, and
+          # none stands where they do not settle.
+          if guards && guard_asks < GUARD_ASKS
+            guard_asks += 1
+            lines = local_notes.notes.merge(widened.lines) { |_, one, other| one.merge(other) }.transform_values { _1.keys.to_set }
+            told_now = guards.call(decisions, lines)
+            told_now = told_now.clear if guard_asks == GUARD_ASKS && told_now != guarded
+            if told_now != guarded
+              without = unguarded || decisions
+              unguarded = without
+              guarded = told_now
+              project.held_at(guarded)
+              last = rounds + ROUNDS
+              earlier = nil
+              decisions = without if guarded.empty?
+              next
+            end
+          end
           decisions = decisions.with(variables: Results.explain_concerns(decisions.variables, assignments, concerns))
           if ENV["SIGFACTORY_CORE_IVAR"] == "1"
             decisions = decisions.with(
@@ -6012,6 +6086,16 @@ module Sigfactory
           decisions = unbodied || decisions
           bodied = []
           asking = false
+          earlier = nil
+          last = rounds + ROUNDS
+          next
+        end
+        if ends && !guarded.empty?
+          # Nor on notes whose types did not settle.
+          decisions = unguarded || decisions
+          guarded = {}
+          guard_asks = GUARD_ASKS
+          project.held_at(guarded)
           earlier = nil
           last = rounds + ROUNDS
           next

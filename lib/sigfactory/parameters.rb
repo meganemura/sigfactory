@@ -1260,13 +1260,12 @@ module Sigfactory
           typed.each { refused[_1.name.to_s] ||= "the arguments of the call at #{place} do not match its parameters, #{left}" }
           next
         end
-        # An instance variable a guard
-        # holds, as a before_action that stops the request without it does,
-        # still reads with nil in the rounds, since the guard's note comes
-        # after them; so a public method's parameter that takes such a value
-        # stays untyped rather than take a nil it may never get, unless no code
-        # sees that nil (NilStops). A type is
-        # matched to the argument by its text, which can only refuse more.
+        # An instance variable that a guard holds, as a before_action that
+        # stops the request without it does, still reads with nil where Guarded
+        # does not see the guard. So a public method's parameter that takes such
+        # a value stays untyped rather than take a nil it may never get, unless
+        # no code sees that nil (NilStops). A type is matched to the argument by
+        # its text, which can only refuse more.
         held = call.arguments.filter_map { _2 if public && _1 == "ivar" && Results.arms(_2).include?("nil") }
         more = beyond(method.parameters, call)
         given = [] #: Array[[String, String?]]
@@ -1286,7 +1285,7 @@ module Sigfactory
           elsif lists.include?(name) && type.match?(CHANGEABLE)
             refused[name] ||= "the value passed at #{place} is a list or a hash, which the body may change, #{left}"
           elsif held.include?(type)
-            refused[name] ||= "the value passed at #{place} is an instance variable that may be nil there, and a guard may hold it, which sigfactory notes only after the rounds, #{left}"
+            refused[name] ||= "the value passed at #{place} is an instance variable that may be nil there, and a guard that sigfactory does not see may hold it, #{left}"
           elsif (refusal = Results.unwritten(type))
             refused[name] ||= "the value passed at #{place} is #{refusal}, #{left}"
           elsif CapturedSelf.said?(type) && (method.name == "initialize" || ![nil, "self"].include?(call.receiver))
