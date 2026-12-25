@@ -1200,9 +1200,10 @@ module Sigfactory
       # : (Prism::Node, state) -> void
       def inline_super: (Prism::Node, state) -> void
 
-      # Whether the super reaches the def that writes the variable.
-      # : (Prism::Node) -> bool
-      def writes_through?: (Prism::Node) -> bool
+      # Whether the super reaches the def that writes the variable, and that
+      # def runs to its end: a break in the block it is given leaves it before.
+      # : (Prism::SuperNode | Prism::ForwardingSuperNode) -> bool
+      def writes_through?: (Prism::SuperNode | Prism::ForwardingSuperNode) -> bool
 
       # : (String, Prism::DefNode, Set[Prism::DefNode]) -> void
       def inline_def: (String, Prism::DefNode, Set[Prism::DefNode]) -> void
