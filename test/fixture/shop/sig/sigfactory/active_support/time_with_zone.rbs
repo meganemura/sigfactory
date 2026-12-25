@@ -5,13 +5,13 @@ class ::ActiveSupport::TimeWithZone
 
   PRECISIONS: untyped
   SECONDS_PER_DAY: untyped
-  def `+`: (untyped other) ?{ (untyped) -> untyped } -> untyped
-  def `-`: (bot) -> untyped | (::Time | ::ActiveSupport::TimeWithZone) -> (::Float | ::Rational) | (untyped) -> untyped
+  def `+`: (untyped) -> ::ActiveSupport::TimeWithZone
+  def `-`: (bot) -> untyped | (::Time | ::ActiveSupport::TimeWithZone) -> (::Float | ::Rational) | (::ActiveSupport::Duration | ::Integer | ::Float | ::Rational) -> ::ActiveSupport::TimeWithZone | (untyped) -> untyped
   def `<=>`: (untyped other) ?{ (untyped) -> untyped } -> untyped
   def acts_like_time?: () ?{ (untyped) -> untyped } -> untyped
-  def advance: (untyped options) ?{ (untyped) -> untyped } -> untyped
+  def advance: (untyped) -> ::ActiveSupport::TimeWithZone
   def after?: (untyped) -> bool
-  def ago: (untyped other) ?{ (untyped) -> untyped } -> untyped
+  def ago: (untyped) -> ::ActiveSupport::TimeWithZone
   def as_json: (?untyped options) ?{ (untyped) -> untyped } -> untyped
   def before?: (untyped) -> bool
   def between?: (untyped, untyped) -> bool
@@ -37,7 +37,7 @@ class ::ActiveSupport::TimeWithZone
   def hash: () ?{ (untyped) -> untyped } -> untyped
   def hour: () -> ::Integer
   def httpdate: () -> ::String
-  def in: (untyped other) ?{ (untyped) -> untyped } -> untyped
+  def in: (untyped) -> ::ActiveSupport::TimeWithZone
   def in_time_zone: (?untyped new_zone) ?{ (untyped) -> untyped } -> untyped
   private def incorporate_utc_offset: (untyped time, untyped offset) ?{ (untyped) -> untyped } -> untyped
   def init_with: (untyped coder) ?{ (untyped) -> untyped } -> untyped
@@ -67,7 +67,7 @@ class ::ActiveSupport::TimeWithZone
   def rfc3339: (?untyped) -> ::String
   def rfc822: () -> ::String
   def sec: () -> ::Integer
-  def since: (untyped other) ?{ (untyped) -> untyped } -> untyped
+  def since: (untyped) -> ::ActiveSupport::TimeWithZone
   def strftime: (untyped) -> ::String
   def time: () ?{ (untyped) -> untyped } -> untyped
   def time_zone: () ?{ (untyped) -> untyped } -> untyped
@@ -96,109 +96,109 @@ class ::ActiveSupport::TimeWithZone
   def year: () -> ::Integer
   def yesterday?: () -> bool
   def zone: () ?{ (untyped) -> untyped } -> untyped
-  def all_day: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def all_month: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def all_quarter: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def all_week: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def all_year: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
+  def all_day: () -> ::Range[::ActiveSupport::TimeWithZone]
+  def all_month: () -> ::Range[::ActiveSupport::TimeWithZone]
+  def all_quarter: () -> ::Range[::ActiveSupport::TimeWithZone]
+  def all_week: (?untyped) -> ::Range[::ActiveSupport::TimeWithZone]
+  def all_year: () -> ::Range[::ActiveSupport::TimeWithZone]
   def asctime: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def at_beginning_of_day: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def at_beginning_of_hour: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def at_beginning_of_minute: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def at_beginning_of_month: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def at_beginning_of_quarter: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def at_beginning_of_week: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def at_beginning_of_year: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def at_end_of_day: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def at_end_of_hour: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def at_end_of_minute: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def at_end_of_month: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def at_end_of_quarter: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def at_end_of_week: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def at_end_of_year: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def at_midday: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def at_middle_of_day: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def at_midnight: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def at_noon: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def beginning_of_day: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def beginning_of_hour: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def beginning_of_minute: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def beginning_of_month: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def beginning_of_quarter: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def beginning_of_week: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def beginning_of_year: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
+  def at_beginning_of_day: () -> ::ActiveSupport::TimeWithZone
+  def at_beginning_of_hour: () -> ::ActiveSupport::TimeWithZone
+  def at_beginning_of_minute: () -> ::ActiveSupport::TimeWithZone
+  def at_beginning_of_month: () -> ::ActiveSupport::TimeWithZone
+  def at_beginning_of_quarter: () -> ::ActiveSupport::TimeWithZone
+  def at_beginning_of_week: (?untyped) -> ::ActiveSupport::TimeWithZone
+  def at_beginning_of_year: () -> ::ActiveSupport::TimeWithZone
+  def at_end_of_day: () -> ::ActiveSupport::TimeWithZone
+  def at_end_of_hour: () -> ::ActiveSupport::TimeWithZone
+  def at_end_of_minute: () -> ::ActiveSupport::TimeWithZone
+  def at_end_of_month: () -> ::ActiveSupport::TimeWithZone
+  def at_end_of_quarter: () -> ::ActiveSupport::TimeWithZone
+  def at_end_of_week: (?untyped) -> ::ActiveSupport::TimeWithZone
+  def at_end_of_year: () -> ::ActiveSupport::TimeWithZone
+  def at_midday: () -> ::ActiveSupport::TimeWithZone
+  def at_middle_of_day: () -> ::ActiveSupport::TimeWithZone
+  def at_midnight: () -> ::ActiveSupport::TimeWithZone
+  def at_noon: () -> ::ActiveSupport::TimeWithZone
+  def beginning_of_day: () -> ::ActiveSupport::TimeWithZone
+  def beginning_of_hour: () -> ::ActiveSupport::TimeWithZone
+  def beginning_of_minute: () -> ::ActiveSupport::TimeWithZone
+  def beginning_of_month: () -> ::ActiveSupport::TimeWithZone
+  def beginning_of_quarter: () -> ::ActiveSupport::TimeWithZone
+  def beginning_of_week: (?untyped) -> ::ActiveSupport::TimeWithZone
+  def beginning_of_year: () -> ::ActiveSupport::TimeWithZone
   def ceil: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def compare_with_coercion: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def compare_without_coercion: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def ctime: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def days_ago: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def days_since: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
+  def days_ago: (untyped) -> ::ActiveSupport::TimeWithZone
+  def days_since: (untyped) -> ::ActiveSupport::TimeWithZone
   def days_to_week_start: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def deconstruct_keys: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def end_of_day: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def end_of_hour: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def end_of_minute: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def end_of_month: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def end_of_quarter: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def end_of_week: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def end_of_year: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
+  def end_of_day: () -> ::ActiveSupport::TimeWithZone
+  def end_of_hour: () -> ::ActiveSupport::TimeWithZone
+  def end_of_minute: () -> ::ActiveSupport::TimeWithZone
+  def end_of_month: () -> ::ActiveSupport::TimeWithZone
+  def end_of_quarter: () -> ::ActiveSupport::TimeWithZone
+  def end_of_week: (?untyped) -> ::ActiveSupport::TimeWithZone
+  def end_of_year: () -> ::ActiveSupport::TimeWithZone
   def eql_with_coercion: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def eql_without_coercion: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def floor: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def friday?: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def last_month: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def last_quarter: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def last_week: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
+  def last_month: () -> ::ActiveSupport::TimeWithZone
+  def last_quarter: () -> ::ActiveSupport::TimeWithZone
+  def last_week: (?untyped, ?same_time: untyped) -> ::ActiveSupport::TimeWithZone
   def last_weekday: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def last_year: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def midday: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def middle_of_day: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def midnight: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
+  def last_year: () -> ::ActiveSupport::TimeWithZone
+  def midday: () -> ::ActiveSupport::TimeWithZone
+  def middle_of_day: () -> ::ActiveSupport::TimeWithZone
+  def midnight: () -> ::ActiveSupport::TimeWithZone
   def minus_with_coercion: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def minus_with_duration: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def minus_without_coercion: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def minus_without_duration: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def monday: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
+  def monday: () -> ::ActiveSupport::TimeWithZone
   def monday?: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def months_ago: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def months_since: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def next_day: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def next_month: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def next_occurring: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def next_quarter: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def next_week: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
+  def months_ago: (untyped) -> ::ActiveSupport::TimeWithZone
+  def months_since: (untyped) -> ::ActiveSupport::TimeWithZone
+  def next_day: (?untyped) -> ::ActiveSupport::TimeWithZone
+  def next_month: (?untyped) -> ::ActiveSupport::TimeWithZone
+  def next_occurring: (untyped) -> ::ActiveSupport::TimeWithZone
+  def next_quarter: () -> ::ActiveSupport::TimeWithZone
+  def next_week: (?untyped, ?same_time: untyped) -> ::ActiveSupport::TimeWithZone
   def next_weekday: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def next_year: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def noon: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def on_weekday?: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def on_weekend?: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
+  def next_year: (?untyped) -> ::ActiveSupport::TimeWithZone
+  def noon: () -> ::ActiveSupport::TimeWithZone
+  def on_weekday?: () -> bool
+  def on_weekend?: () -> bool
   def plus_with_duration: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def plus_without_duration: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def prev_day: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def prev_month: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def prev_occurring: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def prev_quarter: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def prev_week: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
+  def prev_day: (?untyped) -> ::ActiveSupport::TimeWithZone
+  def prev_month: (?untyped) -> ::ActiveSupport::TimeWithZone
+  def prev_occurring: (untyped) -> ::ActiveSupport::TimeWithZone
+  def prev_quarter: () -> ::ActiveSupport::TimeWithZone
+  def prev_week: (?untyped, ?same_time: untyped) -> ::ActiveSupport::TimeWithZone
   def prev_weekday: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def prev_year: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def quarter: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
+  def prev_year: (?untyped) -> ::ActiveSupport::TimeWithZone
+  def quarter: () -> ::Integer
   def round: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def saturday?: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def sec_fraction: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def seconds_since_midnight: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def seconds_until_end_of_day: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
+  def seconds_until_end_of_day: () -> ::Integer
   def subsec: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def sunday: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
+  def sunday: () -> ::ActiveSupport::TimeWithZone
   def sunday?: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def thursday?: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def tomorrow: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
+  def tomorrow: () -> ::ActiveSupport::TimeWithZone
   def tuesday?: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def tv_nsec: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def tv_usec: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def wednesday?: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def weeks_ago: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def weeks_since: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def years_ago: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def years_since: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
-  def yesterday: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
+  def weeks_ago: (untyped) -> ::ActiveSupport::TimeWithZone
+  def weeks_since: (untyped) -> ::ActiveSupport::TimeWithZone
+  def years_ago: (untyped) -> ::ActiveSupport::TimeWithZone
+  def years_since: (untyped) -> ::ActiveSupport::TimeWithZone
+  def yesterday: () -> ::ActiveSupport::TimeWithZone
 end

@@ -58,7 +58,7 @@ module Contracts
     # as `%{model}::ActiveRecord_Relation#find_each`, or of the value's own
     # object, as `%{model}::<<self#find_each`. A class of Ruby's own that
     # inherits the def (Sigfactory::Contracts::HEIRS) is named as it is.
-    ANSWERED_METHOD = /\A(?:%\{\w+\}(?:::[A-Z]\w*)*(?:::<<self)?|Array)#[^\s#.%]+\z/
+    ANSWERED_METHOD = /\A(?:%\{\w+\}(?:::[A-Z]\w*)*(?:::<<self)?|Array|Time|Date)#[^\s#.%]+\z/
 
     class << self
       def inherited(contract)
@@ -347,7 +347,7 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         raise ArgumentError, "gives #{method}: core_as: names a def of by: for a method of core:" unless core_as.all? { |call, body| core.include?(call) && by.include?(body) }
         variables = Array(variables)
         raise ArgumentError, "gives #{method}: variables: names instance variables, as \"@time\"" unless variables.all? { _1.is_a?(String) && _1.match?(/\A@[a-z_]\w*\z/) }
-        unless alias_of.nil? || (alias_of.is_a?(String) && !alias_of.include?("#") && (by.include?("#{method.split("#", 2).first}##{alias_of}") || defined_by) && [reads, keeps, generator, answered_by].none?)
+        unless alias_of.nil? || (alias_of.is_a?(String) && !alias_of.include?("#") && (by.include?("#{answered_by || method.split("#", 2).first}##{alias_of}") || defined_by) && [reads, keeps, generator].none?)
           raise ArgumentError, "gives #{method}: alias_of: is the name of a def of by: on the same owner, or goes with defined_by: and shape:"
         end
         unless moved_from.nil? || (moved_from.is_a?(String) && moved_from.match?(GIVEN_METHOD) && moved_from != method && moved_from.split("#", 2).last == method.split("#", 2).last && by.include?(method) &&

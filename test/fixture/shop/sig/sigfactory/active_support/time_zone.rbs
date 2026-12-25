@@ -13,7 +13,7 @@ class ::ActiveSupport::TimeZone
   def init_with: (untyped coder) ?{ (untyped) -> untyped } -> untyped
   def initialize: (untyped name, ?untyped utc_offset, ?untyped tzinfo) ?{ (untyped) -> untyped } -> void
   def iso8601: (untyped str) ?{ (untyped) -> untyped } -> untyped
-  def local: (*untyped args) ?{ (untyped) -> untyped } -> untyped
+  def local: (*untyped) -> ::ActiveSupport::TimeWithZone
   def local_to_utc: (untyped time, ?untyped dst) ?{ (untyped) -> untyped } -> untyped
   def match?: (untyped re) ?{ (untyped) -> untyped } -> untyped
   def name: () ?{ (untyped) -> untyped } -> untyped
@@ -28,12 +28,12 @@ class ::ActiveSupport::TimeZone
   def strptime: (untyped str, untyped format, ?untyped now) ?{ (untyped) -> untyped } -> untyped
   private def time_now: () ?{ (untyped) -> untyped } -> untyped
   def to_s: () ?{ (untyped) -> untyped } -> untyped
-  def today: () ?{ (untyped) -> untyped } -> untyped
-  def tomorrow: () ?{ (untyped) -> untyped } -> untyped
+  def today: () -> ::Date
+  def tomorrow: () -> ::Date
   def tzinfo: () ?{ (untyped) -> untyped } -> untyped
   def utc_offset: () ?{ (untyped) -> untyped } -> untyped
   def utc_to_local: (untyped time) ?{ (untyped) -> untyped } -> untyped
-  def yesterday: () ?{ (untyped) -> untyped } -> untyped
+  def yesterday: () -> ::Date
   def self.`[]`: (untyped arg) ?{ (untyped) -> untyped } -> untyped
   def self.all: () ?{ (untyped) -> untyped } -> untyped
   def self.clear: () ?{ (untyped) -> untyped } -> untyped

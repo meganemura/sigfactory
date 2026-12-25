@@ -230,6 +230,25 @@ class ContractTypesTest < Minitest::Test
     assert_includes written(facts(held: { ahead: [ahead("ActionMailer::Base", "singleton")] })).fetch(FILE), TYPED
   end
 
+  # `DateTime.current` answers ahead of `Date.current` on DateTime, so a value
+  # that is either class gives what both types say only where DateTime's own
+  # has a type that is a Date too.
+  def test_a_class_method_of_a_class_below_leaves_the_one_above_typed_where_it_has_a_type
+    path, key = "lib/dates.rb", "Date::<<self#current@0"
+    premise = PREMISE.with(path: path, key: key)
+    above = MEMBER.with(owner: "Date::<<self", name: "current", path: path, type: "() -> ::Date")
+    below = above.with(owner: "DateTime::<<self", type: "() -> ::DateTime")
+    told = facts(body: { path: path, key: key }).then do |base|
+      row = (base.typed_methods&.first || flunk).with(owner: "Date::<<self", name: "current", path: path, ahead: [ahead("DateTime", "singleton")])
+      base.with(typed_methods: [row, row.with(owner: "DateTime::<<self", ahead: [])])
+    end
+    line = ->(*members) { written(told, [C::Contract.new(name: "dates", premises: [premise], typed: members, guards: [], assumed: [])]).fetch("date.rbs")[/def self\.current: .*/] }
+    assert_equal "def self.current: () -> ::Date", line.(above, below)
+    [[above], [above, below.with(type: "() -> ::Date | nil")], [above, below.with(type: "() -> ::Time")], [above, below.with(shape: "(untyped)", type: "(untyped) -> ::DateTime")]].each do |members|
+      refute_equal "def self.current: () -> ::Date", line.(*members)
+    end
+  end
+
   # A module that a library includes in classes of its own alone, as Action
   # View does in the objects that build its form fields, answers a checked
   # call only where a signature names one of those classes.
