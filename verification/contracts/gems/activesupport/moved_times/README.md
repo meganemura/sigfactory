@@ -29,6 +29,7 @@ What a time is after a move: `Time.current + 1.day`, `order.placed_at.beginning_
 ## Why the type names the class and not `self`
 
 `change` of a class below Time gives a plain Time, and `change` of one below Date a plain Date. A type of `self` would say that the object keeps its class. rubyzip has such a class, `Zip::DOSTime`. So the contract types the method that Time and Date each inherit (`answered_by`), and a class below them reads that type, which holds for it too.
+That holds only while such a class answers no move itself. So every type here stands where no class below them in the booted app does, and where no text of the app makes such a class: one in `lib/` may be loaded after the boot.
 
 ## What it leaves out
 
@@ -43,6 +44,7 @@ What a time is after a move: `Time.current + 1.day`, `order.placed_at.beginning_
 ## Where it stays untyped
 
 - A class of the app or of a gem inherits from `ActiveSupport::TimeWithZone` (the gate `zoned_times`).
+- A class below Time or Date in the booted app answers a move, or a method that a move calls, itself, or a text of the app makes a class below one of them (the same gate).
 - The signatures give a class below Time or Date a method of the same name.
 - The app boots with no default time zone: `in_time_zone` stays untyped. It does so for an argument that may be nil too, which gives a plain time.
 - The app or a gem defines one of these names, or one that its body calls, on one of the classes.

@@ -11,7 +11,7 @@ FORMS = {
   "the calendar is opened" => ["Date.today.monday", "module DateAndTime\n  module Calculations\n    def monday = \"moon\"\n  end\nend\n"],
   "the calendar is opened, on a time" => ["Time.now.monday", ""],
   "a method is written by its name" => ["Time.now.end_of_hour", "Time.define_method(:end_of_hour) { \"late\" }\n"],
-  "a class below Date answers it" => ["Moved7::Day.today.end_of_year", "class Moved7::Day < Date\n  def end_of_year = \"party\"\nend\n"],
+  "a class with a name of its own" => ["Moved7::Day.new.end_of_year", "class Moved7::Day\n  def end_of_year = \"party\"\nend\n"],
   "one object answers it" => ["(day = Date.today; def day.next_week(*) = \"never\"; day.next_week)", ""],
   "a zoned time is opened" => ["Time.current.ago(1.day)", "class ActiveSupport::TimeWithZone\n  def ago(other) = \"long\"\nend\n"],
   "a zoned time answers what it sent" => ["Time.current.end_of_quarter", "class ActiveSupport::TimeWithZone\n  def end_of_quarter = \"q\"\nend\n"],

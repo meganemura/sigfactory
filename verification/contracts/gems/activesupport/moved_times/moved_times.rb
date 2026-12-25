@@ -129,7 +129,7 @@ module Contracts
     at_run_time "what a time is moved by", free: "Ruby's own Time#+ gives a Time or raises, and each other move ends in change or since of the time itself. A Date adds a count of days with Ruby's own +, " \
       "but a Duration of hours makes a time of it, so the moves that take a count have their type for an Integer alone"
     at_run_time "Date.beginning_of_week", free: "any day of the week gives the same class, and another value raises"
-    at_run_time "a class below ActiveSupport::TimeWithZone, Time, or Date", guarded: "the booted app and its texts say whether there is one (the zoned_times gate). Below Time and Date each move gives a Time or a Date, whatever class it was asked of"
+    at_run_time "a class below ActiveSupport::TimeWithZone, Time, or Date", guarded: "the booted app and its texts say whether there is one, and that one below Time or Date answers no move itself (the zoned_times gate). Each move of such a class gives a Time or a Date, whatever class it was asked of"
     at_run_time "the methods of Time, Date, and DateTime that the bodies call", guarded: "the booted app says that Ruby or a def the contract read answers each (core:), and the texts of the app are read on each run"
     observed_by "moved_times_conformance"
 
@@ -174,11 +174,11 @@ module Contracts
     TIMED.each do |name, takes|
       [name, *HOURS.filter_map { |other, of| other if of == name }].each do |each|
         gives "Time##{each}", "#{takes} -> ::Time", by: ["Time##{name}", *MOVED].uniq, core: %w[Time#+ Time#change Time#advance Time#since Time#to_date Date#advance Date#+],
-          core_as: CORE_AS.slice("Time#+", "Date#+"), closed: true, library_value: true, **(each == name ? {} : { alias_of: name })
+          core_as: CORE_AS.slice("Time#+", "Date#+"), expands: "zoned_times", closed: true, library_value: true, **(each == name ? {} : { alias_of: name })
       end
     end
-    gives "Time#seconds_since_midnight", "() -> ::Float", by: %w[Time#seconds_since_midnight Time#change], core: %w[Time#change Time#to_i Time#usec], closed: true, library_value: true
-    gives "Time#seconds_until_end_of_day", "() -> ::Integer", by: %w[Time#seconds_until_end_of_day Time#end_of_day Time#change], core: %w[Time#change Time#end_of_day Time#to_i], closed: true, library_value: true
+    gives "Time#seconds_since_midnight", "() -> ::Float", by: %w[Time#seconds_since_midnight Time#change], core: %w[Time#change Time#to_i Time#usec], expands: "zoned_times", closed: true, library_value: true
+    gives "Time#seconds_until_end_of_day", "() -> ::Integer", by: %w[Time#seconds_until_end_of_day Time#end_of_day Time#change], core: %w[Time#change Time#end_of_day Time#to_i], expands: "zoned_times", closed: true, library_value: true
 
     # A method of the module that Time and Date mix in, DateTime with it. Each
     # class has its own change and advance, and its own beginning_of_day

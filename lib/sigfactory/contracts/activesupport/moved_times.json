@@ -15081,7 +15081,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#advance",
@@ -15242,7 +15242,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#ago",
@@ -17197,7 +17197,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#beginning_of_day",
@@ -17360,7 +17360,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#beginning_of_hour",
@@ -17523,7 +17523,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#beginning_of_minute",
@@ -18762,7 +18762,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#end_of_day",
@@ -18925,7 +18925,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#end_of_hour",
@@ -19088,7 +19088,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#end_of_minute",
@@ -20459,7 +20459,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#middle_of_day",
@@ -20622,7 +20622,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#middle_of_day",
@@ -20785,7 +20785,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#beginning_of_day",
@@ -20948,7 +20948,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#middle_of_day",
@@ -21111,7 +21111,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#beginning_of_day",
@@ -21273,7 +21273,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#beginning_of_hour",
@@ -21435,7 +21435,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#beginning_of_minute",
@@ -22659,7 +22659,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#change",
@@ -23206,7 +23206,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#end_of_day",
@@ -23368,7 +23368,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#end_of_hour",
@@ -23530,7 +23530,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#end_of_minute",
@@ -24886,7 +24886,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#since",
@@ -26402,7 +26402,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#middle_of_day",
@@ -26565,7 +26565,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#middle_of_day",
@@ -26727,7 +26727,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#beginning_of_day",
@@ -27560,7 +27560,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#next_day",
@@ -27722,7 +27722,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#next_month",
@@ -29099,7 +29099,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#next_year",
@@ -29261,7 +29261,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#middle_of_day",
@@ -29810,7 +29810,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#prev_day",
@@ -29972,7 +29972,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#prev_month",
@@ -31261,7 +31261,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#prev_year",
@@ -31542,7 +31542,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#seconds_since_midnight",
@@ -31625,7 +31625,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#seconds_until_end_of_day",
@@ -31763,7 +31763,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "zoned_times",
           "answered_by": null,
           "by": [
             "Time#since",

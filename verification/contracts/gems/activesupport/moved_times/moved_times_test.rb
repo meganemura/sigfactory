@@ -53,7 +53,7 @@ class MovedTimesTest < Minitest::Test
     assert_includes week, "DateTime#midnight"
     refute_includes week, "Date#midnight"
     assert(given.values.all? { _1.fetch(:closed) && _1.fetch(:library_value) })
-    assert_equal [nil, "default_time_zone", "zoned_times"], given.values.map { _1[:expands] }.uniq.sort_by(&:to_s)
+    assert_equal %w[default_time_zone zoned_times], given.values.map { _1[:expands] }.uniq.sort_by(&:to_s)
   end
 
   def test_it_writes_nothing_on_the_sheets
