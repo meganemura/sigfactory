@@ -6,7 +6,6 @@ require "set"
 require_relative "next_values"
 require_relative "parameters"
 require_relative "results"
-require_relative "trees"
 
 module Sigfactory
   # Pure: a Ruby text and the calls the checker found in it in, the defs
@@ -77,8 +76,6 @@ module Sigfactory
     UNIT = /\A(?:second|minute|hour|day|week|fortnight|month|year)s?\z/ #: Regexp
 
     WRITER = /\A([a-z_]\w*)=\z/ #: Regexp
-    # A writer that a signature declares.
-    DECLARED = /\bdef ([a-z_]\w*)=:|\battr_(?:accessor|writer) ([a-z_]\w*)/ #: Regexp
 
     NO_OVERLOAD = /\ACannot find compatible overloading of method `([^`]+)` of type `(.+)`/ #: Regexp
 
@@ -101,7 +98,7 @@ module Sigfactory
       reads = given.any? { text.include?(_1) }
       return NextValues::NONE if found.empty? && !adds && !reads
 
-      result = Trees.of(text)
+      result = Prism.parse(text)
       return NextValues::NONE unless result.success?
 
       defs = {} #: Hash[Integer, String]
@@ -248,15 +245,6 @@ module Sigfactory
     #: (Parameters::Call) -> bool
     def self.kept?(call) = call.receiver_type == "untyped" || call.name.match?(WRITER)
 
-    # The names that the signatures of the libraries declare a writer of. An
-    # object of the app's own has its values from the app's writes, whose
-    # types the rounds read, so a write of any other name says nothing here.
-    # @rbs signatures: Hash[String, String]
-    #: (Hash[String, String]) -> Set[String]
-    def self.writers(signatures)
-      signatures.each_value.flat_map { |text| text.scan(DECLARED).flat_map { |found| [found].flatten.compact } }.to_set
-    end
-
     # The readers that give a Duration where the signatures of a library say
     # a number, since code writes one there: `http.open_timeout = 5.seconds`,
     # or the same in a multiple write, an addition, a loop, or a send, for
@@ -265,9 +253,8 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     # @rbs texts: Hash[String, String]
     # @rbs library: ^(String) -> bool -- as scan takes it
-    # @rbs writers: Set[String] -- the names a library has a writer of
-    #: (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool, writers: Set[String]) -> Set[String]
-    def self.given(calls, texts, library:, writers:)
+    #: (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool) -> Set[String]
+    def self.given(calls, texts, library:)
       names = calls.filter_map { |call| call.name[WRITER, 1] if why(call, false, library) }.to_set #: Set[String]
       nodes = texts.each_value.select { _1.match?(UNITS) }.flat_map { nodes_of(_1) }
       handed = calls.filter_map { |call| call.name if call.arguments.any? { _1.last.to_s.include?(DURATION) } }.to_set #: Set[String]
@@ -278,7 +265,7 @@ module Sigfactory
       texts.each_value do |text|
         next unless text.match?(UNITS) || (word && text.match?(word))
 
-        nodes_of(text).each { |node| names.merge(written(node, held).select { writers.include?(_1) }) }
+        nodes_of(text).each { names.merge(written(_1, held)) }
       end
       return names if names.empty?
 
@@ -429,7 +416,7 @@ module Sigfactory
 
     # @rbs text: String
     #: (String) -> Array[Prism::Node]
-    def self.nodes_of(text) = under(Trees.of(text).value)
+    def self.nodes_of(text) = under(Prism.parse(text).value)
     private_class_method :nodes_of
 
     # @rbs node: Prism::Node
