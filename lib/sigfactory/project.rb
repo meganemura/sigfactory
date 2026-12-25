@@ -88,6 +88,7 @@ module Sigfactory
     #     def no_subtyping?: (sub_type: untyped, super_type: untyped, **untyped) -> untyped
     #     def type_hash: (untyped, hint: untyped) -> untyped
     #     def type_send: (untyped, **untyped) -> untyped
+    #     def synthesize: (untyped, **untyped) -> untyped
     #   end
 
     # Steep's own methods, where joins keep untyped.
@@ -97,7 +98,28 @@ module Sigfactory
       BOT = Steep::AST::Types::Bot #: untyped
       UNION = Steep::AST::Types::Union #: untyped
       HASH = Steep::AST::Builtin::Hash #: untyped
+      LOGIC = Steep::AST::Types.const_get(:Logic)::Env #: untyped
       FOLDS = %i[inject reduce].freeze #: Array[Symbol]
+
+      # The right side of `a && (b || c)`. Steep reads it as a condition, so
+      # its type holds what each outcome says of the locals, and Steep takes
+      # that for the value's type without looking inside. No signature can
+      # spell it.
+      # @rbs types: untyped
+      #: (*untyped) -> untyped
+      def union_type(*types)
+        Thread.current[KEY] ? super(*types.map { value_of(_1) }) : super
+      end
+
+      # @rbs node: untyped
+      # @rbs options: untyped
+      #: (untyped, **untyped) -> untyped
+      def synthesize(node, **options)
+        pair = super
+        return pair unless Thread.current[KEY] && !options[:condition] && pair.type.is_a?(LOGIC)
+
+        pair.constr.add_typing(node, type: value_of(pair.type))
+      end
 
       # The arms of an `if` and a `case`. Steep keeps the larger of two
       # types where one holds the other. `::Array[untyped]` and
@@ -170,6 +192,10 @@ module Sigfactory
       end
 
       private
+
+      # @rbs type: untyped
+      #: (untyped) -> untyped
+      def value_of(type) = type.is_a?(LOGIC) ? value_of(type.type) : type
 
       # Whether a fold hands on a value that its type leaves out. Steep solves
       # the type from the first value alone, and takes any untyped part of what
