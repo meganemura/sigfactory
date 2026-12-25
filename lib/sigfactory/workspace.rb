@@ -5658,13 +5658,14 @@ module Sigfactory
         turned_calls, turned_lines = blocks.affected(observed)
         by_file = observed.group_by(&:path)
         dated = DurationSums.dated([*project.local_writes(typed), *assigned])
+        columns = DurationSums.columns(facts)
         lengths = DurationSums.given(observed, every_text, library: declared_library, numbers: class_tests.timed? ? declared.written_numbers : Set.new)
         (by_file.keys | tested | dated.keys).each do |path|
           found_there = by_file.fetch(path) { [] } #: Array[Parameters::Call]
           text = texts[path] or next
           defs, on = paired.key?(path) ? YieldedValues.new(text, found_there).misread : [{}, Set.new]
           [MisreadForms.hashes(text, found_there), MisreadForms.spread(text, found_there), SpreadBlocks.scan(text, found_there, mixed), class_tests.scan(text, found_there),
-           DurationSums.scan(text, found_there, dated.fetch(path, Set.new), timed: class_tests.timed?, library: declared_library, given: lengths)].each do |found|
+           DurationSums.scan(text, found_there, dated.fetch(path, Set.new), timed: class_tests.timed?, library: declared_library, given: lengths, columns:)].each do |found|
             defs = found.defs.merge(defs)
             on |= found.lines
           end
