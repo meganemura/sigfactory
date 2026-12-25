@@ -14,6 +14,7 @@ class TypedFormsTest < Minitest::Test
   PLAIN = {
     outside: ["def title(text) = JSON.parse(text)[\"title\"]", "def title(text) = String(JSON.parse(text)[\"title\"])"],
     outside_yaml: ["def title(text) = YAML.safe_load(text)[\"title\"]", "def title(text) = String(YAML.safe_load(text)[\"title\"])"],
+    outside_number: ["def size(text) = Integer(JSON.parse(text)[\"size\"])", "def size(text) = Integer(String(JSON.parse(text)[\"size\"]))"],
     outside_kept: ["def initialize(text)\n    @data = JSON.parse(text)\n  end\n  def size = @data[\"size\"]", "def initialize(text)\n    data = JSON.parse(text)\n    @size = String(data[\"size\"])\n  end\n  def size = @size"],
     collected: ["def names\n    names = []\n    %w[a b].each { |name| names << name.upcase }\n    names\n  end", "def names = %w[a b].map { |name| name.upcase }"],
     collected_hash: ["def sizes\n    sizes = {}\n    %w[a b].each { |name| sizes[name.upcase] = name.size }\n    sizes\n  end", "def sizes = %w[a b].to_h { |name| [name.upcase, name.size] }"],

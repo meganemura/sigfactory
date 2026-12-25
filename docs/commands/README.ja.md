@@ -247,7 +247,7 @@ Greeting parameter person of method heading has an interface alone, ::Sigfactory
 ```
 $ sigfactory untyped --since origin/main
 app/services/import.rb:4: `JSON.parse(text)["title"]` is data from outside, and no code says what class it has
-  write: convert it where you read it, to the class you expect: `String(JSON.parse(text)["title"])`, `Integer(...)`, or `Float(...)`
+  write: convert it where you read it, to the class you expect: `String(JSON.parse(text)["title"])`, or `Integer(String(...))` or `Float(String(...))` for a number
   no type for: Import#title
 ```
 
@@ -269,7 +269,7 @@ app/services/import.rb:4: `JSON.parse(text)["title"]` is data from outside, and 
 
 | 追加した行 | 書き換え方 |
 | --- | --- |
-| `JSON.parse`、`YAML.safe_load`、`params`、`session` から取り出した値 | 取り出すところを `String(...)`、`Integer(...)`、`Float(...)` で囲む |
+| `JSON.parse`、`YAML.safe_load`、`params`、`session` から取り出した値 | 取り出すところを `String(...)` で囲む。数値なら `Integer(String(...))` や `Float(String(...))` |
 | `**options` や `options = {}` から読む `options[:limit]` | キーワード引数 `limit:` |
 | 空で始めて `each` の中で埋める配列やハッシュ | `map`、またはブロック付きの `to_h` |
 | `2 * 5.minutes` | `5.minutes * 2` |

@@ -372,8 +372,8 @@ module Sigfactory
         return unless known
 
         read = value.is_a?(Prism::CallNode) && !value.equal?(node) && value.slice.size <= 60 && value.location.start_line == value.location.end_line
-        write = if read then "convert it where you read it, to the class you expect: `String(#{shown(value)})`, `Integer(...)`, or `Float(...)`"
-                else "convert each value where you read it, to the class you expect, as `String(data[\"name\"])`, `Integer(...)`, or `Float(...)`, and return, keep, and pass on the converted values, not the data"
+        write = if read then "convert it where you read it, to the class you expect: `String(#{shown(value)})`, or `Integer(String(...))` or `Float(String(...))` for a number"
+                else "convert each value where you read it, to the class you expect, as `String(data[\"name\"])` or `Integer(String(data[\"size\"]))`, and return, keep, and pass on the converted values, not the data"
                 end
         Match.new(form: :outside, node: node, what: "`#{shown(read ? value : node)}` is data from outside, and no code says what class it has", write: write)
       end
@@ -499,7 +499,7 @@ module Sigfactory
                   elsif %i[class_eval module_eval instance_eval eval].include?(node.name) && first then "write the code out where it runs, each method with `def`"
                   elsif node.receiver&.slice.to_s.match?(/\A(?:::)?Marshal\z/) && node.name == :load
                     what = "`#{shown(node)}` can build an object of any class, with anything in its variables"
-                    "keep the data as JSON, and convert each value where you read it: `String(...)`, `Integer(...)`"
+                    "keep the data as JSON, and convert each value where you read it: `String(...)`, `Integer(String(...))`"
                   end
           write && Match.new(form: :computed, node: node, what: what, write: write)
         end
@@ -588,7 +588,7 @@ module Sigfactory
           # it, so to name the data there would send the author in a circle.
           return [] if node.block.is_a?(Prism::BlockNode)
 
-          [node.receiver || (node.arguments&.arguments&.first if node.name == :Array)]
+          [node.receiver || (node.arguments&.arguments&.first if %i[Array Integer Float].include?(node.name))]
         when Prism::ParenthesesNode then [node.body]
         when Prism::StatementsNode then [node.body.last]
         when Prism::BeginNode then [node.statements]

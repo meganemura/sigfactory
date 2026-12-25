@@ -146,7 +146,7 @@ Lists the lines a change adds that keep a method, a parameter, or an instance va
 ```
 $ sigfactory untyped --since origin/main
 app/services/import.rb:4: `JSON.parse(text)["title"]` is data from outside, and no code says what class it has
-  write: convert it where you read it, to the class you expect: `String(JSON.parse(text)["title"])`, `Integer(...)`, or `Float(...)`
+  write: convert it where you read it, to the class you expect: `String(JSON.parse(text)["title"])`, or `Integer(String(...))` or `Float(String(...))` for a number
   no type for: Import#title
 ```
 
@@ -162,7 +162,7 @@ These are the forms it names. A test runs both sides of each, so what the messag
 
 | On a new line | Write instead |
 | --- | --- |
-| a value read out of `JSON.parse`, `YAML.safe_load`, `params`, or `session` | `String(...)`, `Integer(...)`, or `Float(...)` around the read |
+| a value read out of `JSON.parse`, `YAML.safe_load`, `params`, or `session` | `String(...)` around the read, or `Integer(String(...))` or `Float(String(...))` for a number |
 | `options[:limit]` of `**options` or `options = {}` | a keyword, `limit:` |
 | a list or a hash that starts empty and is filled in `each` | `map`, or `to_h` with a block |
 | `2 * 5.minutes` | `5.minutes * 2` |
