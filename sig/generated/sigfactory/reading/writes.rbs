@@ -7,6 +7,7 @@ module Sigfactory
     # that a text computes counts for every variable of the class it stands
     # in. One that it computes on an object no text shows is taken for
     # granted not to land on the app's (docs/open-questions/reading-bodies.md).
+    # Compiled says which ones the compiled files of the libraries may write.
     class Writes
       # A write in a def or around one.
       # `on` is the class or module whose object is written on, in angle
@@ -75,6 +76,8 @@ module Sigfactory
 
       @classes: Classes
 
+      @compiled: Compiled
+
       @sources: Sources
 
       @paths: Array[String]
@@ -128,7 +131,15 @@ module Sigfactory
       # : (Symbol, Set[String]) -> bool
       def handed?: (Symbol, Set[String]) -> bool
 
-      # Whether the texts build an object of the class with no initialize.
+      # Whether a compiled file may write the variable on an object with
+      # these ancestors, which no text shows.
+      # @rbs name: Symbol
+      # @rbs line: Set[String]
+      # : (Symbol, Set[String]) -> bool
+      def compiled?: (Symbol, Set[String]) -> bool
+
+      # Whether a text or a compiled file may build an object of the class
+      # with no initialize.
       # @rbs name: String
       # : (String) -> bool
       def allocated?: (String) -> bool

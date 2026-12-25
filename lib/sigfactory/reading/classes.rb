@@ -35,12 +35,14 @@ module Sigfactory
       # @rbs @later: Set[String]
       # @rbs @others: Set[String]
       # @rbs @loaded: Array[String]
+      # @rbs @compiled: Array[String]
       # @rbs @below: Hash[String, Array[String]]
       # @rbs @singles: Hash[String, Array[String]]
       # @rbs @extended: Hash[String, Array[String]]
 
       attr_reader :rows #: Hash[String, Row]
       attr_reader :loaded #: Array[String]
+      attr_reader :compiled #: Array[String]
 
       # Nil where the file is not there or is none that this version writes.
       # @rbs path: String
@@ -54,7 +56,7 @@ module Sigfactory
             methods: places.call(row.fetch("methods")), own: places.call(row.fetch("own")), writers: row.fetch("writers").to_set, own_writers: row.fetch("own_writers").to_set
           )
         end
-        new(rows, constants: read.fetch("constants").to_set, later: read.fetch("later").to_set, others: read.fetch("others").to_set, loaded: read.fetch("loaded"))
+        new(rows, constants: read.fetch("constants").to_set, later: read.fetch("later").to_set, others: read.fetch("others").to_set, loaded: read.fetch("loaded"), compiled: read.fetch("compiled"))
       rescue SystemCallError, JSON::ParserError, KeyError, NoMethodError
         nil
       end
@@ -64,13 +66,15 @@ module Sigfactory
       # @rbs later: Set[String] -- the constants that a line loads when it first names them
       # @rbs others: Set[String] -- the constants that hold no class of their name
       # @rbs loaded: Array[String]
-      #: (Hash[String, Row], constants: Set[String], later: Set[String], others: Set[String], loaded: Array[String]) -> void
-      def initialize(rows, constants:, later:, others:, loaded:)
+      # @rbs compiled: Array[String] -- the compiled files of the libraries
+      #: (Hash[String, Row], constants: Set[String], later: Set[String], others: Set[String], loaded: Array[String], compiled: Array[String]) -> void
+      def initialize(rows, constants:, later:, others:, loaded:, compiled:)
         @rows = rows
         @constants = constants
         @later = later
         @others = others
         @loaded = loaded
+        @compiled = compiled
         @below = {}
         @singles = {}
         @extended = {}
