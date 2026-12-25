@@ -1004,6 +1004,30 @@ module Sigfactory
     # : (FalseSignatures::Claims::Method) -> String
     def claimed: (FalseSignatures::Claims::Method) -> String
 
+    # How many places a finding names.
+    PLACES_SHOWN: Integer
+
+    # The lines a change adds that keep a place without a type and have
+    # another form that sigfactory types, with that form (TypedForms), for CI
+    # and for an agent that asks before it hands its work on. What had no
+    # type before is not held against the change, and neither is what nobody
+    # can fix in it, which is only counted.
+    # @rbs ref: String
+    # @rbs json: bool
+    # : (String, json: bool) -> Integer
+    def since: (String, json: bool) -> Integer
+
+    # @rbs finding: TypedForms::Finding
+    # : (TypedForms::Finding) -> void
+    def say_finding: (TypedForms::Finding) -> void
+
+    # The places with no whole type that the change may have to answer for:
+    # each that had one at the commit it starts from, or did not exist there.
+    # @rbs decisions: Results::Decisions
+    # @rbs change: Change
+    # : (Results::Decisions, Change) -> Array[TypedForms::Place]
+    def untyped_places: (Results::Decisions, Change) -> Array[TypedForms::Place]
+
     # What the facts leave untyped and what the signatures leave out, by
     # the class or module each belongs to. A library's class or module that
     # no signature the app reads declares is counted by its library, after

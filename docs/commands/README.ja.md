@@ -223,7 +223,7 @@ test/support/receipt_printer.rb:8:38: where is not checked: order.line_items is 
 呼び出しを検査対象にするには、`sig/` 配下のアプリ自身の RBS ファイルに `def heading: (Customer customer) -> String` のように型を宣言してください。
 `--json` ではメソッド名が `calls`、候補モデルが `models` に入ります。
 
-## `sigfactory untyped [--all] [--json]`
+## `sigfactory untyped [--all | --since REF] [--json]`
 
 sigfactory が `untyped` のまま残した箇所、その理由、アプリ側でできる対処をクラス・モジュールごとに一覧表示します。
 同じ理由が 4 項目以上に当てはまる場合は、最初の項目の位置に 1 度だけ、3 項目の名前と全体の件数を付けて表示します。
@@ -238,6 +238,52 @@ Greeting parameter person of method heading has an interface alone, ::Sigfactory
 ```
 
 `--json` ではこれらを最後に、`owner`、`subject`、`interface`、`reason` を持つオブジェクトとして出力します。
+
+### `sigfactory untyped --since REF`
+
+変更で追加した行のうち、別の書き方なら型が付くのに、メソッド・引数・インスタンス変数を型なしのまま残している行を一覧表示します。
+該当する行があれば終了コード 1 で終わるので、CI で新しいコードだけを守らせることも、コーディングエージェントが作業を渡す前に自分で確かめることもできます。
+
+```
+$ sigfactory untyped --since origin/main
+app/services/import.rb:4: `JSON.parse(text)["title"]` is data from outside, and no code says what class it has
+  write: convert it where you read it, to the class you expect: `String(JSON.parse(text)["title"])`, `Integer(...)`, or `Float(...)`
+  no type for: Import#title
+```
+
+`config/sigfactory.rb` に `Sigfactory.infer_types = true` が必要です。
+変更とは、ブランチが `REF` から分かれたコミットと、いまディスクにあるファイルとの差です。
+コミットしていない変更も含みます。
+`HEAD` を渡すと、まだコミットしていない変更だけを見ます。
+分かれたコミットのコードは実行しません。
+そこにコミットされている `sig/sigfactory/` を読むので、`check --frozen` と同じく、`sigfactory rbs` が書いたファイルをコミットしておいてください。
+
+次の 3 つは、変更の責任にしません。
+
+- 変更の前から型がなかった箇所
+- 変更で追加していない行、または移動しただけの行にある原因
+- 型のない gem など、アプリの中では誰も解決できない原因。件数だけを標準エラー出力に表示し、終了コードは 0 のままです
+
+指摘する書き方は次のとおりです。
+どれも両方の書き方をテストで実行し、書き換えた後に型が付くことを確かめています。
+
+| 追加した行 | 書き換え方 |
+| --- | --- |
+| `JSON.parse`、`YAML.safe_load`、`params`、`session` から取り出した値 | 取り出すところを `String(...)`、`Integer(...)`、`Float(...)` で囲む |
+| `**options` や `options = {}` から読む `options[:limit]` | キーワード引数 `limit:` |
+| 空で始めて `each` の中で埋める配列やハッシュ | `map`、またはブロック付きの `to_h` |
+| `2 * 5.minutes` | `5.minutes * 2` |
+| 名前やコードが文面に現れない `public_send(name)`、`map(&name)`、`instance_variable_set`、`class_eval`、および `Marshal.load` | 呼び出し、変数、メソッドをそのまま書く。`Marshal` の代わりに JSON を使う |
+| `call(order)` のように、ほかのコードも同じ名前を呼ぶメソッドの引数 | そのメソッドだけの名前にするか、値を `initialize` で受け取る |
+| どのコードからも呼ばれないメソッドの引数 | 呼び出すかテストを書く。不要なら消す |
+
+`map(&name)` のように 1 行でアプリの大半の型を失わせる行には、型を失った箇所も一緒に表示します。
+gem では呼び出し側が外にあるため、options、ほかのコードも呼ぶ名前、呼ばれないメソッドの 3 つは指摘しません。
+最後の行は、テンプレートから呼ばれている可能性があるため、`Sigfactory.check_templates = true` のときだけ指摘します。
+どうしてもそのまま残したい行は、`sig/` 配下の自分の RBS ファイルにそのメソッドの型を書いてください。
+sigfactory はそのメソッドの型を書かなくなります。
+
+`--json` を付けると、変更の 1 行につき 1 オブジェクトを出力し、`path`、`line`、`form`、`what`、`write`、`places`、`lost` を含みます。
 
 ## `sigfactory assumed [--json] [PATH ...]`
 

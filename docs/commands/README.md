@@ -127,7 +127,7 @@ test/support/receipt_printer.rb:8:38: where is not checked: order.line_items is 
 
 This is a statement about the models, not an inferred type: the value could be anything else that responds to the same names, and sigfactory writes no signature from it. To have the call checked, declare the type in the app's own signature files, such as `def heading: (Customer customer) -> String` under `sig/`. `--json` outputs these as `calls` and `models`.
 
-## `sigfactory untyped [--all] [--json]`
+## `sigfactory untyped [--all | --since REF] [--json]`
 
 Lists what sigfactory leaves untyped, why, and what the app can do about it, grouped by class or module. A reason that holds more than three entries is printed once, at the first of them, with three of the entries and how many it holds. `--all` prints each entry on its own line. `--json` prints one object per entry with `owner`, `subject`, `reason`, and `fix`.
 
@@ -138,6 +138,41 @@ Greeting parameter person of method heading has an interface alone, ::Sigfactory
 ```
 
 `--json` prints them last, as objects with `owner`, `subject`, `interface`, and `reason`.
+
+### `sigfactory untyped --since REF`
+
+Lists the lines a change adds that keep a method, a parameter, or an instance variable without a type, where another way to write the line has one. It exits 1 when there is one, so CI can hold new code to it, and a coding agent can ask before it hands its work on:
+
+```
+$ sigfactory untyped --since origin/main
+app/services/import.rb:4: `JSON.parse(text)["title"]` is data from outside, and no code says what class it has
+  write: convert it where you read it, to the class you expect: `String(JSON.parse(text)["title"])`, `Integer(...)`, or `Float(...)`
+  no type for: Import#title
+```
+
+It needs `Sigfactory.infer_types = true` in `config/sigfactory.rb`. The change is what the files on disk hold, committed or not, since the commit where the branch left `REF`; with `HEAD`, it is what is not committed yet. sigfactory runs nothing of that commit. It reads the `sig/sigfactory/` committed there, so commit what `sigfactory rbs` writes, as `check --frozen` asks too.
+
+Three things are never held against a change:
+
+- a place that had no type before it;
+- a cause on a line that the change does not add, or that it only moves;
+- a cause that nobody can settle in the app, such as a gem with no types. The command counts these places on standard error, and exits 0.
+
+These are the forms it names. A test runs both sides of each, so what the message says to write has a type:
+
+| On a new line | Write instead |
+| --- | --- |
+| a value read out of `JSON.parse`, `YAML.safe_load`, `params`, or `session` | `String(...)`, `Integer(...)`, or `Float(...)` around the read |
+| `options[:limit]` of `**options` or `options = {}` | a keyword, `limit:` |
+| a list or a hash that starts empty and is filled in `each` | `map`, or `to_h` with a block |
+| `2 * 5.minutes` | `5.minutes * 2` |
+| `public_send(name)`, `map(&name)`, `instance_variable_set`, or `class_eval` with a name or code that the text does not write out, `Marshal.load` | the call, the variable, or the method written out; JSON in place of `Marshal` |
+| a parameter of a method whose name other code calls too, as `call(order)` | a name of its own, or the value in `initialize` |
+| a parameter of a method that no code calls | a call, a test, or no method |
+
+A line that takes the types of other places away is named with them, as one `map(&name)` can do for most of an app. The rows on options, on a name that other code calls, and on a method that no code calls are not asked of a gem, whose callers are outside. The last row is asked only where `Sigfactory.check_templates = true`, since a template may be the caller. Where a line has to stay as it is, write the type of its method in a signature file of your own under `sig/`; sigfactory then leaves that method to you.
+
+`--json` prints one object per line of the change, with `path`, `line`, `form`, `what`, `write`, `places`, and `lost`.
 
 ## `sigfactory assumed [--json] [PATH ...]`
 

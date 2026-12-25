@@ -8,6 +8,7 @@ require "optparse"
 require_relative "refusals/answering_classes"
 require_relative "asked_first"
 require_relative "assigned"
+require_relative "change"
 require_relative "changed_reads"
 require_relative "refusals/condition_self"
 require_relative "refusals/given_paths"
@@ -30,6 +31,7 @@ require_relative "refusals/presented"
 require_relative "refusals/own_readers"
 require_relative "project"
 require_relative "line_advice"
+require_relative "typed_forms"
 require_relative "undefined_claims"
 require_relative "refusals/cleared_columns"
 require_relative "refusals/given_blocks"
@@ -70,7 +72,7 @@ module Sigfactory
              sigfactory check [--json | --format json] [--frozen] [--no-baseline] [PATH ...]
              sigfactory baseline
              sigfactory unchecked [--json] [PATH ...]
-             sigfactory untyped [--json] [--all | --roots | --lines [--passed REPORT]]
+             sigfactory untyped [--json] [--all | --roots | --lines [--passed REPORT] | --since REF]
              sigfactory assumed [--json] [PATH ...]
              sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]
              sigfactory templates DIR
@@ -127,6 +129,7 @@ module Sigfactory
       options = { json: false, frozen: false, baseline: true, all: false } #: Hash[Symbol, bool]
       evidence = nil #: String?
       passed = nil #: String?
+      ref = nil #: String?
       parser = OptionParser.new
       parser.on("--format FORMAT", %w[json]) { options[:json] = true } if command == "check"
       parser.on("--json") { options[:json] = true } if %w[facts check unchecked untyped assumed stats].include?(command)
@@ -134,6 +137,7 @@ module Sigfactory
       parser.on("--roots") { options[:roots] = true } if command == "untyped"
       parser.on("--lines") { options[:lines] = true } if command == "untyped"
       parser.on("--passed REPORT") { |value| passed = value } if command == "untyped"
+      parser.on("--since REF") { |value| ref = value } if command == "untyped"
       parser.on("--frozen") { options[:frozen] = true } if %w[check checked stats].include?(command)
       parser.on("--no-baseline") { options[:baseline] = false } if command == "check"
       parser.on("--evidence PATH") { |value| evidence = value } if command == "stats"
@@ -149,8 +153,9 @@ module Sigfactory
       when "baseline" then baseline
       when "unchecked" then unchecked(paths, json: options.fetch(:json))
       when "untyped"
-        return usage if options.values_at(:roots, :lines, :all).count(true) > 1
+        return usage if options.values_at(:roots, :lines, :all).count(true) + (ref ? 1 : 0) > 1
         return usage if passed && !options[:lines]
+        return since(ref, json: options.fetch(:json)) if ref
         return lines(json: options.fetch(:json), passed:) if options[:lines]
 
         options[:roots] ? roots(json: options.fetch(:json)) : untyped(json: options.fetch(:json), all: options.fetch(:all))
@@ -2535,6 +2540,90 @@ module Sigfactory
     # @rbs claim: FalseSignatures::Claims::Method
     #: (FalseSignatures::Claims::Method) -> String
     def claimed(claim) = "#{claim.owner.delete_prefix("::")}#{claim.singleton ? "." : "#"}#{claim.name}"
+
+    # How many places a finding names.
+    PLACES_SHOWN = 5 #: Integer
+
+    # The lines a change adds that keep a place without a type and have
+    # another form that sigfactory types, with that form (TypedForms), for CI
+    # and for an agent that asks before it hands its work on. What had no
+    # type before is not held against the change, and neither is what nobody
+    # can fix in it, which is only counted.
+    # @rbs ref: String
+    # @rbs json: bool
+    #: (String, json: bool) -> Integer
+    def since(ref, json:)
+      change = Change.since(@workspace.root, ref)
+      project = open_project
+      declared, facts = declared_facts(project)
+      unless facts.infer_types
+        @err.puts "sigfactory: --since asks for the types read from the code; turn them on with `Sigfactory.infer_types = true` in config/sigfactory.rb"
+        return 2
+      end
+
+      sources = @workspace.outlines(facts, project.checked_files)
+      _, decisions, = write_signatures(project, facts, declared, sources)
+      texts = change.added.keys.to_h { [_1, text_of(_1) || ""] }
+      forms = TypedForms::FORMS
+      forms -= TypedForms::CALLERS if facts.read_from == "text"
+      # A template that no check reads may be the caller.
+      forms -= [:uncalled] unless facts.check_templates
+      found, rest = TypedForms.findings(untyped_places(decisions, change), texts, change.added, forms:)
+      if json
+        found.each { @out.puts JSON.generate(_1.to_h) }
+      else
+        found.each { say_finding(_1) }
+      end
+      new = rest.count(&:fresh)
+      gone = rest.reject(&:fresh)
+      @err.puts "sigfactory: #{count(found.size, "line")} of the change to write another way" unless found.empty?
+      @err.puts "  where one has to stay as it is, write the type of its method in a signature file of your own under sig/" unless found.empty?
+      @err.puts "sigfactory: #{count(new, "new place")} without a whole type, and no line of the change is known to be the cause; this does not fail" unless new.zero?
+      gone.first(PLACES_SHOWN).each { @err.puts "sigfactory: #{_1} had the type #{_1.before} and has none now: #{_1.reason || _1.type}; this does not fail" }
+      @err.puts "sigfactory: #{gone.size - PLACES_SHOWN} more lost a type so" if gone.size > PLACES_SHOWN
+      found.empty? ? 0 : 1
+    rescue Change::Unknown => e
+      @err.puts "sigfactory: #{e.message}"
+      2
+    end
+
+    # @rbs finding: TypedForms::Finding
+    #: (TypedForms::Finding) -> void
+    def say_finding(finding)
+      @out.puts "#{finding.path}:#{finding.line}: #{finding.what}"
+      @out.puts "  write: #{finding.write}"
+      { "no type for" => finding.places, "takes the type from" => finding.lost }.each do |how, places|
+        next if places.empty?
+
+        more = places.size > PLACES_SHOWN ? ", and #{places.size - PLACES_SHOWN} more" : ""
+        @out.puts "  #{how}: #{places.first(PLACES_SHOWN).join(", ")}#{more}"
+      end
+    end
+
+    # The places with no whole type that the change may have to answer for:
+    # each that had one at the commit it starts from, or did not exist there.
+    # @rbs decisions: Results::Decisions
+    # @rbs change: Change
+    #: (Results::Decisions, Change) -> Array[TypedForms::Place]
+    def untyped_places(decisions, change)
+      rows = decisions.methods.map { [:result, _1.owner, "#{"self." if _1.singleton}#{_1.name}", _1.type, _1.reason] } +
+             decisions.variables.map { [:variable, _1.owner, _1.name, _1.type, _1.reason] } +
+             decisions.parameters.map { [:parameter, _1.owner, "#{_1.method}(#{_1.parameter})", _1.type, _1.reason] } #: Array[[Symbol, String, String, String?, String?]]
+      # The answers of a parameter with an interface alone are untyped, so it
+      # counts as one here.
+      open = /\buntyped\b|::Sigfactory::_Needs/
+      signatures = Dir.glob(File.join(@workspace.root, Workspace::SIGNATURES, "**/*.rbs")).map { File.read(_1, encoding: "UTF-8") }
+      written = Change::Written.new(signatures)
+      rows.filter_map do |kind, owner, name, type, reason|
+        type = written.type(kind, owner, name) || type
+        next if type && !type.match?(open)
+
+        before = change.type_before(kind, owner, name)
+        next if before&.match?(open)
+
+        TypedForms::Place.new(kind:, owner:, name:, type:, reason:, before:, fresh: before.nil?)
+      end
+    end
 
     # What the facts leave untyped and what the signatures leave out, by
     # the class or module each belongs to. A library's class or module that
