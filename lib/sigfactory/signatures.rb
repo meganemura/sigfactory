@@ -819,7 +819,6 @@ module Sigfactory
 
       Writer.new(facts, declared, outlines, contracts, files: false).tap { @reading = [[from, _1], *held.first(1)] }
     end
-    private_class_method :reading
 
     # The view helpers of the app that a class includes too, each with who
     # holds it, for HelperSelf to say what self is in their defs.
@@ -1646,6 +1645,8 @@ module Sigfactory
       # @rbs @texts: Array[[Results::Decisions, Array[String], Hash[String, String]]]?
       # @rbs @answer_index: Hash[[String?, String?], Facts::TypedMethod]?
       # @rbs @indexed_answers: Array[Facts::TypedMethod]?
+      # @rbs @runner_index: Hash[[String, String], Facts::TypedMethod]?
+      # @rbs @indexed_runners: Array[Facts::TypedMethod]?
       # @rbs @shipped_contract_names: Set[[String, String]]?
       # @rbs @resting: Array[[String, Contracts::Contract]]
 
@@ -6465,7 +6466,15 @@ module Sigfactory
       #: (Array[Facts::TypedMethod]?, String) -> Facts::TypedMethod?
       def who_runs(answers, method)
         owner, name = method.split("#", 2)
-        answers&.find { _1.owner == owner && _1.name == name && Facts::RUNS.include?(_1.defined_as) }
+        return nil unless answers
+
+        # Every member of a contract asks for each method its bodies call.
+        index = @runner_index
+        unless index && @indexed_runners.equal?(answers)
+          index = @runner_index = answers.reverse.select { Facts::RUNS.include?(_1.defined_as) }.to_h { [[_1.owner, _1.name], _1] }
+          @indexed_runners = answers
+        end
+        index[[owner, name]]
       end
 
       # Why a contract's read of a relation stays untyped where a scope of

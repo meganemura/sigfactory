@@ -1235,7 +1235,7 @@ module Sigfactory
       others = @workspace.other_texts(files.keys + facts.templates.map(&:path))
       others = others.merge(facts.templates.filter_map { |one| (code = one.code) && [one.path, code] }.to_h) if typing
       replaced = @workspace.replaced_halts(files, facts)
-      writer = Signatures::Writer.new(facts, declared, sources, @workspace.contracts)
+      writer = Signatures.reading(facts, declared, sources, @workspace.contracts)
       # A def at the top of a script, as `def announcing` in bin/release, is a
       # method of Object that no library knows of.
       object = facts.namespace("Object")&.defined_methods.to_a.to_set(&:name)
