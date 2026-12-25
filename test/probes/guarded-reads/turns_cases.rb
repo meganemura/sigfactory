@@ -61,4 +61,13 @@ add.("f1", "a lazy list in a variable", "def go\n  return 0 unless @top\n  late 
 add.("f2", "a block that new keeps", "def go\n  return 0 unless @top\n  late = Hash.new { show(@top) }\n  drop\n  late[1]\nend", more: "private def show(top) = [top].last", target: "show")
 add.("f3", "the next turn of a loop's test", "def go\n  return 0 unless @top\n  seen = 0\n  until (seen = show(@top)).nil?\n    drop\n  end\n  seen\nend", more: "private def show(top) = [top].last", target: "show")
 add.("f4", "right: a block that leaves it alone", "def go\n  return 0 unless @top\n  [1, 2].map { show(@top) }.last\nend", more: "private def show(top) = [top].last", target: "show")
+# Another def takes the place of one that leaves the variable alone.
+still = "def tick = nil"
+add.("g1", "a def on self in a method", back % "tick", "d = %s.new; d.fill; d.turn; d.go", more: "#{still}\ndef turn\n  one = self\n  def one.tick = drop\nend")
+add.("g2", "a def in the class of one object", back % "tick", "d = %s.new; d.fill; d.turn; d.go", more: "#{still}\ndef turn\n  class << self\n    def tick = drop\n  end\nend")
+add.("g3", "a def in a class made below", back % "tick", "d = %s.low.new; d.fill; d.go", more: "#{still}\ndef self.low = Class.new(self) { def tick = drop }")
+add.("g4", "a def in instance_eval", back % "tick", "d = %s.new; d.fill; d.turn; d.go", more: "#{still}\ndef turn = instance_eval { def tick = drop }")
+add.("g5", "a def in class_eval", back % "tick", "d = %s.new; d.fill; d.turn; d.go", more: "#{still}\ndef turn = self.class.class_eval { def tick = drop }")
+add.("g6", "a def in a def", back % "tick", "d = %s.new; d.fill; d.turn; d.go", more: "#{still}\ndef turn = (def tick = drop)")
+add.("g7", "right: nothing else defines it", back % "calm", more: "def calm = nil")
 CASES = rows.freeze

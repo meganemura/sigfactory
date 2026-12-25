@@ -143,11 +143,10 @@ module Sigfactory
 
     # The calls of Ruby and Rails that run their block before they end: the
     # ones that run it once at most, and the ones that may run it again.
-    ONCE = %i[tap transaction with_lock synchronize silence benchmark instrument measure respond_to html json js xml rss atom text turbo_stream
-              create create! find_or_create_by find_or_create_by! find_or_initialize_by first_or_create first_or_create! first_or_initialize fetch].to_set.freeze #: Set[Symbol]
+    ONCE = %i[tap transaction with_lock synchronize silence benchmark instrument measure fetch].to_set.freeze #: Set[Symbol]
     IN_PLACE = (ONCE + %i[each map flat_map collect select filter filter_map reject find detect each_with_index each_with_object each_slice each_cons each_entry
                           each_key each_value each_pair each_index each_line each_char reverse_each sort_by min_by max_by sum any? all? none? one? count partition group_by
-                          times upto downto step find_index index take_while drop_while to_h inject reduce zip cycle loop find_each find_in_batches in_batches
+                          times upto downto step find_index index create create! find_or_create_by find_or_create_by! find_or_initialize_by take_while drop_while to_h inject reduce zip cycle loop find_each find_in_batches in_batches
                           index_by index_with sort uniq with_index with_object gsub sub scan delete_if keep_if select! filter! reject! map! collect! sort_by! uniq!
                           transform_values transform_keys transform_values! transform_keys!]).freeze #: Set[Symbol]
 

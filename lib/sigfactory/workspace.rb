@@ -3297,13 +3297,23 @@ module Sigfactory
       held = lines.values.flat_map(&:to_a).uniq.select { _1.start_with?("ActionController::", "AbstractController::") }
       apart = aside(facts, lines, held)
       later = Hash.new { |kept, path| kept[path] = Redefined.run_later(trees.fetch(path)) } #: Hash[String, Array[Range[Integer]]]
-      definitions = Redefined.definitions(every).reject do |definition|
+      all = Redefined.definitions(every)
+      definitions = all.reject do |definition|
         (definition.names && definition.singleton == true && !definition.owners&.include?(Redefined::ANY) && later[definition.path].none? { _1.cover?(definition.offset) }) ||
           Redefined.told_apart?(definition, modules, trees.fetch(definition.path), ahead:)
       end
       answering = definitions.reject { |definition| (owners = definition.owners) && !owners.empty? && owners.all? { apart.include?(_1.delete_prefix("::")) } }
       names = Assigned::HALTS.select { |name| ClosedWorld.may_define?(every, name.to_s, definitions: Assigned::ENDS.include?(name) ? definitions : answering) }.to_set
-      @made = definitions.reject { _1.label == "def" }
+      # A def of a class body is read where a call reaches it. One in a method
+      # or a block may stand on one object, or replace the one that was read.
+      inner = Hash.new { |kept, path| kept[path] = Redefined.run_inside(trees.fetch(path)) } #: Hash[String, Array[Range[Integer]]]
+      @made = all.reject do |definition|
+        calm = inner[definition.path].none? { _1.cover?(definition.offset) }
+        next calm if definition.label == "def"
+
+        (calm && definition.names && definition.singleton == true && !definition.owners&.include?(Redefined::ANY)) ||
+          Redefined.told_apart?(definition, modules, trees.fetch(definition.path), ahead:)
+      end
       @replaced_halts = [facts, texts, names]
       names
     end
