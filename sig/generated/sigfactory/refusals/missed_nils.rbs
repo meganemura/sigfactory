@@ -1,0 +1,206 @@
+# Generated from lib/sigfactory/refusals/missed_nils.rb with RBS::Inline
+
+module Sigfactory
+  # A line that a person or an agent wrote, and that leaves out a nil which
+  # the code gives:
+  #
+  #     class UsersController
+  #       @user: ::User                          # @user = User.find_by(token:)
+  #       def label: (?::Order order) -> String  # def label(order = nil)
+  #     end
+  #
+  # The checker reads the variable and the parameter by the written type from
+  # there on, so nothing refuses `@user.name`: a line that is wrong takes
+  # findings away. Both checkers see the nil where it is written, and say so
+  # only as a hint, which Project hands on for `check` alone
+  # (Project#with_missed_nils).
+  #
+  # The finding stands on the signature, since that is the line to change, and
+  # it names the places the nil comes from. What stands on a type that
+  # sigfactory wrote, or that a library declares, is no finding here.
+  #
+  # A `belongs_to` that Rails requires gives nil only where the row it names
+  # is gone, so a writer may leave that nil out.
+  #
+  # It is pure: the texts of the signature files, the text of a Ruby file, and
+  # the rows of the checker in. It knows Prism, RBS, and nothing of Steep,
+  # Rails, or files.
+  class MissedNils
+    ID: String
+
+    HINT: String
+
+    ASSIGNED: Regexp
+
+    # A type that surely has no nil: classes, their singletons, and literals.
+    # An interface, an alias, and Object may have one that the text of the
+    # type does not show.
+    PLAIN: Regexp
+
+    TOPS: Array[String]
+
+    # What a signature file says of one variable or parameter. owner is the
+    # class or module as the declarations nest it, method and singleton say
+    # whose it is, and number is a parameter's place among the optional ones,
+    # nil for a keyword.
+    class Written < Data
+      attr_reader owner(): String
+
+      attr_reader method(): String?
+
+      attr_reader name(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader number(): Integer?
+
+      attr_reader type(): String
+
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader column(): Integer
+
+      def self.new: (String owner, String? method, String name, bool singleton, Integer? number, String type, String path, Integer line, Integer column) -> instance
+                  | (owner: String, method: String?, name: String, singleton: bool, number: Integer?, type: String, path: String, line: Integer, column: Integer) -> instance
+
+      def self.members: () -> [ :owner, :method, :name, :singleton, :number, :type, :path, :line, :column ]
+
+      def members: () -> [ :owner, :method, :name, :singleton, :number, :type, :path, :line, :column ]
+    end
+
+    class Written
+      # The type with each class named from the top, as the checker prints it.
+      # : () -> String
+      def absolute: () -> String
+    end
+
+    # A place of the code that gives a variable or a parameter its value.
+    class Given < Data
+      attr_reader owner(): String
+
+      attr_reader method(): String?
+
+      attr_reader name(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader number(): Integer?
+
+      attr_reader value(): Prism::Node?
+
+      def self.new: (String owner, String? method, String name, bool singleton, Integer? number, Prism::Node? value) -> instance
+                  | (owner: String, method: String?, name: String, singleton: bool, number: Integer?, value: Prism::Node?) -> instance
+
+      def self.members: () -> [ :owner, :method, :name, :singleton, :number, :value ]
+
+      def members: () -> [ :owner, :method, :name, :singleton, :number, :value ]
+    end
+
+    # Whether the hint says that a value with nil goes to a place whose type
+    # has none.
+    # @rbs id: String
+    # @rbs message: String
+    # : (String, String) -> bool
+    def self.hint?: (String, String) -> bool
+
+    # Whether no value of the type is nil.
+    # @rbs type: String
+    # : (String) -> bool
+    def self.nilless?: (String) -> bool
+
+    # What the app's own signature files write of variables and parameters.
+    # A file that does not parse stops the run before this.
+    # @rbs signatures: Hash[String, String]
+    # : (Hash[String, String]) -> Array[Written]
+    def self.written: (Hash[String, String]) -> Array[Written]
+
+    # @rbs decl: untyped
+    # @rbs around: String
+    # @rbs path: String
+    # : (untyped, String, String) -> Array[Written]
+    def self.declared: (untyped, String, String) -> Array[Written]
+
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs singleton: bool
+    # @rbs type: untyped
+    # @rbs path: String
+    # : (String, String, bool, untyped, String) -> Written
+    def self.variable: (String, String, bool, untyped, String) -> Written
+
+    # The parameters that a call may leave out. Only those have a default.
+    # @rbs owner: String
+    # @rbs member: untyped
+    # @rbs path: String
+    # : (String, untyped, String) -> Array[Written]
+    def self.parameters: (String, untyped, String) -> Array[Written]
+
+    @text: ^(String) -> String?
+
+    @required: ^(String, Integer, String) -> bool
+
+    @written: Array[Written]
+
+    # required says whether the call of a name on a line reaches nothing but
+    # a `belongs_to` that Rails requires.
+    # @rbs signatures: Hash[String, String]
+    # @rbs required: ^(String, Integer, String) -> bool
+    # @rbs &text: (String) -> String?
+    # : (Hash[String, String], ^(String, Integer, String) -> bool) { (String) -> String? } -> void
+    def initialize: (Hash[String, String], ^(String, Integer, String) -> bool) { (String) -> String? } -> void
+
+    # One finding for each written type that leaves out a nil, by the hints.
+    # @rbs hints: Array[Diagnostic]
+    # : (Array[Diagnostic]) -> Array[Diagnostic]
+    def findings: (Array[Diagnostic]) -> Array[Diagnostic]
+
+    private
+
+    # @rbs line: Written
+    # @rbs places: Array[[Diagnostic, Given]]
+    # : (Written, Array[[Diagnostic, Given]]) -> Diagnostic
+    def finding: (Written, Array[[ Diagnostic, Given ]]) -> Diagnostic
+
+    # @rbs type: String
+    # : (String) -> String
+    def with_nil: (String) -> String
+
+    # The written type that the hint stands on: the one of the class around
+    # the code, else the only one of the name with the type that the checker
+    # named, as a superclass or a module may hold it.
+    # @rbs given: Given
+    # @rbs hint: Diagnostic
+    # : (Given, Diagnostic) -> Written?
+    def line_of: (Given, Diagnostic) -> Written?
+
+    # @rbs type: String
+    # : (String) -> String
+    def bare: (String) -> String
+
+    # @rbs hint: Diagnostic
+    # @rbs given: Given
+    # : (Diagnostic, Given) -> bool
+    def required?: (Diagnostic, Given) -> bool
+
+    # @rbs hint: Diagnostic
+    # : (Diagnostic) -> Given?
+    def given_at: (Diagnostic) -> Given?
+
+    # @rbs node: Prism::Node
+    # @rbs hint: Diagnostic
+    # @rbs nesting: Array[String]
+    # @rbs method: Prism::DefNode?
+    # @rbs singleton: bool
+    # : (Prism::Node, Diagnostic, Array[String], Prism::DefNode?, bool) -> Given?
+    def find: (Prism::Node, Diagnostic, Array[String], Prism::DefNode?, bool) -> Given?
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs method: Prism::DefNode?
+    # @rbs singleton: bool
+    # : (Prism::Node, Array[String], Prism::DefNode?, bool) -> Given?
+    def place: (Prism::Node, Array[String], Prism::DefNode?, bool) -> Given?
+  end
+end

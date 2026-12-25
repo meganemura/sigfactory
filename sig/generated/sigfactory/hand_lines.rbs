@@ -1,0 +1,125 @@
+# Generated from lib/sigfactory/hand_lines.rb with RBS::Inline
+
+module Sigfactory
+  # What the code shows for each type that a person or an agent wrote under
+  # sig/, place by place:
+  #
+  #     def title: () -> ::String    # agrees at 2 places, no type at 1
+  #
+  # A place agrees where the checker knows the type of the value there and
+  # took it for the written one. Where the value has no type, the line stands
+  # on its writer alone: the checker takes such a value for anything, a nil
+  # among them. A place that does not fit is what `check` reports, so this
+  # never says that a line is wrong.
+  #
+  # A line that the checker followed no value to is told apart: nothing
+  # speaks for it. A call that the checker refuses is one it did not follow. The signature of a library's method, whose def is not in the
+  # checked files, is left out, since its code is not here to ask.
+  #
+  # It is pure: the texts of the signature files and what the checker said of
+  # the code in. It knows RBS and nothing of Steep, Rails, or files.
+  module HandLines
+    # One written type with what the code shows of it. number is the place of a
+    # positional parameter, open holds `path:line` of each value with no type.
+    class Line < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader column(): Integer
+
+      attr_reader type(): String
+
+      attr_reader subject(): String
+
+      attr_reader agree(): Integer
+
+      attr_reader open(): Array[String]
+
+      def self.new: (String path, Integer line, Integer column, String type, String subject, Integer agree, Array[String] open) -> instance
+                  | (path: String, line: Integer, column: Integer, type: String, subject: String, agree: Integer, open: Array[String]) -> instance
+
+      def self.members: () -> [ :path, :line, :column, :type, :subject, :agree, :open ]
+
+      def members: () -> [ :path, :line, :column, :type, :subject, :agree, :open ]
+    end
+
+    class Line
+      # Whether some value of it has no type, or no value was seen.
+      # : () -> bool
+      def alone?: () -> bool
+
+      # : () -> String
+      def message: () -> String
+    end
+
+    # @rbs signatures: Hash[String, String]
+    # @rbs results: Array[Results::Result]
+    # @rbs assignments: Array[Results::Assignment]
+    # @rbs calls: Array[Parameters::Call]
+    # : (Hash[String, String], Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) -> Array[Line]
+    def self.of: (Hash[String, String], Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) -> Array[Line]
+
+    # @rbs decl: untyped
+    # @rbs around: String
+    # @rbs path: String
+    # @rbs seen: Seen
+    # : (untyped, String, String, Seen) -> Array[Line?]
+    def self.members: (untyped, String, String, Seen) -> Array[Line?]
+
+    # The result and each parameter of a method that the checked code defines.
+    # Which overload a value goes to is the checker's to say, so a method with
+    # several is left out.
+    # @rbs owner: String
+    # @rbs member: untyped
+    # @rbs singleton: bool
+    # @rbs path: String
+    # @rbs seen: Seen
+    # : (String, untyped, bool, String, Seen) -> Array[Line?]
+    def self.method_lines: (String, untyped, bool, String, Seen) -> Array[Line?]
+
+    # nil for a line that claims nothing.
+    # @rbs type: untyped
+    # @rbs subject: String
+    # @rbs path: String
+    # @rbs places: Array[[String, Integer, String]]
+    # : (untyped, String, String, Array[[String, Integer, String]]) -> Line?
+    def self.line: (untyped, String, String, Array[[ String, Integer, String ]]) -> Line?
+
+    # What the checker said, by the class and the name it is of.
+    class Seen
+      @results: Hash[[ String, String, bool ], Array[Results::Result]]
+
+      @writes: Hash[[ String, String, bool ], Array[Results::Assignment]]
+
+      @calls: Hash[String, Array[Parameters::Call]]
+
+      # @rbs results: Array[Results::Result]
+      # @rbs assignments: Array[Results::Assignment]
+      # @rbs calls: Array[Parameters::Call]
+      # : (Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) -> void
+      def initialize: (Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) -> void
+
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs singleton: bool
+      # : (String, String, bool) -> Array[Results::Result]
+      def results: (String, String, bool) -> Array[Results::Result]
+
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs singleton: bool
+      # : (String, String, bool) -> Array[[String, Integer, String]]
+      def written: (String, String, bool) -> Array[[ String, Integer, String ]]
+
+      # What each call passes for one parameter. A call that leaves it out
+      # says nothing of its type.
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs singleton: bool
+      # @rbs &given: (Parameters::Call) -> String?
+      # : (String, String, bool) { (Parameters::Call) -> String? } -> Array[[String, Integer, String]]
+      def passed: (String, String, bool) { (Parameters::Call) -> String? } -> Array[[ String, Integer, String ]]
+    end
+  end
+end

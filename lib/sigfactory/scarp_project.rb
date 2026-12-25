@@ -42,7 +42,8 @@ module Sigfactory
     # @rbs @files: Hash[String, Hash[String, untyped]]?
     # @rbs @with_results: bool
     # @rbs @with_signatures: bool
-    # @rbs @last_run: [Hash[String, Hash[String, untyped]], Hash[String, [untyped, Hash[untyped, untyped]]], String?, bool, bool]?
+    # @rbs @with_hints: bool
+    # @rbs @last_run: [Hash[String, Hash[String, untyped]], Hash[String, [untyped, Hash[untyped, untyped]]], String?, bool, bool, bool]?
     # @rbs @checked_key: String?
     # @rbs @refusals: KeptRefusals
     # @rbs @overloads_key: String?
@@ -438,6 +439,7 @@ module Sigfactory
       key = @checked_key
       with_results = @with_results
       with_signatures = @with_signatures
+      with_hints = @with_hints
       trees = @trees
       begin
         super
@@ -446,6 +448,7 @@ module Sigfactory
         @checked_key = key
         @with_results = with_results
         @with_signatures = with_signatures
+        @with_hints = with_hints
         @trees = trees
       end
     end
@@ -935,7 +938,7 @@ module Sigfactory
     #: () -> void
     def reread
       files = @files
-      @last_run = [files, @trees, @checked_key, @with_results, @with_signatures] if files
+      @last_run = [files, @trees, @checked_key, @with_results, @with_signatures, @with_hints] if files
       @files = nil
     end
 
@@ -1240,10 +1243,12 @@ module Sigfactory
       changed, key = checked_inputs
       files = @files
       signatures ||= !self.class.skipping_supported?
-      return files if files && key == @checked_key && (@with_results || !results) && (@with_signatures || !signatures)
+      # The document holds no hint that nobody asked for.
+      hints = @missed_nils
+      return files if files && key == @checked_key && (@with_results || !results) && (@with_signatures || !signatures) && (@with_hints || !hints)
 
-      if (last = @last_run) && last[2] == key && (last[3] || !results) && (last[4] || !signatures)
-        @files, @trees, @checked_key, @with_results, @with_signatures = last
+      if (last = @last_run) && last[2] == key && (last[3] || !results) && (last[4] || !signatures) && (last[5] || !hints)
+        @files, @trees, @checked_key, @with_results, @with_signatures, @with_hints = last
         return last.first
       end
 
@@ -1254,6 +1259,7 @@ module Sigfactory
       args = ["check", "--format=json", "--calls"]
       args << "--results" if results
       args << "--validate=skip" unless signatures
+      args << "--severity-level=hint" if hints
       args << "--with-fixes" if self.class.with_fixes_supported?
       args << "--exact-joins" if @exact_joins && self.class.exact_joins_supported?
       args << "#{UNTYPED_ANSWERS}=#{@untyped_answers.map { |name, type| "#{name}:#{type}" }.join(",")}" if !@untyped_answers.empty? && self.class.untyped_answers_supported?
@@ -1272,6 +1278,7 @@ module Sigfactory
       end
       @with_results = results
       @with_signatures = signatures
+      @with_hints = hints
       @checked_key = key
       @files = read = document.fetch("files").to_h { [_1.fetch("path"), _1] } #: Hash[String, Hash[String, untyped]]
       read.each { |path, file| mark_none_passed(path, file) } if results
@@ -1483,7 +1490,7 @@ module Sigfactory
         [not_checked(path, code.dig("start", "line"), code.dig("start", "column"), "Steep stopped on this code, so it is not checked: #{code["message"]}"), nil]
       end #: Array[[Diagnostic, (Call | Read)?]]
       file.fetch("diagnostics").each do |reported|
-        next unless (hints || SEVERITIES.value?(reported["severity"])) && reported["code"] != UNEXPECTED
+        next unless (hints || SEVERITIES.value?(reported["severity"]) || missed_nil?(reported["code"].to_s, reported["header"].to_s)) && reported["code"] != UNEXPECTED
 
         row = diagnostic(file, reported, reported["severity"] || "hint")
         if row.id == NO_METHOD
