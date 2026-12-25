@@ -8,6 +8,7 @@ require_relative "../binding_uses"
 require_relative "../names/given_names"
 require_relative "../outline"
 require_relative "../trees"
+require_relative "reassigned"
 
 module Sigfactory
   # Pure: the app's Ruby texts in, the defs whose locals code may write
@@ -47,12 +48,6 @@ module Sigfactory
 
     # Every name that a computed one is held back for.
     HELD = (NAMES + EVALS.map(&:to_s)).freeze #: Array[String]
-
-    # The nodes that carry a value on to a call's argument, a block, or an instance
-    # variable: what the checker reports a type for at the node's first line.
-    CARRIERS = [Prism::CallNode, Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::InstanceVariableWriteNode,
-                Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableOrWriteNode,
-                Prism::InstanceVariableAndWriteNode].freeze #: Array[singleton(Prism::Node)]
 
     # The writes that also read the local.
     READ_WRITES = [Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode].freeze #: Array[singleton(Prism::Node)]
@@ -459,7 +454,7 @@ module Sigfactory
     # @rbs lines: Array[Integer]
     #: (Prism::Node, Array[Integer], Array[Integer]) -> bool
     def self.reads(node, around, lines)
-      around = [*around, node.location.start_line] if CARRIERS.any? { node.is_a?(_1) }
+      around = [*around, *Reassigned.carried(node)]
       # A bare super passes the parameters as they are by then.
       own = node.is_a?(Prism::LocalVariableReadNode) || node.is_a?(Prism::ForwardingSuperNode) || READ_WRITES.any? { node.is_a?(_1) }
       lines.concat(around) if own

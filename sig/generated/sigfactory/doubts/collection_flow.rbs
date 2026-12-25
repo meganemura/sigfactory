@@ -513,6 +513,26 @@ module Sigfactory
     # : (Assigned::Def, Prism::LocalVariableReadNode | Prism::LocalVariableWriteNode | Prism::InstanceVariableReadNode | Prism::InstanceVariableWriteNode | Prism::InstanceVariableOrWriteNode) -> String
     def named_value: (Assigned::Def, Prism::LocalVariableReadNode | Prism::LocalVariableWriteNode | Prism::InstanceVariableReadNode | Prism::InstanceVariableWriteNode | Prism::InstanceVariableOrWriteNode) -> String
 
+    # The locals and instance variables a multiple assignment writes, each
+    # with the element it takes, or nil where the text does not show which:
+    # the value is no array literal, or a splat stands in the way.
+    # @rbs node: Prism::MultiWriteNode | Prism::MultiTargetNode
+    # @rbs value: Prism::Node?
+    # : (Prism::MultiWriteNode | Prism::MultiTargetNode, ?Prism::Node?) -> Array[[Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?]]
+    def self.written_targets: (Prism::MultiWriteNode | Prism::MultiTargetNode, ?Prism::Node?) -> Array[[ Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node? ]]
+
+    # The name a scan gives the variable a target writes.
+    # @rbs fn: Prism::DefNode
+    # @rbs target: Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode
+    # : (Prism::DefNode, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode) -> String
+    def target_name: (Prism::DefNode, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode) -> String
+
+    # Whether the checker typed what a target takes as a collection.
+    # @rbs path: String
+    # @rbs target: Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode
+    # : (String, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode) -> bool
+    def typed_target?: (String, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode) -> bool
+
     # The names whose collection a value may be: the branches of a
     # condition, the sides of an `||`, and the value of a write.
     # @rbs method: Symbol
