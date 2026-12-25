@@ -29,4 +29,12 @@ add.("c5", "a writer of a for", "#{stop}\n    for self.top in [nil] do 1 end", f
 add.("c6", "a writer of a rescue", "#{stop}\n    begin\n      raise \"a\"\n    rescue => self.top\n      1\n    end", full, more: "  private attr_writer :top\n")
 add.("d1", "a write in ensure", "#{stop}\n    begin\n      1\n    ensure\n      @top = nil\n    end", full)
 add.("d2", "a retry after a write", "#{stop}\n    times = 0\n    begin\n      times += 1\n      @seen = @top\n      @top = nil\n      raise \"a\" if times < 2\n    rescue RuntimeError\n      retry\n    end\n    return @seen", full)
+yes = "yes = @list.empty?\n    "
+add.("e1", "after a break in the test of a while", "#{yes}while (break if yes; #{stop}; false) do 1 end")
+add.("e2", "after a break in the test of an until", "#{yes}until (break if yes; #{stop}; true) do 1 end")
+add.("e3", "after a break in the body that runs first", "#{yes}begin\n      break if yes\n    end while (#{stop}; false)")
+add.("e4", "after a break in the test that runs last", "#{yes}begin\n      1\n    end while (break if yes; #{stop}; false)")
+add.("e5", "after a next in the body that runs first", "#{yes}begin\n      next if yes\n      #{stop}\n    end while false")
+add.("e6", "after a break and a write in ensure", "#{stop}\n    while true\n      begin\n        break\n      ensure\n        @top = nil\n      end\n    end", full)
+add.("e7", "in the test of a while with no break (right)", "while (#{stop}; false) do 1 end", full)
 CASES = rows.freeze

@@ -598,6 +598,11 @@ module Sigfactory
       # : (Prism::BeginNode) -> bool
       def made?: (Prism::BeginNode) -> bool
 
+      # Whether a break may leave the loop from the part. One of a loop in it
+      # counts too, and one of a block or a def does not.
+      # : (Prism::Node?) -> bool
+      def broken?: (Prism::Node?) -> bool
+
       # Whether a clause runs the body again.
       # : (Prism::Node?) -> bool
       def retried?: (Prism::Node?) -> bool
