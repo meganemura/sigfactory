@@ -93,7 +93,7 @@ A place is a method's result, a parameter, or an instance variable. The counts s
 - **Class or value.** The check holds each call on the value to a class, to `nil`, or to a literal. A list whose elements are not known counts here too, and so does a parameter shown to take any value (`top`).
 - **Interface.** No class is known, and the signature names [the methods the value needs](../signatures/README.md#parameters-with-an-interface-of-what-the-body-asks).
 - **`void`.** No caller reads the result.
-- **`untyped`.** Nothing is known, so the check cannot tell a misspelled call on the value from a right one.
+- **`untyped`.** Nothing is known, so the check cannot tell a misspelled call on the value from a right one. Where a signature says `_May_need_title | untyped`, the code may ask `title` of the value on some runs. The check reads that as `untyped`, so the place counts here, and the line adds how many there are: `102 untyped (12 with a hint)`. sigfactory writes no such signature yet, so these are your own.
 
 It counts the code in `app/`, `lib/`, and the other folders the app autoloads, with the signatures under `sig/`, your own among them. These are the places that [the dashboard](https://meganemura.github.io/sigfactory/) counts. With `PATH` arguments it counts those files alone. The line does not change the exit code. `sigfactory rbs`, `baseline`, and `init` print it too, and [`sigfactory stats`](#sigfactory-stats---json---frozen---evidence-path-path-) gives it by kind of place. `check --json` prints diagnostics alone, so a program reads the counts under `types` in `sigfactory stats --json`.
 

@@ -33,6 +33,7 @@ Shared code here calls `lib/` through the entries that [metrics/lib_entries.rb](
 | [graphql/](graphql) | The arguments of a GraphQL mutation and an input object, held to real queries. CI runs it |
 | [interface_parameters/](interface_parameters/README.md) | The paper, the trial, and the Lean model behind a parameter typed by an interface of what its body calls |
 | [interface_stored/](interface_stored/README.md) | The paper behind the same for a parameter that an instance variable keeps |
+| [promises/](promises/README.md) | When a type that a person or an agent wrote is true: the places where it can leak, with a Lean proof that the list is complete in its model |
 
 The folders below hold research that no stage of the pipeline loads. What one of them found and the gem uses is in `lib/` or in a contract. `check.sh` still runs their tests, so a new experiment that has a test may go here, and one that a run needs may not.
 
