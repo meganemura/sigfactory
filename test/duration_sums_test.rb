@@ -87,6 +87,32 @@ class DurationSumsTest < Minitest::Test
     assert_equal({ 2 => true }, Sums.scan("class Line\n def open_timeout = super\nend\n", [], Set.new, timed: true, library: ->(_) { true }, given: read).defs.transform_values { true })
   end
 
+  def test_a_column_that_casts_what_it_is_given_gives_no_length
+    row = ->(reached, on: "::Line") { call("port", on, nil, reached:, line: 2) }
+    held = ->(rows, body = "v.port", columns: Set["::Line#port"]) do
+      Sums.scan("def ask(v, w)\n  #{body}\nend\n", rows, Set.new, timed: true, library: ->(_) { false }, given: Set["port"], columns:).defs.any?
+    end
+    refute held.([row.(["::Line#port"])])
+    assert held.([row.(["::Line#port"])], columns: Set.new)
+    assert held.([row.(["::Net::HTTP#port"])])
+    # A value of either class, two calls on one line, and one that no row shows.
+    assert held.([row.(["::Line#port", "::Net::HTTP#port"])])
+    assert held.([row.(["::Line#port"]), row.(["::Net::HTTP#port"])], "v.port + w.port")
+    assert held.([])
+    assert held.([row.(["::Line#port"])], "v.port; w.map(&:port)")
+
+    attribute = ->(name, type, reads) { Sigfactory::Facts::Attribute.new(name:, null: true, reads:, writes: nil, type:, untyped: nil) }
+    model = Shop.facts.models.find { _1.name == "Order" }
+    text = "ActiveModel::Type::String"
+    one = model.with(attributes: [attribute.("port", text, "::String"), attribute.("size", "ActiveModel::Type::Integer", "::Integer"), attribute.("moved", text, "::String"), attribute.("total_cents", text, nil),
+                                  attribute.("due", "ActiveRecord::Type::Date", "::Date"), attribute.("kind", "ActiveRecord::Enum::EnumType", "\"a\" | \"b\""), attribute.("wait", "ActiveRecord::Type::Interval", "::String")],
+                     virtual_attributes: [], replaced: { "moved" => "Moves" })
+    assert_equal Set["::Order#port", "::Order#size"], Sums.columns(Shop.facts.with(models: [one]))
+    # A method of the app's by the same name may stand ahead.
+    own = Shop.facts.namespaces.flat_map(&:defined_methods).reject(&:singleton).first.name
+    assert_empty Sums.columns(Shop.facts.with(models: [one.with(attributes: [attribute.(own, text, "::String")])]))
+  end
+
   def test_the_readers_that_give_a_length
     given = ->(calls, text = "") { Sums.given(calls, { "a.rb" => text }, library: ->(name) { name == "Net::HTTP" }).to_a }
     write = call("open_timeout=", "::Net::HTTP", LENGTH, reached: ["::Net::HTTP#open_timeout="])

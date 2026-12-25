@@ -75,6 +75,13 @@ module Sigfactory
 
     WRITER: Regexp
 
+    # The column types that cast every value they are given: a length of time
+    # assigned to one is a String or a number when it is read. A date keeps
+    # the length, and so may the type of an enum.
+    CASTS: Regexp
+
+    CAST: Set[String]
+
     NO_OVERLOAD: Regexp
 
     # @rbs text: String
@@ -83,8 +90,23 @@ module Sigfactory
     # @rbs timed: bool -- whether Active Support may be loaded
     # @rbs library: ^(String) -> bool -- whether a signature of Ruby's or of a library declares the class, by its name
     # @rbs given: Set[String] -- the readers that may give a Duration (given)
-    # : (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String]) -> NextValues::Found
-    def self.scan: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String]) -> NextValues::Found
+    # @rbs columns: Set[String] -- the readers of the models' columns that never do, as a call says what it reached (columns)
+    # : (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String], ?columns: Set[String]) -> NextValues::Found
+    def self.scan: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String], ?columns: Set[String]) -> NextValues::Found
+
+    # The readers that Rails makes for the columns whose type casts all that
+    # it is given (CASTS), and that nothing of the app may answer instead.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def self.columns: (Facts) -> Set[String]
+
+    # Whether each call of the name on the line of the node reached the reader
+    # of such a column. A call with no row has no type either.
+    # @rbs node: Prism::CallNode
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs columns: Set[String]
+    # : (Prism::CallNode, Array[Parameters::Call], Set[String]) -> bool
+    def self.column?: (Prism::CallNode, Array[Parameters::Call], Set[String]) -> bool
 
     # Adds the lines of a class body or of a file that may carry the value of
     # the node. A statement there with no local of its own, as most tests are,

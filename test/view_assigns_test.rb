@@ -24,6 +24,11 @@ class ViewAssignsTest < Minitest::Test
     end
   end
 
+  def test_a_text_that_keeps_variables_back_from_the_view_may_keep_any
+    ["private def _protected_ivars = super + [:@story]", "PROTECTED_IVARS << :@story", "AbstractController::Rendering::DEFAULT_PROTECTED_INSTANCE_VARIABLES.merge([:@story])",
+     "define_method(:_protected_ivars) { [:@story] }"].each { |line| assert_equal({ nil => "spec/a_spec.rb:2" }, written(line), line) }
+  end
+
   def test_a_read_of_the_names_writes_nothing
     ["assigns(:story)", "assigns[:story]", "controller.view_assigns[\"story\"]", "issue.assign!", "assign", "ActionView::Base.new(lookup)", "{ assign: true }"].each { |line| assert_empty written(line), line }
   end

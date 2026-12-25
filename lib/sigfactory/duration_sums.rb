@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "duration_values"
+require_relative "facts"
 require_relative "next_values"
 require_relative "parameters"
 require_relative "results"
@@ -81,6 +82,12 @@ module Sigfactory
 
     WRITER = /\A([a-z_]\w*)=\z/ #: Regexp
 
+    # The column types that cast every value they are given: a length of time
+    # assigned to one is a String or a number when it is read. A date keeps
+    # the length, and so may the type of an enum.
+    CASTS = /\A(?:ActiveModel::Type::(?:String|ImmutableString|Integer|BigInteger|Float|Decimal|Boolean)|ActiveRecord::Type::Text|ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer)\z/ #: Regexp
+    CAST = %w[::String ::Integer ::Float ::BigDecimal bool nil].to_set.freeze #: Set[String]
+
     NO_OVERLOAD = /\ACannot find compatible overloading of method `([^`]+)` of type `(.+)`/ #: Regexp
 
     # @rbs text: String
@@ -89,8 +96,9 @@ module Sigfactory
     # @rbs timed: bool -- whether Active Support may be loaded
     # @rbs library: ^(String) -> bool -- whether a signature of Ruby's or of a library declares the class, by its name
     # @rbs given: Set[String] -- the readers that may give a Duration (given)
-    #: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String]) -> NextValues::Found
-    def self.scan(text, calls, dated, timed:, library:, given: Set.new)
+    # @rbs columns: Set[String] -- the readers of the models' columns that never do, as a call says what it reached (columns)
+    #: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String], ?columns: Set[String]) -> NextValues::Found
+    def self.scan(text, calls, dated, timed:, library:, given: Set.new, columns: Set.new)
       found = calls.filter_map do |call|
         next if kept?(call)
 
@@ -115,6 +123,7 @@ module Sigfactory
         why = found[line] if line
         line, why = node.location.start_line, "it adds a value to a Date, which gives a time where the value is an ActiveSupport::Duration," if why.nil? && adds && adds?(node, dated)
         reader = reads && why.nil? ? reader(node, scope) : nil
+        reader = nil if reader && given.include?(reader) && node.is_a?(Prism::CallNode) && column?(node, calls, columns)
         line, why = node.location.start_line, "it reads `#{reader}`, which is given an ActiveSupport::Duration that Ruby's signatures do not know of," if reader && given.include?(reader)
         next unless line && why
         lines << line
@@ -129,6 +138,32 @@ module Sigfactory
       end
       NextValues::Found.new(defs: defs, lines: lines)
     end
+
+    # The readers that Rails makes for the columns whose type casts all that
+    # it is given (CASTS), and that nothing of the app may answer instead.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def self.columns(facts)
+      own = facts.namespaces.flat_map { |one| one.defined_methods.reject(&:singleton).map(&:name) }.to_set #: Set[String]
+      facts.models.flat_map do |model|
+        (model.attributes + model.virtual_attributes).select { |one| one.type.match?(CASTS) && Results.arms(one.reads.to_s).all? { CAST.include?(_1) } }.map(&:name).reject { own.include?(_1) || model.replaced.key?(_1) }.map { "::#{model.name}##{_1}" }
+      end.to_set
+    end
+
+    # Whether each call of the name on the line of the node reached the reader
+    # of such a column. A call with no row has no type either.
+    # @rbs node: Prism::CallNode
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs columns: Set[String]
+    #: (Prism::CallNode, Array[Parameters::Call], Set[String]) -> bool
+    def self.column?(node, calls, columns)
+      return false if columns.empty?
+
+      line = (node.message_loc || node.location).start_line
+      rows = calls.select { _1.line == line && _1.name == node.name.to_s }
+      rows.any? && rows.all? { |row| row.reached.any? && row.reached.all? { columns.include?(_1) } }
+    end
+    private_class_method :column?
 
     # Adds the lines of a class body or of a file that may carry the value of
     # the node. A statement there with no local of its own, as most tests are,

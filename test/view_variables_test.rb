@@ -451,6 +451,20 @@ end
                  decide([receipt, mention], rows:, files:).fetch([view, "@order"])
   end
 
+  def test_a_mail_in_another_folder_renders_the_page_of_that_folder
+    mailer = ->(lines) { "class NotesMailer < ActionMailer::Base\n#{lines}\nend\n" }
+    show = template("app/views/parcels/show.html.erb", "@parcel.weight\n")
+    read = ->(lines) { decide([show], files: { "app/mailers/notes_mailer.rb" => mailer.(lines) }).fetch([VIEW, "@parcel"]) }
+
+    ["  def show = mail", "  def note = mail(subject: \"a\")", "  def note\n    headers[\"X-#{1}\"] = \"a\"\n    mail\n  end"].each { |lines| assert_equal ["::Parcel", nil], read.(lines), lines }
+    ["  default template_path: \"parcels\"\n  def show = mail", "  def self.mailer_name = \"parcels\"\n  def show = mail", "  self.mailer_name = \"parcels\"\n  def show = mail",
+     "  def self.controller_path = \"parcels\"\n  def show = mail", "  def note = mail(template_path: \"parcels\", template_name: \"show\")"].each do |lines|
+      type, reason = read.(lines)
+      assert_nil type, lines
+      assert_match(/notes_mailer/, reason, lines)
+    end
+  end
+
   def outside_respond(arms)
     PARCELS.sub("class ParcelsController < ApplicationController\n", <<~RUBY)
       class ParcelsController < ApplicationController
