@@ -128,4 +128,10 @@ class RecordMailsTest < Minitest::Test
     # A module without a name counts where it reaches a record, also through another.
     assert_equal [Set[], Set["*"], Set["Broad", "*"]], [[%w[Shelf *]], [%w[Customer *]], [%w[Customer Broad], %w[Broad *]]].map { Mails.joining(_1, Set["Customer"]) }
   end
+
+  # The Ruby of a page: an option that has the name of a mixer mixes nothing.
+  def test_a_page_that_may_mix_a_module_in
+    ["LetterMailer.extend(Free)", "LetterMailer.send(:include, Free)", "LetterMailer.send(late, Free)", "LetterMailer.send(*late)", "way = :extend", "Wide.const_set(:Free, 1)"].each { |text| assert Mails.mixes?(text), text }
+    ["f.text_field :name, prepend: \"$\", class: \"wide\"", "{ :include => 1 }", "row.send(late)", "render \"a\"", "\"we include it\""].each { |text| refute Mails.mixes?(text), text }
+  end
 end

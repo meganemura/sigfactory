@@ -53,12 +53,14 @@ module Sigfactory
 
       attr_reader beside(): Array[String]?
 
-      def self.new: (String path, Integer line, String name, String kind, String? receiver, String? receiver_type, Array[String] reached, Array[[ String, String ]] arguments, Hash[String, String] keywords, String? spread, PlacedArguments::Placed? placed, String? gives, Array[String]? beside) -> instance
-                  | (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, placed: PlacedArguments::Placed?, gives: String?, beside: Array[String]?) -> instance
+      attr_reader tail(): String?
 
-      def self.members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed, :gives, :beside ]
+      def self.new: (String path, Integer line, String name, String kind, String? receiver, String? receiver_type, Array[String] reached, Array[[ String, String ]] arguments, Hash[String, String] keywords, String? spread, PlacedArguments::Placed? placed, String? gives, Array[String]? beside, String? tail) -> instance
+                  | (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, placed: PlacedArguments::Placed?, gives: String?, beside: Array[String]?, tail: String?) -> instance
 
-      def members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed, :gives, :beside ]
+      def self.members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed, :gives, :beside, :tail ]
+
+      def members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed, :gives, :beside, :tail ]
     end
 
     class Call
@@ -75,8 +77,9 @@ module Sigfactory
       # @rbs placed: PlacedArguments::Placed? -- what a splat leaves in its place, nil where that is not known
       # @rbs gives: String? -- the type of its result, nil where it holds for one overload alone or is not known
       # @rbs beside: Array[String]? -- by their last names, the only modules whose methods the class it runs on may answer with, nil where any may be among them
-      # : (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?, ?beside: Array[String]?) -> void
-      def initialize: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?, ?beside: Array[String]?) -> void
+      # @rbs tail: String? -- what ends the name of the method that a send by a computed name runs, nil where that is not known
+      # : (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?, ?beside: Array[String]?, ?tail: String?) -> void
+      def initialize: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?, ?beside: Array[String]?, ?tail: String?) -> void
     end
 
     # The methods a typed call reached. The checkers write the places of a

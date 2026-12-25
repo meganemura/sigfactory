@@ -727,7 +727,11 @@ module Sigfactory
     # A mail that a record of Devise sends has the mailer for its receiver.
     # @rbs calls: Array[Parameters::Call]
     #: (Array[Parameters::Call]) -> Array[Parameters::Call]
-    def calls_by_own_names(calls) = RecordMails.received(GivenNames.known.mailed, @renamed&.called(calls) || calls, GivenNames.known.beside)
+    def calls_by_own_names(calls)
+      calls = RecordMails.received(GivenNames.known.mailed, @renamed&.called(calls) || calls, GivenNames.known.beside)
+      tails = GivenNames.known.tails
+      tails.empty? ? calls : calls.map { |call| tails.key?([call.path, call.line]) ? call.with(tail: tails.fetch([call.path, call.line])) : call }
+    end
 
     # Whether a file holds code by its kind.
     # @rbs path: String
@@ -2685,7 +2689,7 @@ module Sigfactory
       opened = trees.flatten.flat_map { Redefined.modules_in(_1).first.to_a }
       libraries |= opened.select { declared.library?("::#{_1}") } if declared
       every = others.merge(texts)
-      known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") }, plain: plain_names(facts), mailed: {}, beside: nil, loads: listed_loads(every), procs: false)
+      known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") }, plain: plain_names(facts), mailed: {}, beside: nil, loads: listed_loads(every), procs: false, tails: {})
       lets = @library_names ? let_names(every, unread, known) : {} #: Hash[String, [String, Hash[Integer, Array[String]]]]
       known = known.with(sent: joined(known.sent, lets))
       # Which definitions there are hangs on the sends, and these on the loads.
@@ -2698,12 +2702,13 @@ module Sigfactory
       known = known.with(beside: modules_of_mailer(every, unread, facts, known)) unless known.mailed.empty?
       known = known.with(procs: procs_of_ruby?(every, unread, facts, known))
       certain = joined(names.sent(every, blocks: false), lets)
-      return known if known.sent == certain
+      codes = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
+      tails = GivenNames.knowing(known) { FrameWrites.tails(codes.merge(every), unread) }
+      return known if known.sent == certain && tails.empty?
 
       # A block's Binding can write the parameter before the send reads it.
       # The first such write goes through a call these names do not cover.
-      codes = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
-      GivenNames.knowing(known) { binding_writer(codes.merge(every), unread, facts) } ? known.with(sent: certain) : known
+      GivenNames.knowing(known) { binding_writer(codes.merge(every), unread, facts) } ? known.with(sent: certain) : known.with(tails:)
     end
 
     # Whether no text may give a class or a module a `proc` or a `lambda` of

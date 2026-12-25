@@ -59,7 +59,8 @@ module Sigfactory
       :spread, #: String?
       :placed, #: PlacedArguments::Placed?
       :gives, #: String?
-      :beside #: Array[String]?
+      :beside, #: Array[String]?
+      :tail #: String?
     )
 
     class Call
@@ -76,8 +77,9 @@ module Sigfactory
       # @rbs placed: PlacedArguments::Placed? -- what a splat leaves in its place, nil where that is not known
       # @rbs gives: String? -- the type of its result, nil where it holds for one overload alone or is not known
       # @rbs beside: Array[String]? -- by their last names, the only modules whose methods the class it runs on may answer with, nil where any may be among them
-      #: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?, ?beside: Array[String]?) -> void
-      def initialize(path:, line:, name:, kind:, receiver:, receiver_type:, reached:, arguments:, keywords:, spread:, placed: nil, gives: nil, beside: nil) = super
+      # @rbs tail: String? -- what ends the name of the method that a send by a computed name runs, nil where that is not known
+      #: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?, ?beside: Array[String]?, ?tail: String?) -> void
+      def initialize(path:, line:, name:, kind:, receiver:, receiver_type:, reached:, arguments:, keywords:, spread:, placed: nil, gives: nil, beside: nil, tail: nil) = super
     end
 
     # The methods a typed call reached. The checkers write the places of a
@@ -1129,6 +1131,7 @@ module Sigfactory
 
       first = call.arguments.first
       return false if first && %w[sym str].include?(first[0])
+      return false if of && (tail = call.tail) && !of.name.end_with?(tail)
 
       arms = call.kind == "typed" ? Results.arms(call.receiver_type.to_s) : ["untyped"]
       # Box.instance_method(n) reads a method of a Box, even though

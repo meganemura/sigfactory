@@ -1,0 +1,2 @@
+- `row.send(name + "=", nil)`, where every caller writes a string for `name`, keeps the parameters of a method untyped only where the method's own name ends in `=`.
+- An option such as `prepend: "$"` in a page is no longer taken for a module that the page mixes into the mailer of Devise, which left the parameters of the app's modules untyped.

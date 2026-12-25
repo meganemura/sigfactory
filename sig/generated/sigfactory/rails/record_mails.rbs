@@ -130,7 +130,7 @@ module Sigfactory
     def self.plain_concern?: (String) -> bool
 
     # Whether the Ruby of a page may mix a module into something, or name a
-    # call that does.
+    # call that does. A key of a hash is an option, as `prepend: "$"` is.
     # : (String) -> bool
     def self.mixes?: (String) -> bool
 

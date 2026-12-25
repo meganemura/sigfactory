@@ -389,7 +389,8 @@ module Sigfactory
     # an object of it may have, by their last names, nil for any. loads holds
     # the ones that run files of the app that are all among the texts
     # (ListedLoads). procs says that in the body of a class or a module
-    # `proc { }` is Ruby's own, as `lambda { }` is.
+    # `proc { }` is Ruby's own, as `lambda { }` is. tails holds the lines whose
+    # sends run a method with a name that ends so (FrameWrites.tails).
     Known = Data.define(
       :sent, #: Hash[String, [String, Hash[Integer, Array[String]]]]
       :libraries, #: Set[String]
@@ -397,7 +398,8 @@ module Sigfactory
       :mailed, #: Hash[String, [String, Hash[Integer, Array[String]]]]
       :beside, #: Array[String]?
       :loads, #: Hash[String, [String, Hash[Integer, Array[String]]]]
-      :procs #: bool
+      :procs, #: bool
+      :tails #: Hash[[String, Integer], String]
     )
 
     class Known
@@ -408,11 +410,12 @@ module Sigfactory
       # @rbs beside: Array[String]?
       # @rbs loads: Hash[String, [String, Hash[Integer, Array[String]]]]
       # @rbs procs: bool
-      #: (sent: Hash[String, [String, Hash[Integer, Array[String]]]], libraries: Set[String], ?plain: Set[String], ?mailed: Hash[String, [String, Hash[Integer, Array[String]]]], ?beside: Array[String]?, ?loads: Hash[String, [String, Hash[Integer, Array[String]]]], ?procs: bool) -> void
-      def initialize(sent:, libraries:, plain: Set.new, mailed: {}, beside: nil, loads: {}, procs: false) = super
+      # @rbs tails: Hash[[String, Integer], String]
+      #: (sent: Hash[String, [String, Hash[Integer, Array[String]]]], libraries: Set[String], ?plain: Set[String], ?mailed: Hash[String, [String, Hash[Integer, Array[String]]]], ?beside: Array[String]?, ?loads: Hash[String, [String, Hash[Integer, Array[String]]]], ?procs: bool, ?tails: Hash[[String, Integer], String]) -> void
+      def initialize(sent:, libraries:, plain: Set.new, mailed: {}, beside: nil, loads: {}, procs: false, tails: {}) = super
     end
 
-    NONE = Known.new(sent: Hash.new.freeze, libraries: Set.new.freeze, plain: Set.new.freeze, mailed: Hash.new.freeze, beside: nil, loads: Hash.new.freeze, procs: false) #: Known
+    NONE = Known.new(sent: Hash.new.freeze, libraries: Set.new.freeze, plain: Set.new.freeze, mailed: Hash.new.freeze, beside: nil, loads: Hash.new.freeze, procs: false, tails: Hash.new.freeze) #: Known
 
     # Runs the block with what the whole app shows.
     # @rbs [T] (Known) { () -> T } -> T

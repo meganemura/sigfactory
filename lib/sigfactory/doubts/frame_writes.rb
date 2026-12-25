@@ -99,7 +99,7 @@ module Sigfactory
           next
         end
         known = GivenNames.names_in(path, text)
-        found, giver, taker = reach(result.value, numbers, known, GivenNames.mails_in(path, text) | joined(path, texts, unread))
+        found, giver, taker = reach(result.value, numbers, known, GivenNames.mails_in(path, text) | joined(path, texts, unread).keys)
         return Place.new(label: "#{path}:#{found}", blocks: false) if found
 
         hands ||= hands_on?(result.value, known)
@@ -115,15 +115,16 @@ module Sigfactory
     # The sends of a text by `name + "="`, where every caller writes a string
     # for the name: String's own `+` ends what it gives with that text, and
     # none of HELD ends so. The first write by a Binding would come before the
-    # local could hold anything else, and none of these calls is that one.
+    # local could hold anything else, and none of these calls is that one. Each
+    # by its offset, with the text that ends its name.
     # @rbs path: String
     # @rbs texts: Hash[String, String]
     # @rbs unread: Array[String]
-    #: (String, Hash[String, String], Array[String]) -> Set[Integer]
+    #: (String, Hash[String, String], Array[String]) -> Hash[Integer, String]
     def self.joined(path, texts, unread)
-      found = Set.new #: Set[Integer]
+      found = {} #: Hash[Integer, String]
       text = texts.fetch(path)
-      return found unless text.match?(/\s*["']/)
+      return found unless text.match?(/\+\s*["']/)
 
       root = Trees.of(text).value
       Trees.nodes(root).each do |node|
@@ -138,7 +139,28 @@ module Sigfactory
         given = WrittenArguments.of(root, name, texts, mails, blocks: true)
         next if given.nil? || !given.all? { _1.is_a?(Prism::StringNode) || _1.is_a?(Prism::InterpolatedStringNode) }
 
-        found << node.location.start_offset if texts.each_value.none? { plus?(_1, texts) } && Redefined.definitions(texts).none? { computed_plus?(_1) } && unread.none? { |other| other.b.match?(/\b(?:def|alias\w*)\b[^\n]*/n) || other.b.include?(around(root, name)) }
+        found[node.location.start_offset] = last.unescaped if texts.each_value.none? { plus?(_1, texts) } && Redefined.definitions(texts).none? { computed_plus?(_1) } && unread.none? { |other| other.b.match?(/\b(?:def|alias\w*)\b[^\n]*\+/n) || other.b.include?(around(root, name)) }
+      end
+      found
+    end
+
+    # The lines of the texts whose every send is such a one, each with the text
+    # that ends the name, since the checker says of a call its line alone.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    #: (Hash[String, String], Array[String]) -> Hash[[String, Integer], String]
+    def self.tails(texts, unread)
+      found = {} #: Hash[[String, Integer], String]
+      texts.each do |path, text|
+        ends = joined(path, texts, unread)
+        next if ends.empty?
+
+        sent = Trees.nodes(Trees.of(text).value).filter_map { |node| [node.message_loc&.start_line, node.location.start_offset] if node.is_a?(Prism::CallNode) && BY_NAME.include?(node.name) }
+        sent.group_by(&:first).each do |line, there|
+          said = there.map { ends[_1.last] }.uniq
+          tail = said.first
+          found[[path, line]] = tail if line && tail && said.one?
+        end
       end
       found
     end

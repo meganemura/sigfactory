@@ -258,10 +258,10 @@ module Sigfactory
     end
 
     # Whether the Ruby of a page may mix a module into something, or name a
-    # call that does.
+    # call that does. A key of a hash is an option, as `prepend: "$"` is.
     #: (String) -> bool
     def self.mixes?(text)
-      text.match?(/extend|include|prepend|const_set|send|method/) && Trees.nodes(Trees.of(text).value).any? do |node|
+      text.match?(/extend|include|prepend|const_set|send|method/) && Trees.nodes(Trees.of(text).value).then { |nodes| nodes - nodes.filter_map { |node| node.key if node.is_a?(Prism::AssocNode) } }.any? do |node|
         case node
         when Prism::CallNode
           given = node.arguments&.arguments || []
