@@ -555,3 +555,42 @@ RUBY
     def plain: (?::Array[::Integer | ::Array[::Integer]] sizes, ?names: ::Hash[::Symbol, ::Integer]) -> ::String
   end
 RBS
+
+# --- readings of the file in other words, with a hint in the same def ---------
+# Beside MissedNil, `check` has to say what it says without this rule.
+
+AGAIN = {
+  ranged_rand: ["one = rand(1..6)\n    [1].each { one = nil }\n    rand(1..6).succ", ""],
+  or_raise: ["note = nil\n    note ||= raise(\"no note\")\n    note.size", ""],
+  wrapped_list: ["Array(any).each { |x| x.upcase }\n    Array(any).first.upcase", ""],
+  open_splat: ["take(*any)\n    take(*rows)", ""],
+  tested_reader: ["return 1 unless twin.first_one\n    twin.first_one.succ", ""],
+  nil_refused: ["rows.find { _1 > 3 }.succ", ""],
+  misspelled: ["rows.szie", ""],
+  handed: ["given(rows.find { _1 > 3 }) if rows.any?", ""],
+  empty_asked: ["return 1 if rows.empty?\n    rows.first.succ\n    rows.max.succ", ""],
+  two_yielded: ["{ 1 => 2 }.each { |a| a.succ }\n    { 1 => 2 }.map { |a, b| b.succ }.first.succ", ""]
+}.freeze
+AGAIN.each do |name, (body, steep)|
+  form :"again_#{name}", true, <<~RUBY, <<~RBS, steep
+    class Desk
+      attr_reader :first_one
+      def go(rows, any, twin)
+        @first = rows.find { _1 > 0 }
+        # @type var limit: ::Integer
+        limit = rows.find { _1 > 1 }
+        #{body}
+      end
+      def take(one, two) = [one, two]
+      def given(one) = one.succ
+    end
+  RUBY
+    class Desk
+      @first: ::Integer
+      %a{pure} attr_reader first_one: ::Integer?
+      def go: (::Array[::Integer] rows, untyped any, Desk twin) -> untyped
+      def take: (::Integer one, ::Integer two) -> untyped
+      def given: (::Integer one) -> ::Integer
+    end
+  RBS
+end

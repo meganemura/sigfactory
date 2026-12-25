@@ -25,3 +25,5 @@ Asked again of ad43da910: every row of the table is closed, and `guard_of_anothe
 - Two calls of one name on one line share what the last one gives, so `one = Tray.new.size, two = Desk.new.size` takes the untyped one for typed.
 
 Asked again of 41111ea16, where only `assumed` changed: both are closed, also one step deeper (`assumed_deeper`: nested lists, splats, keys, constants).
+
+Asked again of 4e02d65ff, which keeps the hints out of the passes that read a file again: in the ten forms `again_…`, with scarp and Steep, `check` says what main (998f0ac0f) says and `MissedNil` once beside it. Nothing is lost and nothing is doubled.
