@@ -62,7 +62,7 @@ end
 if (arm = Ladder::GIVEN["oracle"])
   require_relative "oracle"
   Sigfactory::Signatures::Writer.prepend(Module.new do
-    define_method(:write) { (@oracle ||= Oracle.new(arm, @facts)).patch(super()) }
+    define_method(:write) { (@oracle ||= Oracle.new(arm, @facts, known: ->(name) { @declared.declared?(name) })).patch(super()) }
   end)
 end
 # A run with every contract keeps the facts of the boot. If one of fewer had

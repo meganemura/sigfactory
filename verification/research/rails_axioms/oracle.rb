@@ -25,9 +25,13 @@ class Oracle
   def self.type(arm, owner, names, type) = names.split.each { TABLE[_1] << [ARMS.index(arm), owner, type] }
 
   # @rbs arm: String
-  def initialize(arm, facts)
+  # @rbs known: ^(String) -> bool -- whether a signature of a library declares the class
+  def initialize(arm, facts, known: ->(name) { STANDARD.include?(name) })
+    @known = known
     @arm = ARMS.index(arm) or raise ArgumentError, "no arm #{arm}"
-    @apps = facts.namespaces.to_set(&:name)
+    # The facts of a run also hold the classes of the libraries among the
+    # namespaces, and the ones on disk the app's alone.
+    @apps = JSON.parse(File.read(".sigfactory/facts.json"))["namespaces"].to_set { _1["name"] }
     @facts = facts
   end
 
@@ -86,13 +90,13 @@ class Oracle
   # name (`order[:note]`) that each model has by its table.
   def added(declared)
     text = +""
-    NEW.each { |name, (arm, body)| text << body if ARMS.index(arm) <= @arm && !declared.include?(name) }
-    known = declared | text.scan(/^class ::([\w:]+)/).flatten | STANDARD
+    NEW.each { |name, (arm, body)| text << body if ARMS.index(arm) <= @arm && !declared.include?(name) && !@known.call(name) }
+    known = declared | text.scan(/^class ::([\w:]+)/).flatten
     wanted = TABLE.values.flatten(1).filter_map { |arm, _, type| type if arm <= @arm }.push(text).flat_map { _1.scan(/::([A-Z]\w*(?:::[A-Z]\w*)*)/).flatten }.uniq
     (wanted - ["ActiveRecord_Relation"]).each do |name|
       path = name.split("::")
       (1..path.size).map { path.first(_1).join("::") }.each do |part|
-        next if known.include?(part) || part.start_with?("Enumerator")
+        next if known.include?(part) || @known.call(part)
 
         text << "#{part == name ? "class" : "module"} ::#{part}\nend\n"
         known |= [part]
