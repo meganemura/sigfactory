@@ -296,6 +296,8 @@ module Sigfactory
 
       @ends: Hash[[ String, Symbol ], bool]
 
+      @passes: Hash[[ String, Symbol, Integer ], bool]
+
       @writers: Hash[[ String, Symbol ], bool]
 
       @seen: Set[[ String, Symbol ]]
@@ -428,6 +430,18 @@ module Sigfactory
       # each path that goes on to the action.
       # : (String, Symbol) -> bool
       def ends_guarded?: (String, Symbol) -> bool
+
+      # Whether the def that a call on self runs lets the request go on only
+      # where its parameter at the place holds a value, as `refuse(client)`
+      # does that renders unless the client is one. No line of the def may
+      # give the parameter another value.
+      # : (String, Symbol, Integer) -> bool
+      def passes_held?: (String, Symbol, Integer) -> bool
+
+      # Whether a part may give the local another value: a write of any form,
+      # a parameter of a block with its name, or code that takes the Binding.
+      # : (Prism::Node?, Symbol) -> bool
+      def rewritten?: (Prism::Node?, Symbol) -> bool
 
       # A call site of a def, with whether the variable is guarded there.
       # : ([String, Symbol], bool) -> void
@@ -569,8 +583,9 @@ module Sigfactory
       # : (Prism::Node?) -> Prism::Node?
       def negated: (Prism::Node?) -> Prism::Node?
 
-      # Steps a condition that test reads: only the value of a write in it
-      # runs code; the test itself reads the variable as guarded.
+      # Steps a condition that test reads: only the value of a write in it and
+      # what a safe call is given run code; the test itself reads the variable
+      # as guarded.
       # : (Prism::Node?, state) -> state
       def tested: (Prism::Node?, state) -> state
 
@@ -616,6 +631,36 @@ module Sigfactory
 
       # : (Prism::CallNode, state) -> state
       def call: (Prism::CallNode, state) -> state
+
+      # : ([String, Symbol], bool) -> void
+      def reached: ([ String, Symbol ], bool) -> void
+
+      # Whether the call on self goes on to the action only where the
+      # variable holds a value.
+      # : (Prism::CallNode) -> bool
+      def leads_held?: (Prism::CallNode) -> bool
+
+      # Whether the call on self is given the variable's value and goes on to
+      # the action only where that is one.
+      # : (Prism::CallNode) -> bool
+      def passes_held?: (Prism::CallNode) -> bool
+    end
+
+    # The walk of a def for the value of one of its parameters, which no line
+    # of the def writes. What the def does to the variable that was passed is
+    # the caller's to ask.
+    class PassedPath < Path
+      private
+
+      # : (Prism::Node?) -> bool
+      def ours?: (Prism::Node?) -> bool
+
+      # The sites say whether the variable is guarded, not the parameter.
+      # : ([String, Symbol], bool) -> void
+      def reached: ([ String, Symbol ], bool) -> void
+
+      # : (Prism::CallNode) -> bool
+      def leads_held?: (Prism::CallNode) -> bool
     end
   end
 end

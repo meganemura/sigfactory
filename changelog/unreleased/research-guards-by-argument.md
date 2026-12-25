@@ -1,0 +1,1 @@
+- A callback that hands its variable to a method which stops the request without a value guards the action, as `refuse(@order)` with `render :unknown if !order&.sent_to?(address)`. The action reads `@order` with no nil, and `sigfactory check` reports no call on nil there.

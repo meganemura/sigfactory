@@ -560,6 +560,7 @@ module Sigfactory
       # @rbs @name: Symbol
       # @rbs @calls: Hash[[String, Symbol], Array[bool]]
       # @rbs @ends: Hash[[String, Symbol], bool]
+      # @rbs @passes: Hash[[String, Symbol, Integer], bool]
       # @rbs @writers: Hash[[String, Symbol], bool]
       # @rbs @seen: Set[[String, Symbol]]
       # @rbs @written: Set[[String, Integer, String]]
@@ -598,6 +599,7 @@ module Sigfactory
         @name = name
         @calls = Hash.new { |hash, at| hash[at] = [] }
         @ends = {}
+        @passes = {}
         @writers = {}
         @seen = seen
         @written = written
@@ -867,6 +869,36 @@ module Sigfactory
         @ends[key] = Path.new(self, klass, @name, path, halts: true).run(node.body, false) != false
       end
 
+      # Whether the def that a call on self runs lets the request go on only
+      # where its parameter at the place holds a value, as `refuse(client)`
+      # does that renders unless the client is one. No line of the def may
+      # give the parameter another value.
+      #: (String, Symbol, Integer) -> bool
+      def passes_held?(klass, name, at)
+        key = [klass, name, at] #: [String, Symbol, Integer]
+        return @passes.fetch(key) if @passes.key?(key)
+
+        @passes[key] = false
+        path, node = answering(klass, name)
+        return false if path.nil? || node.nil? || @replaceable.include?([path, node.location.start_line]) || @made.(klass, name)
+
+        parameter = node.parameters&.requireds.to_a[at]
+        return false unless parameter.is_a?(Prism::RequiredParameterNode) && !rewritten?(node.body, parameter.name)
+
+        @passes[key] = PassedPath.new(self, klass, parameter.name, path, halts: true).run(node.body, false) != false
+      end
+
+      # Whether a part may give the local another value: a write of any form,
+      # a parameter of a block with its name, or code that takes the Binding.
+      #: (Prism::Node?, Symbol) -> bool
+      def rewritten?(node, local)
+        return false if node.nil?
+        return true if node.respond_to?(:name) && !node.is_a?(Prism::LocalVariableReadNode) && (_ = node).name == local && !node.is_a?(Prism::CallNode)
+        return true if node.is_a?(Prism::CallNode) && (node.name == :binding || ClosedWorld::STRING_EVALS.include?(node.name))
+
+        node.compact_child_nodes.any? { rewritten?(_1, local) }
+      end
+
       # A call site of a def, with whether the variable is guarded there.
       #: ([String, Symbol], bool) -> void
       def called(key, guarded) = @calls[key] << guarded
@@ -1106,14 +1138,15 @@ module Sigfactory
         # `if (@x = find)` is true only when the value written is one.
         return :held if node.is_a?(Prism::InstanceVariableWriteNode) && node.name == @name
         return nil unless node.is_a?(Prism::CallNode)
+        # A safe call gives nil for nil, whatever it asks.
+        return writes?(node) ? nil : :held if node.safe_navigation? && ours?(node.receiver)
 
         if node.name == :! && node.arguments.nil?
           inner = test(node.receiver)
           return { held: :empty, empty: :held }[inner] if inner
         end
         return nil unless ours?(node.receiver) && node.arguments.nil?
-        # `@parcel&.nil?` is nil for nil, so its no says nothing.
-        return node.safe_navigation? ? nil : :empty if EMPTY.include?(node.name)
+        return :empty if EMPTY.include?(node.name)
 
         HELD.include?(node.name) ? :held : nil
       end
@@ -1132,11 +1165,14 @@ module Sigfactory
         negated(inner(node.receiver))
       end
 
-      # Steps a condition that test reads: only the value of a write in it
-      # runs code; the test itself reads the variable as guarded.
+      # Steps a condition that test reads: only the value of a write in it and
+      # what a safe call is given run code; the test itself reads the variable
+      # as guarded.
       #: (Prism::Node?, state) -> state
       def tested(node, state)
         found = negated(inner(node))
+        return step(found, state) if found.is_a?(Prism::CallNode) && found.safe_navigation?
+
         found.is_a?(Prism::InstanceVariableWriteNode) ? step(found.value, state) : state
       end
 
@@ -1355,13 +1391,52 @@ module Sigfactory
         return :gone if receiver.nil? && @walk.ends?(node.name, @halts)
 
         key = on_self ? @walk.target(@klass, node.name) : nil
-        @walk.called(key, at == true) if key
+        reached(key, at == true) if key
         # A callback that calls another goes on to the action only where that
         # one lets it.
-        return true if @halts && on_self && !node.safe_navigation? && @walk.ends_guarded?(@klass, node.name)
+        return true if @halts && on_self && !node.safe_navigation? && leads_held?(node)
 
-        @walk.clearing?(@klass, node) ? false : at
+        cleared = @walk.clearing?(@klass, node)
+        return true if @halts && on_self && !cleared && passes_held?(node)
+
+        cleared ? false : at
       end
+
+      #: ([String, Symbol], bool) -> void
+      def reached(key, guarded) = @walk.called(key, guarded)
+
+      # Whether the call on self goes on to the action only where the
+      # variable holds a value.
+      #: (Prism::CallNode) -> bool
+      def leads_held?(node) = @walk.ends_guarded?(@klass, node.name)
+
+      # Whether the call on self is given the variable's value and goes on to
+      # the action only where that is one.
+      #: (Prism::CallNode) -> bool
+      def passes_held?(node)
+        given = node.arguments&.arguments.to_a
+        return false if node.block || given.any? { writes?(_1) }
+
+        placed = given.take_while { !_1.is_a?(Prism::SplatNode) && !_1.is_a?(Prism::KeywordHashNode) && !_1.is_a?(Prism::ForwardingArgumentsNode) }
+        placed.each_index.any? { |at| ours?(placed[at]) && @walk.passes_held?(@klass, node.name, at) }
+      end
+    end
+
+    # The walk of a def for the value of one of its parameters, which no line
+    # of the def writes. What the def does to the variable that was passed is
+    # the caller's to ask.
+    class PassedPath < Path
+      private
+
+      #: (Prism::Node?) -> bool
+      def ours?(node) = node.is_a?(Prism::LocalVariableReadNode) && node.name == @name
+
+      # The sites say whether the variable is guarded, not the parameter.
+      #: ([String, Symbol], bool) -> void
+      def reached(_key, _guarded) = nil
+
+      #: (Prism::CallNode) -> bool
+      def leads_held?(_node) = false
     end
   end
 end
