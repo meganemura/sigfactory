@@ -74,6 +74,12 @@ def test_a_mixin_that_may_run_after_the_boot_may_answer_ahead_of_a_library_metho
     refute_empty late.(body), body
     assert Sigfactory::ClosedWorld.may_answer_ahead?({ "app/a.rb" => body }, "redirect_to"), body
   end
+  # A caller that reads the module elsewhere leaves out a mixin of that one
+  # alone, and only where a constant names it.
+  { "Extra" => true, "Other, Extra" => false, "extra" => false, "Module.new { def go = nil }" => false }.each do |given, out|
+    texts = { "app/a.rb" => "later { |a| a.include(#{given}) }\n" }
+    assert_equal out, Sigfactory::ClosedWorld.late_mixins(texts) { _1 == "Extra" }.empty?, given
+  end
   # A class body runs at boot, so none of its mixins is late, though a
   # prepend of a module the texts do not show may still define the name.
   assert_empty late.("class A\n  prepend(some_module)\nend\n")

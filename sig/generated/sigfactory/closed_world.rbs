@@ -123,6 +123,9 @@ module Sigfactory
     # The labels of the definitions that hand on a module or a block.
     UNSEEN_BODY: Regexp
 
+    # The label of a definition that prepends a module of this name.
+    PREPENDED: Regexp
+
     # The calls of a class body that make a method private: calls of the
     # class like any other, which a method of the app may answer in place of
     # Ruby's own and leave the method public.
@@ -198,11 +201,13 @@ module Sigfactory
     # makes, which reaches a class only by a mixin of its own. in_sight
     # asks for a library's type, which takes it for granted that no code
     # hides what it replaces: a computed name is a mixer's only where its
-    # text spells one.
+    # text spells one. A caller that reads what a module holds elsewhere
+    # says so of its last name in the block, and such a mixin is left out.
     # @rbs texts: Hash[String, String]
     # @rbs in_sight: bool
-    # : (Hash[String, String], ?in_sight: bool) -> Array[String]
-    def self.late_mixins: (Hash[String, String], ?in_sight: bool) -> Array[String]
+    # @rbs &shown: ? (String) -> bool
+    # : (Hash[String, String], ?in_sight: bool) ?{ (String) -> bool } -> Array[String]
+    def self.late_mixins: (Hash[String, String], ?in_sight: bool) ?{ (String) -> bool } -> Array[String]
 
     # Whether the call takes the name of the method it runs, and no literal
     # gives it.
