@@ -27,6 +27,7 @@ require_relative "rails/apart_calls"
 require_relative "rails/late_changes"
 require_relative "rails/record_mails"
 require_relative "ledger"
+require_relative "names/listed_loads"
 require_relative "names/loaded_blocks"
 require_relative "names/loaded_files"
 require_relative "steady_results"
@@ -2638,7 +2639,7 @@ module Sigfactory
       opened = trees.flatten.flat_map { Redefined.modules_in(_1).first.to_a }
       libraries |= opened.select { declared.library?("::#{_1}") } if declared
       every = others.merge(texts)
-      known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") }, plain: plain_names(facts), mailed: {})
+      known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") }, plain: plain_names(facts), mailed: {}, loads: listed_loads(every))
       known = known.with(mailed: record_mails(every, unread, facts, known))
       certain = names.sent(every, blocks: false)
       return known if known.sent == certain
@@ -2647,6 +2648,22 @@ module Sigfactory
       # The first such write goes through a call these names do not cover.
       codes = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
       GivenNames.knowing(known) { binding_writer(codes.merge(every), unread, facts) } ? known.with(sent: certain) : known
+    end
+
+    # The loads of a list (ListedLoads) that find files now and each of them
+    # among the texts, with those files. A folder that tools write may hold
+    # another one tomorrow, and one that a link leads to has a second name.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def listed_loads(texts)
+      root = File.realpath(@root)
+      ListedLoads.of(texts).filter_map do |path, patterns|
+        files = patterns.transform_values { |pattern| Dir.glob(pattern, base: root).reject { File.directory?(File.join(root, _1)) } }
+        shown = files.select do |_, given|
+          !given.empty? && given.all? { |file| texts.key?(file) && !(NOT_CODE + WRITTEN).any? { file.start_with?("#{_1}/") } && File.realpath(file, root) == File.join(root, file) }
+        end
+        [path, [texts.fetch(path), shown]] unless shown.empty?
+      end.to_h
     end
 
     # The calls by which a record of Devise sends its own mail (RecordMails),

@@ -230,7 +230,9 @@ module Sigfactory
         sent = GivenNames.mails_in(path, texts.fetch(path))
         Trees.nodes(tree).each { mails << _1 if _1.is_a?(Prism::CallNode) && sent.include?(_1.location.start_offset) } unless sent.empty?
       end
-      reader = Reader.new(placed, unplaced.compact, skipped:, linked:, handed:, macros:, apart:, mails:)
+      listed = Set.new.compare_by_identity #: Set[Prism::Node]
+      placed.each { |path, tree| listed.merge(GivenNames.loads(path, texts.fetch(path), tree)) }
+      reader = Reader.new(placed, unplaced.compact, skipped:, linked:, handed:, macros:, apart:, mails:, listed:)
       templates.each { reader.template(_1) }
       rest.each { reader.search(_1) }
       reader.run
@@ -281,6 +283,7 @@ module Sigfactory
       # @rbs @def: Prism::DefNode?
       # @rbs @handed: Hash[Prism::Node, Array[String]]
       # @rbs @mails: Set[Prism::Node]
+      # @rbs @listed: Set[Prism::Node]
       # @rbs @macros: Hash[Symbol, Array[Array[Prism::Node]]]
       # @rbs @apart: Set[String]
       # @rbs @started: bool
@@ -316,9 +319,10 @@ module Sigfactory
       # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
       # @rbs apart: Set[String]
       # @rbs mails: Set[Prism::Node] -- the calls that GivenNames.mails_in gives
-      #: (Hash[String, Prism::Node], Array[Prism::Node], skipped: Array[String], linked: bool, handed: Hash[Prism::Node, Array[String]], macros: Hash[Symbol, Array[Array[Prism::Node]]], apart: Set[String], mails: Set[Prism::Node]) -> void
-      def initialize(trees, unplaced, skipped:, linked:, handed:, macros:, apart:, mails:)
+      #: (Hash[String, Prism::Node], Array[Prism::Node], skipped: Array[String], linked: bool, handed: Hash[Prism::Node, Array[String]], macros: Hash[Symbol, Array[Array[Prism::Node]]], apart: Set[String], mails: Set[Prism::Node], listed: Set[Prism::Node]) -> void
+      def initialize(trees, unplaced, skipped:, linked:, handed:, macros:, apart:, mails:, listed:)
         @mails = mails
+        @listed = listed
         @def = nil
         @handed = handed
         @macros = macros
@@ -673,7 +677,7 @@ module Sigfactory
           @unknown = true if %w[Struct ::Struct].include?(node.receiver&.slice) && !named
         when :using then refined if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
         when :load
-          unless @known.include?(node) || loaded?(first)
+          unless @known.include?(node) || @listed.include?(node) || loaded?(first)
             kernels?(node, arguments) ? @unknown = true : @elsewhere = true
           end
         when :import, :load_rakefile, :eval_gemfile

@@ -1091,6 +1091,13 @@ module Sigfactory
     # : (Array[String], Facts, Declarations?) -> GivenNames::Known
     def known_names: (Array[String], Facts, Declarations?) -> GivenNames::Known
 
+    # The loads of a list (ListedLoads) that find files now and each of them
+    # among the texts, with those files. A folder that tools write may hold
+    # another one tomorrow, and one that a link leads to has a second name.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def listed_loads: (Hash[String, String]) -> Hash[String, [ String, Hash[Integer, Array[String]] ]]
+
     # The calls by which a record of Devise sends its own mail (RecordMails),
     # each with the classes that one may define a method on. The booted app
     # shows which classes have Devise's `devise_mailer`, that it gives this
