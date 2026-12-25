@@ -14,13 +14,13 @@ class MisreadFormsTest < Minitest::Test
     assert_equal Set[2, 3], found.lines
     [
       "a { |b = 1, c| c }", "a { |b = 1, c = 2| c }", "a { |b, c = 1, *d| c }", "a { |b = 1, *c| c }", "a { |b,\n  c = 1| c }", "a { |b, c: 1| b }", "a { |b, c:| b }", "a { |b, **c| b }", "a { |b = 1, c: 1| b }",
-      "super { |b, c = 1| c }", "super() { |b, c: 1| b }", "a(&->(b) { b })", "a(&(->(b) { b }))", "a(&lambda { |b| b })", "a & 1; b(& ->(c) { c })"
+      "super { |b, c = 1| c }", "super() { |b, c: 1| b }", "a(&->(b) { b })", "a(&(->(b) { b }))", "a(&lambda { |b| b })", "a & 1; b(& ->(c) { c })", "a { |(b)| b }", "a { |(b); c| b }", "a do |\n (b)\n| b end", "lambda { |(b)| b }", "super { |(b)| b }"
     ].each { |line| assert_equal [2], scan("\ndef get(x) = (#{line})").defs.keys, line }
   end
 
   def test_the_other_blocks_read_the_same
     [
-      "a { |b| b }", "a { |b = 1| b }", "a { |b, c| c }", "a { |b, *c| c }", "a { |b, (c, d)| c }", "a { |b, c, d: 1| c }", "a { |*b, c: 1| b }", "a { |b; c| b }", "a { |b, &c| b }", "a { |c: 1| c }", "a { b = 1 || 2 }",
+      "a { |b| b }", "a { |b = 1| b }", "a { |b, c| c }", "a { |b, *c| c }", "a { |b, (c, d)| c }", "a { |(b), c| c }", "a { |(b, c)| c }", "a { |(b, *)| b }", "a { |(*b)| b }", "a || (b)", "a { |b, c, d: 1| c }", "a { |*b, c: 1| b }", "a { |b; c| b }", "a { |b, &c| b }", "a { |c: 1| c }", "a { b = 1 || 2 }",
       "lambda { |b, c = 1| c }", "define_method(:x) { |b, c = 1| c }", "->(b, c = 1) { c }", "a(&-> { 1 })", "a(&b)", "a(&:b)", "a(b, ->(c) { c })"
     ].each { |line| assert_empty scan("def get(x) = (#{line})").defs, line }
     assert_empty scan("def get = a { |b, c = ").defs
