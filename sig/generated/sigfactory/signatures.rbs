@@ -551,6 +551,15 @@ module Sigfactory
     # declared (RakeFiles).
     RAKE_PATH: String
 
+    # Where `as_json` of Ruby's own classes stands as the app holds it.
+    AS_JSON_PATH: String
+
+    # The classes that the json library adds an `as_json` to, one file each
+    # (`json/add/symbol`). Its signature declares all of them, required or
+    # not. Active Support defines `as_json` on Object and on many of these,
+    # and gives another value: `:a.as_json` is "a" and no Hash.
+    JSON_ADDITIONS: Array[String]
+
     GUARDS: String
 
     POLYMORPHIC: String
@@ -3427,6 +3436,13 @@ module Sigfactory
       # the autoloaded files; it still gets its model signature.
       # : () -> Hash[String, String]
       def write: () -> Hash[String, String]
+
+      # `as_json` with no type on each class whose signature says what the json
+      # library's addition gives, where a library defines the method on Object:
+      # which of the two answers follows the order that the files load in. RBS
+      # refuses a second def on the class, so a module goes ahead of it.
+      # : () -> String?
+      def json_answers: () -> String?
 
       # The stand-in of each anonymous concern: a module whose included
       # block runs with the hosts' classes as self, as Concern runs it on
