@@ -40,6 +40,7 @@ require_relative "next_values"
 require_relative "doubts/rest_keys"
 require_relative "rests"
 require_relative "repeated_reads"
+require_relative "normalizers"
 require_relative "overrides"
 require_relative "every_value"
 require_relative "nil_calls"
@@ -2440,7 +2441,10 @@ module Sigfactory
       # The boot ran the file that a model's class comes from, whoever
       # loaded it.
       files = booted | facts.models.map(&:path)
-      found.merge!(changed_models(late_changes(texts, facts, chains).reject { held.(_1, files) }, facts)) { |_, place, _| place }
+      # The boot ran each normalizes, and code may change what it calls later.
+      replaced = Normalizers.replaced(texts, definitions)
+      late = late_changes(texts, facts, chains).reject { held.(_1, files) && !replaced.include?([_1.path, _1.offset]) }
+      found.merge!(changed_models(late, facts)) { |_, place, _| place }
     end
 
     # Whether the boot ran a definition of the texts for sure, asked of the
