@@ -8,3 +8,5 @@ At fda096c2e five are wrong:
 
 - the assertion called by `send`, by a method object, and under an alias: the guard asks for the name of the call;
 - `assert_difference("x << 'q'; 0", 0) { }` changes a list, and `assert_difference("@z = 'q'; 0", 0) { }` writes a variable: the guard asks for writes of locals alone.
+
+`texts.rb` asks the guard itself of 37 texts, 10 seconds. At 2a399bca2 the calls by another name are held. Left: a computed name whose string stands in a local or a constant, and a string that changes a list or writes a variable of self.

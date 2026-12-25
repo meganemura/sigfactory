@@ -10,3 +10,5 @@ At 2c3b1e182 the shop forms are right, and `4.megabytes` is an Integer. Seven of
 - the object that the constant holds gets a method of its own later (1 form).
 
 In a booted shop 157 private constants of the gems were found, and 4 have another of their name in reach, all `GeneratedAttributeMethods`.
+
+At 50dd66d91 a private constant is found, however the text of its file hides it: 54 forms, and what is left wrong are the premises that `docs/open-questions/reading-bodies.md` names there, a name written in parts among them.
