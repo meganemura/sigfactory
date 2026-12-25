@@ -5520,8 +5520,9 @@ def self.check_scripts = @check_scripts
       found.merge(replaced_rows).sort.to_h
     end
 
-    # The class methods of a model that make each record of a query.
-    RECORD_MAKERS = %i[find_by_sql _query_by_sql _load_from_sql instantiate instantiate_instance_of discriminate_class_for_record].freeze #: Array[Symbol]
+    # The class methods of a model that every query's records come from: the
+    # relation that each one starts from, and what makes a record of a row.
+    RECORD_MAKERS = %i[relation find_by_sql _query_by_sql _load_from_sql instantiate instantiate_instance_of discriminate_class_for_record].freeze #: Array[Symbol]
     # What holds the rows that a query reads its records and values from.
     ROWS = %w[ActiveRecord::Result ActiveRecord::Result::IndexedRow ActiveModel::AttributeSet ActiveModel::AttributeSet::Builder ActiveModel::LazyAttributeSet].freeze #: Array[String]
 

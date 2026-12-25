@@ -2199,7 +2199,8 @@ module Sigfactory
     # : (untyped) -> Hash[String, String]
     def self.replaced_queries: (untyped) -> Hash[String, String]
 
-    # The class methods of a model that make each record of a query.
+    # The class methods of a model that every query's records come from: the
+    # relation that each one starts from, and what makes a record of a row.
     RECORD_MAKERS: Array[Symbol]
 
     # What holds the rows that a query reads its records and values from.
