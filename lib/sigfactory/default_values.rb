@@ -107,7 +107,7 @@ module Sigfactory
 
       places.each { |line, offset| @places[[checked.delete_suffix(".rb"), line]] = [path, offset] }
       whole = Asserted.blank("#{lines.join("\n")}\n")
-      Templates::Read.new(path:, checked:, text: whole, lines: whole.count("\n"))
+      Templates::Read.new(path:, checked:, text: whole, lines: whole.count("\n"), view: nil, start: 0, named: {})
     end
 
     # Each default with the classes around its def and whether the def is the

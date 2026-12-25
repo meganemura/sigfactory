@@ -121,6 +121,16 @@ module Sigfactory
     # : (Hierarchy, String, String, ?Set[String]) -> bool
     def self.shared?: (Hierarchy, String, String, ?Set[String]) -> bool
 
+    # Whether code of the module may run on an object that is made of the
+    # class itself. One of a class below it may hold what only that class
+    # mixes in, and lands? speaks of both.
+    # @rbs hierarchy: Hierarchy
+    # @rbs klass: String
+    # @rbs name: String -- the module
+    # @rbs seen: Set[String]
+    # : (Hierarchy, String, String, ?Set[String]) -> bool
+    def self.mixed_into?: (Hierarchy, String, String, ?Set[String]) -> bool
+
     # Whether a write on self by code of the writer can land on an object
     # that the reader names. A module's objects are those of its hosts, and
     # the hierarchy has to hold each host that the booted app shows and to name
