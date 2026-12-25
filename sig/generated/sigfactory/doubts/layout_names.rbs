@@ -50,8 +50,14 @@ module Sigfactory
     def self.walk: (Prism::Node, Array[String], bool) -> Array[Found]
 
     # @rbs node: Prism::Node
+    # @rbs word: String
+    # : (Prism::Node, ?String) -> bool
+    def self.word?: (Prism::Node, ?String) -> bool
+
+    # Whether the text names a folder that holds no layout.
+    # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
-    def self.word?: (Prism::Node) -> bool
+    def self.elsewhere?: (Prism::Node) -> bool
 
     # A symbol names a method, which may give any name.
     # @rbs value: Prism::Node

@@ -70,8 +70,6 @@ module Sigfactory
     # A text that makes a length of time.
     UNITS: Regexp
 
-    UNIT: Regexp
-
     WRITER: Regexp
 
     NO_OVERLOAD: Regexp
@@ -148,37 +146,39 @@ module Sigfactory
     def self.given: (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool) -> Set[String]
 
     # The readers whose value a write with no call of the writer may make a
-    # Duration. A value written out as a literal is none, and so is a time
-    # that a Duration gives. Any other counts where a unit, or a name that
-    # holds a length, stands in the value.
+    # Duration.
     # @rbs node: Prism::Node
-    # @rbs held: Set[String] -- the names that hold a length (holders)
-    # : (Prism::Node, Set[String]) -> Array[String]
-    def self.written: (Prism::Node, Set[String]) -> Array[String]
+    # @rbs held: Set[String] -- the names that hold a length (lengths)
+    # @rbs scope: String
+    # : (Prism::Node, Set[String], String) -> Array[String]
+    def self.written: (Prism::Node, Set[String], String) -> Array[String]
 
     # The readers of what a target writes, in a target inside of it too.
     # @rbs target: Prism::Node
     # : (Prism::Node) -> Array[String]
     def self.targets: (Prism::Node) -> Array[String]
 
-    # Whether a value may be a length of time, or hold one: it is written
-    # with a unit somewhere, or with a name that holds one.
+    # Whether a value may be a length of time, or hold one: it comes from a
+    # number with a unit, or from a name that holds one.
     # @rbs node: Prism::Node
     # @rbs held: Set[String]
-    # : (Prism::Node, Set[String]) -> bool
-    def self.length?: (Prism::Node, Set[String]) -> bool
+    # @rbs scope: String
+    # : (Prism::Node, Set[String], String) -> bool
+    def self.length?: (Prism::Node, Set[String], String) -> bool
 
-    # The variables, the constants, and the methods that a text gives a
-    # value written with a unit, by name, and the parameters of a method
-    # that a call hands a Duration.
-    # @rbs nodes: Array[Prism::Node]
-    # @rbs handed: Array[Prism::DefNode]
-    # : (Array[Prism::Node], Array[Prism::DefNode]) -> Set[String]
-    def self.holders: (Array[Prism::Node], Array[Prism::DefNode]) -> Set[String]
+    # The variables, the constants, and the methods whose value may be a
+    # length, by name, with the parameters of a method that a call hands a
+    # Duration, and the nodes of each text that writes a length or names one
+    # of those. A text with neither gives a length no new name.
+    # @rbs texts: Hash[String, String]
+    # @rbs handed: Array[[Prism::Node, String]] -- defs, each with its scope
+    # : (Hash[String, String], Array[[Prism::Node, String]]) -> [Array[[Prism::Node, String]], Set[String]]
+    def self.lengths: (Hash[String, String], Array[[ Prism::Node, String ]]) -> [ Array[[ Prism::Node, String ]], Set[String] ]
 
-    # @rbs node: Prism::Node
-    # : (Prism::Node) -> bool
-    def self.plain?: (Prism::Node) -> bool
+    # A local is read in its own text alone.
+    # @rbs names: Set[String]
+    # : (Set[String]) -> Regexp
+    def self.word_of: (Set[String]) -> Regexp
 
     # Each name of a method that the node gives another one, with that one.
     # @rbs node: Prism::Node

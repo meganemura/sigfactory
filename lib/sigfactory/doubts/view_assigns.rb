@@ -17,6 +17,10 @@ module Sigfactory
     KEYWORD = "assigns" #: String
     # A controller's own answer for the variables of its view.
     ANSWER = :view_assigns #: Symbol
+    # The calls that take a method by its name, to call it later or to give
+    # it another one. Any other call may take the word for a name of its own,
+    # as `post(:assign)` in the routes does.
+    TAKES = %i[method public_method instance_method public_instance_method alias_method define_method].freeze #: Array[Symbol]
 
     # Each variable written so, as `@story`, with the first place, and nil
     # for one whose name the text does not give.
@@ -42,7 +46,8 @@ module Sigfactory
     def self.names(node)
       case node
       when Prism::DefNode then [nil] if node.name == ANSWER
-      when Prism::AliasMethodNode then [nil] if spelled(node.new_name) == ANSWER.to_s
+      when Prism::AliasMethodNode then [nil] if spelled(node.new_name) == ANSWER.to_s || spelled(node.old_name) == NAME.to_s
+      when Prism::BlockArgumentNode then [nil] if spelled(node.expression) == NAME.to_s
       when Prism::AssocNode then keys(node.value) if spelled(node.key) == KEYWORD
       when Prism::IndexOperatorWriteNode, Prism::IndexOrWriteNode, Prism::IndexAndWriteNode
         [nil] if (node.arguments&.arguments || []).any? { spelled(_1) == KEYWORD }
@@ -59,6 +64,8 @@ module Sigfactory
       # that takes the name.
       return [nil] if !ClosedWorld::SENDS.include?(name) && arguments.any? { spelled(_1) == ANSWER.to_s }
       return [nil] if name == :[]= && spelled(arguments.first) == KEYWORD
+      return [nil] if TAKES.include?(name) && arguments.any? { spelled(_1) == NAME.to_s }
+
       # `ActionView::Base.new(lookup, { story: }, controller)`.
       return arguments[1] && keys(arguments[1]) if name == :new && node.receiver&.slice.to_s.include?("ActionView")
 

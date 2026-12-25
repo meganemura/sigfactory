@@ -8,7 +8,13 @@ class LayoutNamesTest < Minitest::Test
 
   def test_who_names_a_layout
     assert_equal [["::Notes", "desk"]], read("class Notes < Base\n  layout \"desk\"\nend")
-    assert_equal [["::Notes", "a/desk"]], read("class Notes < Base\n  layout \"layouts/a/desk\", only: :show\nend")
+    # A name in the folder may be a page's too: `render(template: "layouts/desk")`.
+    assert_equal [["::Notes", "a/desk"], [nil, "a/desk"]], read("class Notes < Base\n  layout \"layouts/a/desk\", only: :show\nend")
+    assert_equal [[nil, "desk"]], read("class Notes < Base\n  def show = render(template: \"layouts/desk\")\nend")
+    assert_equal [[nil, nil]], read("class Notes < Base\n  def show = mail(template_path: \"layouts\", template_name: \"desk\")\nend")
+    assert_equal [[nil, nil]], read("class Notes < Base\n  def show = mail(template_path: folder)\nend")
+    assert_empty read("class Notes < Base\n  def show = mail(template_path: \"notes\", template_name: \"layout\")\nend")
+    assert_equal [[nil, nil]], read("class Notes < Base\n  def show = render(\"layouts/\#{desk}\")\nend")
     assert_equal [["::Notes", "desk"]], read("class Notes < Base\n  def show = render(:show, layout: \"desk\")\nend")
     assert_empty read("class Notes < Base\n  layout false\n  def show = render(layout: nil)\n  def layout = 1\n  def shown = layout\nend")
     # A symbol names a method, and a value may give any name.

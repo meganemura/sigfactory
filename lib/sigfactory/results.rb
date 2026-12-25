@@ -1051,7 +1051,11 @@ module Sigfactory
     # @rbs decisions: Hash[[String, String], Variable]
     #: (Array[Assignment], Array[String], Hash[[String, Integer, String], Array[String]], Hash[String, Set[String]], Hash[[String, String], Variable]) -> Array[Assignment]
     def self.waiting(writes, owners, reading, cycles, decisions)
+      # What a line reads is known, not which of its writes of a name does.
+      several = writes.group_by { [_1.path, _1.line, _1.name, _1.owner] }.reject { |_, one| one.one? }.each_value.flat_map(&:itself).to_set
       writes.select do |write|
+        next false if several.include?(write)
+
         reading.fetch([write.path, write.line, write.name], []).any? do |read|
           next false unless cycles.fetch(write.name, Set.new).include?(read)
 
@@ -1095,6 +1099,51 @@ module Sigfactory
         next if other.nil? || row.type.nil? == other.type.nil?
 
         row.type.nil? ? other : row
+      end
+    end
+
+    # The last round's variables, where one whose type came a round late
+    # waits again (NO_WRITE_TYPED). `@copy` had no type while the method that
+    # its write calls had no result. Now the write has its type, but what
+    # `@user = @copy` gave was read before that, so it is untyped once more.
+    # Counting it would take the type of @user, and the one of `@copy` along
+    # in the round after, and so on for good. The write that a row's reason
+    # names says that it is such a one: it has a type by now, or it reads
+    # another such variable. A write that is untyped by itself keeps its
+    # variable untyped, and all that read it. In a round that changes nothing
+    # no row is such a one, so the rounds end where they would without this.
+    # @rbs rows: Array[Variable]
+    # @rbs assignments: Array[Assignment]
+    # @rbs reads: Array[[String, Integer, String, String]]
+    # @rbs related: Hash[String, Array[String]]
+    #: (Array[Variable], Array[Assignment], Array[[String, Integer, String, String]], Hash[String, Array[String]]) -> Array[Variable]
+    def self.waiting_rows(rows, assignments, reads, related)
+      reading = reading_of(reads)
+      cycles = cycles_of(assignments, reading)
+      writes = assignments.select { cycles.fetch(_1.name, Set.new).any? }.group_by(&:name)
+      # A reason names a line, which may hold other writes of the name. One
+      # that says KEYS_LOST names a write that has a type and gives none.
+      blamed = {} #: Hash[Variable, Array[Assignment]]
+      rows.each do |row|
+        next if row.type || (reason = row.reason).nil? || reason.include?(KEYS_LOST)
+
+        named = writes.fetch(row.name, []).select { reason.start_with?("the value written at #{_1.path}:#{_1.line} is ") }
+        untyped = named.select { write_reason(_1) }
+        blamed[row] = untyped if named.one? || (untyped.empty? && named.any?)
+      end
+      late = blamed.select { |_, untyped| untyped.empty? }.keys.to_set #: Set[Variable]
+      return rows if late.empty?
+
+      loop do
+        found = rows.map { late.include?(_1) ? _1.with(reason: NO_WRITE_TYPED) : _1 }
+        decisions = found.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
+        more = blamed.keys.reject { late.include?(_1) }.select do |row|
+          untyped = blamed.fetch(row)
+          [[row.owner], [row.owner, *related.fetch(row.owner, [])]].all? { |owners| waiting(untyped, owners, reading, cycles, decisions).size == untyped.size }
+        end
+        return found if more.empty?
+
+        late.merge(more)
       end
     end
 

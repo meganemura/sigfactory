@@ -61,7 +61,17 @@ class SpecViewsTest < Minitest::Test
       "def assign(name, value) = Desk.view.assign(name => value)\nassign(:desk, 1)",
       "def helper = Desk.view\nassign(:desk, 1)\nhelper.shown",
       "assign(:desk, 1)\ndef helper.seat = render(\"desks/desk\")\nhelper.shown",
-      "assign(:desk, 1)\neval(\"render\")"
+      "assign(:desk, 1)\neval(\"render\")",
+      # A matcher calls a method of the view that the text does not write as a call.
+      "assign(:desk, 1)\nexpect(helper).to be_shown",
+      "assign(:desk, 1)\nexpect(helper).not_to have_seat",
+      "assign(:desk, 1)\nexpect(helper).to have_attributes(shown: 1)",
+      "assign(:desk, 1)\nexpect(helper).to(satisfy { |page| page.shown })",
+      "assign(:desk, 1)\nexpect(helper).to show_the_desk",
+      "assign(:desk, 1)\nexpect(helper).to ShowsDesk.new",
+      "assign(:desk, 1)\n@_view.shown",
+      # A view of the spec's own.
+      "page = DesksController.new.view_context\npage.assign(desk: 1)\npage.shown"
     ].each { |body| assert_empty still(body), body }
   end
 
@@ -98,6 +108,15 @@ class SpecViewsTest < Minitest::Test
       "test/test_helper.rb" => "class ActionView::Base\n  def shown = render(\"desks/desk\")\nend",
       "app/helpers/seat_helper.rb" => "module SeatHelper\n  def shown = render(\"desks/desk\")\nend"
     }.each { |path, text| assert_empty still(more: { path => text }), path }
+    # A module that only the spec includes.
+    pages = { "app/services/page_text.rb" => "module PageText\n  def page_text = render(partial: \"desks/desk\")\nend\n" }
+    assert_empty still("extend PageText\nassign(:desk, 1)\npage_text", more: pages)
+    assert_equal [SPEC], still(more: pages)
+    # A test whose parent is in another file.
+    child = "test/helpers/desk_test.rb"
+    text = "class DeskTest < %s\n  test(\"shows\") { view.assign(desk: 1) }\nend\n"
+    assert_includes still(more: { child => format(text, "ActionView::TestCase") }), child
+    refute_includes still(more: { child => format(text, "PageTest") }), child
     # An example of its own, and support that leaves the view alone.
     more = { "spec/views/desk_spec.rb" => "RSpec.describe(\"desks\") { it { render } }", "spec/rails_helper.rb" => "RSpec.configure { |c| c.before { Desk.clear } }", "spec/support/sign_in.rb" => "module SignIn\n  def sign_in(one) = post(\"/session\", one)\nend" }
     assert_equal [SPEC], still(more:)

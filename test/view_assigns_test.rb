@@ -27,4 +27,12 @@ class ViewAssignsTest < Minitest::Test
   def test_a_read_of_the_names_writes_nothing
     ["assigns(:story)", "assigns[:story]", "controller.view_assigns[\"story\"]", "issue.assign!", "assign", "ActionView::Base.new(lookup)", "{ assign: true }"].each { |line| assert_empty written(line), line }
   end
+
+  def test_assign_taken_as_a_method
+    ["method(:assign).call(story: 1)", "[{ story: 1 }].each(&method(:assign))", "rows.each(&:assign)", "alias put assign", "alias_method :put, :assign"].each do |line|
+      assert_equal({ nil => "spec/a_spec.rb:2" }, written(line), line)
+    end
+    # A word that is no method there.
+    ["post(:assign, on: :member)", "before_action :assign", "{ assign: true }"].each { |line| assert_empty written(line), line }
+  end
 end

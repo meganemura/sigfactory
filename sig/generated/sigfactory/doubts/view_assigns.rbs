@@ -16,6 +16,11 @@ module Sigfactory
     # A controller's own answer for the variables of its view.
     ANSWER: Symbol
 
+    # The calls that take a method by its name, to call it later or to give
+    # it another one. Any other call may take the word for a name of its own,
+    # as `post(:assign)` in the routes does.
+    TAKES: Array[Symbol]
+
     # Each variable written so, as `@story`, with the first place, and nil
     # for one whose name the text does not give.
     # @rbs texts: Hash[String, String]
