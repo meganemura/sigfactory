@@ -196,7 +196,8 @@ module Sigfactory
     # where it does neither: a type of each value then says nothing of what
     # the body reads. unasked names what may run the method with no argument
     # where no call says so, and the method then leaves each value to its
-    # default.
+    # default. mixed says that the owner is a module, which any class or object
+    # may be extended with, so that the class itself runs the method too.
     Method = Data.define(
       :owner, #: String
       :name, #: String
@@ -206,7 +207,8 @@ module Sigfactory
       :forwarders, #: Array[String]
       :above, #: Array[String]
       :unfollowed, #: Hash[String, String]
-      :unasked #: String?
+      :unasked, #: String?
+      :mixed #: bool
     )
 
     class Method
@@ -219,8 +221,9 @@ module Sigfactory
       # @rbs above: Array[String]
       # @rbs unfollowed: Hash[String, String]
       # @rbs unasked: String?
-      #: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?) -> void
-      def initialize(owner:, name:, parameters:, callers:, open:, forwarders: [], above: [], unfollowed: {}, unasked: nil) = super
+      # @rbs mixed: bool
+      #: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?, ?mixed: bool) -> void
+      def initialize(owner:, name:, parameters:, callers:, open:, forwarders: [], above: [], unfollowed: {}, unasked: nil, mixed: false) = super
     end
 
     # Where a node is written: the kind of the body around it, and the def
@@ -686,7 +689,7 @@ module Sigfactory
       return "a call at #{loose.path}:#{loose.line} names the method it calls at run time, #{left}" if loose
 
       sent = sends.find do |call|
-        next false unless by_name_on_any?(call, callers)
+        next false unless by_name_on_any?(call, callers, of: method)
 
         hands?(method, passed(call), empty, run_at(call))
       end
@@ -947,7 +950,7 @@ module Sigfactory
 
       # `Order.public_send(way, 1)` runs initialize where way is "new".
       builds = method.name == "initialize"
-      sent = sends.find { by_name_on_any?(_1, callers, builds:) && (any_receiver || builds || !PUBLIC_BY_NAME.include?(_1.name)) && hands?(method, passed(_1), empty, run_at(_1)) }
+      sent = sends.find { by_name_on_any?(_1, callers, builds:, of: method) && (any_receiver || builds || !PUBLIC_BY_NAME.include?(_1.name)) && hands?(method, passed(_1), empty, run_at(_1)) }
       return "a call of #{sent.name} at #{sent.path}:#{sent.line} on a receiver that may be any object names its method at run time, #{left}" if sent
 
       initialize = method.name == "initialize"
@@ -1104,8 +1107,9 @@ module Sigfactory
     # @rbs call: Call
     # @rbs callers: Set[String]
     # @rbs builds: bool -- whether it is about initialize, which a call of new by its name runs too
-    #: (Call, Set[String], ?builds: bool) -> bool
-    def self.by_name_on_any?(call, callers, builds: false)
+    # @rbs of: Method? -- the method it is about, where a class object may run it as well
+    #: (Call, Set[String], ?builds: bool, ?of: Method?) -> bool
+    def self.by_name_on_any?(call, callers, builds: false, of: nil)
       return false unless BY_NAME.include?(call.name) && call.receiver && call.receiver != "self"
       # Each takes a name, so `request.method` with nothing handed to it is
       # another method of the name.
@@ -1121,12 +1125,26 @@ module Sigfactory
       unbound = builds || %w[instance_method public_instance_method].include?(call.name)
       arms.any? do |arm|
         next true if ANY.include?(arm)
+        next true if of && on_a_class?(arm, of)
         # No public_send reaches the initialize of an object that is there.
         next true if callers.include?(arm) && !(builds && PUBLIC_BY_NAME.include?(call.name))
         next false unless unbound
 
         %w[::Module ::Class].include?(arm) || callers.any? { arm == "singleton(#{_1})" }
       end
+    end
+
+    # Whether an object of the type runs the method though no class of the
+    # callers says so. Each object runs a method of Object, and a class runs
+    # those of Module and of each module it is extended with. The extend may
+    # run late or stand in a library's hook, so no class counts as free of it.
+    # @rbs arm: String
+    # @rbs method: Method
+    #: (String, Method) -> bool
+    def self.on_a_class?(arm, method)
+      return true if EVERYONE.include?(method.owner)
+
+      (method.mixed || %w[::Module ::Class].include?(method.owner)) && (arm.start_with?("singleton(") || %w[::Module ::Class].include?(arm))
     end
 
     # Whether the call may make an instance of one of the callers other
