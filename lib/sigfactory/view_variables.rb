@@ -655,10 +655,12 @@ module Sigfactory
         return if others.is_a?(String)
 
         all = [controller, *others]
-        outside = @sites.any? { |site| (renders?(site, full, action, family) || from_afar?(site, full, action, family)) && all.none? { in_action?(site, _1.name) } }
-        return if outside
+        outside = @sites.select { |site| (renders?(site, full, action, family) || from_afar?(site, full, action, family)) && all.none? { in_action?(site, _1.name) } }
+        # An action of another controller may name the page in full.
+        guests = @controllers.values.select { |one| outside.any? { in_action?(_1, one.name) } }
+        return unless outside.all? { |site| site.target.kind == :template && guests.any? { in_action?(site, _1.name) } } && guests.none? { mailer?(_1.name) }
 
-        found = all.flat_map { |one| pages_in(one, full, action) || (return nil) }
+        found = all.flat_map { |one| pages_in(one, full, action) || (return nil) } + guests.flat_map { pages_named(_1, outside) }
         found unless found.empty?
       end
 
@@ -686,6 +688,20 @@ module Sigfactory
           return nil if calls.any? { |call| OutsideRenders::RENDERS.include?(call.name) && ViewVariables.target(call).kind == :unknown }
 
           Page.new(controller: controller.name, owner: found.first, action: each.to_sym, found: found.last, calls:, ends: own)
+        end
+      end
+
+      # The actions of a controller that hold some of the renders.
+      # @rbs controller: Facts::Controller
+      # @rbs sites: Array[Site]
+      #: (Facts::Controller, Array[Site]) -> Array[Page]
+      def pages_named(controller, sites)
+        controller.actions.sort.filter_map do |each|
+          owner, found = @code.find(controller.name, each.to_sym)
+          next if owner.nil? || found.nil?
+
+          calls = sites.select { _1.path == found.path && _1.def_node&.location&.start_offset == found.node.location.start_offset }.map(&:call)
+          Page.new(controller: controller.name, owner:, action: each.to_sym, found:, calls:, ends: false) unless calls.empty?
         end
       end
 

@@ -399,6 +399,12 @@ module Sigfactory
       # : (Facts::Controller, String, String) -> Array[Page]?
       def pages_in: (Facts::Controller, String, String) -> Array[Page]?
 
+      # The actions of a controller that hold some of the renders.
+      # @rbs controller: Facts::Controller
+      # @rbs sites: Array[Site]
+      # : (Facts::Controller, Array[Site]) -> Array[Page]
+      def pages_named: (Facts::Controller, Array[Site]) -> Array[Page]
+
       # Whether a request may name the action: a route gives it, or gives no
       # one name, or other code of the app runs actions by name.
       # @rbs controller: String

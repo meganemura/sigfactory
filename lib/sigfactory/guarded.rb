@@ -116,7 +116,7 @@ module Sigfactory
       kin = KinDefs.new([*files.values, *Assigned.run(others).values]) if typing
       truths = library_only(truths, files, others)
       modules = module_defs(files)
-      strays = strays(files, others, code, modules)
+      strays = strays(files, others, code, modules, controllers)
       unwalked = unwalked(files, others)
       # What can run a def of a controller, for an owner whose objects are all
       # controllers.
@@ -347,8 +347,10 @@ module Sigfactory
     # @rbs others: Hash[String, String]
     # @rbs code: Assigned::Code
     # @rbs modules: Hash[Symbol, Array[[String, Prism::DefNode]]]
-    #: (Hash[String, String], Hash[String, String], Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]]) -> Strays
-    def self.strays(files, others, code, modules)
+    # @rbs controllers: Array[Facts::Controller]
+    #: (Hash[String, String], Hash[String, String], Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller]) -> Strays
+    def self.strays(files, others, code, modules, controllers)
+      above = controllers.flat_map { code.chain(_1.name) }.to_set { _1.split("::").last.to_s } #: Set[String]
       known = code.classes.each_value.flat_map { |body| body.defs.each_value.map { [_1.path, _1.node.location.start_offset] } }.to_set #: Set[[String, Integer]]
       modules.each_value { |rows| rows.each { |path, node| known << [path, node.location.start_offset] } }
       defs = {} #: Hash[Symbol, Array[Prism::DefNode]]
@@ -367,22 +369,28 @@ module Sigfactory
           pending.concat(node.compact_child_nodes)
         end
       end
-      Strays.new(defs:, aliases:, blocks: files.reject { |path, _| HelperSelf.test?(path) }.each_value.with_object(Set.new) { |text, found| in_blocks(Trees.parse(text).value, found) })
+      Strays.new(defs:, aliases:, blocks: files.reject { |path, _| HelperSelf.test?(path) }.each_value.with_object(Set.new) { |text, found| in_blocks(Trees.parse(text).value, found, above) })
     end
 
     # The variables that the blocks of a text outside its defs write, and the
     # calls they make on self: a library may run one on an object at any time,
     # as `etag { ... }` does before the page. What the block of a callback does
-    # the walk of the callbacks says.
+    # the walk of the callbacks says. A block that the body of another class
+    # hands to its own macro, as `scope :paid, -> { ... }` in a model does, runs
+    # on no controller.
     # @rbs root: Prism::Node
     # @rbs found: Set[Symbol?]
-    #: (Prism::Node, Set[Symbol?]) -> void
-    def self.in_blocks(root, found)
-      pending = [[root, false]] #: Array[[Prism::Node, bool]]
-      while (pair = pending.pop)
-        node, within = pair
+    # @rbs above: Set[String] -- the last names of the controllers and the classes above them
+    #: (Prism::Node, Set[Symbol?], Set[String]) -> void
+    def self.in_blocks(root, found, above)
+      pending = [[root, false, false]] #: Array[[Prism::Node, bool, bool]]
+      macros = Set.new.compare_by_identity #: Set[Prism::Node]
+      while (entry = pending.pop)
+        node, within, apart = entry
         case node
         when Prism::DefNode then next
+        when Prism::ClassNode then apart = apart?(node, above)
+        when Prism::ModuleNode, Prism::SingletonClassNode then apart = false
         when Prism::CallNode
           next if node.receiver.nil? && node.name.end_with?("_action")
 
@@ -390,14 +398,31 @@ module Sigfactory
             by_name = BY_NAME.include?(node.name) || %i[instance_variable_set remove_instance_variable].include?(node.name)
             found << (by_name ? literal_name(node.arguments&.arguments&.first) : node.name)
           end
-        when Prism::BlockNode, Prism::LambdaNode then within = true
+          macros.merge(node.arguments&.arguments.to_a + [node.block].compact) if apart && !within && node.receiver.nil? && !%i[lambda proc].include?(node.name)
+        when Prism::BlockNode, Prism::LambdaNode
+          next if macros.include?(node)
+
+          within = true
         when Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
           found << node.name if within
         end
-        node.compact_child_nodes.each { pending << [_1, within] }
+        node.compact_child_nodes.each { pending << [_1, within, apart] }
       end
     end
     private_class_method :in_blocks
+
+    # Whether the class is one that no controller descends from: it names a
+    # class above it, and neither is one of theirs by its last name.
+    # @rbs node: Prism::ClassNode
+    # @rbs above: Set[String]
+    #: (Prism::ClassNode, Set[String]) -> bool
+    def self.apart?(node, above)
+      superclass = node.superclass
+      return false unless superclass.is_a?(Prism::ConstantReadNode) || superclass.is_a?(Prism::ConstantPathNode)
+
+      [node.constant_path, superclass].none? { |name| (last = name.slice.split("::").last.to_s).match?(/Controller|\AMetal\z/) || name.slice.match?(/Controller/) || above.include?(last) }
+    end
+    private_class_method :apart?
 
     # @rbs aliases: Hash[Symbol?, Array[Symbol]]
     # @rbs new_name: Prism::Node?

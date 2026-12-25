@@ -103,6 +103,24 @@ class ViewVariablesTest < Minitest::Test
     assert_nil pages.(dispatches: true)
   end
 
+  # An action of another controller renders a page by its full name.
+  def test_a_page_that_another_controller_names_in_full_has_its_actions_too
+    path = "app/views/parcels/edit.html.erb"
+    pages = lambda do |body, actions: %w[lost], more: {}|
+      other = "class LostController < ApplicationController\n  def lost\n    #{body}\n  end\nend\n"
+      guest = Sigfactory::Facts::Controller.new(name: "::LostController", actions:, callbacks: [], defined: { "lost" => Sigfactory::Facts::Place.new(path: "app/controllers/lost_controller.rb", line: 2) })
+      texts = { "app/controllers/parcels_controller.rb" => PARCELS, "app/controllers/lost_controller.rb" => other, **more }
+      Sigfactory::ViewVariables::Decision.new(texts, facts([controller(PARCELS, %w[show index edit update]), guest]), [template(path, "@parcel.weight\n")]).pages(VIEW, "@parcel").fetch(path)&.map { [_1.controller, _1.action, _1.calls.size, _1.ends] }
+    end
+    own = [["::ParcelsController", :edit, 0, true], ["::ParcelsController", :update, 1, false]]
+    assert_equal own, pages.("1")
+    assert_equal own, pages.("render :edit")
+    ["render \"parcels/edit\"", "render template: \"parcels/edit\""].each { |body| assert_equal [*own, ["::LostController", :lost, 1, false]], pages.(body), body }
+    assert_nil pages.("render \"parcels/edit\"", actions: [])
+    assert_nil pages.("render params[:page]")
+    assert_nil pages.("render \"parcels/edit\"", more: { "app/models/label.rb" => "class Label\n  def print = ApplicationController.render(\"parcels/edit\")\nend\n" })
+  end
+
   def test_what_runs_an_action_by_name
     ["ParcelsController.action(:label).call(env)", "controller.process(name)", "dispatch(:label, request, response)", "controller.public_send(:process, name)", "ParcelsController.method(:action)",
      "def method_for_action(name) = \"show\"", "def action_missing(name) = nil", "def process(name, *) = super(\"label\")"].each { |text| assert Sigfactory::ViewVariables.dispatches?(text), text }
