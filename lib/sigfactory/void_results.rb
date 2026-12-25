@@ -161,6 +161,8 @@ module Sigfactory
                to_enum enum_for layout delegate def_delegator def_delegators def_instance_delegator def_instance_delegators helper_method reduce inject].freeze #: Array[String]
     # The calls that run a method by a name, for where the name is computed.
     SENDS = %w[send public_send __send__ try try! method public_method instance_method public_instance_method].freeze #: Array[String]
+    # The ones that run a public method alone.
+    PUBLIC_SENDS = %i[public_send try try! public_method public_instance_method].freeze #: Array[Symbol]
     # More arguments than a call writes.
     MANY = 1_000_000 #: Integer
     # The classes that say nothing of an object.
@@ -198,7 +200,7 @@ module Sigfactory
     # @rbs @listed: bool -- whether some text asks a class or an object for the names of its methods, or is told each one
     # @rbs @texts: Hash[String, String]
     # @rbs @pages: Hash[String, String]
-    # @rbs @open_calls: Array[[String, Prism::Node?, String]]?
+    # @rbs @open_calls: Array[[String, Prism::Node?, String, Prism::CallNode]]?
     # @rbs @holds: ^(String, String) -> bool
     # @rbs @types: Hash[[String, Integer, String], Array[String]]
     # @rbs @shapes: Hash[[String, Integer], Range[Integer]]
@@ -326,20 +328,66 @@ module Sigfactory
     #: (Asked, ^(String?, String) -> bool) -> Array[Place]?
     def callers(method, related)
       return nil if @forwards || @reach.leaks.any? { reaches?(_1, method.owner, related) }
-      return nil if open_calls.any? { |path, receiver, on| !(receiver && @reach.apart?(path, receiver)) && reaches?(on, method.owner, related) }
+      return nil if open_calls.any? { |path, receiver, on, _| !(receiver && @reach.apart?(path, receiver)) && reaches?(on, method.owner, related) }
 
       places(method, related).reject { |place| place.how == "symbol" || (place.how == "dropped" && place.line.nil?) }
+    end
+
+    # The place of a send by a name that the texts do not spell, or of a text
+    # run as code, that may run a method named among these on an object of the
+    # class, nil with none. Where a controller is handed on (leaks), any object
+    # may be one. A public_send reaches no private method and is not asked
+    # about, and neither is a send whose names the block gives.
+    # @rbs owner: String
+    # @rbs names: Set[String]
+    # @rbs related: ^(String?, String) -> bool
+    # @rbs &given: (String, String, Prism::Node) -> Array[String]?
+    #: (String, Set[String], ^(String?, String) -> bool) { (String, String, Prism::Node) -> Array[String]? } -> String?
+    def computed_call(owner, names, related, &given)
+      handed = @reach.leaks.any? { reaches?(_1, owner, related) }
+      found = open_calls.find do |path, receiver, on, node|
+        next false if PUBLIC_SENDS.include?(node.name) || !reaches?(on, owner, related) || (receiver && !handed && @reach.apart?(path, receiver))
+
+        first = node.arguments&.arguments&.first
+        next true unless first && SENDS.include?(node.name.to_s)
+        asked = given.call(path, (@texts[path] || @pages[path]).to_s, first)
+        next (names & asked).any? if asked
+
+        shape = VoidResults.name_shape(first)
+        names.any? { shape.match?(_1) }
+      end
+      found && "#{found.first}:#{found.last.location.start_line}"
+    end
+
+    # The names of the defs of a text that spell a word.
+    # @rbs text: String
+    # @rbs word: String
+    #: (String, String) -> Array[String]
+    def self.defs_with(text, word)
+      return [] unless text.include?(word)
+
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
+      nodes.each { |node| nodes.concat(node.compact_child_nodes) }
+      nodes.filter_map { |node| node.name.to_s if node.is_a?(Prism::DefNode) && node.slice.include?(word) }
+    end
+
+    # The names that a node may give, as far as its text spells them.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Regexp
+    def self.name_shape(node)
+      parts = node.is_a?(Prism::InterpolatedStringNode) || node.is_a?(Prism::InterpolatedSymbolNode) ? node.parts : [node]
+      /\A#{parts.map { |part| part.is_a?(Prism::StringNode) ? Regexp.escape(part.unescaped) : ".*" }.join}\z/m
     end
 
     private
 
     # The calls that run a method or a text that is not spelled there, each
     # with its receiver, where it has one, and the class that self or the
-    # receiver is of.
-    #: () -> Array[[String, Prism::Node?, String]]
+    # receiver is of, and the call itself.
+    #: () -> Array[[String, Prism::Node?, String, Prism::CallNode]]
     def open_calls
       @open_calls ||= (@texts.to_a + @pages.to_a).flat_map do |path, text|
-        found = [] #: Array[[String, Prism::Node?, String]]
+        found = [] #: Array[[String, Prism::Node?, String, Prism::CallNode]]
         queue = [[Trees.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
         while (pair = queue.pop)
           node, owner = pair
@@ -353,7 +401,7 @@ module Sigfactory
           # A template's self is its view.
           next if own && @pages.key?(path)
 
-          found << [path, own ? nil : receiver, own ? owner || ANY : ANY]
+          found << [path, own ? nil : receiver, own ? owner || ANY : ANY, node]
         end
         found
       end
