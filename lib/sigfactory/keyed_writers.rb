@@ -248,6 +248,9 @@ module Sigfactory
     # @rbs @locals: Hash[Prism::Node, Hash[String, bool]]
     # @rbs @iterated: Prism::Node? -- the block of the last iterator, which runs on the self around it
     # @rbs @defs: Hash[String, Array[Prism::DefNode]]
+    # @rbs @lasts: ^(String, Integer) -> bool
+    # @rbs @reading: String -- the file whose defs are read
+    # @rbs @fleeting: Hash[Prism::Node, bool] -- the defs that another method may replace while the app runs
     # @rbs @pairs: Hash[String, Array[Prism::Node]] -- what the texts give each key and each factory's block of the name
     # @rbs @given: Hash[Prism::Node, Prism::CallNode] -- the arguments of the calls that fill a record, each with the call
     # @rbs @starts: Set[String]? -- the last names of the classes with a method of their own that takes the hash (HANDED), nil where a text may give any class one
@@ -263,12 +266,14 @@ module Sigfactory
     # mixed names each module that the booted app mixes into something. A
     # module that is not one of them may still be put into any class. answers
     # gives, for a controller of the booted app, the methods that a def of the
-    # app answers there.
+    # app answers there. lasting says of a def, by its path and line, that
+    # nothing puts another method in its place while the app runs.
     # @rbs texts: Hash[String, String]
     # @rbs mixed: Set[String]
     # @rbs answers: Hash[String, Set[String]]
-    #: (Hash[String, String], ?mixed: Set[String], ?answers: Hash[String, Set[String]]) -> void
-    def initialize(texts, mixed: Set.new, answers: {})
+    # @rbs lasting: ^(String, Integer) -> bool
+    #: (Hash[String, String], ?mixed: Set[String], ?answers: Hash[String, Set[String]], ?lasting: ^(String, Integer) -> bool) -> void
+    def initialize(texts, mixed: Set.new, answers: {}, lasting: ->(_path, _line) { true })
       @mixed = mixed
       @answers = answers
       @modules = Set.new
@@ -328,7 +333,13 @@ module Sigfactory
       @pairs = {}
       @open = []
       @defs = {}
-      trees.each { |_, tree| defs(tree, []) }
+      fleeting = {} #: Hash[Prism::Node, bool]
+      @fleeting = fleeting.compare_by_identity
+      @lasts = lasting
+      trees.each do |path, tree|
+        @reading = path
+        defs(tree, [])
+      end
       @linked = Set.new(texts.values.flat_map { |text| text.scan(/\b(?:belongs_to|has_one)[\s(]+:(\w+)/).flatten }) - @defined
       trees.each do |path, tree|
         @scope = tree
@@ -1184,6 +1195,7 @@ module Sigfactory
       case node
       when Prism::DefNode
         (@defs[node.name.to_s] ||= []) << node
+        @fleeting[node] = true unless @lasts.call(@reading, node.location.start_line)
         @adrift << node if block
         if HANDED.include?(node.name.to_s)
           owner = nesting&.last if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
@@ -1454,7 +1466,7 @@ module Sigfactory
       return false unless node.variable_call? && !seen.include?(name) && !@words.key?(name) && (found = @defs[name])
 
       owner = @scope && @owners[@scope]
-      return false unless owner && found.any? { @owners[_1] == owner }
+      return false unless owner && found.any? { @owners[_1] == owner } && found.none? { @fleeting[_1] }
 
       outer = @scope
       known = found.all? do |method|
@@ -1468,7 +1480,8 @@ module Sigfactory
     # Whether the call hands such a hash to a method of the app's own that only
     # leaves pairs of it out, as `files_only(permitted, :cover)` may. The booted
     # app says that a def of the app answers the name in each controller that
-    # has the method around the call, and every def of the name is read.
+    # has the method around the call, every def of the name is read, and
+    # nothing may put another method in the place of one.
     # @rbs node: Prism::CallNode
     # @rbs seen: Array[String]
     #: (Prism::CallNode, Array[String]) -> bool
@@ -1485,7 +1498,7 @@ module Sigfactory
       return false unless @answers.fetch(owner, Set.new).include?(name) && holders.all? { _1.include?(name) }
 
       found = @defs.fetch(name, [])
-      found.any? && found.all? { lessens?(_1) } && spelled?(given.first, seen + [name])
+      found.any? && found.all? { !@fleeting[_1] && lessens?(_1) } && spelled?(given.first, seen + [name])
     end
 
     # Whether all that the method does is to give its first parameter back with

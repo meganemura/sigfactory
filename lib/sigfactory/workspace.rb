@@ -5308,7 +5308,7 @@ module Sigfactory
       attributes = attribute_places.keys
       generated, publics = publics.partition { writer.stores?(_1) && attribute_places.key?([_1.owner, "@#{_1.name.delete_suffix("=")}"]) }
       generated.map! { _1.with(parameters: [Facts::Parameter.new(kind: "req", name: STORED)]) }
-      keyed_writers = KeyedWriters.new(checked.to_h { [_1, code_text(_1)] }.merge(unseen, read_pages.to_h { [_1.path, _1.text] }), mixed: writer.mixed, answers: facts.controllers.to_h { |one| [one.name.delete_prefix("::"), one.defined.keys.to_set] }) if (generated + publics).any? { _1.name.end_with?("=") }
+      keyed_writers = nil #: KeyedWriters?
       around = (generated + publics).select { _1.name.end_with?("=") }.to_h do |method|
         holders = method.name.start_with?("self.") ? [] : [method.owner, *method.callers].map { _1.delete_prefix("::") }.uniq #: Array[String]
         [[method.owner, method.name], writer.around(holders)]
@@ -5513,6 +5513,7 @@ module Sigfactory
         redefined = OtherBodies.reasons(every_text, plain? ? late : Redefined.definitions(every_text), elsewhere.given, made: ->(name) { overrides.made_with(name) }).merge(redefined)
       end
       @replaceable = redefined.keys.to_set
+      keyed_writers = KeyedWriters.new(checked.to_h { [_1, code_text(_1)] }.merge(unseen, read_pages.to_h { [_1.path, _1.text] }), mixed: writer.mixed, answers: facts.controllers.to_h { |one| [one.name.delete_prefix("::"), one.defined.keys.to_set] }, lasting: ->(path, line) { texts.key?(path) && !redefined.key?([path, line]) }) if (generated + publics).any? { _1.name.end_with?("=") }
       aliases = lasting_aliases(texts, late, redefined)
       responding = responders(texts, facts)
       shown = shown_mixers(apart.merge(texts), facts)
