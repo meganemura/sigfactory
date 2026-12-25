@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "prism"
 require_relative "../diagnosis"
 require_relative "../results"
 require_relative "../test_helper_self"
@@ -17,8 +18,8 @@ module Sigfactory
   # raises on nil anyway, and the test would say so itself. A preview of a mail
   # is run by hand and says nothing.
   #
-  # It is pure: what the checker says and the decided types in, the refusals
-  # to leave out out.
+  # It is pure: what the checker says of a text and the decided types in, the
+  # refusals to leave out out. It knows Prism and nothing of Steep or files.
   module LentNils
     PASSED = /\ACannot pass a value of type `(.+)` as an argument of type `(.+)`/ #: Regexp
 
@@ -37,16 +38,48 @@ module Sigfactory
       found
     end
 
-    # @rbs row: Diagnostic
-    # @rbs call: (Call | Read)?
+    # The refusals of such a nil, with the text they were said of.
+    # @rbs rows: Array[Diagnostic] -- of one file
     # @rbs types: Hash[String, Set[Set[String]]] -- as types gives them
-    #: (Diagnostic, (Call | Read)?, Hash[String, Set[Set[String]]]) -> bool
-    def self.lent?(row, call, types)
-      return false unless call.is_a?(Call) && TestHelperSelf.test?(row.path) && !row.path.include?("/previews/") && (passed = PASSED.match(row.message))
+    # @rbs &text: () -> String
+    #: (Array[Diagnostic], Hash[String, Set[Set[String]]]) { () -> String } -> Array[Diagnostic]
+    def self.lent(rows, types, &text)
+      asked = rows.to_h { [_1, without_nil(_1)] }.compact
+      return [] if asked.empty? || types.empty?
 
-      given = Results.arms(passed[1].to_s).to_set
-      asked = Results.arms(passed[2].to_s).to_set
-      given - asked == Set["nil"] && [call.method, RUNS[call.method]].compact.any? { types[_1]&.include?(asked) || false }
+      methods = passed(text.call)
+      asked.filter_map do |row, arms|
+        row if methods[[row.line, row.column]]&.any? { |name| [name, RUNS[name]].compact.any? { types[_1]&.include?(arms) } }
+      end
     end
+
+    # What the parameter takes, where the value is refused for its nil alone.
+    # @rbs row: Diagnostic
+    #: (Diagnostic) -> Set[String]?
+    def self.without_nil(row)
+      return if !TestHelperSelf.test?(row.path) || row.path.include?("/previews/") || !(said = PASSED.match(row.message))
+
+      asked = Results.arms(said[2].to_s).to_set
+      asked if Results.arms(said[1].to_s).to_set - asked == Set["nil"]
+    end
+    private_class_method :without_nil
+
+    # The names of the methods that the value at each place is passed to.
+    # @rbs text: String
+    #: (String) -> Hash[[Integer, Integer], Array[String]]
+    def self.passed(text)
+      found = {} #: Hash[[Integer, Integer], Array[String]]
+      waiting = [Prism.parse(text).value] #: Array[Prism::Node]
+      while (node = waiting.shift)
+        waiting.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::CallNode)
+
+        (node.arguments&.arguments || []).flat_map { _1.is_a?(Prism::KeywordHashNode) ? _1.elements.flat_map { |one| [one, *one.compact_child_nodes] } : [_1] }.each do |value|
+          (found[[value.location.start_line, value.location.start_character_column]] ||= []) << node.name.to_s
+        end
+      end
+      found
+    end
+    private_class_method :passed
   end
 end

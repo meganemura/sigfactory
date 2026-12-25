@@ -10,10 +10,9 @@ class LentNilsTest < Minitest::Test
     Sigfactory::Parameters::Decision.new(owner: "::Digest", method:, parameter: "user", type:, reason: type ? nil : "why")
   end
 
-  def lent?(method, given, asked, path: "test/jobs/digest_test.rb", said: "Cannot pass a value of type `#{given}` as an argument of type `#{asked}`")
-    row = Sigfactory::Diagnostic.new(path:, line: 3, column: 4, severity: "error", id: "Ruby::ArgumentTypeMismatch", message: said, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
-    call = method && Sigfactory::Call.new(method:, receiver: "::Digest", arguments: [])
-    Nils.lent?(row, call, Nils.types(DECIDED))
+  def lent?(method, given, asked, path: "test/jobs/digest_test.rb", text: "Digest.new.#{method}(@user)", said: "Cannot pass a value of type `#{given}` as an argument of type `#{asked}`")
+    row = Sigfactory::Diagnostic.new(path:, line: 1, column: text.index("@user"), severity: "error", id: "Ruby::ArgumentTypeMismatch", message: said, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
+    Nils.lent([row], Nils.types(DECIDED)) { text } == [row]
   end
 
   def test_a_nil_that_the_decided_type_leaves_out
@@ -21,6 +20,7 @@ class LentNilsTest < Minitest::Test
     assert lent?("perform_later", "(::User | nil)", "::User")
     assert lent?("new", "(nil | ::Order | ::User)", "(::User | ::Order)")
     assert lent?("new", "(::User | nil)", "(::User | ::Order)")
+    assert lent?("perform", "(::User | nil)", "::User", text: "job.perform(1, user: @user)")
     assert lent?("ship", "(::Order | nil)", "::Order", path: "spec/ship_spec.rb")
   end
 
@@ -32,7 +32,7 @@ class LentNilsTest < Minitest::Test
     refute lent?("perform", "(::Order | nil)", "::Order")
     refute lent?("pack", "(::User | nil)", "::User")
     refute lent?("other", "(::User | nil)", "::User")
-    refute lent?(nil, "(::User | nil)", "::User")
+    refute lent?("perform", "(::User | nil)", "::User", text: "other(@user) { perform }")
     refute lent?("perform", "", "", said: "Type `(::User | nil)` does not have method `perform`")
   end
 end

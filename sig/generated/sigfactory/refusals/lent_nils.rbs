@@ -12,8 +12,8 @@ module Sigfactory
   # raises on nil anyway, and the test would say so itself. A preview of a mail
   # is run by hand and says nothing.
   #
-  # It is pure: what the checker says and the decided types in, the refusals
-  # to leave out out.
+  # It is pure: what the checker says of a text and the decided types in, the
+  # refusals to leave out out. It knows Prism and nothing of Steep or files.
   module LentNils
     PASSED: Regexp
 
@@ -25,10 +25,21 @@ module Sigfactory
     # : (Array[Parameters::Decision]) -> Hash[String, Set[Set[String]]]
     def self.types: (Array[Parameters::Decision]) -> Hash[String, Set[Set[String]]]
 
-    # @rbs row: Diagnostic
-    # @rbs call: (Call | Read)?
+    # The refusals of such a nil, with the text they were said of.
+    # @rbs rows: Array[Diagnostic] -- of one file
     # @rbs types: Hash[String, Set[Set[String]]] -- as types gives them
-    # : (Diagnostic, (Call | Read)?, Hash[String, Set[Set[String]]]) -> bool
-    def self.lent?: (Diagnostic, (Call | Read)?, Hash[String, Set[Set[String]]]) -> bool
+    # @rbs &text: () -> String
+    # : (Array[Diagnostic], Hash[String, Set[Set[String]]]) { () -> String } -> Array[Diagnostic]
+    def self.lent: (Array[Diagnostic], Hash[String, Set[Set[String]]]) { () -> String } -> Array[Diagnostic]
+
+    # What the parameter takes, where the value is refused for its nil alone.
+    # @rbs row: Diagnostic
+    # : (Diagnostic) -> Set[String]?
+    def self.without_nil: (Diagnostic) -> Set[String]?
+
+    # The names of the methods that the value at each place is passed to.
+    # @rbs text: String
+    # : (String) -> Hash[[Integer, Integer], Array[String]]
+    def self.passed: (String) -> Hash[[ Integer, Integer ], Array[String]]
   end
 end
