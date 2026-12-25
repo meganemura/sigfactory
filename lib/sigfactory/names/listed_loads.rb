@@ -42,6 +42,10 @@ module Sigfactory
       found
     end
 
+    # The classes of Rails that may stand above one of the app's here: the
+    # ones that run such a block, and a migration's, which runs none.
+    ABOVE = /\A(?:::)?(?:Rails::(?:Engine|Railtie|Application)|ActiveRecord::Migration\[\d+\.\d+\])\z/ #: Regexp
+
     # Whether a class of the tree may stand above or below one of the names,
     # Rails' own above it aside.
     #: (Prism::Node, Set[String]) -> bool
@@ -50,7 +54,7 @@ module Sigfactory
         case node
         when Prism::ClassNode
           above = node.superclass
-          next false if above.nil? || above.slice.match?(/\A(?:::)?Rails::(?:Engine|Railtie|Application)\z/)
+          next false if above.nil? || above.slice.match?(ABOVE)
 
           names.include?(node.constant_path.slice.split("::").last.to_s) || !above.is_a?(Prism::ConstantReadNode) && !above.is_a?(Prism::ConstantPathNode) || names.include?(above.slice.split("::").last.to_s)
         when Prism::CallNode

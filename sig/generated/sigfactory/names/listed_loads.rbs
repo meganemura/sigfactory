@@ -29,6 +29,10 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[String, Hash[Integer, String]]
     def self.of: (Hash[String, String]) -> Hash[String, Hash[Integer, String]]
 
+    # The classes of Rails that may stand above one of the app's here: the
+    # ones that run such a block, and a migration's, which runs none.
+    ABOVE: Regexp
+
     # Whether a class of the tree may stand above or below one of the names,
     # Rails' own above it aside.
     # : (Prism::Node, Set[String]) -> bool
