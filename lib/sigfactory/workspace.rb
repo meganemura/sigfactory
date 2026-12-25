@@ -6478,7 +6478,7 @@ module Sigfactory
           end
         end
         # A type that grows may never end, so those rounds have a number.
-        grows = Results.grew?(decisions, found) || (rounds < LONGEST && Results.grown?(decisions, found))
+        grows = Results.grew?(decisions, found) || (rounds < LONGEST && (Results.grown?(decisions, found) || Results.same_types?(decisions, found)))
         ends = circles || (rounds >= last && !grows)
         if ends && !apart_once
           # A row or two may turn on their own, and then all else settles

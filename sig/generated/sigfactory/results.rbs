@@ -783,6 +783,13 @@ module Sigfactory
     # : (Decisions, Decisions) -> bool
     def self.grew?: (Decisions, Decisions) -> bool
 
+    # Whether a round kept every type and gave none, so that only the reasons
+    # of rows with no type differ. They follow the types, a call at a time.
+    # @rbs before: Decisions
+    # @rbs after: Decisions
+    # : (Decisions, Decisions) -> bool
+    def self.same_types?: (Decisions, Decisions) -> bool
+
     # The rows with a type, each with it.
     # : (Decisions) -> Set[Array[String | bool | nil]]
     def self.with_types: (Decisions) -> Set[Array[String | bool | nil]]

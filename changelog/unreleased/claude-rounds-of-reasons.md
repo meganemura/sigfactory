@@ -1,0 +1,1 @@
+- A type no longer goes away because the last round of inference changed only the reason why another place has none. In one app this took away the types read from the gems' own code.

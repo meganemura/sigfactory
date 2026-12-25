@@ -1300,6 +1300,15 @@ module Sigfactory
       with_types(before).proper_subset?(with_types(after))
     end
 
+    # Whether a round kept every type and gave none, so that only the reasons
+    # of rows with no type differ. They follow the types, a call at a time.
+    # @rbs before: Decisions
+    # @rbs after: Decisions
+    #: (Decisions, Decisions) -> bool
+    def self.same_types?(before, after)
+      with_types(before) == with_types(after)
+    end
+
     # The rows with a type, each with it.
     #: (Decisions) -> Set[Array[String | bool | nil]]
     def self.with_types(found)

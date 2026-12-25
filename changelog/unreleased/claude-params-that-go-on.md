@@ -1,0 +1,1 @@
+- A controller's `params[:id]` is no longer a `String` where the controller hands `params` itself to a method that reads the key, or where a module outside `app/` reads it, while a route to that action does not give the key.
