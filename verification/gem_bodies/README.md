@@ -92,6 +92,6 @@ All the forms of the second round give what they gave. Of 634 library methods ty
 
 ## Methods replaced and modules mixed in after the boot
 
-`late_forms.rb` (28 forms) and `hook_forms.rb` (8 forms) hold groups for `verification/constant_elements/shop_groups.rb`: a method of the app's class calls one of a library, then a second method replaces what the library's body stands on, or mixes a module in, and the first one runs again. At b22341f01 no written type misses the value that Ruby gave. Three forms raised an error of their own and count as not tested: another object in Rails, and the two that mix `ActiveModel::Conversion` into a class with no `persisted?`.
+`late_forms.rb` (28 forms) and `hook_forms.rb` (8 forms) hold groups for `verification/constant_elements/shop_groups.rb`: a method of the app's class calls one of a library, then a second method replaces what the library's body stands on, or mixes a module in, and the first one runs again. At b22341f01 no written type misses the value that Ruby gave, and at dc54951b6 the 28 forms give the same types. Three forms raised an error of their own and count as not tested: another object in Rails, and the two that mix `ActiveModel::Conversion` into a class with no `persisted?`.
 
 What a library's module does in its `included` hook is not read by `Reading::Late`: it is asked for its own instance methods and those of its `ClassMethods`. The forms show no wrong type from it.
