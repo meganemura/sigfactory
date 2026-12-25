@@ -1,0 +1,1 @@
+- A model's column of texts or numbers keeps its type where the app writes it with `||=` or a send and Ruby has a number of the same name, as `uid`. Before, the read counted as one that may give an `ActiveSupport::Duration`.

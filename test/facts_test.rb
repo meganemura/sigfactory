@@ -90,7 +90,7 @@ class FactsTest < Minitest::Test
     assert_equal %w[Comment Coupon Customer GiftCoupon LineItem Order Tracking::Scan Tracking::Shipment], Shop.facts.models.map(&:name)
     assert_equal [["id", "::Order::Id", "::Order::Id | ::Integer | ::String"],
                   ["status", %("pending" | "paid" | "shipped"), %("pending" | "paid" | "shipped" | :pending | :paid | :shipped)],
-                  ["placed_at", "::ActiveSupport::TimeWithZone", "::ActiveSupport::TimeWithZone | ::Time"]],
+                  ["placed_at", "::ActiveSupport::TimeWithZone", "::ActiveSupport::TimeWithZone | ::Time | ::Date"]],
                  order.attributes.values_at(0, 3, 5).map { [_1.name, _1.reads, _1.writes] }
     assert_equal [false, true], order.attributes.values_at(0, 5).map(&:null)
     assert_equal ["placed", "printable"], order.scopes
@@ -290,7 +290,7 @@ def test_a_model_names_what_runs_before_its_row_is_written
 end
 
   def test_a_fact_sigfactory_cannot_use_is_refused_with_its_place
-    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 142", refusal { _1["sigfactory"] = 1 }
+    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 143", refusal { _1["sigfactory"] = 1 }
     assert_equal %(facts.namespaces[42].defined_methods[1].parameters[0][0]: "block!" is not a parameter kind),
                  refusal { _1["namespaces"][42]["defined_methods"][1]["parameters"][0] = ["block!", "x"] }
     assert_equal %(facts.namespaces[0].kind: expected one of class, module, got "struct"),

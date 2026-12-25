@@ -123,9 +123,15 @@ module Sigfactory
   def self.check_scripts: () -> bool
 
   module Reflect
+    # What a date column's cast asks for its day.
+    DAY: String
+
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
     # looked up through its parent: an app's subclass can cast to anything.
+    # An assignment accepts each class that the cast turns into what a read
+    # gives and that code writes on purpose. A Float for an Integer column
+    # loses its fraction, and a text may name no date, so neither is here.
     BUILT_IN: Hash[String, [ String, String ]]
 
     DECIMAL: String
@@ -138,6 +144,10 @@ module Sigfactory
     ZONED: Array[String]
 
     IN_ZONE: [ String, String ]
+
+    # The converter puts a Date, and so a DateTime, at that day's or its own
+    # time in the app's zone. For a time of day a Date says nothing.
+    DATED: Array[String]
 
     # Built-in types whose values have no shape sigfactory can name.
     SHAPELESS: Hash[String, String]
@@ -501,7 +511,37 @@ module Sigfactory
       def self.own_names: (untyped) -> Array[Symbol]
     end
 
-    # Whether a class method of the mailer that a library other than Rails
+    # The names of the methods by which Ruby asks an object for another form
+    # of it, where it takes a text, a name, a path, a list, or a number.
+    CONVERSIONS: Array[String]
+
+    # Whether a record's method_missing gives Rails' own each name that Ruby
+    # asks for, and what Rails' own hands them to does not answer: each other
+    # one, in front of it or behind it on Object, hands them on (PassesOn), as
+    # that of a gem which answers `is_admin?` does.
+    # @rbs klass: untyped
+    # : (untyped) -> bool
+    def self.missing_to_rails?: (untyped) -> bool
+
+    # The methods that decide what a record of Devise stands for
+    # (RecordMails::OF_THE_RECORD and OF_ITS_TEXT).
+    RECORD_ASKED: Array[Symbol]
+
+    # The last names of the modules that change none of the asked methods on a
+    # record that code mixes them into, among the names that a text of the app
+    # spells: first those that only add their methods, then those that also
+    # run code of their own then (`included do`), which the caller reads where
+    # the app wrote it. A name that another module has too counts for neither.
+    # @rbs records: Array[untyped]
+    # @rbs asked: Array[Symbol]
+    # : (Array[untyped], Array[Symbol]) -> [String, String]
+    def self.harmless: (Array[untyped], Array[Symbol]) -> [ String, String ]
+
+    # Whether the module runs code of its own when it is mixed in.
+    # @rbs mod: untyped
+    # : (untyped) -> bool
+    def self.hooked?: (untyped) -> bool
+
     # writes names what makes a helper method of a mailer.
     # @rbs mailer: untyped
     # : (untyped) -> bool
@@ -1130,6 +1170,31 @@ module Sigfactory
       # new and create on it. texts is what no text may hold.
       # : (String, ?but: Array[String], ?values: bool, ?texts: Regexp?) -> bool
       def self.none?: (String, ?but: Array[String], ?values: bool, ?texts: Regexp?) -> bool
+
+      # What a move of a Time or a Date by the calendar runs on it, beside
+      # the methods of DateAndTime::Calculations.
+      MOVES: Array[String]
+
+      # Whether each class below Time and Date moves as the library's own
+      # does: none in the booted app answers a move itself, as Zip::DOSTime
+      # does not, and no text of the app makes another class, which may be
+      # loaded after the boot. A text that gives one of these classes another
+      # name counts as one that makes it.
+      # : () -> bool
+      def self.plain_moves?: () -> bool
+
+      # The names of the classes and of each one below them, or nil where one
+      # below them answers one of the methods itself.
+      # @rbs bases: Array[untyped]
+      # @rbs methods: Array[Symbol]
+      # : (Array[untyped], Array[Symbol]) -> Array[String]?
+      def self.below: (Array[untyped], Array[Symbol]) -> Array[String]?
+
+      # The class or module that answers the name on an object of the class.
+      # @rbs klass: untyped
+      # @rbs name: Symbol
+      # : (untyped, Symbol) -> untyped
+      def self.answered_by: (untyped, Symbol) -> untyped
 
       # Whether no text of the app holds what the pattern matches.
       # With comments false, a comment may hold it.
@@ -2128,10 +2193,23 @@ module Sigfactory
     # runs many of the relation's methods, private ones too, and a replaced
     # `find_with_ids` changes what `find` gives. A method of the class is
     # named with `self.` in front. The app's own class methods are left out,
-    # since the model's namespace has them.
+    # since the model's namespace has them, but for the ones that make the
+    # records of every query. What a query is read from is named with its class.
     # @rbs klass: untyped
     # : (untyped) -> Hash[String, String]
     def self.replaced_queries: (untyped) -> Hash[String, String]
+
+    # The class methods of a model that make each record of a query.
+    RECORD_MAKERS: Array[Symbol]
+
+    # What holds the rows that a query reads its records and values from.
+    ROWS: Array[String]
+
+    self.@replaced_rows: Hash[String, String]?
+
+    # The methods of those classes that something else answers.
+    # : () -> Hash[String, String]
+    def self.replaced_rows: () -> Hash[String, String]
 
     self.@query_names: Hash[untyped, Array[Symbol]]?
 

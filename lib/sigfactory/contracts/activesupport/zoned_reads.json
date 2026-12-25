@@ -39,6 +39,68 @@
         },
         {
           "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#change@0",
+          "bodies": [
+            "21e61401b4fd41fffe714a41a3160aba3cc9839bc6ec8f872e0e83f659c4018a",
+            "21eddbc62d037f7c7d6cf6c4e3223829d5ab5309230a2cd6fee92d7f5258a389",
+            "f60f57d85f4a835f0158f7d54de5afa93d8efaecd2e91d0f3ed25efa4f65d3c1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#ago@0",
+          "bodies": [
+            "e31a1899816ce47b2e120f7cb1ac6927d803d6220f99b45d6d16b11ca4ec59df"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#method_missing@0",
+          "bodies": [
+            "91ef2fd9233a57033f7db0981194fa108b90e72df6a97efb64c0ddba617068c7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#wrap_with_time_zone@0",
+          "bodies": [
+            "35910b8ae4a126c84f1af2bddc6d2561fc83591576c337ffff9530fa3270c071"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
           "path": "lib/active_support/time_with_zone.rb",
           "key": "ActiveSupport::TimeWithZone#initialize@0",
           "bodies": [
@@ -163,7 +225,7 @@
           "gem": "activesupport",
           "path": "lib/active_support/time_with_zone.rb",
           "shape": "(untyped other)",
-          "type": "(bot) -> untyped | (::Time | ::ActiveSupport::TimeWithZone) -> (::Float | ::Rational) | (untyped) -> untyped",
+          "type": "(bot) -> untyped | (::Time | ::ActiveSupport::TimeWithZone) -> (::Float | ::Rational) | (::ActiveSupport::Duration | ::Integer | ::Float | ::Rational) -> ::ActiveSupport::TimeWithZone | (untyped) -> untyped",
           "defined_by": null,
           "statement": null,
           "reads": null,
@@ -176,6 +238,12 @@
             "ActiveSupport::TimeWithZone#-",
             "Time#minus_with_coercion",
             "Time#minus_with_duration",
+            "Time#change",
+            "ActiveSupport::Duration#ago",
+            "ActiveSupport::TimeWithZone#method_missing",
+            "ActiveSupport::TimeWithZone#wrap_with_time_zone",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
             "ActiveSupport::TimeWithZone#initialize",
             "ActiveSupport::TimeWithZone#time",
             "ActiveSupport::TimeWithZone#utc",
@@ -198,17 +266,29 @@
             "ActiveSupport::TimeWithZone#transfer_time_values_to_utc_constructor"
           ],
           "closed": true,
+          "makes": [
+            "ActiveSupport::TimeWithZone"
+          ],
           "core": [
             "ActiveSupport::TimeWithZone#getutc",
             "Time#getutc",
             "Time#-",
+            "Time#in_time_zone",
+            "Time#advance",
+            "Time#since",
+            "Time#change",
+            "Time::<<self#new",
+            "Time::<<self#local",
+            "ActiveSupport::Duration#until",
             "Time::<<self#utc",
             "Time#+"
           ],
           "core_as": {
-            "ActiveSupport::TimeWithZone#getutc": "ActiveSupport::TimeWithZone#utc",
+            "ActiveSupport::Duration#until": "ActiveSupport::Duration#ago",
             "Time#-": "Time#minus_with_coercion",
-            "Time#+": "Time#plus_with_duration"
+            "ActiveSupport::TimeWithZone#getutc": "ActiveSupport::TimeWithZone#utc",
+            "Time#+": "Time#plus_with_duration",
+            "Time#in_time_zone": "DateAndTime::Zones#in_time_zone"
           },
           "variables": [
             "@time",

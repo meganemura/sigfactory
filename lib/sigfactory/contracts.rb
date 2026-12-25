@@ -1004,7 +1004,7 @@ end
     # they inherit, where it holds for the class and not for the module that
     # defines it: compact_blank gives an Array on an Array, and a
     # lazy list on a lazy one, which includes Enumerable too.
-    HEIRS = %w[Array].freeze #: Array[String]
+    HEIRS = %w[Array Date Time].freeze #: Array[String]
 
     # The type parameters of its owner that a type names, as K and V in
     # `() -> ::Hash[K, V]`: every class is named from the root, and an

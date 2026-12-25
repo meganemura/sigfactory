@@ -11,6 +11,9 @@ class WriterCallsTest < Minitest::Test
   # The statements that make a constant a class of records.
   BASE = "class ApplicationRecord < ActiveRecord::Base; end; class Box < ApplicationRecord; end; class Lid < ApplicationRecord; end; "
 
+  # A method of a controller, whose `params` is the request's.
+  def acted(body) = "class BoxesController; def make = #{body}; end"
+
   # @param rows [path, line, name, receiver, receiver type, argument types]
   def why(text, writer: "size=", above: RECORD, family: ["Box"], rows: [], mixed: Set.new)
     calls = rows.map do |line, name, receiver, type, *given|
@@ -18,7 +21,7 @@ class WriterCallsTest < Minitest::Test
                                        arguments: given.map { ["lvar", _1] }, keywords: {}, spread: nil, placed: nil)
     end
     method = Sigfactory::Parameters::Method.new(owner: "::Box", name: writer, parameters: [], callers: [], open: nil, forwarders: [], above: [], unfollowed: {})
-    Keyed.new({ "a.rb" => text }, mixed:).opened([method], calls, { ["::Box", writer] => [above, family] }).first.open
+    Keyed.new({ "a.rb" => text }, mixed:, answers: { "BoxesController" => Set["make", "row"] }).opened([method], calls, { ["::Box", writer] => [above, family] }).first.open
   end
 
   def test_a_key_that_a_text_spells_opens_the_writer_of_a_record
@@ -199,15 +202,15 @@ class WriterCallsTest < Minitest::Test
   # A hash of which the text shows every key, on the way to the record.
   def test_a_hash_whose_keys_the_text_shows_opens_no_other_writer
     held = "the call of new at a.rb:1 may hand it a hash whose keys no text spells"
-    ["Box.new(params.require(:box).permit(:colour, lids: [:depth]).except(:colour))", "Box.new(params.expect(box: [:colour]))",
-     "Box.new(params.fetch(:box, {}).permit(:colour))", "Box.new(params.permit(:colour).merge(depth: 1))",
+    [acted("Box.new(params.require(:box).permit(:colour, lids: [:depth]).except(:colour))"), acted("Box.new(params.expect(box: [:colour]))"),
+     acted("Box.new(params.fetch(:box, {}).permit(:colour))"), acted("Box.new(params.permit(:colour).merge(depth: 1))"),
      "def make; row = { colour: 1 }; row[:depth] = 2; Box.new(row); end", "def make; row = { colour: 1 }; Box.new(**row, depth: 2); end",
-     "class Desk; def make = Box.new(row.except(:id)); def row; one = params.permit(:colour); one[:depth] = 1; one; end; end",
+     "class BoxesController; def make = Box.new(row.except(:id)); def row; one = params.permit(:colour); one[:depth] = 1; one; end; end",
      "def make; row = Lid.connection.exec_query(\"select colour from lids\").first; Box.new(row); end",
      "Box.new(big ? { colour: 1 } : {})"].each { |text| assert_nil why(BASE + text), text }
 
-    ["Box.new(params.permit(names))", "Box.new(params.permit(meta: {}))", "Box.new(params.permit(:colour).merge(row))", "Box.new(row.permit(:colour))",
-     "def params = row; Box.new(params.permit(:colour))", "def make(row); Box.new(row); end", "def make; row = { colour: 1 }; row[name] = 2; Box.new(row); end",
+    [*["params.permit(names)", "params.permit(meta: {})", "params.permit(:colour).merge(row)", "row.permit(:colour)"].map { acted("Box.new(#{_1})") }, "Box.new(params.permit(:colour))",
+     "def params = row; #{acted("Box.new(params.permit(:colour))")}", "def make(row); Box.new(row); end", "def make; row = { colour: 1 }; row[name] = 2; Box.new(row); end",
      "def make; row = { colour: 1 }; fill(row); Box.new(row); end", "def make; row = { colour: 1 }; row.merge!(other); Box.new(row); end",
      "def make; row = { colour: 1 }; row = other; Box.new(row); end", "def make; row = { colour: 1 }; [1].each { |row| Box.new(row) }; end",
      "def make; row = { colour: 1 }; other = row; other[name] = 1; Box.new(row); end", "class Desk; def make = Box.new(row); def row = other; end",
@@ -236,7 +239,7 @@ class WriterCallsTest < Minitest::Test
 
   # Active Record joins the parts of a date under the name in front of them.
   def test_a_part_of_an_attribute_spells_the_attribute
-    ["Box.new(\"size(1i)\" => \"1\")", "Box.new(params.permit(\"size(1i)\"))", "def make; row = {}; row[\"size(1i)\"] = 1; Box.new(row); end"].each do |text|
+    ["Box.new(\"size(1i)\" => \"1\")", acted("Box.new(params.permit(\"size(1i)\"))"), "def make; row = {}; row[\"size(1i)\"] = 1; Box.new(row); end"].each do |text|
       assert_equal "a hash may hand it to size= by the name at a.rb:1", why(BASE + text), text
     end
   end
