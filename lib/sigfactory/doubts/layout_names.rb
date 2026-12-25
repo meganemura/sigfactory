@@ -26,7 +26,7 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Array[Found]
     def self.read(texts)
-      texts.each_value.flat_map { |text| text.scrub.match?(/layout/) ? walk(Trees.of(text).value, [], true) : [] }.uniq
+      texts.each_value.flat_map { |text| text.scrub.match?(/layout|template_path/) ? walk(Trees.of(text).value, [], true) : [] }.uniq
     end
 
     # The name of a layout's file without its folder.
@@ -57,7 +57,10 @@ module Sigfactory
       # `render(template: "layouts/site")` takes the file for a page.
       when Prism::StringNode, Prism::SymbolNode then found << Found.new(owner: nil, name: plain(node.unescaped.scrub)) if node.unescaped.scrub.match?(/#{FOLDER}./)
       when Prism::InterpolatedStringNode then found << Found.new(owner: nil, name: nil) if node.parts.first.then { _1.is_a?(Prism::StringNode) && _1.unescaped.scrub.match?(FOLDER) }
-      when Prism::AssocNode then found.concat(named(node.value, owner)) if word?(node.key)
+      when Prism::AssocNode
+        found.concat(named(node.value, owner)) if word?(node.key)
+        # `mail(template_path: "layouts", template_name: "site")`.
+        found << Found.new(owner: nil, name: nil) if word?(node.key, "template_path") && !elsewhere?(node.value)
       when Prism::CallNode
         first = node.arguments&.arguments&.first
         on = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) ? owner : nil
@@ -71,8 +74,14 @@ module Sigfactory
     end
 
     # @rbs node: Prism::Node
+    # @rbs word: String
+    #: (Prism::Node, ?String) -> bool
+    def self.word?(node, word = WORD.to_s) = (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped.scrub == word
+
+    # Whether the text names a folder that holds no layout.
+    # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
-    def self.word?(node) = (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped.scrub == WORD.to_s
+    def self.elsewhere?(node) = (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && !"#{node.unescaped.scrub}/".match?(FOLDER)
 
     # A symbol names a method, which may give any name.
     # @rbs value: Prism::Node
@@ -86,6 +95,6 @@ module Sigfactory
       end
     end
 
-    private_class_method :walk, :word?, :named
+    private_class_method :walk, :word?, :elsewhere?, :named
   end
 end
