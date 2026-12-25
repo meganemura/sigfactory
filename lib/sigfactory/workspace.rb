@@ -858,6 +858,40 @@ module Sigfactory
       declared.claims.with(unsaid: UnsaidMethods.of(texts, declared))
     end
 
+    # What gives the action of a request another name while it runs, as
+    # `self.action_name = "show"`: Rails asks that name which callbacks to run.
+    RENAMES_ACTION = /\baction_name\s*=(?![=~>])|\bdef\s+(?:self\.)?action_name\b|:action_name=?(?![\w?!:])|["']action_name=?["']|_action_name\b/ #: Regexp
+
+    # The facts of an app whose code may give a request another action's name
+    # say of no callback that it runs for some actions alone: any of them may
+    # run it, and none surely does. A test names an action before the request
+    # has one, and Rails then writes the name itself.
+    # @rbs facts: Facts
+    # @rbs checked: Array[String]
+    #: (Facts, Array[String]) -> Facts
+    def without_filters(facts, checked)
+      return facts if facts.controllers.none? { |one| [*one.callbacks, *one.arounds].any? { _1.only || !_1.except.empty? } } || !renames_action(checked)
+
+      facts.with(controllers: facts.controllers.map do |one|
+        one.with(callbacks: one.callbacks.map { _1.only || !_1.except.empty? ? _1.with(only: nil, except: [], conditional: true) : _1 },
+                 arounds: one.arounds.map { _1.with(only: nil, except: []) })
+      end)
+    end
+
+    # The place of the app's code that may name the action of a request.
+    # @rbs checked: Array[String]
+    #: (Array[String]) -> String?
+    def renames_action(checked)
+      texts = checked.to_h { [_1, Inputs.text(File.join(@root, _1))] } #: Hash[String, String]
+      [texts, other_texts(checked)].each do |some|
+        some.each do |path, text|
+          at = path.start_with?("test/", "spec/", "features/") ? nil : text.index(RENAMES_ACTION)
+          return "#{path}:#{text[0, at].to_s.count("\n") + 1}" if at
+        end
+      end
+      nil
+    end
+
     # The facts with the values a run fills from the checked files
     # (Contracts::CHECKED_EXPANSIONS), which the facts never keep: the
     # spec constants and names of dynamic matchers in those files. Signatures
@@ -867,6 +901,7 @@ module Sigfactory
     # @rbs declared: Declarations
     #: (Facts, Array[String], Declarations) -> Facts
     def with_checked(facts, checked, declared)
+      facts = without_filters(facts, checked)
       before = facts
       facts = facts.with(held_constants: knowing(checked, facts, declared) { without_same_named(literal_constants(facts), facts) })
       local = SpecConstants.new if facts.reads_tests?
@@ -1752,6 +1787,7 @@ module Sigfactory
       end
       written_keys(typed, whole.merge(uncompiled.reject { |path, _| path.end_with?(".erb") }), facts).each { |name, place| found[name] ||= place }
       handed_concerns(typed, facts).each { |name, place| found[name] ||= place }
+      unrouted_params(typed, texts, facts, declared).each { |name, place| found[name] ||= place }
       viewed = typed.select { _1.type.include?("-> #{Templates::VIEWS}::") }
       # The place is one for all of these members: an app with many views has
       # a member for each, and the texts were read again for every one.
@@ -1985,6 +2021,34 @@ module Sigfactory
       places = RequestWrites.places(texts, keys.values.flatten.to_set, strings, listed: facts.models.any? { _1.primary_key.is_a?(Array) })
       library = RequestWrites.beside(facts.library_writes || { RequestWrites::ANY => "a library that the booted app does not show" }, texts)
       keys.filter_map { |name, own| (library[RequestWrites::ANY] || own.filter_map { places[_1] || library[_1] }.first)&.then { [name, _1] } }.to_h
+    end
+
+    # The controllers whose params hold a key of the route by the actions that
+    # a callback runs for, where the app's code may run the callback's method
+    # for another action too: it names the action itself, or it calls a method
+    # of a controller by a name that no text spells, on the controller or on
+    # any object that may be one. The facts read the calls on self alone.
+    # @rbs typed: Array[Contracts::Member]
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations?
+    #: (Array[Contracts::Member], Hash[String, String], Facts, Declarations?) -> Hash[String, String]
+    def unrouted_params(typed, texts, facts, declared)
+      rows = facts.expansions&.fetch("route_parameters", nil) || []
+      names = rows.map { "#{_1["controller"]}#params" } & typed.map(&:method_name)
+      return {} if names.empty? || declared.nil?
+
+      place = renames_action(texts.keys)
+      return names.to_h { [_1, place] } if place
+
+      writer = Signatures::Writer.new(facts, declared, outlines(facts, texts.keys), @contracts)
+      reader = void_reader(texts, writer, facts, {})
+      related = meeting(writer)
+      reading = texts.each_value.flat_map { VoidResults.defs_with(_1, "params") }.to_set
+      names.filter_map do |name|
+        at = reader.computed_call("::#{name.delete_prefix("::").delete_suffix("#params")}", reading, related) { |path, text, node| GivenNames.names_in(path, text)[node.location.start_offset] }
+        [name, at] if at
+      end.to_h
     end
 
     # The concerns whose params hold a key of the route on every controller,
