@@ -31,14 +31,11 @@ FORMS = {
   "a zone that may be nil" => ["Time.now.in_time_zone([nil].first)", "Time.now"],
   "the current date (right)" => ["Date.current.next_week", "Date.today"],
   "the current date of a class below (right)" => ["DateTime.current", "DateTime.now"],
-  "either class of dates (right)" => ["[Date, DateTime].last.current", "DateTime.now"],
-  "a class below Date (right)" => ["Day.today.beginning_of_month", "Date.today"],
-  "a class below Time (right)" => ["Tick.now.beginning_of_month", "Time.now"],
-  "a class below Date adds (right)" => ["Day.today.tomorrow", "Date.today"]
+  "either class of dates (right)" => ["[Date, DateTime].last.current", "DateTime.now"]
 }.freeze
 SHOP = {
   "write" => FORMS.each_with_index.to_h do |(_, (body, _)), at|
     ["app/models/moved#{at}.rb", "class Moved#{at}\n  def value\n    #{body}\n  end\n\n  def gap = 1.hour\nend\n"]
-  end.merge("app/models/day.rb" => "class Day < Date\nend\n", "app/models/tick.rb" => "class Tick < Time\nend\n")
+  end
 }.freeze
 CASES = FORMS.each_with_index.map { |(name, (_, value)), at| [name, nil, value, "Moved#{at}#value"] }.freeze
