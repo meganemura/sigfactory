@@ -30,3 +30,11 @@ These texts keep the type in `texts.rb` on 801fabb04 and not below it. In the Sh
 - A library's module with the last name of an app's module, by its path, in the library's own module, or through an autoload. `modules_shown` goes by the last name. The booted facts list a library's module that a checked file names, which holds it.
 - A module whose class extends a library's hook. Neither the text nor the booted app is asked what the module extends.
 - A `const_set` under a computed name. `constant_writes` gives nil for it, and `modules_shown` does not ask for nil.
+
+## At 4698e30d9
+
+The files that the check leaves out are asked what they do to a method later. `outside_library`, `inside`, `by_path`, `concern_block`, `missing_own`, both forms with two classes, and the new ways that start with `outside_` are untyped, and `right_alone` keeps its type. One cause is left, in the contract and not in the reading: `Time#minus_with_duration` calls `other.until(self)`, and the row of `TimeWithZone#-` names `ActiveSupport::Duration#ago` alone, whose alias `until` is. So `outside_duration` and `until_app`, which define `until` anew, are **wrong**: a time in the zone where Ruby gives a String. Main has no type there.
+
+`right` and `right_elsewhere`, where the late code touches another class or adds nothing, are untyped too. That is the safe side.
+
+At e47f3298b the rows name `until` and the other names whose value becomes the result. `until_app` is untyped, and `right_alone` keeps its type.

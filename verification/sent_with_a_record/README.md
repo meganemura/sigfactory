@@ -34,3 +34,17 @@ The wrong type has a cause that is older than the rule. For `LetterMailer.send(n
 A query that names a column `to_str` (`select(name: :to_str)`, an Arel alias, SQL without AS) is no way in: the record answers `to_str` when it is called, but Ruby's own conversion finds no such method and raises.
 
 At be132ad2f the module that a mailer's class is extended with is asked too. 37 forms ran again: 4 right, 32 untyped, and `code_to_s` as named above.
+
+## Beside a gem that answers `is_admin?`
+
+`late_module_cases.rb` adds a gem's `method_missing` to the record, as rolify's, and modules that code mixes in after the boot (`ONLY`; `PLAIN=1` leaves the gem out, for main). Read at 261cb8daf and 9bb79d20.
+
+| Forms | 261cb8daf | 9bb79d20 |
+|---|---|---|
+| the module late adds a name of the record in the app's own text (`apart_*`) | **wrong** | untyped |
+| a `method_missing` on Object, behind Rails' own (`behind`; wrong on main too) | **wrong** | untyped |
+| the gem's own code does it when the app calls it (`gem_macro`, `gem_opens`; wrong on main too) | **wrong** | not changed: a premise |
+| `Wide.send(:extend_object, record)` (`extended_by`; wrong on main too) | not run | **wrong** |
+| a module with no name in a class below, through a hook, or through another module (`made_below`, `made_hook`, `made_through_labor`), `Module.instance_method(:include).bind_call` (`bound`) | not run | untyped |
+
+The controls `right` and `right_deep` keep String.

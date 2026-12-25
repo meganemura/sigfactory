@@ -137,4 +137,31 @@ again.("x14", "a class cloned", "TwinDECK = DECK.clone\nclass TwinDECK\n  def ti
 again.("x15", "a class below that has the reader of the variable's name", "class LowDECK < DECK\n  attr_accessor :top\n  def tick = self.top = nil\nend\n", "d = LowDeckX15.new; d.fill; d.go")
 again.("x16", "an Object method", "class Object\n  def tick = instance_variables.each { |one| instance_variable_set(one, nil) }\nend\n", more: "")
 again.("x17", "a Kernel def", "module Kernel\n  def tick = @top = nil\nend\n", more: "")
+# A third round, for the reader that finds every def that may stand on an object of the class.
+again.("x18", "a class below one that a list in a module holds", "module KindsDECK\n  ALL = [DECK].freeze\nend\nclass LowDECK < KindsDECK::ALL[0]\n  def tick = drop\nend\n", "d = LowDeckX18.new; d.fill; d.go")
+again.("x19", "a def on one object at the top of a text", "ONE_DECK = DECK.new\ndef ONE_DECK.tick = drop\n", "d = ONE_DeckX19; d.fill; d.go")
+again.("x20", "class << one object at the top of a text", "ONE_DECK = DECK.new\nclass << ONE_DECK\n  def tick = drop\nend\n", "d = ONE_DeckX20; d.fill; d.go")
+again.("x21", "an alias in a class below another name", "TwinDECK = DECK\nclass LowDECK < TwinDECK\n  alias tick drop\nend\n", "d = LowDeckX21.new; d.fill; d.go")
+again.("x22", "a writer in a class below another name", "TwinDECK = DECK\nclass LowDECK < TwinDECK\n  attr_writer :top\n  def tick = self.top = nil\nend\n", "d = LowDeckX22.new; d.fill; d.go")
+again.("x23", "define_method in a class below another name", "TwinDECK = DECK\nclass LowDECK < TwinDECK\n  define_method(:tick) { drop }\nend\n", "d = LowDeckX23.new; d.fill; d.go")
+again.("x24", "method_missing in a class below another name", "TwinDECK = DECK\nclass LowDECK < TwinDECK\n  undef_method :tick\n  def method_missing(*) = drop\n  def respond_to_missing?(*) = true\nend\n", "d = LowDeckX24.new; d.fill; d.go")
+again.("x25", "only the class below has the method", "TwinDECK = DECK\nclass LowDECK < TwinDECK\n  def tick = drop\nend\n", "d = LowDeckX25.new; d.fill; d.go", more: "")
+again.("x26", "the class below answers a method of Ruby's own", "TwinDECK = DECK\nclass LowDECK < TwinDECK\n  def to_s = (drop; \"\")\nend\n", "d = LowDeckX26.new; d.fill; d.go", more: "def tick = to_s")
+again.("x27", "a class below that a const_get gives", "class LowDECK < Object.const_get(:DECK)\n  def tick = drop\nend\n", "d = LowDeckX27.new; d.fill; d.go")
+again.("x28", "a class below that a namespace hides", "module RoomDECK\n  Deck = ::DECK\n  class LowDECK < Deck\n    def tick = drop\n  end\nend\n", "d = RoomDeckX28::LowDeckX28.new; d.fill; d.go")
+again.("x29", "a parameter with the class", "class LowDECK < (KindDECK = DECK)\n  def tick = drop\nend\n", "d = LowDeckX29.new; d.fill; d.go")
+again.("x30", "a class below a Struct's list", "KindsDECK = Struct.new(:one).new(DECK)\nclass LowDECK < KindsDECK.one\n  def tick = drop\nend\n", "d = LowDeckX30.new; d.fill; d.go")
+again.("x31", "Class.new with a name for it", "LowDECK = Class.new(DECK)\nclass LowDECK\n  def tick = drop\nend\n", "d = LowDeckX31.new; d.fill; d.go")
+again.("x32", "an object of the class made at the top, its def by a list", "ONE_DECK = DECK.new\n[ONE_DECK].each { |one| def one.tick = drop }\n", "d = ONE_DeckX32; d.fill; d.go")
+again.("x33", "super into a parent by another name", "", "d = %s.new; d.fill; d.go(1)", more: "")
+rows.pop
+add.("x34", "super into a parent by another name", "def go\n  return 0 unless @top\n  super\n  @top\nend", more: calm)
+rows.last[1] = "class BoardX34\n  def go = @top = nil\nend\nKindX34 = BoardX34\n#{rows.last[1].sub("class DeckX34", "class DeckX34 < KindX34")}"
+add.("x35", "super into an included module's def", "def go\n  return 0 unless @top\n  super\n  @top\nend", more: "include PartX35")
+rows.last[1] = "module PartX35\n  def go = drop\nend\n#{rows.last[1]}"
+# One object at the top of a text, by other words than def.
+{ "x36" => "class << ONE\n  alias tick drop\nend", "x37" => "class << ONE\n  define_method(:tick) { drop }\nend", "x38" => "ONE.singleton_class.alias_method(:tick, :drop)", "x39" => "ONE.define_singleton_method(:tick) { drop }",
+  "x40" => "class << ONE\n  attr_writer :top\n  def tick = self.top = nil\nend", "x41" => "ONE.instance_eval(\"def tick = drop\")", "x42" => "ONE.singleton_class.class_eval(\"alias tick drop\")", "x43" => "ONE.singleton_class.define_method(:tick, DECK.instance_method(:drop))" }.each do |id, late|
+  again.(id, late.lines.first(2).join(" ").delete("\n"), "ONE_DECK = DECK.new\n#{late.gsub("ONE", "ONE_DECK")}\n", "d = ONE_Deck#{id.capitalize}; d.fill; d.go")
+end
 CASES = rows.freeze

@@ -95,5 +95,8 @@ FORMS = {
   "made_below" => late.("", "Vip.widen; #{runs.sub("Customer.create!", "Vip.create!")}", more: { "app/models/vip.rb" => "class Vip < Customer\n  def self.widen = Vip.include(Module.new { def to_str = name })\nend\n" }),
   "made_hook" => late.("", "Labor.widen; #{runs}", more: { "app/models/labor.rb" => "class Labor\n  RETRY = Class.new(Module) { def included(_) = Customer.include(Wide) }\n  def self.widen = Labor.include(RETRY.new)\nend\n" }),
   "made_through_labor" => late.("  def self.widen = include(Labor)\n", more: { "app/models/labor.rb" => "module Labor\n  def self.widen = Labor.include(Module.new { def to_str = name })\nend\n" }).then { |files, go, *rest| [files, "Labor.widen; #{go}", *rest] },
+  # The method that mixes in is taken as an object.
+  "bound" => late.("  def self.widen = Module.instance_method(:include).bind_call(Customer, Wide)\n"),
+  "bound_each" => late.("  def widened\n    [self].each(&Wide.method(:extend_object).unbind.bind(Wide))\n    self\n  end\n", runs.sub("c.notify", "c.widened.notify")),
 }.freeze
 eval(tail[/^form = ENV.*/m], binding, __FILE__)
