@@ -1101,14 +1101,24 @@ module Sigfactory
     # string of code, as in `extend(Module.new { def proc(&) = super })`.
     # @rbs texts: Hash[String, String]
     # @rbs unread: Array[String]
+    # @rbs facts: Facts
     # @rbs known: GivenNames::Known
-    # : (Hash[String, String], Array[String], GivenNames::Known) -> bool
-    def procs_of_ruby?: (Hash[String, String], Array[String], GivenNames::Known) -> bool
+    # : (Hash[String, String], Array[String], Facts, GivenNames::Known) -> bool
+    def procs_of_ruby?: (Hash[String, String], Array[String], Facts, GivenNames::Known) -> bool
 
-    # Whether a definition stands in a block, whose self the caller of the
-    # block decides.
+    # Whether a method that these classes have themselves is on none of the
+    # classes whose bodies call `proc`: the booted app shows every class of
+    # such a name, and what stands above it. So what a record of Devise may
+    # define on the mailer's class says nothing of a model.
+    # : (Hash[String, String], Facts, Array[String]?) -> bool
+    def apart_of_procs?: (Hash[String, String], Facts, Array[String]?) -> bool
+
+    # Whether a definition stands in a block whose self the caller of the block
+    # may decide. An iterator leaves it, where no text writes one of its name.
     # : (Hash[String, String], Redefined::Definition) -> bool
     def in_block?: (Hash[String, String], Redefined::Definition) -> bool
+
+    ITERATES: Set[Symbol]
 
     # The sends of the specs by a name that `let` writes (LetNames). A
     # definition that may put another method of one of the names on an example

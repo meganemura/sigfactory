@@ -2655,7 +2655,7 @@ module Sigfactory
       end
       known = known.with(mailed: record_mails(every, unread, facts, known))
       known = known.with(beside: modules_of_mailer(every, unread, facts, known)) unless known.mailed.empty?
-      known = known.with(procs: procs_of_ruby?(every, unread, known))
+      known = known.with(procs: procs_of_ruby?(every, unread, facts, known))
       certain = joined(names.sent(every, blocks: false), lets)
       return known if known.sent == certain
 
@@ -2675,9 +2675,10 @@ module Sigfactory
     # string of code, as in `extend(Module.new { def proc(&) = super })`.
     # @rbs texts: Hash[String, String]
     # @rbs unread: Array[String]
+    # @rbs facts: Facts
     # @rbs known: GivenNames::Known
-    #: (Hash[String, String], Array[String], GivenNames::Known) -> bool
-    def procs_of_ruby?(texts, unread, known)
+    #: (Hash[String, String], Array[String], Facts, GivenNames::Known) -> bool
+    def procs_of_ruby?(texts, unread, facts, known)
       names = Elsewhere::PROCS.map(&:to_s)
       return false if unread.any? { _1.scrub.match?(/\b(?:def|define_method|alias\w*)\b[^\n]*\b(?:proc|lambda)\b/) }
 
@@ -2691,18 +2692,40 @@ module Sigfactory
       objects = known.plain - Redefined::Hierarchy::OBJECTS
       GivenNames.knowing(known) do
         Redefined.definitions(texts).none? do |each|
-          each.label != Redefined::COMPUTED_LOAD && !each.label.match?(/\Aprepend of (?:::)?[A-Z][\w:]*\z/) && may_give?(each, names) && !(each.singleton == false && !in_block?(texts, each) && each.owners&.all? { objects.include?(_1.delete_prefix("::")) })
+          each.label != Redefined::COMPUTED_LOAD && !each.label.match?(/\Aprepend of (?:::)?[A-Z][\w:]*\z/) && may_give?(each, names) &&
+            (in_block?(texts, each) || !((each.singleton == false && each.owners&.all? { objects.include?(_1.delete_prefix("::")) }) || apart_of_procs?(texts, facts, each.owners)))
         end
       end
     end
 
-    # Whether a definition stands in a block, whose self the caller of the
-    # block decides.
+    # Whether a method that these classes have themselves is on none of the
+    # classes whose bodies call `proc`: the booted app shows every class of
+    # such a name, and what stands above it. So what a record of Devise may
+    # define on the mailer's class says nothing of a model.
+    #: (Hash[String, String], Facts, Array[String]?) -> bool
+    def apart_of_procs?(texts, facts, owners)
+      owners = owners&.map { _1.delete_prefix("::") } or return false
+      named, settled = known_classes(facts)
+      return false if owners.empty? || owners.any? { |name| %w[Object Kernel BasicObject Module Class].include?(name) || named[name]&.kind != "class" }
+
+      bodies = texts.each_value.flat_map { |text| text.match?(/\b(?:proc|lambda)\b/) ? Elsewhere.classes_with_procs(Trees.of(text).value) : [] }.uniq
+      bodies.all? do |last|
+        held = (named.keys | settled.keys).select { _1.split("::").last == last }
+        held.any? && held.all? { |name| (above = ancestors_of(name, named, settled, Set.new)) && !above.intersect?(owners) }
+      end
+    end
+
+    # Whether a definition stands in a block whose self the caller of the block
+    # may decide. An iterator leaves it, where no text writes one of its name.
     #: (Hash[String, String], Redefined::Definition) -> bool
     def in_block?(texts, each)
-      text = texts[each.path]
-      text.nil? || Trees.nodes(Trees.of(text).value).any? { (_1.is_a?(Prism::BlockNode) || _1.is_a?(Prism::LambdaNode)) && _1.location.start_offset < each.offset && each.offset < _1.location.end_offset }
+      text = texts[each.path] or return true
+      around = Trees.nodes(Trees.of(text).value).select { _1.location.start_offset < each.offset && each.offset < _1.location.end_offset }
+      kept = around.filter_map { |node| node.block if node.is_a?(Prism::CallNode) && ITERATES.include?(node.name) && texts.each_value.none? { |other| other.match?(/\b(?:def|alias\w*|define_method)\b[^\n]*\b#{node.name}\b/) } }
+      around.any? { |node| (node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)) && kept.none? { _1.equal?(node) } }
     end
+
+    ITERATES = %i[each each_with_index each_pair each_key each_value].to_set.freeze #: Set[Symbol]
 
     # The sends of the specs by a name that `let` writes (LetNames). A
     # definition that may put another method of one of the names on an example

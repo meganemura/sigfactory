@@ -231,6 +231,20 @@ module Sigfactory
       found
     end
 
+    # The last names of the classes whose bodies hold such a call, and of what
+    # each is written below, "" for one that is no constant.
+    #: (Prism::Node) -> Array[String]
+    def self.classes_with_procs(tree)
+      Trees.nodes(tree).flat_map do |node|
+        next [] unless node.is_a?(Prism::ClassNode) && Trees.nodes(node).any? { _1.is_a?(Prism::CallNode) && PROCS.include?(_1.name) && _1.receiver.nil? }
+
+        above = node.superclass
+        found = [node.name.to_s]
+        found << (above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode) ? above.name.to_s : "") if above
+        found
+      end
+    end
+
     # The calls that make a callable of their block.
     PROCS = %i[proc lambda].freeze #: Array[Symbol]
 

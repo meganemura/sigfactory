@@ -24,7 +24,7 @@ class ProcHandlersShopTest < Minitest::Test
       assert_equal "::String", taken(dir)
       # A `proc` of the app's own may give a name.
       ["  scope :proc, ->(*) { ENV[\"VERB\"] }\n", "  define_singleton_method(ENV[\"NAME\"] || \"x\") { ENV[\"VERB\"] }\n",
-       "  extend(Module.new { def proc(&) = ENV[\"VERB\"] || super })\n", "  extend(Module.new { define_method(ENV[\"NAME\"] || \"x\") { |&_| ENV[\"VERB\"] } })\n"].each do |more|
+       "  extend(Module.new { def proc(&) = ENV[\"VERB\"] || super })\n", "  [Object].each { |klass| klass.class_eval { def proc(&) = ENV[\"VERB\"] || super } } if ENV[\"NO\"]\n", "  extend(Module.new { define_method(ENV[\"NAME\"] || \"x\") { |&_| ENV[\"VERB\"] } })\n"].each do |more|
         Probe.write(dir, BASKET, basket(more))
         assert_nil taken(dir), more
       end

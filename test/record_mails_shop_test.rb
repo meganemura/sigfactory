@@ -108,6 +108,20 @@ class RecordMailsShopTest < Minitest::Test
     end
   end
 
+  # `reject_if: proc { }` in a model takes Ruby's own proc: what the line may
+  # define is on the mailer, and what the loop defines on the objects of Loop.
+  BASKET = "class Basket < ApplicationRecord\n  self.table_name = \"customers\"\n  has_many :orders, foreign_key: :customer_id\n  accepts_nested_attributes_for :orders, reject_if: proc { |row| row[\"note\"].blank? }\nend\n"
+  GREETS = "module GreetsHelper\n  def greeting = tidy(\"Dear\", 1)\n\n  private\n\n  def tidy(word, size) = word * size\nend\n"
+  { "stands_beside_the_line" => ["app/models/loop.rb", "class Loop\n  ENV.to_a.first(1).each { |name, _| define_method(name) { 1 } }\nend\n", "::String"],
+    "of_a_mailer_does_not" => ["app/mailers/letter_mailer.rb", "#{WRITTEN}class LetterMailer\n  OPTIONS = { reject_if: proc { 1 } }\nend\n", nil] }.each do |name, (path, text, type)|
+    define_method("test_a_proc_#{name}") do
+      Shop.require!(self)
+      rows = results("", files: { "app/models/basket.rb" => BASKET, "app/helpers/greets_helper.rb" => GREETS, path => text })
+      found = rows.fetch("parameters").find { _1["parameter"] == "word" && _1["owner"] == "::GreetsHelper" }
+      assert_equal [type], [found.fetch("type")], found["reason"]
+    end
+  end
+
   # Ruby asks the record for a name, and it gives one: `define_method` works.
   def test_a_record_that_stands_for_a_name_takes_every_type
     Shop.require!(self)
