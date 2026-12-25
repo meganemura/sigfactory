@@ -2569,6 +2569,7 @@ module Sigfactory
       # A template that no check reads may be the caller.
       forms -= [:uncalled] unless facts.check_templates
       found, rest = TypedForms.findings(untyped_places(decisions, change), texts, change.added, forms:)
+      found = found.sort_by { [_1.fails ? 0 : 1, _1.path, _1.line] }
       if json
         found.each { @out.puts JSON.generate(_1.to_h) }
       else
@@ -2577,11 +2578,19 @@ module Sigfactory
       new = rest.count(&:fresh)
       gone = rest.reject(&:fresh)
       failing = found.count(&:fails)
-      @err.puts "sigfactory: #{count(failing, "line")} of the change to write another way" unless failing.zero?
-      @err.puts "  where one has to stay as it is, write the type of its method in a signature file of your own under sig/" unless failing.zero?
-      @err.puts "sigfactory: #{count(new, "new place")} without a whole type, and no line of the change is known to be the cause; this does not fail" unless new.zero?
-      gone.first(PLACES_SHOWN).each { @err.puts "sigfactory: #{_1} had the type #{_1.before} and has none now: #{_1.reason || _1.type}; this does not fail" }
-      @err.puts "sigfactory: #{gone.size - PLACES_SHOWN} more lost a type so" if gone.size > PLACES_SHOWN
+      advice = found.size - failing
+      unless failing.zero?
+        @err.puts "sigfactory: #{count(failing, "line")} of the change to write another way"
+        @err.puts "  where one has to stay as it is, write the type of its method in a signature file of your own under sig/"
+      end
+      @err.puts "sigfactory: #{count(advice, "line")} of advice, which nobody has to follow" unless advice.zero?
+      @err.puts "sigfactory: #{count(new, "new place")} without a type that no other way to write the change is known to give; nothing to do" unless new.zero?
+      return failing.zero? ? 0 : 1 if gone.empty?
+
+      # Which line took them is not known here, so the change does not fail.
+      @err.puts "sigfactory: #{count(gone.size, "place")} had a type before the change and #{gone.one? ? "has" : "have"} none now, by a line sigfactory cannot name; nothing to do"
+      gone.first(PLACES_SHOWN).each { @err.puts "  #{_1}, was #{_1.before}" }
+      @err.puts "  and #{gone.size - PLACES_SHOWN} more" if gone.size > PLACES_SHOWN
       failing.zero? ? 0 : 1
     rescue Change::Unknown => e
       @err.puts "sigfactory: #{e.message}"
@@ -2592,7 +2601,7 @@ module Sigfactory
     #: (TypedForms::Finding) -> void
     def say_finding(finding)
       @out.puts "#{finding.path}:#{finding.line}: #{finding.what}"
-      @out.puts "  #{finding.fails ? "write" : "no failure, but it would have a type if you"}: #{finding.write}"
+      @out.puts "  #{finding.fails ? "write" : "advice, and no failure"}: #{finding.write}"
       { "no type for" => finding.places, "takes the type from" => finding.lost }.each do |how, places|
         next if places.empty?
 

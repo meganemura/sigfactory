@@ -150,7 +150,7 @@ app/services/import.rb:4: `JSON.parse(text)["title"]` is data from outside, and 
   no type for: Import#title
 ```
 
-It needs `Sigfactory.infer_types = true` in `config/sigfactory.rb`. The change is what the files on disk hold, committed or not, since the commit where the branch left `REF`; with `HEAD`, it is what is not committed yet. sigfactory runs nothing of that commit. It reads the `sig/sigfactory/` committed there, so commit what `sigfactory rbs` writes, as `check --frozen` asks too.
+It needs `Sigfactory.infer_types = true` in `config/sigfactory.rb`. It works out the types of the whole app, so it takes as long as `sigfactory rbs`: from seconds in a small gem to many minutes in an app. The change is what the files on disk hold, committed or not, since the commit where the branch left `REF`; with `HEAD`, it is what is not committed yet. sigfactory runs nothing of that commit. It reads the `sig/sigfactory/` committed there, so commit what `sigfactory rbs` writes, as `check --frozen` asks too.
 
 Three things are never held against a change:
 
@@ -169,7 +169,7 @@ These are the forms it names. A test runs both sides of each, so what the messag
 | `public_send(name)`, `map(&name)`, `instance_variable_set`, or `class_eval` with a name or code that the text does not write out, `Marshal.load` | the call, the variable, or the method written out; JSON in place of `Marshal` |
 | a parameter of a method that no code calls | a call, a test, or no method |
 
-A line that needs no failure is said as advice: where a gem or Ruby calls a method of the same name as a new one, as `build(client)`, sigfactory cannot tell the calls apart, and the parameters stay untyped. A name that nothing else has gives them a type. The name is yours to choose, so the command says it with "no failure, but" and does not exit 1 for it.
+A line that needs no failure is said as advice: where a gem or Ruby calls a method of the same name as a new one, as `build(client)`, sigfactory cannot tell the calls apart, and the parameters stay untyped. A name that nothing else has gives them a type. The name is yours to choose, so the command says it as "advice, and no failure" and does not exit 1 for it.
 
 A line that takes the types of other places away is named with them, as one `map(&name)` can do for most of an app. The rows on options and on a method that no code calls, and the advice on names, are not asked of a gem, whose callers are outside. The last row is asked only where `Sigfactory.check_templates = true`, since a template may be the caller. Where a line has to stay as it is, write the type of its method in a signature file of your own under `sig/`; sigfactory then leaves that method to you.
 

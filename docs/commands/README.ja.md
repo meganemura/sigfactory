@@ -252,6 +252,8 @@ app/services/import.rb:4: `JSON.parse(text)["title"]` is data from outside, and 
 ```
 
 `config/sigfactory.rb` に `Sigfactory.infer_types = true` が必要です。
+アプリ全体の型を求めるので、`sigfactory rbs` と同じだけ時間がかかります。
+小さな gem なら数秒、アプリでは何分もかかることがあります。
 変更とは、ブランチが `REF` から分かれたコミットと、いまディスクにあるファイルとの差です。
 コミットしていない変更も含みます。
 `HEAD` を渡すと、まだコミットしていない変更だけを見ます。
@@ -279,7 +281,7 @@ app/services/import.rb:4: `JSON.parse(text)["title"]` is data from outside, and 
 失敗にはせず、助言として表示する行もあります。
 新しいメソッドと同じ名前を gem や Ruby も呼んでいる場合です(`build(client)` など)。
 sigfactory は呼び出しを区別できないので、引数は型なしのまま残ります。
-ほかにない名前にすれば型が付きますが、名前は書き手が決めるものなので、「no failure, but」と添えて表示し、終了コード 1 の理由にはしません。
+ほかにない名前にすれば型が付きますが、名前は書き手が決めるものなので、「advice, and no failure」と添えて表示し、終了コード 1 の理由にはしません。
 
 `map(&name)` のように 1 行でアプリの大半の型を失わせる行には、型を失った箇所も一緒に表示します。
 gem では呼び出し側が外にあるため、options、呼ばれないメソッド、名前についての助言は表示しません。
