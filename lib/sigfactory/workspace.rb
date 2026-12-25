@@ -135,6 +135,7 @@ require_relative "rails/url_helper_uses"
 require_relative "kept_arguments"
 require_relative "ends/memo_ends"
 require_relative "yielded_values"
+require_relative "doubts/condition_values"
 require_relative "doubts/misread_forms"
 require_relative "doubts/spread_blocks"
 require_relative "class_state"
@@ -4980,6 +4981,11 @@ module Sigfactory
         other = MisreadForms.scan(text)
         other.defs.each { |line, why| early[[path, line]] ||= why }
         other.lines.each { early_lines << [path, _1] }
+        # And one that uses the value of a condition they type too narrowly
+        # (ConditionValues).
+        narrow = ConditionValues.scan(text)
+        narrow.defs.each { |line, why| early[[path, line]] ||= why }
+        narrow.lines.each { early_lines << [path, _1] }
         # A booted app says which method the call left, and a text does not.
         next unless facts.read_from == "text"
 
