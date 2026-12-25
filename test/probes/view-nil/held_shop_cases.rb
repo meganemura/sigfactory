@@ -2,7 +2,7 @@
 
 # A callback stops the request unless @item holds a value, so the page reads one
 # wherever it is rendered after that. Each form lets the page, or another way to
-# render it, run with no value. The first eight are right.
+# render it, run with no value. The first ten are right.
 made = lambda do |name, more = "", calls: ":set_NAME, :require_NAME", body: "render layout: false", page: "<%= item_of_NAME(@item) %>\n", files: {}, tail: "", helper: ""|
   text = "class #{name.capitalize}Controller < ActionController::Base\n  helper #{name.capitalize}Helper\n  before_action #{calls}\n#{more.gsub(/^(?=.)/, "  ")}\n  def show\n    #{body}\n  end\n\n  private\n\n" \
          "  def set_NAME = @item = params[:id] == \"1\" ? 7 : nil\n  def require_NAME\n    head :not_found unless @item\n  end\nend\n#{tail}"
@@ -20,6 +20,8 @@ rows = {
   "titled" => [made.("titled", calls: ":set_NAME, :require_NAME, :set_own", body: "render layout: false").transform_values { _1.sub("  private\n", "  private\n\n  def set_own = instance_variable_set(\"@\#{own_name}\", nil)\n  def own_name = self.class.to_s.remove(\"Controller\").underscore\n") }, ask.("titled", query: "id=1"), "7"],
   "guest" => [made.("guest", files: { "app/controllers/guests_controller.rb" => "class GuestsController < ActionController::Base\n  helper GuestHelper\n  before_action { head(:not_found) if params[:id] == \"2\" }\n  def index\n    @item = 7\n    render template: \"guest/show\", layout: false\n  end\nend\n",
                                       "app/models/shelf_label.rb" => "class ShelfLabel < ApplicationRecord\n  self.abstract_class = true\n  scope :late, -> { set_guest }\n  def self.set_guest = all\nend\n" }), ask.("guest", action: "index", query: "id=1", on: "guests"), "7"],
+  "scripted" => [made.("scripted", files: { "bin/announce" => "#!/usr/bin/env ruby\n\ndef announcing(message)\n  puts message\n  yield\nend\n\nannouncing(\"ready\") { puts 1 }\n" }), ask.("scripted", query: "id=1"), "7"],
+  "listed" => [made.("listed", "def index\n  @customers = Customer.all\n  render layout: false\nend\n", calls: ":set_NAME, :require_NAME, only: :show", page: "<%= render \"line\" %>\n", files: { "app/views/listed/_line.html.erb" => "<%= item_of_listed(@item) %>\n", "app/views/listed/index.html.erb" => "<%= render @customers %>\n", "app/controllers/shelves_controller.rb" => "class ShelvesController < ActionController::Base\nend\n" }).transform_values { _1.sub("ListedController < ActionController::Base", "ListedController < ShelvesController") }, ask.("listed", query: "id=1"), "7"],
   "answered" => [made.("answered", calls: ":set_NAME", body: "@item.to_s\n    render layout: false"), ask.("answered"), "nil"],
   "saved" => [made.("saved", calls: ":set_NAME", body: "(@item.bit_length rescue 1)\n    render layout: false"), ask.("saved"), "nil"],
   "item" => [made.("item", calls: ":set_NAME, :require_NAME, :set_own", body: "render layout: false").transform_values { _1.sub("  private\n", "  private\n\n  def set_own = instance_variable_set(\"@\#{own_name}\", nil)\n  def own_name = self.class.to_s.remove(\"Controller\").underscore\n") }, ask.("item", query: "id=1"), "nil"],
