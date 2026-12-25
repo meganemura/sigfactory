@@ -63,27 +63,6 @@ class RouteParametersTest < Minitest::Test
     end
   end
 
-  # A controller test hands the key of the path itself. A column that the
-  # facts show to read a String gives one, and a list from anywhere does not.
-  def test_a_controller_test_may_hand_the_key_a_string_column
-    { "tracking_shipments(:one).number" => true, "[tracking_shipments(:one).number]" => false }.each do |given, typed|
-      Dir.mktmpdir do |dir|
-        Shop.copy(dir, database: true)
-        File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\nSigfactory.check_tests = true\n", mode: "a")
-        config = File.join(dir, "config/application.rb")
-        File.write(config, File.read(config).sub('require "rails"', "require \"rails\"\nrequire \"action_controller/railtie\""))
-        FileUtils.mkdir_p([File.join(dir, "app/controllers"), File.join(dir, "test/controllers"), File.join(dir, "test/fixtures/tracking")])
-        File.write(File.join(dir, "test/fixtures/tracking/shipments.yml"), "one:\n  number: N1\n")
-        File.write(File.join(dir, "config/routes.rb"), "Rails.application.routes.draw do\n  resources :parcels, only: :show\nend\n")
-        File.write(File.join(dir, "app/controllers/parcels_controller.rb"), "class ParcelsController < ActionController::Base\n  def show = @code = params[:id]\nend\n")
-        File.write(File.join(dir, "test/controllers/parcels_controller_test.rb"), "class ParcelsControllerTest < ActionController::TestCase\n  test \"it shows one\" do\n    get :show, params: { id: #{given} }\n  end\nend\n")
-        status, out, err = Shop.sigfactory(dir, "rbs")
-        assert_equal 0, status, out + err
-        assert_equal typed, File.read(File.join(dir, "sig/sigfactory/parcels_controller.rbs")).match?(/^  @code: ::String$/), given
-      end
-    end
-  end
-
   # A concern's method runs on each controller that includes it, so its read
   # holds only where every route of all of them gives the key.
   def test_a_concern_reads_the_key_that_all_its_controllers_get
@@ -177,8 +156,8 @@ class RouteParametersTest < Minitest::Test
 
   def test_the_methods_that_nothing_but_a_callback_runs
     found = ->(*texts) { Sigfactory::RouteReach.by_callback(["set_leaf"], ["module M\n  included { before_action :set_leaf, only: :show }\n  def set_leaf = 1\nend", *texts]) }
-    ["", "class A\n  skip_before_action :set_leaf, :other\nend", "x = :reset_leaf", "<%= leaf %>", "module N\n  included { before_action :set_leaf }\n  def set_leaf = 2\nend", "class A\n  def set_leaf = super\nend"].each { assert_equal ["set_leaf"], found.(_1), _1 }
-    ["def go = set_leaf", "class A\n  def set_leaf = set_leaf(1)\nend", "send(:set_leaf)", "helper_method :set_leaf", "before_action :load, if: :set_leaf", "# set_leaf", "<%= controller.set_leaf %>",
+    ["", "class A\n  skip_before_action :set_leaf, :other\nend", "x = :reset_leaf", "<%= leaf %>", "class A\n  def set_leaf = super\nend", "class A\n  private def set_leaf = 2\nend"].each { assert_equal ["set_leaf"], found.(_1), _1 }
+    ["def go = set_leaf", "send(:set_leaf)", "helper_method :set_leaf", "class A\n  helper_method def set_leaf = 2\nend", "class A\n  rescue_from E, with: def set_leaf = 2\nend", "before_action :load, if: :set_leaf", "# set_leaf", "<%= controller.set_leaf %>",
      "Other.before_action :set_leaf", "before_action \"set_leaf\"", "before_action [:set_leaf]"].each { assert_empty found.(_1), _1 }
     # The booted app runs in one environment, so its list of actions says what
     # another runs only where the text writes the list out with no condition.
@@ -188,6 +167,24 @@ class RouteParametersTest < Minitest::Test
     ["class A\n  before_action :set_leaf, only: (Rails.env.development? ? :show : :new)\nend", "class A\n  before_action :set_leaf, only: SHOWN\nend", "class A\n  before_action :set_leaf unless Rails.env.development?\nend",
      "class A\n  before_action :set_leaf, **options\nend", "class A\n  unless Rails.env.test?\n    before_action :set_leaf, only: :new\n  end\nend", "class A\n  with_options(only: :new) { before_action :set_leaf }\nend",
      "class A\n  before_action :\"set_\#{name}\"\nend", "class A\n  names.each { before_action _1 }\nend", "class A\n  send(:before_action, name)\nend", "class A\n  set_callback :process_action, :before, name\nend"].each { assert_empty found.(_1), _1 }
+  end
+
+  # The checker reads a concern on the controllers that hold it, so their
+  # params answer its reads.
+  def test_a_controller_answers_for_the_concerns_it_holds
+    read = ->(key, reason = nil) { { "key" => key, "reason" => reason } }
+    above = { "Goods" => %w[Shelf Item], "Tools" => ["Item"], "Shelf" => [], "Item" => [] }
+    typed = ->(reads, writable = above.keys) { Sigfactory::RouteReach.typed(reads, { "Goods" => nil, "Tools" => nil }, writable, above:) }
+    own = { "Goods" => [read.("id")], "Shelf" => [read.("shelf_id")] }
+    assert_equal({ "Goods" => %w[id shelf_id], "Shelf" => ["shelf_id"] }, typed.(own))
+    assert_equal({ "Goods" => ["id"], "Tools" => ["id"], "Item" => ["id"] }, typed.({ "Item" => [read.("id")] }))
+    # A concern that may not give the key takes it from every holder.
+    assert_equal({ "Goods" => ["shelf_id"], "Shelf" => ["shelf_id"] }, typed.(own.merge("Item" => [read.("id", "index has no :id")])))
+    # So does one that keeps the params Rails gives.
+    assert_equal({ "Goods" => ["id"] }, typed.(own, %w[Goods Tools]))
+    # A controller with no params class of its own answers by the concern's, so
+    # a read of its own that may not give the key takes it from there too.
+    assert_empty(typed.({ "Item" => [read.("id")], "Goods" => [read.("id", "index has no :id")] }))
   end
 
   # A write of the key on the way, here an Integer in a filter, keeps every

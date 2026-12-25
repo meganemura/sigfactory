@@ -2116,8 +2116,9 @@ module Sigfactory
     #: (Array[Contracts::Member], Facts) -> Hash[String, String]
     def handed_concerns(typed, facts)
       named, settled = known_classes(facts)
-      names = (facts.expansions&.fetch("route_parameters", nil) || []).map { _1["controller"].to_s.delete_prefix("::") }
-      names = names.select { |name| named[name]&.kind != "class" && typed.any? { _1.method_name.delete_prefix("::") == "#{name}#params" } }
+      rows = facts.expansions&.fetch("route_parameters", nil) || []
+      keys = rows.to_h { [_1["controller"].to_s.delete_prefix("::"), _1["names"].to_s.split(" | ")] }
+      names = keys.keys.select { |name| named[name]&.kind != "class" && typed.any? { _1.method_name.delete_prefix("::") == "#{name}#params" } }
       return {} if names.empty?
 
       texts = other_texts([])
@@ -2131,8 +2132,13 @@ module Sigfactory
 
           RouteReach.handed_module?(text, name, &holds)
         end
-        ["#{name}#params", place.first] if place
-      end.to_h
+        next unless place
+
+        # The checker reads the module on the controllers that hold it, whose
+        # own params then answer its reads.
+        holders = keys.keys.select { |other| other != name && keys.fetch(other).intersect?(keys.fetch(name)) && holds.call(other) }
+        [name, *holders].map { ["#{_1}#params", place.first] }
+      end.flatten(1).to_h
     end
 
     # The Ruby in the tags of each ERB template that the facts hold no code

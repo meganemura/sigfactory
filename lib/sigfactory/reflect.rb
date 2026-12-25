@@ -2562,8 +2562,12 @@ def self.check_scripts = @check_scripts
         # Any controller may hold a shared module, so one controller or one
         # module with params of its own keeps them all as they are.
         own = [*classes.slice(*parents.keys).values, *summary.fetch("modules").values].any? { |entry| %w[params params=].any? { entry.fetch("methods").key?(_1) } }
-        writable += observed.fetch("shared").keys unless own
-        RouteReach.typed(reads, parents, writable, above: above(owners, observed.fetch("shared").keys)).sort.map do |owner, keys|
+        shared = observed.fetch("shared").keys
+        writable += shared unless own
+        # A module that something else holds too may run where no route led.
+        apart = summary.fetch("modules").slice(*(dispatched.values.flat_map { _1.fetch("modules") }.uniq - shared))
+        reads = reads.merge(apart.transform_values { |entry| entry.fetch("reads").map { _1.merge("reason" => "more than controllers hold the module") } })
+        RouteReach.typed(reads, parents, writable, above: above(owners, shared + apart.keys)).sort.map do |owner, keys|
           { "controller" => owner, "names" => keys.sort.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | "),
             "parameters" => "#{PARAMETERS}::#{owner.gsub("::", "_")}" }
         end
