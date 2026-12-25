@@ -46,7 +46,7 @@ module Sigfactory
     # the name that a class or module alias stands for, as written.
     KINDS = { "instance" => :instance, "singleton" => :singleton, "constant" => :constant, "type" => :type, "include" => :include, "extend" => :extend,
               "prepend" => :prepend, "variable" => :variable, "returns_self" => :returns_self, "mentions_self" => :mentions_self, "alias" => :alias,
-              "overloads" => :overloads, "private" => :private, "pure" => :pure, "takes_block" => :takes_block, "typed_block" => :typed_block, "aliased" => :aliased }.freeze #: Hash[String, Symbol]
+              "overloads" => :overloads, "private" => :private, "number" => :number, "pure" => :pure, "takes_block" => :takes_block, "typed_block" => :typed_block, "aliased" => :aliased }.freeze #: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
     # @rbs root: String
@@ -256,7 +256,7 @@ module Sigfactory
       full = Set.new #: Set[String]
       queue = texts.flat_map { |text| kept(UNNAMED, text).map { ["", _1] } } #: Array[[String, untyped]]
       members = [] #: Array[[String, untyped]]
-      below = Set.new(%w[Array Hash Set]) #: Set[String]
+      below = Set.new(%w[number Array Hash Set]) #: Set[String]
       aliases = Set.new #: Set[String]
       above = [] #: Array[[String, String]]
       queue.each do |owner, row|
@@ -590,7 +590,10 @@ module Sigfactory
     def written_numbers
       members = @entries.each_value.flat_map { _1[:members].to_a } #: Array[[Symbol, String]]
       written = members.filter_map { |kind, member| member.delete_suffix("=") if kind == :instance && member.match?(/\A[a-z_]\w*=\z/) }.to_set
-      members.filter_map { |kind, member| member if kind == :number && written.include?(member) }.to_set
+      numbers = members.filter_map { |kind, member| member if kind == :number }.to_set
+      renamed = members.filter_map { |kind, member| member.split(" ") if kind == :alias }
+      nil while renamed.reject! { |given, kept| numbers.include?(kept) && numbers.add(given.to_s) }
+      numbers & written
     end
 
     # The names that some class, module, or interface declares with a block in
