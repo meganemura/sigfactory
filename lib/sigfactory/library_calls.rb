@@ -610,7 +610,7 @@ module Sigfactory
       case by
       when Prism::CallNode
         from = by.receiver
-        return false if ELEMENTS.include?(by.name) && by.block.nil? && constant?(from) && (near.include?(from) || tables[(_ = from).name])
+        return false if ELEMENTS.include?(by.name) && by.block.nil? && (by.arguments&.arguments || []).drop(1).all? { stands?(_1) } && constant?(from) && (near.include?(from) || tables[(_ = from).name])
 
         GETS.include?(by.name) || (!from.nil? && (LibraryValues::WIDE.any? { from.is_a?(_1) } || answered?(from)))
       when Prism::SplatNode then answered?(by.expression, tables, near)
@@ -757,7 +757,9 @@ module Sigfactory
     # and that each text that writes one gives a list or a hash of names that
     # stand there. A name that is a class or a module somewhere is left out,
     # since a class can answer `[]` with anything. It is false where a text
-    # may put a name in that it computes, whichever constant it means.
+    # may put a name in that it computes, whichever constant it means: by a
+    # call on the constant, or on another name for it, as `OPTIONS = DEFAULT`
+    # and `def self.options = DEFAULT` give, where a write does not freeze it.
     # @rbs texts: Enumerable[String]
     #: (Enumerable[String]) -> Hash[Symbol, bool]
     def self.tables(texts)
@@ -768,6 +770,8 @@ module Sigfactory
       about = Regexp.new("\\b(?:#{asked.map { Regexp.escape(_1) }.join("|")})\\b", Regexp::NOENCODING)
       written = Hash.new { |all, name| all[name] = [] } #: Hash[Symbol, Array[bool]]
       filled = Set.new #: Set[Symbol]
+      given = Set.new #: Set[Symbol]
+      loose = Set.new #: Set[Symbol]
       texts.each do |text|
         next unless text.b.match?(about)
 
@@ -775,10 +779,14 @@ module Sigfactory
         listed = nil #: Set[Prism::Node]?
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
+          given.merge(handed_on(node))
           case node
-          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode then written[node.name] << table?(node.value)
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode
+            name = (node.is_a?(Prism::ConstantWriteNode) || node.is_a?(Prism::ConstantOrWriteNode) ? node.name : node.target.name).to_s.to_sym
+            value = node.value
+            written[name] << table?(value)
+            loose << name unless value.is_a?(Prism::CallNode) && value.name == :freeze
           when Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode then written[node.name] << false
-          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode then written[node.target.name.to_s.to_sym] << table?(node.value)
           when Prism::ClassNode, Prism::ModuleNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode then written[node.name.to_s.to_sym] << false
           when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::IndexTargetNode
             filled << (_ = node.receiver).name if constant?(node.receiver)
@@ -790,8 +798,21 @@ module Sigfactory
           end
         end
       end
+      filled.merge(given & loose)
       asked.map(&:to_sym).select { filled.include?(_1) || written.fetch(_1, [false]).all? }.to_h { [_1, !filled.include?(_1)] }
     end
+
+    # The constants that a node gives on as they are: every part of it that is
+    # one, but the receiver of a call and the first part of a path.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Symbol]
+    def self.handed_on(node)
+      return [] if node.is_a?(Prism::ConstantPathNode)
+
+      kept = node.receiver if node.is_a?(Prism::CallNode)
+      node.compact_child_nodes.filter_map { (_ = _1).name if constant?(_1) && !_1.equal?(kept) }
+    end
+    private_class_method :handed_on
 
     # The reads, in the block of `instance_methods(false).each` that a class
     # of the library runs on itself, of the name the block is handed. The

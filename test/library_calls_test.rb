@@ -185,10 +185,24 @@ class LibraryCallsTest < Minitest::Test
     ["VIA[:rows] = :size", "VIA.fetch(:rows)", "VIA << 'size'", "instance_methods(false).each { |m| VIA[m.name.to_sym] = m }", "Other::VIA.key?(:x)"].each { assert_equal({ VIA: true }, kinds.("VIA = {}", _1), _1) }
     ["VIA[:rows] = pick", "Kit::VIA[:rows] = x + y", "VIA[:rows] ||= pick", "VIA.merge!(more)", "VIA.store(:rows, name)", "VIA.default_proc = pick", "def add(name) = VIA[:rows] = name", "VIA.push { pick }", "VIA[:rows], x = pick",
      "instance_methods(false).each { |m| m = pick; VIA[m] = m }", "kit.instance_methods(false).each { |m| VIA[m] = m }", "names.each { |m| VIA[m] = m }"].each { assert_equal({ VIA: false }, kinds.("VIA = {}", _1), _1) }
+    # Another name for the table is a way to put a name in, unless it is frozen.
+    ["OTHER = VIA\nOTHER[:rows] = pick", "def self.options = VIA", "@all = Kit::VIA", "fill(VIA)"].each do |text|
+      assert_equal({ VIA: false }, kinds.("VIA = { rows: :size }", text), text)
+      assert_equal({ VIA: true }, kinds.("VIA = { rows: :size }.freeze", text), text)
+    end
     own = "class Kit\n  VIA = { rows: :size }\n  def go(x) = x.send(VIA[:rows], rows)\nend\n"
     [[{}, []], [{ VIA: true }, []], [{ VIA: false }, [[nil]]]].each do |tables, found|
       assert_equal found, Sigfactory::LibraryCalls.in(own, { "load" => ["Page"] }, Set["Object"], Sigfactory::LibraryCalls::SENDS, Sigfactory::LibraryValues.none(["load"]), [//], tables).fetch("load", [])
     end
+  end
+
+  # The default of a fetch is a value of the caller's.
+  def test_a_fetch_from_a_table_with_a_default
+    found = lambda do |call|
+      Sigfactory::LibraryCalls.in("x.send(#{call}, rows)", { "load" => ["Page"] }, Set["Object"], Sigfactory::LibraryCalls::SENDS, Sigfactory::LibraryValues.none(["load"]), [//], { VIA: true }).fetch("load", [])
+    end
+    ["VIA.fetch(:rows)", "VIA.fetch(:rows, :size)"].each { assert_empty found.(_1), _1 }
+    ["VIA.fetch(:rows, Owner.pick)", "VIA.fetch(:rows, pick)"].each { assert_equal [[nil]], found.(_1), _1 }
   end
 
   # However the call is laid out, and whatever hands the answer on to it.
