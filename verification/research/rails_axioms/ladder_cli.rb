@@ -12,6 +12,8 @@
 #   models=off                        no columns, associations, or query methods
 #   reader=off                        no types read from the bodies of gems
 #   premises=off                      every named premise withdrawn
+#   oracle=rails|all|outside          types a person wrote for the methods that have
+#                                     none (oracle.rb), to see how far they reach
 #
 # An app is booted with every contract first. A run that knows fewer asks
 # nothing the facts do not answer, so it does not boot again.
@@ -57,6 +59,12 @@ module Ladder
   end
 end
 
+if (arm = Ladder::GIVEN["oracle"])
+  require_relative "oracle"
+  Sigfactory::Signatures::Writer.prepend(Module.new do
+    define_method(:write) { (@oracle ||= Oracle.new(arm, @facts)).patch(super()) }
+  end)
+end
 # A run with every contract keeps the facts of the boot. If one of fewer had
 # to boot, the facts would no longer be the same for all, so it stops.
 if ENV["LADDER_NO_BOOT"]
