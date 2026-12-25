@@ -26,4 +26,11 @@ add.("b16", "guard of an in", "case 1\n    in String if (@top = 1) then 1\n    e
 add.("b17", "constant ||=", "self.class::ONE ||= (@top = 1)")
 add.("b18", "while modifier", "@top = 1 while false")
 add.("b19", "ensure after return (right)", "begin\n      1\n    ensure\n      @top = 1\n    end")
+add.("d1", "after a break in the test of a while", "while (break if $PROGRAM_NAME; @top = 1; false) do 1 end")
+add.("d2", "after a break in the test of an until", "until (break if $PROGRAM_NAME; @top = 1; true) do 1 end")
+add.("d3", "after a break in the body that runs first", "begin\n      break if $PROGRAM_NAME\n    end while (@top = 1; false)")
+add.("d4", "after a break in the test that runs last", "begin\n      1\n    end while (break if $PROGRAM_NAME; @top = 1; false)")
+add.("d5", "after a next in the body that runs first", "begin\n      next if $PROGRAM_NAME\n      @top = 1\n    end while false")
+add.("d6", "a write in the body that runs first (right)", "begin\n      @top = 1\n    end while false")
+rows << ["d7 a read in the body that runs first", "class CardD7\n  attr_reader :seen\n  def initialize\n    begin\n      @seen = @top\n    end while (@top = 1; false)\n  end\nend\n", "CardD7.new.seen", "CardD7#seen"]
 CASES = rows.freeze

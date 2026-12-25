@@ -1157,6 +1157,11 @@ module Sigfactory
       # : (Prism::Node?, state) -> state
       def step: (Prism::Node?, state) -> state
 
+      # Whether a break or a next may leave the part of a loop. One of a loop
+      # in it counts too, and one of a block or a def does not.
+      # : (Prism::Node?) -> bool
+      def left?: (Prism::Node?) -> bool
+
       # : (Prism::RescueNode?, state) -> state
       def rescues: (Prism::RescueNode?, state) -> state
 

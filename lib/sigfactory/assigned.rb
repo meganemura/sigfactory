@@ -2286,9 +2286,13 @@ module Sigfactory
           end
           [*branches, node.else_clause ? step(node.else_clause, at) : at].inject { |left, right| meet(left, right) } || at
         when Prism::WhileNode, Prism::UntilNode
-          at = step(node.predicate, state)
-          step(node.statements, at)
-          at
+          # `begin ... end while` runs its body before the first test.
+          first = node.begin_modifier? ? step(node.statements, state) : state
+          first = state if first == :gone || (node.begin_modifier? && left?(node.statements))
+          at = step(node.predicate, first)
+          step(node.statements, at) unless node.begin_modifier?
+          # A break in the test leaves the loop past the rest of the test.
+          [node.predicate, (node.statements if node.begin_modifier?)].any? { left?(_1) } ? meet(at, state) : at
         when Prism::AndNode, Prism::OrNode
           at = step(node.left, state)
           step(node.right, at)
@@ -2318,6 +2322,15 @@ module Sigfactory
           sure = RUNS.any? { _1 === node }
           node.compact_child_nodes.inject(state) { |at, child| sure ? step(child, at) : maybe(child, at) }
         end
+      end
+
+      # Whether a break or a next may leave the part of a loop. One of a loop
+      # in it counts too, and one of a block or a def does not.
+      #: (Prism::Node?) -> bool
+      def left?(node)
+        return false if node.nil? || node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::DefNode)
+
+        node.is_a?(Prism::BreakNode) || node.is_a?(Prism::NextNode) || node.compact_child_nodes.any? { left?(_1) }
       end
 
       #: (Prism::RescueNode?, state) -> state
