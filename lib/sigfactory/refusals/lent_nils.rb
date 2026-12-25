@@ -19,22 +19,28 @@ module Sigfactory
   # raises on nil anyway, and the test would say so itself. A preview of a mail
   # is run by hand and says nothing.
   #
+  # The checker says which method each call reaches, since another method of
+  # the same name may take the same type and read the nil: a line about that
+  # one stays, and so does one about a call whose method is not known.
+  #
   # It is pure: what the checker says of a text and the decided types in, the
   # refusals to leave out out. It knows Prism and nothing of Steep or files.
   module LentNils
     PASSED = /\ACannot pass a value of type `(.+)` as an argument of type `(.+)`/ #: Regexp
 
-    # The methods that the checker names by another name than the def.
-    RUNS = { "new" => "initialize", "perform_later" => "perform", "perform_now" => "perform" }.freeze #: Hash[String, String]
+    # The class methods that hand what they take to an instance's. `new` is
+    # none here: NilStops leaves no nil out of what `initialize` takes.
+    RUNS = { "perform_later" => "perform", "perform_now" => "perform" }.freeze #: Hash[String, String]
 
-    # The arms of the decided types, by the name of the method.
+    # The arms of the decided types, by the method, as `::Digest#perform`.
     # @rbs decided: Array[Parameters::Decision]
     #: (Array[Parameters::Decision]) -> Hash[String, Set[Set[String]]]
     def self.types(decided)
       found = {} #: Hash[String, Set[Set[String]]]
       decided.each do |row|
         type = row.type or next
-        (found[row.method.delete_prefix("self.")] ||= Set.new) << Results.arms(type).to_set
+        own = row.method.delete_prefix("self.")
+        (found["#{row.owner}#{own == row.method ? "#" : "."}#{own}"] ||= Set.new) << Results.arms(type).to_set
       end
       found
     end
@@ -42,17 +48,29 @@ module Sigfactory
     # The refusals of such a nil, with the text they were said of.
     # @rbs rows: Array[Diagnostic] -- of one file
     # @rbs types: Hash[String, Set[Set[String]]] -- as types gives them
+    # @rbs reached: ^() -> Hash[[Integer, Integer, String], Array[String]] -- the methods that the calls of a name reach which start at a place, "" for one the checker does not know
     # @rbs &text: () -> String
-    #: (Array[Diagnostic], Hash[String, Set[Set[String]]]) { () -> String } -> Array[Diagnostic]
-    def self.lent(rows, types, &text)
+    #: (Array[Diagnostic], Hash[String, Set[Set[String]]], ^() -> Hash[[Integer, Integer, String], Array[String]]) { () -> String } -> Array[Diagnostic]
+    def self.lent(rows, types, reached, &text)
       asked = rows.to_h { [_1, without_nil(_1)] }.compact
       return [] if asked.empty? || types.empty?
 
-      methods = passed(text.call)
+      calls = passed(text.call)
+      methods = reached.call
       asked.filter_map do |row, arms|
-        row if methods[[row.line, row.column]]&.any? { |name| [name, RUNS[name]].compact.any? { types[_1]&.include?(arms) } }
+        names = (calls[[row.line, row.column]] || []).flat_map { methods.fetch(_1, [""]) }
+        row if !names.empty? && names.all? { types[def_of(_1)]&.include?(arms) }
       end
     end
+
+    # The def that takes what a call of the method passes.
+    # @rbs name: String -- as `::Digest.perform_later`
+    #: (String) -> String
+    def self.def_of(name)
+      owner, _, own = name.rpartition(".")
+      RUNS.key?(own) && !owner.empty? ? "#{owner}##{RUNS.fetch(own)}" : name
+    end
+    private_class_method :def_of
 
     # What the parameter takes, where the value is refused for its nil alone.
     # @rbs row: Diagnostic
@@ -65,18 +83,19 @@ module Sigfactory
     end
     private_class_method :without_nil
 
-    # The names of the methods that the value at each place is passed to.
+    # The calls that the value at each place is passed to, each by where it
+    # starts and its name.
     # @rbs text: String
-    #: (String) -> Hash[[Integer, Integer], Array[String]]
+    #: (String) -> Hash[[Integer, Integer], Array[[Integer, Integer, String]]]
     def self.passed(text)
-      found = {} #: Hash[[Integer, Integer], Array[String]]
+      found = {} #: Hash[[Integer, Integer], Array[[Integer, Integer, String]]]
       waiting = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = waiting.shift)
         waiting.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::CallNode)
 
         (node.arguments&.arguments || []).flat_map { _1.is_a?(Prism::KeywordHashNode) ? _1.elements.flat_map { |one| [one, *one.compact_child_nodes] } : [_1] }.each do |value|
-          (found[[value.location.start_line, value.location.start_character_column]] ||= []) << node.name.to_s
+          (found[[value.location.start_line, value.location.start_character_column]] ||= []) << [node.location.start_line, node.location.start_character_column, node.name.to_s]
         end
       end
       found
