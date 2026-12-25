@@ -476,11 +476,41 @@ module Sigfactory
     # The nodes of the defs where the checker's type of a value says nothing:
     # it takes the type of `x ||= value` from the value written and leaves out
     # the old one, which may be a list, and any other name may carry it on. A
-    # method that such a def hands an argument to is one of them. The memo a
+    # method that such a def hands one of those to is one of them, and one with
+    # no parameters, as an action has none, is handed nothing. The memo a
     # def ends with is none, since its result is joined with the variable's
     # type (MemoEnds).
     # : (Array[Assigned::Def]) -> Set[Prism::Node]
     def unsure: (Array[Assigned::Def]) -> Set[Prism::Node]
+
+    # The nodes that ask a value which part of them runs.
+    BRANCHES: Array[untyped]
+
+    # The nodes that hand a value on to another name, beside the writes.
+    HANDS: Array[untyped]
+
+    # The nodes and the calls that leave a branch.
+    LEAVES: Array[untyped]
+
+    STOPS: Array[Symbol]
+
+    # The nodes of a def that carry a local that `||=` writes on: the ones
+    # around a name of it, and around each name that one of those writes,
+    # fills, or hands to a block. The checker may take a branch that asks it
+    # for one that never runs, so a name written there is one too. Nil where
+    # that cannot be told by names: another kind of memo, a frame handed
+    # out, or such a branch that leaves.
+    # : (Array[Prism::Node]) -> Set[Prism::Node]?
+    def self.carried: (Array[Prism::Node]) -> Set[Prism::Node]?
+
+    # The names of the variables that a node reads or writes itself.
+    # : (Prism::Node) -> Array[Symbol]
+    def self.named_by: (Prism::Node) -> Array[Symbol]
+
+    # The names of the variables that a node writes itself, the parameters of
+    # a block among them.
+    # : (Prism::Node) -> Array[Symbol]
+    def self.written_by: (Prism::Node) -> Array[Symbol]
 
     # The calls on a value that holds no collection. What one gives comes
     # from no name its receiver is written with.
