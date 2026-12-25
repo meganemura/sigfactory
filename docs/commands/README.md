@@ -127,7 +127,7 @@ test/support/receipt_printer.rb:8:38: where is not checked: order.line_items is 
 
 This is a statement about the models, not an inferred type: the value could be anything else that responds to the same names, and sigfactory writes no signature from it. To have the call checked, declare the type in the app's own signature files, such as `def heading: (Customer customer) -> String` under `sig/`. `--json` outputs these as `calls` and `models`.
 
-## `sigfactory untyped [--all | --since REF] [--json]`
+## `sigfactory untyped [--all | --since REF [--quick]] [--json]`
 
 Lists what sigfactory leaves untyped, why, and what the app can do about it, grouped by class or module. A reason that holds more than three entries is printed once, at the first of them, with three of the entries and how many it holds. `--all` prints each entry on its own line. `--json` prints one object per entry with `owner`, `subject`, `reason`, and `fix`.
 
@@ -152,6 +152,8 @@ app/services/import.rb:4: `JSON.parse(text)["title"]` is data from outside, and 
 
 It needs `Sigfactory.infer_types = true` in `config/sigfactory.rb`. It works out the types of the whole app, so it takes as long as `sigfactory rbs`: from seconds in a small gem to many minutes in an app. The change is what the files on disk hold, committed or not, since the commit where the branch left `REF`; with `HEAD`, it is what is not committed yet. sigfactory runs nothing of that commit. It reads the `sig/sigfactory/` committed there, so commit what `sigfactory rbs` writes, as `check --frozen` asks too.
 
+`--quick` is for the loop of writing, asking, and writing again. It goes on from where the last whole run settled, kept under `.sigfactory/cache/`, and works out only what the changed files hold. On an app where a whole run took 13 minutes, asking again after a small edit took 3. It writes no signatures, so ask once without it before you commit, as CI does: a type that a change takes away in a file it does not touch shows there alone. Where no whole run is kept, it is one.
+
 Three things are never held against a change:
 
 - a place that had no type before it;
@@ -168,7 +170,7 @@ These are the forms it names. A test runs both sides of each, so what the messag
 | `options[:limit]` of `**options` or `options = {}` | a keyword, `limit:` |
 | a list or a hash that starts empty and is filled in `each` | `map`, or `to_h` with a block |
 | `2 * 5.minutes` | `5.minutes * 2` |
-| `public_send(name)`, `map(&name)`, `instance_variable_set`, or `class_eval` with a name or code that the text does not write out, `Marshal.load` | the call, the variable, or the method written out; JSON in place of `Marshal` |
+| `public_send(name)`, `map(&name)`, `instance_variable_set`, or `class_eval` with a name or code that the text does not write out, `Marshal.load` | the call, the variable, or the method written out; for `public_send("mark_as_#{status}")`, a `case` with each call and an `else` that raises; JSON in place of `Marshal` |
 | `Import.new(json, **import_options)`, with a hash whose keywords the call does not name | each keyword in the call, `limit: 5` |
 | a parameter of a method that no code calls | a call, a test, or no method |
 

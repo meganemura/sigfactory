@@ -66,6 +66,7 @@ class TypedFormsTest < Minitest::Test
     outside_said_given: ["def phrase = params.fetch(:q)", "def phrase\n    q = params.fetch(:q) #: String\n    q\n  end"],
     outside_said_less: ["def note\n    row = JSON.parse(request.raw_post) #: Hash[String, untyped]\n    row[\"size\"]\n  end", "def note\n    row = JSON.parse(request.raw_post) #: { \"name\" => String?, \"size\" => Integer? }\n    row[\"size\"]\n  end"],
     commented: ["def phrase\n    count = Order.count #: String\n    count\n  end", "def phrase = String(Order.count)"],
+    computed_prefix: ["def mark_as_paid = 1\n  def mark_as_open = 2\n  def mark_by(status) = public_send(\"mark_as_\#{status}\")\n  def self.go = new.mark_by(ENV.fetch(\"A\"))", "def mark_as_paid = 1\n  def mark_as_open = 2\n  def mark_by(status)\n    case status\n    when \"paid\" then mark_as_paid\n    when \"open\" then mark_as_open\n    else raise ArgumentError, \"no such status: \#{status}\"\n    end\n  end\n  def self.go = new.mark_by(ENV.fetch(\"A\"))"],
     computed: ["def pick(name) = Order.first!.public_send(name)\n  def self.go = new.pick(ENV.fetch(\"A\"))", "def pick(name)\n    order = Order.first!\n    case name\n    when \"note\" then order.note\n    else order.status\n    end\n  end\n  def self.go = new.pick(ENV.fetch(\"A\"))"]
   }.freeze
 
@@ -84,6 +85,7 @@ class TypedFormsTest < Minitest::Test
         end
       end
 
+      signatures = -> { Dir[File.join(root, "sig/sigfactory/**/*.rbs")].sort.to_h { [_1, File.read(_1)] } }
       place.(0)
       status, out, err = Shop.sigfactory(root, "untyped", "--since", "HEAD", "--json")
       assert_equal 1, status, err
@@ -94,11 +96,19 @@ class TypedFormsTest < Minitest::Test
       end
 
       place.(1)
+      # A quick run goes on from the last whole one, writes nothing, and
+      # says the same of each form.
+      held = signatures.()
+      status, out, err = Shop.sigfactory(root, "untyped", "--since", "HEAD", "--quick")
+      assert_equal [0, ""], [status, out], err
+      refute_includes err, "no whole run"
+      assert_equal held, signatures.()
+
       status, out, err = Shop.sigfactory(root, "untyped", "--since", "HEAD")
       assert_equal [0, ""], [status, out], err
       APP.each_key do |form|
         written = Dir[File.join(root, "sig/sigfactory/{#{form},#{form}_controller}.rbs")].map { File.read(_1) }.join
-        results = written.scan(/^  (?:%a\{pure\} )?(?:private )?def (?:self\.)?(?:go|limit|call|total_with_postage|lonely|wait|phrase|number|note|pick): \(.*\) \?\{ \(\?\) -> untyped \} -> (.+)$/).flatten
+        results = written.scan(/^  (?:%a\{pure\} )?(?:private )?def (?:self\.)?(?:go|limit|call|total_with_postage|lonely|wait|phrase|number|note|pick|mark_by): \(.*\) \?\{ \(\?\) -> untyped \} -> (.+)$/).flatten
         refute_empty results, "#{form}: #{written}"
         assert_empty results.grep(/untyped/), written
       end
@@ -107,6 +117,14 @@ class TypedFormsTest < Minitest::Test
       _, out, err = Shop.sigfactory(root, "assumed", "--json")
       said = out.lines.map { JSON.parse(_1) }.select { _1["assumed"] == Sigfactory::TypeComments::PREMISE }
       assert_equal ["{ \"name\" => String?, \"size\" => Integer? }", "String", "String?"], said.map { _1["type"] }.uniq.sort_by { [_1[0] == "{" ? 0 : 1, _1] }, err
+
+      place.(0)
+      held = signatures.()
+      status, out, err = Shop.sigfactory(root, "untyped", "--since", "HEAD", "--quick", "--json")
+      assert_equal 1, status, err
+      named = ->(found) { found.map { _1.values_at("path", "line", "form") }.sort }
+      assert_equal named.(rows), named.(out.lines.map { JSON.parse(_1) }), err
+      assert_equal held, signatures.()
     end
   end
 

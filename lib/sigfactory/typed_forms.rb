@@ -616,13 +616,13 @@ module Sigfactory
           given = node.expression
           return if given.nil? || given.is_a?(Prism::SymbolNode)
 
-          Match.new(form: :computed, node: node, what: what, write: "write the call out in a block, `{ |item| item.title }`; where there are several names, choose with a `case` and write each call out")
+          Match.new(form: :computed, node: node, what: what, write: "write the call out in a block, `{ |item| item.title }`; where there are several names, choose with a `case`, write each call out, and raise in its `else`")
         when Prism::CallNode
           first = node.arguments&.arguments&.first
           literal = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
           write = if SENDS.include?(node.name) && first && !literal
                     what = "`#{shown(node)}` calls a method whose name the text does not give"
-                    "call the method by its name, `item.title`; where there are several, choose with a `case` and write each call out"
+                    "call the method by its name, `item.title`; where there are several, choose with a `case`, write each call out, and raise in its `else`"
                   elsif node.name == :instance_variable_set && !literal then "write each variable out, `@title = title`"
                   elsif %i[class_eval module_eval instance_eval eval].include?(node.name) && first then "write the code out where it runs, each method with `def`"
                   elsif node.receiver&.slice.to_s.match?(/\A(?:::)?Marshal\z/) && node.name == :load

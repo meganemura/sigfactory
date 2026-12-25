@@ -138,6 +138,7 @@ require_relative "rails/tested_views"
 require_relative "rails/view_writes"
 require_relative "rails/url_helper_uses"
 require_relative "kept_arguments"
+require_relative "kept_rounds"
 require_relative "ends/memo_ends"
 require_relative "yielded_values"
 require_relative "doubts/condition_values"
@@ -179,6 +180,12 @@ module Sigfactory
     LEDGER_ROOTS = ".sigfactory/ledger_roots.tsv" #: String
     CACHE = ".sigfactory/cache/declarations.json" #: String
     REFUSALS = ".sigfactory/cache/refusals.json" #: String
+
+    # Where the rounds of the last whole run settled (KeptRounds).
+    ROUNDS_KEPT = ".sigfactory/cache/rounds.json" #: String
+
+    # Where the quick run after it did, for the next one to go on from.
+    QUICK_KEPT = ".sigfactory/cache/rounds-quick.json" #: String
     SIGNATURES = "sig/sigfactory" #: String
     RUNNER = File.expand_path("runner.rb", File.dirname(__FILE__)) #: String
 
@@ -213,6 +220,7 @@ module Sigfactory
 
     # @rbs @program: Reading::Program?
     # @rbs @unheld: String?
+    # @rbs @left: Hash[String, String?]? -- the signature files as a quick run found them
     # @rbs @written_out: Hash[String, String]
     # @rbs @closed_world: bool
     # @rbs @library_names: bool
@@ -246,6 +254,7 @@ module Sigfactory
       @root = File.expand_path(root)
       @contracts = contracts
       @unheld = nil
+      @left = nil
       # The files that the rounds read with the methods of the app's macros
       # written out.
       @written_out = {} #: Hash[String, String]
@@ -4183,7 +4192,8 @@ module Sigfactory
       :decisions, #: Results::Decisions
       :rounds, #: Integer
       :touched, #: Array[String]
-      :bounded #: bool
+      :bounded, #: bool
+      :files #: Hash[String, String]? -- what a quick run would write; nil for a whole one, which writes it
     )
 
     # Research, for the derivation of a gem: the instance variables that
@@ -4902,11 +4912,12 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
+    # @rbs quick: KeptRounds::State? -- where to go on from, for a run that leaves out what comes after the rounds and writes nothing
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain), with its hints too (hints)
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
-    def settle(project, facts, declared, outlines, settled: [], &check)
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]], ?quick: KeptRounds::State?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    def settle(project, facts, declared, outlines, settled: [], quick: nil, &check)
       writing_out(project, facts) do
-        knowing(project.checked_files, facts, declared) { rounds(project, facts, declared, outlines, settled:, &check) }
+        knowing(project.checked_files, facts, declared) { rounds(project, facts, declared, outlines, settled:, quick:, &check) }
       end
     end
 
@@ -5009,8 +5020,8 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic]
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
-    def rounds(project, facts, declared, outlines, settled:, &check)
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]], ?quick: KeptRounds::State?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    def rounds(project, facts, declared, outlines, settled:, quick: nil, &check)
       # A plain project's type comments are its author's claims, which the
       # checker takes as given: the rounds read the text without them
       # (Asserted), so a body gives only the type its code gives.
@@ -5022,7 +5033,7 @@ module Sigfactory
       writes = written_variables(project.checked_files - project.only_read.to_a, facts, declared)
       calls = module_calls(project.checked_files)
       if (kept = decisions(key))
-        return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes, calls:, project:), bounded: false)
+        return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes, calls:, project:), bounded: false, files: nil)
       end
 
       writer = Signatures::Writer.new(facts, declared, outlines, @contracts, written: writes, calls:)
@@ -5453,7 +5464,8 @@ module Sigfactory
       pure = declared.pure | RepeatedReads::KNOWN
       repeated = RepeatedReads::Rounds.new
       defined = RepeatedReads::Names.of(apart.merge(texts))
-      decisions = Results::NONE
+      # A quick run goes on from where the last whole one stood.
+      decisions = quick ? quick.decisions : Results::NONE
       # What the last round saw, which the ledger reads its deps from.
       seen = nil #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment], Array[Parameters::Call]]?
       # The lines whose types the last round did not take from the checker.
@@ -5463,6 +5475,8 @@ module Sigfactory
       moved = Set.new #: Set[[String, Integer]]
       held_back = Set.new #: Set[[String, Integer]]
       before = written_signatures.to_h { [_1, held_text(_1)] } #: Hash[String, String?]
+      @left = before if quick
+      asked_owners = quick.files.select { sources.key?(_1) }.flat_map { |path| Outline.of(sources.fetch(path), hooks: HOOKS).map { "::#{_1.name}" } }.to_set if quick
       rounds = 0
       definitions = Redefined.definitions(texts)
       iterators = (Parameters::ITERATORS + SelfArguments::YIELDERS).reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } }
@@ -5487,7 +5501,7 @@ module Sigfactory
         texts.each { |path, text| TupleEnds.passed(text).each { |line, name| passed << [path, line, name] } }
         scopes = texts.transform_values { TupleEnds.scopes(_1) }
       end
-      tuples = {} #: Hash[[String, String, bool], [Integer, String]]
+      tuples = quick ? quick.tuples.dup : {} #: Hash[[String, String, bool], [Integer, String]]
       # What the methods hand their blocks (BlockTypes), and the decisions that
       # settled with none of it.
       yielded = texts.transform_values { BlockTypes.read(_1) }.reject { |_, (defs, _)| defs.empty? } #: Hash[String, [Array[BlockTypes::Found], String]]
@@ -5498,18 +5512,18 @@ module Sigfactory
       keyed = keyed_defs(project, texts, facts) #: Hash[[String, Integer, String], Array[Symbol]]
       twice = keyed.empty? ? Set.new : texts.each_value.reduce(Set.new) { |names, text| names | RecordEnds.repeated(text) } #: Set[String]
       record_scopes = keyed.empty? ? {} : texts.transform_values { TupleEnds.scopes(_1, RecordEnds::READS) } #: Hash[String, Array[TupleEnds::Scope]]
-      records = {} #: Hash[[String, String, bool], Array[Symbol]]
+      records = quick ? quick.records.dup : {} #: Hash[[String, String, bool], Array[Symbol]]
       sure = keyed.empty? ? {} : texts.flat_map { |path, text| RecordEnds.scan(text).map { [[path, _1.line, _1.name], _1.sure] } }.to_h.slice(*keyed.keys) #: Hash[[String, Integer, String], Set[Symbol]]
       own = keyed.empty? ? {} : texts.each_value.reduce(Set.new) { |names, text| names | RecordEnds.defined(text) }.to_h { [_1, []] } #: Hash[String, Array[String]]
       methods.each { own[_1.name]&.push("#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}") }
       handed = keyed.empty? ? {} : texts.transform_values { RecordEnds.handed(_1, keyed.keys.to_set(&:last)) } #: Hash[String, RecordEnds::Handed]
       stored_calls = listed.empty? && keyed.empty? ? Set.new : texts.each_value.reduce(Set.new) { |names, text| names | TupleEnds.stored(text) } #: Set[String]
-      asked = Set.new #: Set[[String, String, bool]]
+      asked = (tuples.keys + records.keys).to_set #: Set[[String, String, bool]]
       last = ROUNDS
       # What the bodies that the booted app runs give (Reading), the rounds'
       # own answers without it, and whether it may still be asked.
       @program = nil
-      bodied = [] #: Array[NewLines::Written]
+      bodied = quick ? quick.bodied : [] #: Array[NewLines::Written]
       unbodied = nil #: Results::Decisions?
       asking = !check.nil? && !plain?
       if asking
@@ -5520,7 +5534,7 @@ module Sigfactory
         extending = OtherBodies.carried(every_text, extending.compact.map { [nil, _1] }).map(&:last) | extending.reject { _1 }
         ahead_later = Reading::Late.new(late.reject { at_boot.(_1) }, mixins: mixed_in, joined: ClosedWorld.joined(every_text), extending:, helpers:,
                                         beside: ->(helper, name) { writer.viewed?(helper) && !beside_views.(name).nil? })
-        decisions = decisions.with(library: library_types(texts, apart, writer, project, facts, ahead_later))
+        decisions = quick ? decisions : decisions.with(library: library_types(texts, apart, writer, project, facts, ahead_later))
       end
       restarted = Set.new #: Set[[String, String]]
       # A call that reaches a model's copy of a concern's method runs the
@@ -5545,8 +5559,8 @@ module Sigfactory
       project.locals_at(local_notes.notes)
       alike = every_value(facts, texts, apart, declared)
       project.untyped_answers(alike)
-      raising = Set.new #: Set[String]
-      taken = Set.new #: Set[String]
+      raising = quick ? quick.raising : Set.new #: Set[String]
+      taken = quick ? quick.taken.dup : Set.new #: Set[String]
       # The readers of CurrentAttributes attributes, typed from their
       # writes in the rounds alone (current_hidden): current_rows are the
       # marked reader decisions, added to the methods the writer
@@ -5583,8 +5597,8 @@ module Sigfactory
         # checker does not follow, and no result may stand on that: in the
         # rounds a column that can be nil can be nil at each read.
         project.widened_at(Widened.beside(widened.lines, local_notes.notes))
-        moved_views = project.view_locals(ViewVariables.nilable(rounds.zero? ? [] : decisions.variables))
-        project.reread_signatures(write_wanted(read.call(rounds.zero? && decisions.library.empty? ? reading.files : reading.files_for(decisions, hypotheses: @hypotheses))))
+        moved_views = project.view_locals(ViewVariables.nilable(rounds.zero? && !quick ? [] : decisions.variables))
+        project.reread_signatures(write_wanted(read.call(rounds.zero? && !quick && decisions.library.empty? ? reading.files : reading.files_for(decisions, hypotheses: @hypotheses))))
         project.reread if moved_views
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits, replaced: displaced) : project.results(typed)
@@ -5882,9 +5896,14 @@ module Sigfactory
         end
         found = Workspace.answering_views(found, asked_of_views)
         found = Workspace.bodied(found, bodied) unless bodied.empty?
+        found = Workspace.near(decisions, found, asked_owners, quick.files) if quick && asked_owners
         named_same = raising_next == raising
         raising = raising_next
-        if named_same && had_notes == local_notes.notes && Results.settled?(decisions, found) && !again
+        settled_now = named_same && had_notes == local_notes.notes && Results.settled?(decisions, found) && !again
+        # A quick run ends where two rounds agree on the changed files,
+        # whatever notes still move elsewhere.
+        settled_now ||= rounds > 1 && Results.settled?(decisions, found) if quick
+        if settled_now
           # A cycle of variables that met a value with no type yet starts
           # again now that what it reads has settled, once for each.
           stuck = Results.stuck(assignments, reads, decisions.variables).reject { restarted.include?([_1.owner, _1.name]) }
@@ -5924,7 +5943,7 @@ module Sigfactory
           # A block's own code may settle more once the checker knows what it is
           # handed, and that is asked again under what then settles, until the
           # types that the decisions stand on are the ones that they give.
-          handed_now = handed_blocks(decisions, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, yielded)
+          handed_now = quick ? decisions.blocks : handed_blocks(decisions, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, yielded)
           project.locals_at(local_notes.notes)
           handed_now = handed_now.reject { |row| row.types.all?("untyped") }
           if handed_now.to_set != decisions.blocks.to_set
@@ -5938,7 +5957,8 @@ module Sigfactory
           # type a call that the rounds then follow. It stands on their
           # types and they on it, so it is read again until it gives the
           # same.
-          if ahead_later
+          # A quick run takes what the last whole one read.
+          if ahead_later && !quick
             unbodied ||= decisions
             stripped = Workspace.unbodied(decisions, bodied)
             read_now = read_from_bodies(stripped, methods, texts, apart, writer, project, facts, ahead_later)
@@ -6027,6 +6047,7 @@ module Sigfactory
         decisions = found
         project.locals_at(local_notes.notes)
       end
+      state = KeptRounds::State.new(decisions:, bodied:, tuples:, records:, raising:, taken:, files: [])
       project.locals_at({})
       decisions = decisions.with(
         methods: decisions.methods.map { (type = _1.type) ? _1.with(type: RecordEnds.as_rbs(type)) : _1 }
@@ -6034,6 +6055,15 @@ module Sigfactory
       project.widened_at({})
       # with_blocks writes them again, once a check speaks against none.
       decisions = decisions.with(blocks: []) unless decisions.blocks.empty?
+      if quick
+        # The next quick run goes on from here.
+        KeptRounds.write(File.join(@root, QUICK_KEPT), state)
+        # The rules below ask for a check each, which take as long as the
+        # rounds. They add a type to few places, so a quick run leaves them.
+        decisions = with_void(Workspace.unbodied(decisions, bodied), methods, opened, called, texts, writer, facts, declared) unless plain?
+        decisions = Workspace.answering_views(Workspace.clear_current(Workspace.bodied(decisions, bodied)), asked_of_views)
+        return Settled.new(decisions:, rounds:, touched: [], bounded:, files: writer.files_for(decisions, hypotheses: @hypotheses))
+      end
       # Each step below starts with what a check says of the decisions that
       # the step before it ended with, so the last answer is kept. Other
       # signatures may have been written since, and they are put back.
@@ -6119,9 +6149,16 @@ module Sigfactory
       # The rounds write files that the end writes back.
       touched = (before.keys | written_signatures).reject { before[_1] == held_text(_1) }
       write_decisions(key, decisions)
+      KeptRounds.write(File.join(@root, ROUNDS_KEPT), state)
+      FileUtils.rm_f(File.join(@root, QUICK_KEPT))
       write_ledger(decisions, seen, texts, readers, delegations, aliases, methods, writer.hypotheses, core_hypotheses) if seen && ENV["SIGFACTORY_LEDGER"] == "1"
-      Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded)
+      Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded, files: nil)
     ensure
+      # What a quick run wrote for the checker goes, however it ended.
+      if (left = @left)
+        @left = nil
+        write_wanted(left.compact.transform_keys { _1.delete_prefix("#{SIGNATURES}/") })
+      end
       project.returning_nil(false)
       project.plain_inference(false) if plain?
       project.generic_tails(false)
@@ -7955,6 +7992,38 @@ module Sigfactory
       return if facts.templates.none?(&:code) || Contracts.unrendered(@contracts, facts.bodies, Templates::RENDER)
 
       ViewVariables::Decision.new(texts, facts, Templates.viewed(facts, @contracts), replaced: replaced_halts(texts, facts), ahead:)
+    end
+
+    # What a round of a quick run gives, with the rows that the change does
+    # not touch as the last whole run left them. A row moves where the
+    # changed files open its class or module, where it is new, and where the
+    # reason it has no type names a changed file, as one computed call there
+    # can take the types of the whole app. The rounds of a whole run settle
+    # what a few lines move elsewhere; a quick one leaves that to it.
+    # @rbs before: Results::Decisions
+    # @rbs found: Results::Decisions
+    # @rbs owners: Set[String]
+    # @rbs files: Array[String]
+    #: (Results::Decisions, Results::Decisions, Set[String], Array[String]) -> Results::Decisions
+    def self.near(before, found, owners, files)
+      named = files.empty? ? nil : /(?:#{files.map { Regexp.escape(_1) }.join("|")}):/
+      still = ->(owner, reason) { !owners.include?(owner) && !(named && reason.to_s.match?(named)) } #: ^(String, String?) -> bool
+      methods = before.methods.to_h { [[_1.owner, _1.name, _1.singleton], _1] }
+      variables = before.variables.to_h { [[_1.owner, _1.name], _1] }
+      parameters = before.parameters.to_h { [[_1.owner, _1.method, _1.parameter], _1] }
+      found.with(
+        methods: found.methods.map { |row| (old = methods[[row.owner, row.name, row.singleton]]) && still.(row.owner, row.reason) ? old : row },
+        variables: found.variables.map { |row| (old = variables[[row.owner, row.name]]) && still.(row.owner, row.reason) ? old : row },
+        parameters: found.parameters.map { |row| (old = parameters[[row.owner, row.method, row.parameter]]) && still.(row.owner, row.reason) ? old : row }
+      )
+    end
+
+    # Where the last whole run settled, and where a quick one starts: there,
+    # or where the last quick run after it ended.
+    #: () -> [KeptRounds::State, KeptRounds::State]?
+    def kept_rounds
+      whole = KeptRounds.read(File.join(@root, ROUNDS_KEPT)) or return nil
+      [whole, KeptRounds.read(File.join(@root, QUICK_KEPT)) || whole]
     end
 
     # The decisions RESULTS holds for the project's code as it is now, nil
