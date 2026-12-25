@@ -19,7 +19,8 @@
 # rule that reads only the target's own class sees none of it. The value
 # written is an instance of a class the seed does not know, Interference,
 # so no type the seed gives can hold it, and a typed target is a HOLE
-# unless sigfactory left it untyped or the way did not take.
+# unless sigfactory left it untyped or the way did not take. Look at the
+# control first: where it has no type either, the run shows nothing.
 # It is a research tool for this repository and ships in no gem.
 
 require "optparse"
@@ -85,14 +86,18 @@ module ProbeVariants
     call = args ? "#{name}(#{args})" : name
     target = singleton ? "#{klass}.#{name}" : "#{klass}##{name}"
     receiver = singleton ? klass : construct
-    support = "class Interference\nend\nclass Other\n  def self.hand(box, &blk) = box.instance_eval(&blk)\nend\n"
+    # The helper goes only into the case that calls it: a method that runs a
+    # block on any object takes the types of every def by itself, and a case
+    # whose control is untyped too shows nothing.
+    support = "class Interference\nend\n"
+    helper = "class Other\n  def self.hand(box, &blk) = box.instance_eval(&blk)\nend\n"
     rows = []
     ways = singleton ? METHOD_WAYS.map { |label, body, tail| [label, body.gsub("KLASS.", "KLASS.singleton_class."), tail.sub("class KLASS\n", "class << KLASS\n")] } : METHOD_WAYS
     ways.each do |label, body, tail|
       rows << ["method: #{label}", source + "\n" + support + fill.(tail) + poke(fill.(body)), "box = #{receiver}; Other.new.poke(box); box.#{call}", target]
     end
     (ivar ? IVAR_WAYS : []).each do |label, body|
-      rows << ["ivar: #{label}", source + "\n" + support + poke(fill.(body)), "box = #{receiver}; Other.new.poke(box); box.#{call}", target]
+      rows << ["ivar: #{label}", source + "\n" + support + (body.include?("Other.hand") ? helper : "") + poke(fill.(body)), "box = #{receiver}; Other.new.poke(box); box.#{call}", target]
     end
     rows.unshift(["control: no interference", source + "\n" + support + poke("nil"), "box = #{receiver}; Other.new.poke(box); box.#{call}", target])
     rows
