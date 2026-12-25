@@ -1,0 +1,1 @@
+- A column whose `normalizes` block may give something else than a String, as `-> { it.to_sym }` does, is untyped, and one whose block gives nil for some text, as `-> { it.presence }` does, may be nil. A record keeps what the block gives until it is read again. A column that is no text and has such a block is untyped too.
