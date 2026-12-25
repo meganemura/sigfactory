@@ -112,7 +112,7 @@ module Sigfactory
       texts.each do |text|
         next unless text.include?("@") && ON_TESTS.any? { text.include?(_1) }
 
-        blocks = [Prism.parse(text).value] #: Array[Prism::Node]
+        blocks = [Trees.parse(text).value] #: Array[Prism::Node]
         blocks.each do |node|
           blocks.concat(node.compact_child_nodes)
           block = node.block if node.is_a?(Prism::CallNode) && ON_TESTS.include?(node.name.to_s)
