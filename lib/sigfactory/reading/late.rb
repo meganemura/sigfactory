@@ -22,6 +22,7 @@ module Sigfactory
       # @rbs @joined: Set[String]
       # @rbs @extending: Array[String?]
       # @rbs @helpers: Set[String]?
+      # @rbs @beside: ^(String, String) -> bool
       # @rbs @named: Hash[Classes, Hash[String, Array[String]]]
       # @rbs @lines: Hash[[Classes, Atom], Array[Array[String]]]
       # @rbs @answered: Hash[Classes, Hash[[Entry, Set[Atom]], bool]]
@@ -32,13 +33,15 @@ module Sigfactory
       # @rbs joined: Set[String] -- the last names of the classes that a text puts below another or mixes a module into
       # @rbs extending: Array[String?] -- the last names of the modules that the texts give to relations, nil for any
       # @rbs helpers: Set[String]? -- the app's helper modules where a view may get another helper later, nil where none does
-      #: (Array[Redefined::Definition], mixins: Array[[String?, String?]]?, joined: Set[String], extending: Array[String?], helpers: Set[String]?) -> void
-      def initialize(definitions, mixins:, joined:, extending:, helpers:)
+      # @rbs beside: ^(String, String) -> bool -- whether a test, a script, or a page that holds the helper module may answer the name itself
+      #: (Array[Redefined::Definition], mixins: Array[[String?, String?]]?, joined: Set[String], extending: Array[String?], helpers: Set[String]?, ?beside: ^(String, String) -> bool) -> void
+      def initialize(definitions, mixins:, joined:, extending:, helpers:, beside: ->(_helper, _name) { false })
         @definitions = definitions
         @mixins = mixins
         @joined = joined
         @extending = extending
         @helpers = helpers
+        @beside = beside
         @named = {}
         @lines = {}
         @answered = {}
@@ -68,7 +71,7 @@ module Sigfactory
       # @rbs classes: Classes
       #: (Array[[String?, String?]], Entry, Set[Atom], Classes) -> bool
       def ahead_later?(mixins, entry, on, classes)
-        mixins.any? { |host, name| mixes?(host, name, entry, on, classes) } || on.any? { view?(_1, classes) } || extends?(entry, on, classes) || @definitions.any? { defines?(_1, entry, on, classes) }
+        mixins.any? { |host, name| mixes?(host, name, entry, on, classes) } || on.any? { view?(_1, classes) || (!_1.itself && @beside.call(_1.name, entry.name.to_s)) } || extends?(entry, on, classes) || @definitions.any? { defines?(_1, entry, on, classes) }
       end
 
       # Whether a module with a method of the name goes into a class or module

@@ -27,6 +27,8 @@ module Sigfactory
 
       @named: Hash[Classes, Hash[String, Array[String]]]
 
+      @beside: ^(String, String) -> bool
+
       @helpers: Set[String]?
 
       @extending: Array[String?]
@@ -42,8 +44,9 @@ module Sigfactory
       # @rbs joined: Set[String] -- the last names of the classes that a text puts below another or mixes a module into
       # @rbs extending: Array[String?] -- the last names of the modules that the texts give to relations, nil for any
       # @rbs helpers: Set[String]? -- the app's helper modules where a view may get another helper later, nil where none does
-      # : (Array[Redefined::Definition], mixins: Array[[String?, String?]]?, joined: Set[String], extending: Array[String?], helpers: Set[String]?) -> void
-      def initialize: (Array[Redefined::Definition], mixins: Array[[ String?, String? ]]?, joined: Set[String], extending: Array[String?], helpers: Set[String]?) -> void
+      # @rbs beside: ^(String, String) -> bool -- whether a test, a script, or a page that holds the helper module may answer the name itself
+      # : (Array[Redefined::Definition], mixins: Array[[String?, String?]]?, joined: Set[String], extending: Array[String?], helpers: Set[String]?, ?beside: ^(String, String) -> bool) -> void
+      def initialize: (Array[Redefined::Definition], mixins: Array[[ String?, String? ]]?, joined: Set[String], extending: Array[String?], helpers: Set[String]?, ?beside: ^(String, String) -> bool) -> void
 
       # Whether another method may answer in place of the entry on the value.
       # @rbs entry: Entry
