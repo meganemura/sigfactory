@@ -32,24 +32,6 @@ transitive dependencies between differently worded conditions. An agent
 can investigate these separately. A diagnostic may describe an unreachable
 call and still needs review.
 
-## Keep the evidence behind each group
-
-When you need all three reports, run one command from the app root.
-Keep the output private, outside the project.
-
-```sh
-work=$(mktemp -d)
-bundle exec sigfactory assumed --roots --json --with-inputs > "$work/review.json"
-```
-
-This writes one JSON object with three arrays. `assumed` holds the rows of
-`assumed --json`, `leaks` those of `assumed --leaks --json`, and `roots`
-those of `assumed --roots --json`. The grouping uses the same two passes
-that produced the input rows. There is no need to repeat either command.
-With no handwritten signatures the leak pass is skipped and `leaks` is
-empty. Check the exit status before using the output. A failed pass
-produces no combined report.
-
 ## Record a source check
 
 Keep `.sigfactory/premises.json` local. Copy the library entry's `id` as
@@ -74,3 +56,21 @@ Use the full version from the lock including any platform suffix. Review
 local path dependencies and application overrides again after source edits
 even if their versions stayed the same. A reviewed row stays visible and
 has no effect on generated signatures or checking.
+
+## Keep the evidence behind each group
+
+When you need all three reports, run one command from the app root.
+Keep the output private, outside the project.
+
+```sh
+work=$(mktemp -d)
+bundle exec sigfactory assumed --roots --json --with-inputs > "$work/review.json"
+```
+
+This writes one JSON object with three arrays. `assumed` holds the rows of
+`assumed --json`, `leaks` those of `assumed --leaks --json`, and `roots`
+those of `assumed --roots --json`. The grouping uses the same two passes
+that produced the input rows. There is no need to repeat either command.
+With no handwritten signatures the leak pass is skipped and `leaks` is
+empty. Check the exit status before using the output. A failed pass
+produces no combined report.
