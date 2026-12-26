@@ -1847,6 +1847,10 @@ module Sigfactory
         place = sources.sort.find { |_, text| text.match?(words) }&.first
         found[member.method_name] ||= place if place
       end
+      if facts.check_tests && typed.any? { _1.method_name == "Capybara::DSL#page" }
+        place = Workspace.page_override(whole, definitions)
+        found["Capybara::DSL#page"] ||= place if place
+      end
       typed.select { CONFIGURATION_READERS.include?(_1.method_name) }.each do |member|
         place = sources.find { |_, text| Workspace.configures?(text) }&.first
         found[member.method_name] ||= place if place
@@ -3231,6 +3235,27 @@ module Sigfactory
       writers.to_h { |writer| [writer, groups.select { |_, group| group.all? { answers_itself?(_1, writer, spaces) } }.keys.to_set] }
     end
 
+    # A shared context can install a def directly on the example group.
+    # It then wins even when the DSL itself has its original reader.
+    # A module configured in a different file can also answer first.
+    #: (Hash[String, String], Array[Redefined::Definition]) -> String?
+    def self.page_override(texts, definitions)
+      places = definitions.select { ClosedWorld.gives?(_1, "page") }
+      texts.each do |path, text|
+        if text.match?(/\b(?:shared_context|shared_examples(?:_for)?|ExampleGroup)\b/) &&
+           (places.any? { _1.path == path } || Outline.spelled_in(text, ["page"]).any?)
+          return path
+        end
+        next unless text.include?("configure")
+
+        Specs.included(Trees.parse(text).value).each do |included|
+          name = included.path.split("::").last
+          return path if places.any? { |place| place.owners&.any? { _1.split("::").last == name } }
+        end
+      end
+      nil
+    end
+
     # The words that take a type away wherever a text of the app spells
     # them. `CachingKeyGenerator.new(own).generate_key(salt)` gives what
     # `own` gives, so that type holds only for the generators that the
@@ -3246,6 +3271,21 @@ module Sigfactory
       # matcher host after boot. A shared context can supply it to every
       # group, and ExampleGroup can define it directly.
       "RSpec::Matchers#expect" => /\b(?:(?:Value|Block)?ExpectationTarget|UndefinedValue|ExampleGroup|include_context|shared_context|shared_examples(?:_for)?)\b/,
+      # A test can install a nearer constant after the application boots.
+      "Capybara::DSL#page" => /
+        \b(?:const_set|autoload)\b
+        # RSpec takes a full name and Rails takes a module and a symbol.
+        # Only a literal naming a different constant is harmless here.
+        | \bstub_const\b (?! \s* \(? \s* (?:
+            ["'] (?:(?!Capybara\b)[A-Z]\w*::)* (?!Capybara\b)[A-Z]\w* ["']
+          | (?:[A-Z]\w*::)* [A-Z]\w* \s*,\s* :(?!Capybara\b)[A-Z]\w*
+        ) \s*, )
+        | \b(?:class|module)\s+(?:::)?(?:\w+\s*::\s*)*Capybara\b
+        | \bCapybara\b(?:\s|\\\n|\#[^\n]*\n)*(?:[,)]|in\b|\|\|=|&&=|=(?!=))
+        | (?<!:)[:'"]Capybara\b
+        | \bCapybara\s*::\s*DSL\s*(?:\.|::|&\.)
+        | \bcapybara_specified_session\b | @(?:session_pool|specified_session)\b
+      /x,
       "Rails::<<self#env" => /\bEnvironmentInquirer\b/
     }.freeze #: Hash[String, Regexp]
 
@@ -3269,7 +3309,7 @@ module Sigfactory
 
     # The methods whose name is a word of many an option, as `env: "test"`,
     # so spelling it says nothing. replaced_readers asks who takes the name.
-    COMMON_WORDS = ["Rails::<<self#env"].freeze #: Array[String]
+    COMMON_WORDS = ["Rails::<<self#env", "Capybara::DSL#page"].freeze #: Array[String]
 
     # The readers of a request's cookie jar, which lies in the request and
     # not in a variable that their own defs read (JarWrites).
