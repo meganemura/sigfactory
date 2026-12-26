@@ -12,10 +12,12 @@ on:
       - "verification/**"
   # No paths-ignore here: main requires a check of this workflow, and a pull
   # request that skips the workflow would wait for it forever. The changes
-  # job leaves the tests out instead.
+  # job leaves the tests out instead. Draft pull requests skip probes until
+  # they are marked ready for review.
   pull_request:
-  # Every night, and in a pull request or a release, CI tests each Ruby that
-  # sigfactory supports. A push to main tests the newest alone.
+    types: [opened, synchronize, reopened, ready_for_review]
+  # Every night, on a push to main, and in a release, CI tests each Ruby that
+  # sigfactory supports. A pull request tests the primary Ruby alone.
   schedule:
     - cron: "47 17 * * *"
   workflow_dispatch:
@@ -40,13 +42,15 @@ concurrency:
 
 # Actions are pinned to a commit. A tag can be moved to another commit.
 jobs:
-  # Says whether the tests run. On a pull request, GitHub checks out the
-  # merge with the base, so the diff to the first parent is the change. A
-  # rename counts as both of its paths. Every other event runs the tests.
+  # Says which jobs run. On a pull request, GitHub checks out the merge with
+  # the base, so the diff to the first parent is the change. A rename counts
+  # as both of its paths. Every other event runs every job.
   changes:
     runs-on: ubuntu-latest
     outputs:
       tests: ${{ steps.paths.outputs.tests }}
+      probes: ${{ steps.paths.outputs.probes }}
+      verified: ${{ steps.paths.outputs.verified }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request'
@@ -56,18 +60,49 @@ jobs:
       - id: paths
         env:
           EVENT: ${{ github.event_name }}
+          DRAFT: ${{ github.event.pull_request.draft || false }}
         run: |
           tests=true
+          probes=true
+          verified=true
           if [ "$EVENT" = pull_request ]; then
-            paths=$(git diff --name-only --no-renames HEAD^1 HEAD)
-            printf '%s\n' "$paths"
-            # No test reads another workflow than this one.
-            unread='^(docs|verification)/|\.md$|^\.github/workflows/(?!ci\.yml$)'
-            if ! grep -qvP "$unread" <<< "$paths"; then
-              tests=false
+            # git quotes a name such as "docs/caf\303\251.rb" unless -z is given,
+            # and no rule below would know the quoted one, so each name ends with
+            # a NUL here and in grep -z. In the C locale, grep reads a name as
+            # bytes, so one that is no UTF-8 matches too. The names go to a file,
+            # since a pipe would hide that git failed.
+            export LC_ALL=C
+            paths="$RUNNER_TEMP/paths"
+            git diff -z --name-only --no-renames HEAD^1 HEAD > "$paths"
+            tr '\0' '\n' < "$paths"
+            if [ -s "$paths" ]; then
+              # No test reads another workflow than this one.
+              unread='^(docs|verification)/|\.md$|^\.github/workflows/(?!ci\.yml$)'
+              if ! grep -zqvP "$unread" "$paths"; then
+                tests=false
+              fi
+              # Probes are skipped only when every changed file is known not to
+              # reach them. bin/probe loads test_helper.rb and what that file
+              # requires, so under test/ the test files alone are known.
+              probes_unread='^(docs|verification|changelog|\.agents)/|^[^/]+\.md$|^\.github/workflows/(?!ci\.yml$)|^test/(?!probes/|fixture/).*_test\.rb$'
+              if ! grep -zqvP "$probes_unread" "$paths"; then
+                probes=false
+              fi
+              # A push to main that changes verification/ or docs/ alone starts no
+              # run (paths-ignore above), so what the job reads there is checked
+              # here or not before the night.
+              verified_needed='^lib/sigfactory/(signatures|contracts)|^verification/|^test/fixture/|^docs/learn/examples/|^Gemfile(\.lock)?$|^\.github/(workflows/ci\.yml|actions/shop-bundle/)'
+              if ! grep -zqP "$verified_needed" "$paths"; then
+                verified=false
+              fi
+            fi
+            if [ "$DRAFT" = true ]; then
+              probes=false
             fi
           fi
           echo "tests=$tests" >> "$GITHUB_OUTPUT"
+          echo "probes=$probes" >> "$GITHUB_OUTPUT"
+          echo "verified=$verified" >> "$GITHUB_OUTPUT"
 
   # The fixture tests boot test/fixture/shop with its own bundle, so it is
   # installed first, and SIGFACTORY_FIXTURE=required fails a test that
@@ -80,7 +115,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        ruby: ${{ fromJSON(github.workflow == 'CI' && github.event_name == 'push' && '["4.1"]' || '["4.0", "4.1"]') }}
+        ruby: ${{ fromJSON(github.workflow == 'CI' && github.event_name == 'pull_request' && '["4.1"]' || '["4.1", "4.0"]') }}
         # sigfactory checks with scarp where its gem is installed, as it is
         # in this bundle, and with Steep anywhere else. A push or a pull
         # request has no inputs, so it runs scarp alone.
@@ -123,7 +158,7 @@ jobs:
   # run here (test/collection_readers.rb); the test job runs the rest the same.
   collection:
     needs: changes
-    if: needs.changes.outputs.tests == 'true'
+    if: needs.changes.outputs.tests == 'true' && !(github.workflow == 'CI' && github.event_name == 'pull_request')
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -210,7 +245,7 @@ jobs:
   # so it does not run here a second time.
   probes:
     needs: changes
-    if: needs.changes.outputs.tests == 'true' && !(github.workflow == 'CI' && github.event_name == 'push')
+    if: needs.changes.outputs.probes == 'true' && !(github.workflow == 'CI' && github.event_name == 'push')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -226,9 +261,7 @@ jobs:
           persist-credentials: false
       - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
         with:
-          # The base has to run too, and a base before Ruby 4.1 was supported
-          # never ends there. 4.1 once such bases are gone.
-          ruby-version: "4.0"
+          ruby-version: "4.1"
           bundler-cache: true
       # A shop case boots a copy of the fixture, as the fixture tests do.
       - name: Install the fixture's bundle
@@ -299,10 +332,13 @@ jobs:
   # fails the job. A change to the Writer, the contracts, or the fixture
   # that the Lean models do not take would otherwise merge on green and
   # show only as a failed coverage measurement after it. It boots
-  # the shop once for the facts, so the shop's bundle is installed. It runs on
-  # every pull request, docs only included, as the Lean side asked: the
-  # gate is cheap next to the test job, and a skip would read as a pass.
+  # the shop once for the facts, so the shop's bundle is installed. On a pull
+  # request it runs when the change touches the Writer, the contracts, the
+  # fixture, verification/, the learning examples, the bundle, or this file;
+  # every other event runs it, so a push to main covers the rest of lib/.
   verified:
+    needs: changes
+    if: needs.changes.outputs.verified == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -397,7 +433,8 @@ jobs:
           SCARP_RBS_DIR="$(bundle info rbs --path)"
           SCARP_GEM_PATH="$(bundle exec ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
           export SCARP_RBS_DIR SCARP_GEM_PATH
-          scarp="$(bundle exec ruby -rscarp -e 'print Scarp.executable')"
+          # Ruby 4.1 loads what -r names before the bundle, unless it is told first.
+          scarp="$(bundle exec ruby -rbundler/setup -rscarp -e 'print Scarp.executable')"
           lines="$RUNNER_TEMP/safe.jsonl"
           status=0
           bundle exec ruby -I../tydy/lib ../tydy/exe/tydy safe "$BASE" "$HEAD" --root ../change --checker "$scarp" > "$lines" || status=$?
@@ -418,3 +455,8 @@ jobs:
       - name: Fail when a job failed or was cancelled
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
+      - name: Fail while pull request is a draft
+        if: github.event_name == 'pull_request' && github.event.pull_request.draft
+        run: |
+          echo "Draft pull requests skip probes; mark ready for review to run the full pre-merge check." >&2
+          exit 1

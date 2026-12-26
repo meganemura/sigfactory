@@ -46,15 +46,23 @@ class ProbeToolTest < Minitest::Test
   end
 
   # Against a base, only a verdict that moved is printed, and a second run
-  # on the same commit reads its rows from the cache.
+  # on the same commit reads its rows from the cache. A value such as
+  # RUBY_VERSION hangs on the Ruby that ran the case, so another Ruby, here
+  # this one under another name, reads none of them and keeps its own.
   def test_a_base_prints_only_changed_verdicts
-    Dir.mktmpdir do |cache|
+    Dir.mktmpdir do |dir|
+      cache = File.join(dir, "rows")
+      other = File.join(dir, "other.rb")
+      File.write(other, %(Object.send(:remove_const, :RUBY_DESCRIPTION)\nRUBY_DESCRIPTION = "ruby 0.0"\n))
       env = { "SIGFACTORY_PROBE_CACHE" => cache }
-      args = [RbConfig.ruby, PROBE, "--checker", "steep", "--base", "HEAD", "-e", "class Q\n  def get = 1\nend\n", "-x", "Q.new.get"]
-      out, status = Open3.capture2e(env, *args)
-      assert status.success?, out
-      assert_match(/^1 rows, 0 changed: 0 new HOLE or error, 0 gone; base has 0 HOLE or error$/, out)
-      refute_empty Dir[File.join(cache, "*.json")]
+      args = [PROBE, "--checker", "steep", "--base", "HEAD", "-e", "class Q\n  def get = 1\nend\n", "-x", "Q.new.get"]
+      kept = [[], [], ["-r", other]].map do |first|
+        out, status = Open3.capture2e(env, RbConfig.ruby, *first, *args)
+        assert status.success?, out
+        assert_match(/^1 rows, 0 changed: 0 new HOLE or error, 0 gone; base has 0 HOLE or error$/, out)
+        Dir[File.join(cache, "*.json")].size
+      end
+      assert_equal [1, 1, 2], kept
     end
   end
 

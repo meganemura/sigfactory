@@ -9,7 +9,8 @@
 #   check.sh --fast   what takes seconds and needs no Lean: the layout, the
 #                     counts, and the shipped contracts against their folders
 #
-# CI runs --fast on every pull request and everything once a day.
+# CI runs --fast on a pull request that touches verification/ or what it
+# reads most (the verified job of ci.yml), and everything once a day.
 set -uo pipefail
 cd "$(dirname "$0")"
 

@@ -18,7 +18,7 @@ if ! bash verification/dependencies/isolated_dependency_check.sh "$output/invent
   tail -n 25 "$output/dependencies.log" >&2
   exit 1
 fi
-bundle exec ruby -rjson -e '
+bundle exec ruby -rbundler/setup -rjson -e '
   count = JSON.parse(File.read(ARGV.fetch(0))).fetch("summary").fetch("total_rbs_members")
   abort "The smoke plan did not emit a dependency signature" unless count.positive?
   puts "Verified #{count} dependency method declarations"
