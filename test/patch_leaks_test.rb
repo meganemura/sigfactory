@@ -8,7 +8,7 @@ class PatchLeaksTest < Minitest::Test
     leak = Sigfactory::Leaks::Leak.new(path: "sig/desk.rbs", line: 2, type: "String",
       subject: "the result of Desk##{name}", kind: "result", at: "lib/desk.rb:#{line}",
       what: "`#{code}`: ::#{parser}#parse gives `untyped`")
-    Sigfactory::PatchLeaks::Entry.new(leak:, source: code, locals: { input => 0 }, temporary: "value")
+    Sigfactory::PatchLeaks::Entry.new(leak:, ending: code, source: code, locals: { input => 0 }, temporary: "value")
   end
 
   def test_moves_and_renames_are_neither_fixes_nor_new_leaks
@@ -45,6 +45,21 @@ class PatchLeaksTest < Minitest::Test
     assert_nil Sigfactory::PatchLeaks.advice(found.first)
     found = Sigfactory::PatchLeaks.entries([call]) { "class Desk\n  def run(label)\n    save(label)\n  end\nend" }
     assert_includes Sigfactory::PatchLeaks.advice(found.first), "::Kernel.raise(::TypeError) unless ::String === label"
+  end
+
+  def test_guard_the_returned_value_once_even_when_the_parser_is_not_the_last_call
+    ["::JSON.parse(text)", "JSON.parse(text.strip)", 'JSON.parse(text)["name"]', "JSON.parse(text) # data", "JSON.parse(\n    text\n  )"].each do |expr|
+      source = "def title(text)\n  #{expr}\nend"
+      result = Sigfactory::PatchLeaks.entries([entry(line: 2).leak]) { source }.first
+      assert_includes Sigfactory::PatchLeaks.advice(result), "value = #{expr}\n::Kernel.raise"
+    end
+    assigned = Sigfactory::PatchLeaks.entries([entry(line: 2).leak]) { "def title(text)\n  raw = JSON.parse(text)\n  raw\nend" }.first
+    assert_includes Sigfactory::PatchLeaks.advice(assigned), "After this assignment, write `::Kernel.raise(::TypeError) unless ::String === raw`"
+    ["JSON.parse(text) if valid", "JSON.parse(text)\n  other", "JSON.parse(text); other", "other(JSON.parse(text))"].each do |expr|
+      source = "def title(text)\n  #{expr}\nend"
+      result = Sigfactory::PatchLeaks.entries([entry(line: 2).leak]) { source }.first
+      assert_nil Sigfactory::PatchLeaks.advice(result)
+    end
   end
 
   def test_compare_written_results_even_without_a_generated_method_diff

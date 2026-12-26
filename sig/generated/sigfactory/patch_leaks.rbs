@@ -11,18 +11,26 @@ module Sigfactory
 
       attr_reader locals(): Hash[String, Integer]
 
+      attr_reader ending(): String?
+
       attr_reader temporary(): String
 
-      def self.new: (Leaks::Leak leak, String source, Hash[String, Integer] locals, String temporary) -> instance
-                  | (leak: Leaks::Leak, source: String, locals: Hash[String, Integer], temporary: String) -> instance
+      def self.new: (Leaks::Leak leak, String source, Hash[String, Integer] locals, String? ending, String temporary) -> instance
+                  | (leak: Leaks::Leak, source: String, locals: Hash[String, Integer], ending: String?, temporary: String) -> instance
 
-      def self.members: () -> [ :leak, :source, :locals, :temporary ]
+      def self.members: () -> [ :leak, :source, :locals, :ending, :temporary ]
 
-      def members: () -> [ :leak, :source, :locals, :temporary ]
+      def members: () -> [ :leak, :source, :locals, :ending, :temporary ]
     end
 
     # : (Array[Leaks::Leak]) { (String) -> String? } -> Array[Entry]
     def self.entries: (Array[Leaks::Leak]) { (String) -> String? } -> Array[Entry]
+
+    # Guard what the method returns, not an intermediate parser result.
+    # A call may continue on a later line, or be the right side of a
+    # larger expression. Only replace a whole statement on its own lines.
+    # : (Array[String], Integer) -> String?
+    def self.final_expression: (Array[String], Integer) -> String?
 
     # Only the complete scope tells a local read from a bare method call.
     # : (String) -> Hash[Integer, Hash[String, Integer]]

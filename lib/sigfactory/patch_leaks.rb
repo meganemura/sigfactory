@@ -11,6 +11,7 @@ module Sigfactory
       :leak, #: Leaks::Leak
       :source, #: String
       :locals, #: Hash[String, Integer]
+      :ending, #: String?
       :temporary #: String
     )
 
@@ -25,8 +26,41 @@ module Sigfactory
         by_line = reads[path] ||= local_reads(lines.join)
         name = temporary[path] ||= unused(lines.join)
         empty = {} #: Hash[String, Integer]
-        Entry.new(leak:, source: lines[number.to_i - 1].to_s.strip, locals: by_line.fetch(number.to_i, empty), temporary: name)
+        ending = final_expression(lines, number.to_i) if leak.kind == "result" && lines[number.to_i - 1].to_s.include?("JSON.parse")
+        Entry.new(leak:, ending:, source: lines[number.to_i - 1].to_s.strip, locals: by_line.fetch(number.to_i, empty), temporary: name)
       end
+    end
+
+    # Guard what the method returns, not an intermediate parser result.
+    # A call may continue on a later line, or be the right side of a
+    # larger expression. Only replace a whole statement on its own lines.
+    #: (Array[String], Integer) -> String?
+    def self.final_expression(lines, number)
+      Trees.nodes(Trees.of(lines.join).value).each do |node|
+        next unless node.is_a?(Prism::DefNode) && node.body.is_a?(Prism::StatementsNode)
+
+        last = node.body.body.last
+        assignment = node.body.body[-2]
+        if last.is_a?(Prism::LocalVariableReadNode) && assignment.is_a?(Prism::LocalVariableWriteNode) &&
+            assignment.name == last.name && assignment.location.start_line == number &&
+            assignment.slice == lines[number - 1].to_s.strip && lines[last.location.start_line - 1].to_s.strip == last.slice
+          return last.slice
+        end
+        next unless last && last.location.start_line == number
+        statement = lines[(number - 1)...last.location.end_line].to_a.join.strip
+        next unless statement.start_with?(last.slice)
+
+        suffix = statement.delete_prefix(last.slice)
+        next unless suffix.empty? || suffix.match?(/\A\s*#/)
+
+        value = last.is_a?(Prism::ReturnNode) ? last.arguments&.arguments&.first : last
+        next if last.is_a?(Prism::ReturnNode) && !last.arguments&.arguments&.one?
+        next unless value.is_a?(Prism::CallNode) && value.slice.match?(/\A(?:::)?JSON\.parse\(/)
+        next if Trees.nodes(value).any? { _1.is_a?(Prism::BlockNode) || _1.is_a?(Prism::StringNode) && _1.opening_loc&.slice.to_s.start_with?("<<") }
+
+        return value.slice + suffix
+      end
+      nil
     end
 
     # Only the complete scope tells a local read from a bare method call.
@@ -106,8 +140,11 @@ module Sigfactory
       source = entry.source
       klass = "::#{type.delete_prefix("::")}"
       temp = entry.temporary
-      if leak.kind == "result" && source.match?(/\AJSON\.parse\([a-z_]\w*\)\z/)
-        return "#{at}: #{leak.subject} promises #{type}. Replace the final expression with\n#{temp} = #{source}\n::Kernel.raise(::TypeError) unless #{klass} === #{temp}\n#{temp}"
+      if leak.kind == "result" && (ending = entry.ending)
+        if ending.match?(/\A[a-z_]\w*\z/)
+          return "#{at}: #{leak.subject} promises #{type}. After this assignment, write `::Kernel.raise(::TypeError) unless #{klass} === #{ending}`."
+        end
+        return "#{at}: #{leak.subject} promises #{type}. Replace the final expression with\n#{temp} = #{ending}\n::Kernel.raise(::TypeError) unless #{klass} === #{temp}\n#{temp}"
       end
       local = source[/\A([a-z_]\w*)\z/, 1] || source[/\A(?:@[a-z_]\w*\s*=\s*)([a-z_]\w*)\z/, 1]
       name = leak.subject.split(/[.#]/).last
