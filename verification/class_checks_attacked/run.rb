@@ -19,10 +19,11 @@ Dir.mktmpdir do |top|
   end
   _, _, err = Shop.sigfactory(dir, "rbs"); puts err[0, 1500]
   whys = JSON.parse(File.read("#{dir}/.sigfactory/results.json"))["interfaces"].to_h { |x| ["#{x["owner"].delete_prefix("::")}##{x["method"]}", x["reason"] || x["asks"].inspect] }
+  JSON.parse(File.read("#{dir}/.sigfactory/results.json"))["methods"].each { |x| puts "WHY #{x["owner"]}##{x["name"] || x["method"]} #{x["type"]} #{x["reason"].to_s[0, 260]}" if ENV["WHY"] && x["owner"].to_s.match?(/#{ENV["WHY"]}/) }
   Dir["#{dir}/sig/sigfactory/**/*.rbs"].sort.each do |f|
     next unless SHOW.any? { File.basename(f).start_with?(_1) }
     _, _, ds = RBS::Parser.parse_signature(File.read(f))
-    walk = ->(d, pre) { n = pre + d.name.to_s.delete_prefix("::"); d.members.each { |m| m.respond_to?(:members) ? walk.(m, "#{n}::") : (next unless m.is_a?(RBS::AST::Members::MethodDefinition); k = "#{n}##{m.name}"; t = m.overloads.map { |o| o.method_type.type.param_to_s }.join(" | "); puts format("%-4s %-34s %-60s %s", ruby[k] ? (t.include?("untyped") ? "ok" : "ASK!") : "", k, t, (ruby[k] ? "takes #{ruby[k]}; " : "") + whys[k].to_s[0, 110])) } }
+    walk = ->(d, pre) { n = pre + d.name.to_s.delete_prefix("::"); d.members.each { |m| m.respond_to?(:members) ? walk.(m, "#{n}::") : (next unless m.is_a?(RBS::AST::Members::MethodDefinition); k = "#{n}##{m.name}"; t = m.overloads.map { |o| o.method_type.type.param_to_s }.join(" | "); t = "() -> #{m.overloads[0].method_type.type.return_type}" if t.empty?; puts format("%-4s %-34s %-60s %s", ruby[k] ? (t.include?("untyped") ? "ok" : "ASK!") : "", k, t, (ruby[k] ? "takes #{ruby[k]}; " : "") + whys[k].to_s[0, 110])) } }
     ds.each { |d| walk.(d, "") if d.respond_to?(:members) }
   end
   puts "CHECK"; _, out, = Shop.sigfactory(dir, "check", "--no-baseline"); puts out.lines.grep(/#{SHOW.join("|")}|callers/).map{_1[0,330]}

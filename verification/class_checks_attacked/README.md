@@ -14,6 +14,8 @@ boots one copy of the shop with the forms of a file, calls the methods with Ruby
 - `other_defs.rb`: instance variables, a def handed on to, classes below, defs written twice.
 - `retried.rb`: a `retry` after another value was given, transactions, and variables written between the check and the read.
 - `blank.rb`: a class under `BasicObject`, whose `raise` is a missing method.
+- `again.rb`: more ways to give the constant, the value, or the raise, tried on the repairs.
+- `current.rb`: checks ahead of `super` in the writers of `Current`.
 
 ## Found at 14ef9073c
 
@@ -23,3 +25,6 @@ boots one copy of the shop with the forms of a file, calls the methods with Ruby
 - `sigfactory assumed` counts a parameter only where the check names it: not one that asks through another local or in a method it is handed on to.
 
 No caller that Ruby takes was refused.
+
+At 0cf4ddfdf all of these are closed, and `again.rb` and `current.rb` found nothing more.
+The suite found one fault that no form here has: the facts call `eql?` on the classes of the app, so a class with an `eql?` of its own that takes other arguments stops them.
