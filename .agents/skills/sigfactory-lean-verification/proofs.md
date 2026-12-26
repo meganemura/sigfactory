@@ -35,6 +35,12 @@ so split off that step. For a trace of outputs, a final state alone says
 nothing about earlier reads. Prove the property for each emitted value as
 well, or track it in the accumulated state.
 
+For a sequence of expressions, the heap can change between steps. See
+`CoreRuby.go_eval`. Its local lemma `safeHere (List.subset_append_left ..)`
+restricts the original write check to the first expression. For the next
+one, `safeAfter hstab1 hdom1 (List.subset_append_right ..)` first uses
+heap stability and domain preservation to recover the receiver’s class.
+
 ## A result from one of several sources
 
 For a reader, a choice or a fallback, show which source supplied a returned
