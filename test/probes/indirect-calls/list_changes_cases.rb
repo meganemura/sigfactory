@@ -2,11 +2,18 @@
 
 # A constant expression can change the contents of a list while evaluating
 # to the same number before and after the assertion's block.
-CASES = %w[items @items].product(
+direct = %w[items @items].product(
   [' << "x"', '.push("x")', '.concat(["x"])', '.replace(["x"])', '[0] = "x"', ".size"],
   %w[assert_no_difference assert_no_changes]
-).map do |name, operation, assertion|
+)
+indirect = ["items", "@items", "(items)", "((@items))"].product(
+  ['.send(:push, "x")', '.public_send(:concat, ["x"])', '.__send__(:replace, ["x"])', '.send(:send, :push, "x")', '.send(:size)'],
+  %w[assert_no_difference]
+)
+indirect.concat(["(items)", "((@items))"].product([' << "x"', '.push("x")', '.size'], %w[assert_no_difference]))
+CASES = (direct + indirect).map do |name, operation, assertion|
   expression = "#{name}#{operation}"
+  name = name.delete("()")
   source = <<~RUBY
     require "active_support"
     require "minitest"

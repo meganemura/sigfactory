@@ -17,6 +17,12 @@ class FrameWritesTest < Minitest::Test
       assert_empty scan.call(call, "other"), call
       assert_empty scan.call("#{assertion}('#{name}.size') {}", name)
     end
+    %w[items @items].product(%w[send public_send __send__], [":push, 1", ":concat, [1]", '"replace", [1]', ":send, :push, 1", "name, 1"]).each do |name, dispatch, args|
+      # A computed name can also reach a frame writer in another method.
+      expected = args == "name, 1" ? [1, 2] : [1]
+      assert_equal expected, scan.call("assert_no_difference('((#{name})).#{dispatch}(#{args}); 0') {}", name).sort
+      assert_empty scan.call("assert_no_difference('(#{name}).#{dispatch}(:size); 0') {}", name)
+    end
     assert_equal [1], scan.call("assert_no_difference('@items = [1]; 0') {}", "@items")
   end
 
