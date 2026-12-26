@@ -54,6 +54,7 @@ require_relative "parameters"
 require_relative "performed"
 require_relative "passed_on"
 require_relative "plain"
+require_relative "printed_code"
 require_relative "overridden_calls"
 require_relative "page_holds"
 require_relative "plain_shadows"
@@ -2158,30 +2159,22 @@ module Sigfactory
       templates.select { |path, _| path.end_with?(".erb") }.transform_values { |text| "Class.new do\n#{RouteReach.erb_code(text)}\nend" }
     end
 
-    # The files of other_texts for a reader that asks which names the texts
-    # spell or define. The written text of a template is no Ruby: in
-    # `<% raise TypeError %>` Ruby reads `% raise ` as the string "raise". So
-    # a page of markup that the facts hold compiled is read as that Ruby
-    # alone. Any other template keeps its text, since code may load what it
-    # writes out: one that no handler compiled has the marks of its tags
-    # blanked and the Ruby in them in front, and each has the text as written
-    # beside that, where a tag may cut a name in two (`:rai<%= "s" %>e`).
+    # Every file of the app for a reader that asks who defines raise or fail:
+    # the texts as written, with own in place of the checked ones, and a page
+    # that PrintedCode.guard? names as the Ruby it compiles to, where no text
+    # of the app may run code that a page prints.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
-    #: (Array[String], Facts) -> Hash[String, String]
-    def names_beside(checked, facts)
-      others, compiled, uncompiled = other_code(checked, facts)
-      tags = uncompiled_code(uncompiled)
-      written = uncompiled.to_h { |path, text| [path, tags.key?(path) ? "#{tags[path]}\n#{text.gsub(/<%[-=|#%]*|[-=]?%>/, "\n")}" : text] } #: Hash[String, String]
-      kept = other_texts(checked).slice(*compiled.keys, *uncompiled.keys).reject { |path, text| path.end_with?(".erb") && Workspace.markup?(text) }
-      others.merge(by_own_names(compiled), written, kept.transform_keys { "#{_1} (written)" })
-    end
+    # @rbs own: Hash[String, String]
+    #: (Array[String], Facts, Hash[String, String]) -> Hash[String, String]
+    def naming_texts(checked, facts, own)
+      texts = other_texts(checked).merge(own)
+      code = facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h #: Hash[String, String]
+      guards = code.select { |path, _| path.end_with?(".erb") && texts.key?(path) && PrintedCode.guard?(texts.fetch(path)) }
+      return texts if guards.empty? || PrintedCode.run?(texts.merge(code))
 
-    # Whether an ERB page writes markup and no Ruby: the first thing it says
-    # outside its tags is a mark such as `<p>`, or it says nothing there. No
-    # Ruby starts with `<`, so code that loads the whole page raises.
-    #: (String) -> bool
-    def self.markup?(text) = text.gsub(/<%(?!%).*?(?:%>|\z)/m, "").match?(/\A\s*(?:<|\z)/)
+      texts.merge(by_own_names(guards))
+    end
 
     # Every template as Ruby, by path. One that no handler gave the facts
     # code of, and that is no ERB, is a string that holds its text.
@@ -3887,7 +3880,7 @@ module Sigfactory
       names = Raises::LIBRARY.map { _1.split("#").last.to_s }.select { |name| own.each_value.any? { _1.include?(name) } }
       return [] if names.empty?
 
-      Raises.free(names_beside(checked, facts).merge(own), names) - facts.patches.flat_map { _1.defined_methods + _1.library_methods }.map(&:name) - facts.namespaces.flat_map(&:defined_methods).map(&:name)
+      Raises.free(naming_texts(checked, facts, own), names) - facts.patches.flat_map { _1.defined_methods + _1.library_methods }.map(&:name) - facts.namespaces.flat_map(&:defined_methods).map(&:name)
     end
 
     # The names of raise and fail that nothing in the app gives to a method,
@@ -3913,16 +3906,10 @@ module Sigfactory
       texts = checked.to_h { |path| [path, code_text(path)] }
       given = facts.patches.flat_map { _1.defined_methods + _1.library_methods }
       given += (facts.outside || []).map(&:namespace).select { _1.kind == "module" }.flat_map(&:defined_methods)
-      read = names_beside(checked, facts)
-      names = Raises.free(read.merge(texts)) - given.map(&:name)
+      whole = other_texts(checked).merge(texts)
+      names = Raises.free(naming_texts(checked, facts, texts)) - given.map(&:name)
       return [names, Set.new, texts, false] if names.empty?
 
-      # A page can write Ruby that code loads, and name a module in it by a
-      # tag (`job.extend(<%= name %>)`). Its compiled Ruby shows only the cut
-      # string, so these rules read the text as written too.
-      written = other_texts(checked)
-      code = read.reject { |path, text| written[path.delete_suffix(" (written)")] == text }.transform_keys { "#{_1} (read)" }
-      whole = written.merge(code, texts)
       booted = (facts.namespaces + (facts.outside || []).map(&:namespace)).to_set(&:name)
       lent = facts.read_from == "text" ? nil : Raises.lent(by_own_names(whole), facts.namespaces.to_set(&:name))
       concerns = facts.read_from != "text" && Redefined.definitions(whole).none? { ClosedWorld.gives?(_1, "class_methods") }

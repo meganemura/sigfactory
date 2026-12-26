@@ -1,0 +1,70 @@
+# Generated from lib/sigfactory/printed_code.rb with RBS::Inline
+
+module Sigfactory
+  # Whether the written text of an ERB page may be left for the Ruby it
+  # compiles to, where a rule asks who defines `raise` or `fail`. Ruby reads
+  # `% raise ` in `<% raise TypeError unless Order === order %>` as the string
+  # "raise", so such a tag took the types from every exit that raises. The
+  # written text also shows code that a page prints for another file to load,
+  # and a tag may cut a name in it (`:rai<%= "s" %>e`). So the text is left
+  # only for a page that says nothing outside its tags, in an app that shows
+  # no way to run code it has made. It knows Prism and nothing of files.
+  module PrintedCode
+    TAG: Regexp
+
+    OPENS: Regexp
+
+    # Whether a page has such a tag and says nothing outside its tags.
+    # : (String) -> bool
+    def self.guard?: (String) -> bool
+
+    # What runs a file, what runs a string, and what may write a Ruby file
+    # that an autoloader finds.
+    LOADERS: Array[Symbol]
+
+    EVALS: Array[Symbol]
+
+    WRITERS: Array[Symbol]
+
+    KERNELS: Array[String?]
+
+    # The calls that put the path of a file together.
+    PATHS: Array[Symbol]
+
+    # Whether a text of the app may run code that the texts do not hold. A
+    # form this does not know counts as a run where it hands a loader on.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> bool
+    def self.run?: (Hash[String, String]) -> bool
+
+    # A name of a loader as a value, what compiles a text, or the list of
+    # folders that `require` looks in.
+    # : (Prism::Node) -> bool
+    def self.runs?: (Prism::Node) -> bool
+
+    # Whether the options of a render hold a template that code has made.
+    # : (Prism::Node) -> bool
+    def self.inline?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::CallNode
+    # @rbs texts: Hash[String, String]
+    # : (Prism::CallNode, Hash[String, String]) -> bool
+    def self.call?: (Prism::CallNode, Hash[String, String]) -> bool
+
+    # Whether what a loader is given is a file of the texts, a library's by
+    # its name, or a gem's own command.
+    # @rbs name: Symbol
+    # @rbs given: Prism::Node
+    # @rbs texts: Hash[String, String]
+    # : (Symbol, Prism::Node, Hash[String, String]) -> bool
+    def self.held?: (Symbol, Prism::Node, Hash[String, String]) -> bool
+
+    # Whether the text shows the code that runs, a name in it left out.
+    # : (Prism::Node) -> bool
+    def self.written?: (Prism::Node) -> bool
+
+    # Whether a value names a file of Ruby.
+    # : (Prism::Node) -> bool
+    def self.ruby_file?: (Prism::Node) -> bool
+  end
+end

@@ -868,24 +868,15 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[String, String]
     def uncompiled_code: (Hash[String, String]) -> Hash[String, String]
 
-    # The files of other_texts for a reader that asks which names the texts
-    # spell or define. The written text of a template is no Ruby: in
-    # `<% raise TypeError %>` Ruby reads `% raise ` as the string "raise". So
-    # a page of markup that the facts hold compiled is read as that Ruby
-    # alone. Any other template keeps its text, since code may load what it
-    # writes out: one that no handler compiled has the marks of its tags
-    # blanked and the Ruby in them in front, and each has the text as written
-    # beside that, where a tag may cut a name in two (`:rai<%= "s" %>e`).
+    # Every file of the app for a reader that asks who defines raise or fail:
+    # the texts as written, with own in place of the checked ones, and a page
+    # that PrintedCode.guard? names as the Ruby it compiles to, where no text
+    # of the app may run code that a page prints.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
-    # : (Array[String], Facts) -> Hash[String, String]
-    def names_beside: (Array[String], Facts) -> Hash[String, String]
-
-    # Whether an ERB page writes markup and no Ruby: the first thing it says
-    # outside its tags is a mark such as `<p>`, or it says nothing there. No
-    # Ruby starts with `<`, so code that loads the whole page raises.
-    # : (String) -> bool
-    def self.markup?: (String) -> bool
+    # @rbs own: Hash[String, String]
+    # : (Array[String], Facts, Hash[String, String]) -> Hash[String, String]
+    def naming_texts: (Array[String], Facts, Hash[String, String]) -> Hash[String, String]
 
     # Every template as Ruby, by path. One that no handler gave the facts
     # code of, and that is no ERB, is a string that holds its text.

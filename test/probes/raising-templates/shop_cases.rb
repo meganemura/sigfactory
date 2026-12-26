@@ -14,9 +14,11 @@ FORMS = {
   "one object" => "<% NamedSpot::ONE.define_singleton_method(:raise) { |*| 1 } %>"
 }.freeze
 name = FORMS.keys.grep(Regexp.new(ENV["ONLY"] || "define_method")).first
+# The shop loads a list of files that code puts together, which may be any.
+BOOT = File.read(File.expand_path("../../fixture/shop/config/application.rb", __dir__)).sub(/^ +Dir\.glob.*load _1.*\n/, "")
 SHOP = {
   "config" => "Sigfactory.infer_types = true\n",
-  "write" => { "app/views/spots/show.html.erb" => "<p>\n  <% raise TypeError unless String === \"a\" %>\n  #{FORMS.fetch(name)}\n</p>\n",
+  "write" => { "config/application.rb" => BOOT, "app/views/spots/show.html.erb" => "<% raise TypeError unless String === \"a\" %>\n#{FORMS.fetch(name)}\n",
                "app/models/named_spot.rb" => "class NamedSpot\n  class Item\n    def kept(*) = 1\n    def tell(open = false) = open ? \"a\" : raise(\"shut\")\n  end\n  ONE = Item.new\n  def said = Item.new.tell\nend\n" }
 }.freeze
 CASES = [["a template, #{name}", nil, name == "control" ? "\"a\"" : "1", "NamedSpot::Item#tell"]].freeze

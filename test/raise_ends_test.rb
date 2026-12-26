@@ -47,27 +47,27 @@ class RaiseEndsTest < Minitest::Test
 
   # Ruby reads `% raise ` in the written text of a page as the string "raise",
   # which took the types from every exit that raises in the app. Each page is
-  # asked about alone, as the names that it leaves to Kernel.
-  GUARD = "<p>\n  <% raise TypeError unless Order === @order %>\n  <% fail if @order.nil? %>\n</p>\n"
+  # asked about alone, as the names that it leaves to Kernel. One that says
+  # anything outside its tags keeps the reading of its text.
+  GUARD = "<%= link_to(\"a\", \"/\") do %>\n  <% raise TypeError unless Order === @order %>\n  <% fail if @order.nil? %>\n<% end %>\n"
   PAGES = {
     "app/views/orders/guard.html.erb" => [GUARD, %w[raise fail]],
     "app/views/orders/made.html.erb" => ["#{GUARD}<% Order.define_method(:raise) { |*| 1 } %>\n", %w[fail]],
     "app/views/orders/opened.html.erb" => ["#{GUARD}<% class Order; def fail(*) = 1; end %>\n", %w[raise]],
     "app/views/orders/run.html.erb" => ["#{GUARD}<% Order.class_eval(\"attr_reader :raise\") %>\n", %w[fail]],
-    # A page that starts with code and not with markup is read as written
-    # too, since code may load what it writes out, with a name that a tag cuts.
-    "app/views/orders/cut.html.erb" => ["<% raise TypeError if @x %>\nOrder.define_method(:rai<%= 's' %>e) { |*| 1 }\n", %w[fail]],
-    # No handler gives these their Ruby. Code may load what the first writes
-    # out, and an apostrophe in the second opens a string for Ruby.
-    "lib/written/order.rb.erb" => ["<% raise if ENV[\"PLAIN\"] %>\nclass Order\n  def fail(*) = 1\nend\n", []],
-    "lib/written/note.txt.erb" => ["It isn't here\n<% Order.define_method(:raise) { |*| 1 } %>\n", %w[fail]],
-    "lib/written/guard.txt.erb" => [GUARD, %w[raise fail]]
+    "app/views/orders/said.html.erb" => ["#{GUARD}<p>\n", []],
+    "app/views/orders/cut.html.erb" => ["<% raise TypeError if @x %>\n<<NOTE\ntext\nNOTE\nOrder.define_method(:rai<%= 's' %>e) { |*| 1 }\n", %w[fail]],
+    # No handler gives this one its Ruby.
+    "lib/written/guard.txt.erb" => [GUARD, []]
   }.freeze
 
   def test_a_template_counts_by_the_ruby_in_it
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
+      # The shop loads a list of files that code puts together, which may be any.
+      boot = File.join(dir, "config/application.rb")
+      File.write(boot, File.read(boot).sub(/^ +Dir\.glob.*load _1.*\n/, ""))
       PAGES.each { |path, (text, _)| write(dir, path, text) }
       status, _, err = Shop.sigfactory(dir, "facts")
       assert_equal 0, status, err
@@ -77,9 +77,14 @@ class RaiseEndsTest < Minitest::Test
 
       PAGES.each do |path, (text, free)|
         write(dir, path, text)
-        assert_equal free, Sigfactory::Raises.free(Sigfactory::Workspace.new(dir).names_beside([], facts)), path
+        assert_equal free, Sigfactory::Raises.free(Sigfactory::Workspace.new(dir).naming_texts([], facts, {})), path
         File.delete(File.join(dir, path))
       end
+
+      # Code that loads a file which the app writes may run what a page prints.
+      write(dir, "app/views/orders/guard.html.erb", GUARD)
+      write(dir, "test/load_page.rb", "load \"tmp/generated.rb\"\n")
+      assert_equal [], Sigfactory::Raises.free(Sigfactory::Workspace.new(dir).naming_texts([], facts, {}))
     end
   end
 
