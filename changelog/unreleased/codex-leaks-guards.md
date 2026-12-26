@@ -16,3 +16,4 @@
 - Keep guard diagnostics when a replacement for `raise` may return.
 - Keep guards open when a constant may have been assigned through a module or `const_set`.
 - When looking for further leaks, avoid reporting an already examined call as unread.
+- Follow results of definitions in blocks, multiple assignments and cached entries in leak reports.

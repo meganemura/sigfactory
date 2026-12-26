@@ -149,6 +149,14 @@ module Sigfactory
 
         body = defs.first
         found = [] #: Array[String]
+        # Keep the uncertainty about whether the block runs, then ask
+        # what this implementation would return if it did run.
+        if first.start_with?("it is defined in a block at ")
+          _, reason = Results.verdict(method, [body], Set["#{body.path}:#{body.line}"])
+          return unless reason == first
+
+          found << first
+        end
         loop do
           type, reason = Results.verdict(method, [body], Set.new)
           return if found.empty? && reason != first
@@ -555,12 +563,25 @@ module Sigfactory
         tree = Trees.of(@text.call(path) || "").value
         return [] if claim.kind == "argument" && checked_argument?(claim, path, line)
 
+        places = [] #: Array[[String?, String]]
+        if claim.kind == "store"
+          walk(tree, tree) do |node, _|
+            next unless node.is_a?(Prism::MultiWriteNode)
+
+            node.lefts.each_with_index do |target, index|
+              next unless target.is_a?(Prism::InstanceVariableTargetNode) && target.name.to_s == claim.name && target.location.start_line == line
+
+              places << ["#{path}:#{line}", "check value #{index + 1} assigned to #{claim.name} by `#{short(node.value)}`, including nil if too few values are supplied"]
+            end
+          end
+        end
         nodes, body = starts(claim, tree, line)
+        return places if nodes.empty? && !places.empty?
         return [["#{path}:#{line}", "the value there has no type, and its expression was not found"]] if nodes.empty?
 
         # A way that raises gives no value.
         given = nodes.reject { _1.is_a?(Prism::CallNode) && _1.receiver.nil? && %i[raise fail].include?(_1.name) }
-        return [] if given.empty?
+        return places if given.empty?
 
         if claim.kind == "result" && given.one? && checked?(given.first, body, claim.type, path)
           return []
@@ -577,7 +598,7 @@ module Sigfactory
 
           given = other unless other.empty?
         end
-        found = given.flat_map { follow(_1, path, body, []) }.uniq
+        found = places | given.flat_map { follow(_1, path, body, []) }
         # The checker can give the final call a precise type from a
         # signature yet leave the whole body untyped. Name the dependency
         # at that call. The separate refusal for the body still stands.
@@ -586,6 +607,20 @@ module Sigfactory
           calls = @calls.fetch([path, number, last.name.to_s], [])
           if calls.one? && (type = calls.first.gives) && !calls.first.reached.empty?
             return leaf("#{path}:#{number}", "the body is untyped even though #{calls.first.reached.join(" or ")} gives `#{type}` at `#{short(last)}`")
+          end
+        end
+        if found.empty? && given.one?
+          value = given.first
+          case value
+          when Prism::HashNode, Prism::KeywordHashNode
+            why = value.elements.empty? ? "the empty hash supplies no key or value types" : "check the keys and values supplied by `#{short(value)}`"
+            return leaf("#{path}:#{value.location.start_line}", "#{why}, including later writes through aliases")
+          when Prism::LocalVariableReadNode
+            walk(body, body) do |node, _|
+              next unless node.is_a?(Prism::LocalVariableWriteNode) && node.name == value.name
+
+              found << ["#{path}:#{node.location.start_line}", "check the assignment of `#{short(node.value)}` to `#{value.name}` and later changes before line #{line}"]
+            end
           end
         end
         found.empty? ? [["#{path}:#{line}", "`#{short(given.first)}` has no type, for a reason not found"]] : found
@@ -894,6 +929,10 @@ module Sigfactory
         when Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode then local(node, path, body, on)
         when Prism::InstanceVariableReadNode then leaf(at, "`#{node.name}` has no type")
         when Prism::ConstantReadNode, Prism::ConstantPathNode then leaf(at, "the constant `#{node.slice}` has no type")
+        when Prism::IndexOrWriteNode
+          leaf(at, "check both the previous entry of `#{short(node.receiver)}` and the fallback `#{short(node.value)}`") + follow(node.value, path, body, on)
+        when Prism::NumberedReferenceReadNode
+          leaf(at, "check capture `#{node.slice}` of the last match, including nil for a missing group")
         when Prism::SuperNode, Prism::ForwardingSuperNode then leaf(at, "what `super` gives has no type")
         when Prism::YieldNode then leaf(at, "what the block gives has no type")
         when Prism::ArrayNode then node.elements.flat_map { follow(_1, path, body, on) }

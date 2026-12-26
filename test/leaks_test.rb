@@ -604,6 +604,20 @@ class LeaksRecordTest < Minitest::Test
   Call = Data.define(:path, :line, :name, :reached, :receiver_type, :gives)
   Claim = Data.define(:kind, :name, :type)
 
+  def test_stores_in_a_multiple_assignment_keep_their_positions
+    roots = Sigfactory::Leaks::Roots.new([], [], Set.new, Set.new) { "def save; @a, @b = pair; end" }
+    rows = roots.of(Claim.new("store", "@b", "String"), "desk.rb", 1)
+    assert_equal "desk.rb:1", rows.first.first
+    assert_includes rows.first.last, "value 2 assigned to @b"
+  end
+
+  def test_a_cached_entry_keeps_both_possible_sources
+    roots = Sigfactory::Leaks::Roots.new([], [], Set.new, Set.new) { "def read; @cache[key] ||= source; end" }
+    rows = roots.of(Claim.new("result", "read", "String"), "desk.rb", 1)
+    assert_includes rows.first.last, "previous entry"
+    assert_includes rows.first.last, "fallback `source`"
+  end
+
   def result(type, records)
     calls = [
       Call.new("desk.rb", 3, "===", ["::Module#==="], "singleton(::Item)", "bool"),
