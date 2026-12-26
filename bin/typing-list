@@ -76,24 +76,59 @@ module TypingList
     names.first if names.one?
   end
 
-  def bodies(files)
+  # Regeneration may propagate a writer's signature to a reader.
+  # Show uses of the same variable in this owner's instance methods now.
+  def reads(node)
+    names = Set.new
+    todo = node.compact_child_nodes
+    todo.each do |child|
+      case child
+      when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::DefNode
+        next
+      when Prism::InstanceVariableReadNode, Prism::InstanceVariableOrWriteNode,
+           Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
+        names << child.name.to_s
+      end
+      todo.concat(child.compact_child_nodes)
+    end
+    names
+  end
+
+  def bodies(files, callers)
+    readers = Hash.new { |h, k| h[k] = [] }
     found = Hash.new { |h, k| h[k] = [] }
     Sigfactory::Needs.defs(files).each do |key, defs|
       defs.each do |definition|
         node = definition.node
         body = { path: definition.path, line: node.location.start_line, code: Sigfactory::PatchedSignatures.source(node) }
         found[[key.delete_prefix("::"), nil]] << body
-        owner = key.delete_prefix("::").split(/[.#]/, 2).first
+        owner, method = key.delete_prefix("::").split("#", 2)
+        next unless method
+
+        reads(node).each do |var|
+          readers[[owner, var]] << body.merge(method:, possible_callers: callers[method])
+        end
         Sigfactory::Assigned::Code.writes(node).each { |var| found[[owner, var.to_s]] << body }
       end
     end
-    found
+    [found, readers]
+  end
+
+  def accessors(owner, name, methods, macros, callers)
+    reader = name.delete_prefix("@")
+    methods["#{owner}##{reader}"].map(&:first).uniq.flat_map do |path|
+      macros[[path, reader]].filter_map do |site|
+        next unless site[:code].match?(/\Aattr_(reader|accessor)\b/)
+
+        site.merge(method: reader, possible_callers: callers[reader])
+      end
+    end
   end
 
   def report(files, signatures, results, advice = {})
     why = reasons(results)
     methods, callers, macros = index(files)
-    definitions = bodies(files)
+    definitions, readers = bodies(files, callers)
     groups = {}
     counts = Sigfactory::TypeBreakdown.new(files).measure(signatures) do |key, slot|
       ivar = slot&.first == "ivar"
@@ -106,8 +141,10 @@ module TypingList
         method = key.split(/[.#]/, 2).last
         declarations = bodies.empty? ? paths.flat_map { macros[[_1, method]] } : []
         calls = ivar ? [] : callers[method]
-        { subject: ivar ? "#{key} #{name}" : key, path: paths.first, bodies:,
-          possible_declarations: declarations, possible_callers: calls, estimate: ivar ? nil : advice[key], missing: [] }
+        entry = { subject: ivar ? "#{key} #{name}" : key, path: paths.first, bodies:,
+                  possible_declarations: declarations, possible_callers: calls, estimate: ivar ? nil : advice[key], missing: [] }
+        entry[:possible_readers] = readers[id] + accessors(key, name, methods, macros, callers) if ivar
+        entry
       end
       reason = why[[key, name]] if !slot || name
       row[:missing] << { slot: slot || ["result"], name:, reason: reason || "No reason recorded for this place" }
@@ -117,7 +154,7 @@ module TypingList
 
     rows = groups.values.sort_by { |r| [-r[:estimate].to_i, -r[:possible_callers].size, r[:subject]] }
     { counts: totals, files: rows.group_by { _1[:path] || "(no source located)" },
-      limits: "Saved reasons may be stale. Callers match by name and miss dynamic calls. " \
+      limits: "Saved reasons may be stale. Readers are candidates only. Callers match by name and miss dynamic calls. " \
               "Estimates from untyped --lines are upper bounds. No types were checked." }
   end
 
