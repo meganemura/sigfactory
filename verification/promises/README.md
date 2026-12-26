@@ -34,6 +34,7 @@ It lists, from the text alone, the places where a promise can break, and proves 
 | An argument at any position | That position may receive a different class (`arguments_complete`, `needs_second_argument`) |
 | A yield or the block's return | The offending value can travel in either direction (`block_complete`, `needs_yield`, `needs_block_result`) |
 | A parameter read after a raising check | Every checked value fits until the next write (`reads_after_entry`, `needs_unchanged_input`) |
+| A body and its guard class | Dispatch can skip the check, or a short name can resolve to another class (`entry_dispatch_complete`, `entry_singleton_witness`, `needs_other_body`, `needs_constant_lookup`) |
 | A tested field read | A truthy value can still have the wrong class (`tested_read_complete`, `needs_tested_read`) |
 | A write to a class variable | A later write can break the type of the shared slot (`class_variable_complete`, `needs_class_variable`) |
 
@@ -138,6 +139,22 @@ to this definition. Before relying on it, the report checks for competing
 definitions in scripts and tests as well as checked files. An unresolved
 parent or module host can still supply a competing body. Later writes and possible changes to the array need
 their own checks. A class test alone cannot establish a saved record.
+
+A raising check can protect a read only in the body that runs. Suppose
+`Desk#take` checks `Parser === item` before using `item`. A subclass can
+override `take` and read the argument directly. Even in the original
+body, `include JSON` can make `Parser` refer to `JSON::Parser`. Writing
+`::Parser` selects the top-level class but leaves the override to inspect.
+
+`Flow.EntryChoice` pairs the body with the classes its check accepts.
+An absent check passes all arguments. `entryLeaks` lists the choices
+that can pass an argument outside the written type. If the actual choice
+is among the candidates, any bad read immediately after entry has a
+listed choice. Conversely, for each listed choice one argument suffices
+to exhibit a violation in the model. The model allows arbitrary inputs.
+Translation must supply every possible body and lookup, and it may supply
+extra ones. The report can therefore retain a warning even when no caller
+in the program reaches that choice.
 
 ## Which check closes a leak
 
