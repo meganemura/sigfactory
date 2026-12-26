@@ -121,7 +121,7 @@ module Sigfactory
       gone = Set.new #: Set[[String, Integer]]
       unread = true
       limit.times do
-        rows = yield(method, names.reject { gone.include?([_1.path, _1.line]) }, calls.reject { gone.include?([_1.path, _1.line]) }, unread, gone)
+        rows = yield(method, names, calls, unread, gone)
         fresh = Set.new #: Set[[String, Integer]]
         left = rows.filter_map do |row|
           reason = row.reason or next
@@ -140,6 +140,8 @@ module Sigfactory
           method = method.with(open: nil)
         elsif !fresh.empty?
           gone.merge(fresh)
+          names = names.reject { fresh.include?([_1.path, _1.line]) }
+          calls = calls.reject { fresh.include?([_1.path, _1.line]) }
         elsif unread
           unread = false
         else

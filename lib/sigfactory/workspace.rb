@@ -6601,6 +6601,8 @@ module Sigfactory
         said_names = names + page_names
         every_call = called + (seen ? seen[3] : [])
         lines = judged_lines
+        # The first query for each public method uses the same calls.
+        initial_calls = Parameters.sorted(every_call)
         asking_rules = [[takers, true], [open_writers.(publics, every_call), false]] #: Array[[Array[Parameters::Method], bool]]
         asking_rules.each do |asked_methods, own|
           asked_methods.each do |method|
@@ -6609,7 +6611,9 @@ module Sigfactory
             Leaks.behind(method, said_names, every_call) do |one, some_names, some_calls, unread, gone|
               remaining = Leaks.remaining(unshared, one.owner, !own && one.name.start_with?("self."), gone)
               if own then Parameters.decide([one], some_calls, some_names, elsewhere: (unread_calls if unread), fitted:, defaults: literals, kept: remaining)
-              else Parameters.decide_public([one], some_calls, some_names, unread ? unread_words : {}, defaults: literals, kept: remaining)
+              else
+                sorted_calls = gone.empty? ? initial_calls : Parameters.sorted(some_calls)
+                Parameters.decide_public([one], some_calls, some_names, unread ? unread_words : {}, defaults: literals, kept: remaining, sorted: sorted_calls)
               end
             end.each { |parameter, why| more[[method.owner.delete_prefix("::"), method.name, parameter]] = why }
           end
