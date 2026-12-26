@@ -197,6 +197,27 @@ module Sigfactory
     end
     private_class_method :handed?
 
+    # Files a gem loads from outside its source folders, including files
+    # loaded by such a file. An unrelated example or test stays separate.
+    # @rbs sources: Array[String]
+    # @rbs outside: Hash[String, String]
+    #: (Array[String], Hash[String, String]) -> Hash[String, String]
+    def self.loaded(sources, outside)
+      reached = {} #: Hash[String, String]
+      until outside.empty?
+        patterns = sources.flat_map { RunPatterns.of(_1) }.uniq
+        break if patterns.empty?
+
+        found = outside.select { |path, _| run?(path, patterns) }
+        break if found.empty?
+
+        reached.merge!(found)
+        outside = outside.except(*found.keys)
+        sources = found.values
+      end
+      reached
+    end
+
     # Whether one of the texts runs a file of the app that starts it, itself
     # or by another file that it runs.
     # @rbs texts: Array[String]
