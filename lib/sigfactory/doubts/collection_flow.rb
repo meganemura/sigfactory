@@ -1423,8 +1423,12 @@ module Sigfactory
             end
           when Prism::CallNode
             on = node.receiver
-            if (on.is_a?(Prism::LocalVariableReadNode) || on.is_a?(Prism::InstanceVariableReadNode)) && @typed.places.include?([entry.path, line, node.name.to_s])
-              held << named_value(entry, on)
+            if on.is_a?(Prism::LocalVariableReadNode) || on.is_a?(Prism::InstanceVariableReadNode)
+              # A parallel assignment can lack a type at the target. The
+              # receiver of a later call can still show a nested collection.
+              place = [entry.path, line, node.name.to_s] #: [String, Integer, Integer | String]
+              held << named_value(entry, on) if @typed.places.include?(place)
+              nested << named_value(entry, on) if @typed.nested.include?(place)
             end
             # A block over a collection of others is handed one of them.
             from = reference(entry.node.name, on)
