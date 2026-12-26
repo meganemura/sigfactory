@@ -18,6 +18,7 @@
 
 require "json"
 require "time"
+require_relative "test_call_counts"
 
 module KeepSamples
   HISTORY = "generation.jsonl"
@@ -51,6 +52,7 @@ module KeepSamples
     versions = sample.fetch("versions", {}).slice(*VERSIONS).select { |_, version| version.to_s.match?(/\A[0-9][0-9A-Za-z.]*\z/) }
     row["versions"] = versions unless versions.empty?
     row["init_cost"] = cost(sample["init_cost"]) if sample["init_cost"]
+    row["test_calls"] = TestCallCounts.extract(sample["test_calls"]) if sample["test_calls"]
     SETTINGS.each do |setting, key|
       found = sample[key] or next
       row[setting] = COUNTS.to_h { |name| [name, found.fetch(name).slice("typed", "interface", "void", "total").transform_values { |n| Integer(n) }] }

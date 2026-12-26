@@ -45,7 +45,7 @@ if $PROGRAM_NAME == __FILE__
   paths = Dir.glob("{test,spec}/**/*.rb")
   abort "No test sources" if paths.empty?
   report = TestCalls.measure(project, paths).merge(
-    infer_types: facts.infer_types, check_templates: facts.check_templates
+    check_tests: facts.check_tests, infer_types: facts.infer_types, check_templates: facts.check_templates
   )
   puts JSON.pretty_generate(report)
   exit 1 if report[:incomplete]
