@@ -2161,9 +2161,11 @@ module Sigfactory
     # The files of other_texts for a reader that asks which names the texts
     # spell or define. The written text of a template is no Ruby: in
     # `<% raise TypeError %>` Ruby reads `% raise ` as the string "raise". So
-    # a template that the facts hold compiled is read as that Ruby alone. Any
-    # other keeps its text, since code may load what the template writes out,
-    # with the marks of its tags blanked and the Ruby in them in front.
+    # a page of markup that the facts hold compiled is read as that Ruby
+    # alone. Any other template keeps its text, since code may load what it
+    # writes out: one that no handler compiled has the marks of its tags
+    # blanked and the Ruby in them in front, and each has the text as written
+    # beside that, where a tag may cut a name in two (`:rai<%= "s" %>e`).
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     #: (Array[String], Facts) -> Hash[String, String]
@@ -2171,8 +2173,15 @@ module Sigfactory
       others, compiled, uncompiled = other_code(checked, facts)
       tags = uncompiled_code(uncompiled)
       written = uncompiled.to_h { |path, text| [path, tags.key?(path) ? "#{tags[path]}\n#{text.gsub(/<%[-=|#%]*|[-=]?%>/, "\n")}" : text] } #: Hash[String, String]
-      others.merge(by_own_names(compiled), written)
+      kept = other_texts(checked).slice(*compiled.keys, *uncompiled.keys).reject { |path, text| path.end_with?(".erb") && Workspace.markup?(text) }
+      others.merge(by_own_names(compiled), written, kept.transform_keys { "#{_1} (written)" })
     end
+
+    # Whether an ERB page writes markup and no Ruby: the first thing it says
+    # outside its tags is a mark such as `<p>`, or it says nothing there. No
+    # Ruby starts with `<`, so code that loads the whole page raises.
+    #: (String) -> bool
+    def self.markup?(text) = text.gsub(/<%(?!%).*?(?:%>|\z)/m, "").match?(/\A\s*(?:<|\z)/)
 
     # Every template as Ruby, by path. One that no handler gave the facts
     # code of, and that is no ERB, is a string that holds its text.
@@ -3912,7 +3921,7 @@ module Sigfactory
       # tag (`job.extend(<%= name %>)`). Its compiled Ruby shows only the cut
       # string, so these rules read the text as written too.
       written = other_texts(checked)
-      code = read.reject { |path, text| written[path] == text }.transform_keys { "#{_1} (read)" }
+      code = read.reject { |path, text| written[path.delete_suffix(" (written)")] == text }.transform_keys { "#{_1} (read)" }
       whole = written.merge(code, texts)
       booted = (facts.namespaces + (facts.outside || []).map(&:namespace)).to_set(&:name)
       lent = facts.read_from == "text" ? nil : Raises.lent(by_own_names(whole), facts.namespaces.to_set(&:name))

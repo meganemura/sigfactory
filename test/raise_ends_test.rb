@@ -54,9 +54,12 @@ class RaiseEndsTest < Minitest::Test
     "app/views/orders/made.html.erb" => ["#{GUARD}<% Order.define_method(:raise) { |*| 1 } %>\n", %w[fail]],
     "app/views/orders/opened.html.erb" => ["#{GUARD}<% class Order; def fail(*) = 1; end %>\n", %w[raise]],
     "app/views/orders/run.html.erb" => ["#{GUARD}<% Order.class_eval(\"attr_reader :raise\") %>\n", %w[fail]],
+    # A page that starts with code and not with markup is read as written
+    # too, since code may load what it writes out, with a name that a tag cuts.
+    "app/views/orders/cut.html.erb" => ["<% raise TypeError if @x %>\nOrder.define_method(:rai<%= 's' %>e) { |*| 1 }\n", %w[fail]],
     # No handler gives these their Ruby. Code may load what the first writes
     # out, and an apostrophe in the second opens a string for Ruby.
-    "lib/written/order.rb.erb" => ["<% raise if ENV[\"PLAIN\"] %>\nclass Order\n  def fail(*) = 1\nend\n", %w[raise]],
+    "lib/written/order.rb.erb" => ["<% raise if ENV[\"PLAIN\"] %>\nclass Order\n  def fail(*) = 1\nend\n", []],
     "lib/written/note.txt.erb" => ["It isn't here\n<% Order.define_method(:raise) { |*| 1 } %>\n", %w[fail]],
     "lib/written/guard.txt.erb" => [GUARD, %w[raise fail]]
   }.freeze
@@ -69,7 +72,7 @@ class RaiseEndsTest < Minitest::Test
       status, _, err = Shop.sigfactory(dir, "facts")
       assert_equal 0, status, err
       facts = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS))
-      assert_equal PAGES.keys.grep(/\Aapp/), facts.templates.select(&:code).map(&:path)
+      assert_equal PAGES.keys.grep(/\Aapp/).sort, facts.templates.select(&:code).map(&:path)
       PAGES.each_key { File.delete(File.join(dir, _1)) }
 
       PAGES.each do |path, (text, free)|
