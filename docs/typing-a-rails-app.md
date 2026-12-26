@@ -14,8 +14,12 @@ Aim to leave the next maintainer as few signatures and assumptions to check as p
 2. **Record what sigfactory can derive.** Enable
    `Sigfactory.infer_types = true` in `config/sigfactory.rb`. Run
    `bundle exec sigfactory rbs`, then `bundle exec sigfactory check`.
-   Save the diagnostics, generated signatures and the counts of typed and
-   untyped places. Check `.sigfactory/results.json` for paths into temporary
+   Save the diagnostics, generated signatures and output of
+   `bundle exec sigfactory stats --json`. For results, parameters and
+   instance variables together, count `types.total - types.untyped` typed
+   places out of `types.total`. The separate `type_coverage` field counts
+   methods by their return types.
+   Check `.sigfactory/results.json` for paths into temporary
    copies of dependencies. If they appear, rebuild the baseline in a clean
    copy with the same lockfile. Keep all source files shipped with the app.
    Start each comparison from a copy of this baseline,
@@ -44,8 +48,11 @@ Aim to leave the next maintainer as few signatures and assumptions to check as p
 
    Here every input is allowed because the method handles unmatched values.
    An integer-only parameter would exclude a call with an existing amount.
-5. **Check what the type depends on.** Run `bundle exec sigfactory assumed`
-   and `bundle exec sigfactory assumed --leaks --json`. For each assumption,
+5. **Check what the type depends on.** Run `bundle exec sigfactory assumed`.
+   Its “writer alone” count flags handwritten types where the checker
+   found an untyped value or saw no value it could confirm.
+   Even if that count is zero, run `bundle exec sigfactory assumed --leaks --json`.
+   A rule can still leave a type open. For each assumption,
    record which value would break it and where to verify it. A row marked
    `unread` is still open. Even with no rows, a signature can depend on
    other signatures. A class check on an array says nothing about later
