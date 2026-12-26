@@ -66,6 +66,7 @@ module Sigfactory
     # @rbs @any: bool
     # @rbs @equal: bool
     # @rbs @written: Set[String]
+    # @rbs @scoped: Set[String]
     # @rbs @dynamic: bool
     # @rbs @raise_replaced: bool
     # @rbs @timed: bool
@@ -83,6 +84,7 @@ module Sigfactory
       @raise_replaced = given.call(:raise)
       @timed = stand_ins.any? { READ.include?(_1) } || texts.each_value.any? { _1.scrub.match?(TIMED) }
       @written = Set.new
+      @scoped = Set.new
       @dynamic = false
       @others = Hash.new { |all, name| all[name] = Set.new }
       texts.each_value { |text| constants(text) if text.match?(/\bconst_set\b|\b[A-Z]\w*\s*(?:\|\||&&)?[=,]/) }
@@ -147,7 +149,9 @@ module Sigfactory
     #: (String) -> void
     def constants(text)
       aliases = text.match?(/\b[A-Z]\w*\s*(?:\|\|)?=\s*(?:::)?[A-Z]/)
-      nodes = [Trees.of(text).value] #: Array[Prism::Node]
+      program = Trees.of(text).value
+      top = program.statements.body.to_set
+      nodes = [program] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         # A guard can name a constant inherited from a prepended module.
@@ -162,14 +166,18 @@ module Sigfactory
             key = args[indirect ? 1 : 0]
             if key.is_a?(Prism::StringNode) || key.is_a?(Prism::SymbolNode)
               @written << key.unescaped.scrub
+              @scoped << key.unescaped.scrub
             else
               @dynamic = true
             end
           end
         when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode
           @written << node.name.to_s
+          # A simple top-level alias is already followed by among?.
+          @scoped << node.name.to_s unless top.include?(node)
         when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode
           @written << node.target.name.to_s
+          @scoped << node.target.name.to_s
         end
         next unless aliases
         next unless node.is_a?(Prism::ConstantWriteNode) || node.is_a?(Prism::ConstantOrWriteNode) || node.is_a?(Prism::ConstantPathWriteNode)
@@ -189,6 +197,10 @@ module Sigfactory
       when Prism::CallNode
         asked = node.arguments&.arguments&.first
         if ASKS.include?(node.name)
+          # A bare class name can come from a mixin or a later const_set.
+          # In that case the checker's class need not be Ruby's.
+          return true if asked.is_a?(Prism::ConstantReadNode) && (@dynamic || @scoped.include?(asked.name.to_s))
+
           on = node.receiver
           !on.nil? && !on.is_a?(Prism::SelfNode) && ((among?(asked, PASSES, @any) && untyped?(node, rows, (asked if @any)) { _1.receiver_type }) || length?(node, asked, rows))
         elsif node.name == :===
