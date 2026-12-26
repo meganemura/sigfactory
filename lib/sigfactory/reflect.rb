@@ -1059,6 +1059,15 @@ def self.check_scripts = @check_scripts
       ActiveRecord::Base.singleton_class.prepend(refuse)
     end
 
+    # Rails uses a feature name. An earlier load path entry or a feature
+    # already loaded from elsewhere can give a different file.
+    #: (String, String) -> bool
+    def self.fixture_feature?(feature, file)
+      suffix = "/#{feature}.rb"
+      $LOAD_PATH.resolve_feature_path(feature) == [:rb, file] &&
+        $LOADED_FEATURES.none? { |path| path.end_with?(suffix) && path != file }
+    end
+
     # The class that Rails mixes the fixtures of the tests into.
     FIXTURE_TEST = "ActiveSupport::TestCase" #: String
 
@@ -1076,7 +1085,32 @@ def self.check_scripts = @check_scripts
       return [] unless defined?(::ActiveRecord::Base) && reader.holds?(FIXTURE_TEST)
 
       Object.const_get(FIXTURE_TEST).include(Object.const_get("ActiveRecord::TestFixtures"))
-      reader.outside([], declared, ["ActiveRecord::TestFixtures", "ActiveRecord::TestFixtures::ClassMethods"]).reject { seen.include?(_1.dig(:namespace, :name)) }
+      names = ["ActiveRecord::TestFixtures", "ActiveRecord::TestFixtures::ClassMethods"]
+      # Read the small assertion module in this child. Requiring
+      # rails/test_help itself would also maintain the test database.
+      rails = Gem.loaded_specs["railties"]
+      record = Gem.loaded_specs["activerecord"]
+      if rails && record
+        helper = File.join(rails.full_gem_path, "lib/rails/test_help.rb")
+        queries = File.join(record.full_gem_path, "lib/active_record/testing/query_assertions.rb")
+        if fixture_feature?("rails/test_help", helper) && fixture_feature?("active_record/testing/query_assertions", queries)
+          hook = <<~RUBY
+            if defined?(ActiveRecord::Base)
+              require "active_record/testing/query_assertions"
+              ActiveSupport.on_load(:active_support_test_case) do
+                include ActiveRecord::TestDatabases
+                include ActiveRecord::TestFixtures
+                include ActiveRecord::Assertions::QueryAssertions
+          RUBY
+          if File.read(helper).include?(hook)
+            require queries
+            name = "ActiveRecord::Assertions::QueryAssertions"
+            Object.const_get(FIXTURE_TEST).include(Object.const_get(name))
+            names << name
+          end
+        end
+      end
+      reader.outside([], declared, names).reject { seen.include?(_1.dig(:namespace, :name)) }
     rescue NameError, DatabaseRefused, ActiveRecord::ConnectionNotEstablished
       []
     end

@@ -128,9 +128,16 @@ class CheckTestsTest < Minitest::Test
         end
 
         Order.fixtures(:all)
+        class QueryTest < ActiveSupport::TestCase
+          def test_queries
+            assert_no_queries { 1 }
+            assert_no_queries_match(/SELECT/) { 1 }
+            assert_no_query_match(/SELECT/) { 1 }
+          end
+        end
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_equal %w[5 10 14], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+      assert_equal %w[5 10 14 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
     end
   end
 
