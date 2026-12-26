@@ -9,6 +9,20 @@ require_relative "keep_samples"
 class CoverageHistoryTest < Minitest::Test
   PIN = "e" * 40
 
+  def test_calls_in_tests_are_separate_from_app_places
+    apps = Dashboard::APPS.to_h { |app| [app, { "body" => counts(5, 10) }] }
+    html = Dashboard.app_and_tests(apps)
+    assert_includes html, "20 / 40"
+    assert_includes html, "32,937 / 42,446"
+    assert_includes html, "77.6%"
+    assert_includes html, "7,026 / 8,383"
+    apps["lobsters"]["body"]["partial"] = true
+    partial = Dashboard.app_and_tests(apps)
+    refute_includes partial, "20 / 40"
+    assert_includes partial, "Not measured"
+    assert_includes partial, "32,937 / 42,446"
+  end
+
   def counts(typed, total) = KeepSamples::COUNTS.to_h { [_1, { "typed" => typed, "total" => total, "percentage" => 1.0 }] }.merge("partial" => false)
 
   def sample(sha, at, off: 1, on: 5, total: 10, files: 3, pin: PIN)

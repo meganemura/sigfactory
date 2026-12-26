@@ -200,3 +200,10 @@ svg .dot:not(.early) {filter:drop-shadow(0 0 3px currentColor)}
 .shares li strong {text-align:right}
 .shares li .track {grid-column:1/-1;height:6px}
 @media(max-width:700px){.generation td span:nth-of-type(n+2) {grid-column:1/-1;font-size:.85rem;color:var(--text-secondary)}}
+
+.app-tests {width:100%;max-width:48rem;table-layout:fixed;font-variant-numeric:tabular-nums}
+.app-tests :is(td,th) {text-align:right;white-space:normal;padding:10px 4px}
+.app-tests th:first-child {text-align:left}
+.app-tests small {display:block;color:var(--text-secondary)}
+.app-tests tbody tr:first-child {background:var(--wash)}
+@media(max-width:480px){.app-tests {font-size:.83rem}.app-tests small {font-size:.72rem}}

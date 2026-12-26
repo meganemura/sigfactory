@@ -84,6 +84,7 @@ module Dashboard
         <p class="eyebrow">Verified Ruby Development</p>
         <h1>Write Ruby. <span>Get types.</span></h1>
         <p class="mission">Get type checks in your existing Rails app. <br>No handwritten RBS or RBS collection required.</p>
+        <p>Our goal covers your Rails app and its tests. Test checking is off by default.</p>
         <a href="#generate">Install sigfactory ↓</a> &nbsp; <a href="#generation">See real coverage</a> &nbsp; <a href="./learn/">Learn it in short chats</a> (<a href="./learn/ja/" lang="ja" hreflang="ja">日本語</a>)
       </header>
       #{generate(samples, preliminary, history)}
