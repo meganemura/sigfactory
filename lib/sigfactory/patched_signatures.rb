@@ -64,8 +64,7 @@ module Sigfactory
       parsed = {} #: Hash[String, signatures]
       was = signed(signed_before, parsed)
       now = signed(signed_after, parsed)
-      overrides_send = after.values.any? { _1.include?("public_send") } &&
-        after.values.any? { overrides_dispatch?(Trees.of(_1).value) }
+      ordinary = ordinary_receivers(after)
       origins = ValueOrigins.new(after, decisions)
       (new.keys | old.keys).filter_map do |key|
         # A method that the change takes out stands where it stood.
@@ -82,7 +81,7 @@ module Sigfactory
         previous = was[key]
         unknown = member && member.overloads.any? { _1.method_type.type.return_type.to_s.match?(/\buntyped\b/) }
         fresh = !previous || previous.overloads.none? { _1.method_type.type.return_type.to_s.match?(/\buntyped\b/) }
-        rewrite = PatchForms.rewrite(at, added.fetch(at.path, Set.new), now, overrides_send:) if unknown && fresh && touched
+        rewrite = PatchForms.rewrite(at, added.fetch(at.path, Set.new), now, ordinary:) if unknown && fresh && touched
         Row.new(rewrite:, new_result: !!unknown && fresh, owner: at.owner, name: at.name, path: at.path, line: at.line, before: sides[0], after: sides[1], touched:, notes:)
       end
     end
@@ -120,6 +119,35 @@ module Sigfactory
       "#{lines.join("\n")}\n```\n"
     end
     private_class_method :fenced
+
+    # Only suggest direct calls on a class whose inheritance we can
+    # account for. BasicObject has no public_send, so even the dispatch
+    # itself can end up in method_missing.
+    #: (Hash[String, String]) -> Set[String]
+    def self.ordinary_receivers(texts)
+      ordinary = Set.new #: Set[String]
+      return ordinary unless texts.values.any? { _1.include?("public_send") }
+
+      seen = Set.new #: Set[String]
+      texts.each_value do |text|
+        tree = Trees.of(text).value
+        return ordinary.clear if overrides_dispatch?(tree)
+
+        tree.statements.body.each do |node|
+          next unless node.is_a?(Prism::ClassNode)
+
+          owner = "::#{node.constant_path.slice.delete_prefix("::")}"
+          parent = node.superclass
+          if seen.include?(owner) || (parent && !%w[Object ::Object].include?(parent.slice))
+            ordinary.delete(owner)
+          else
+            ordinary.add(owner)
+          end
+          seen.add(owner)
+        end
+      end
+      ordinary
+    end
 
     # Aliases and generated methods need not appear in the signatures.
     # A computed name could also replace public_send.

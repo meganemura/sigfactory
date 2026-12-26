@@ -24,6 +24,8 @@ class PatchFormsTest < Minitest::Test
     assert_nil rewrite(body, added: Set[4], receiver: "untyped")
     assert_nil rewrite(body, added: Set[4], override: true)
     assert_nil rewrite(body + "class Order\n  alias public_send dispatch\nend\n", added: Set[4])
+    assert_nil rewrite(body, added: Set[4], parent: "BasicObject")
+    assert_nil rewrite(body, added: Set[4], parent: "Proxy")
     overrides = [
       "alias_method(\n :public_send, :route)",
       "define_method(\n 'public_send') { 42 }",
@@ -35,9 +37,9 @@ class PatchFormsTest < Minitest::Test
       "class_eval('alias public_send route')"
     ]
     overrides.each do |override|
-      assert_nil rewrite(body + "class Order\n  #{override}\nend\n", added: Set[4])
+      assert_nil rewrite(body, extra: override, added: Set[4])
     end
-    fix = rewrite(body + "class Order\n  alias_method(:ship, :route)\nend\n", added: Set[4])
+    fix = rewrite(body, extra: "alias_method(:ship, :route)", added: Set[4])
     assert_includes fix, 'when "paid" then order.mark_as_paid'
     assert_includes fix, 'when "due" then order.mark_as_due'
     assert_includes fix, "else raise ArgumentError"
@@ -46,8 +48,8 @@ class PatchFormsTest < Minitest::Test
 
   private
 
-  def rewrite(body, override: false, receiver: "Order", added: Set[2], previous: nil, result: "untyped", path: "app/controllers/search_controller.rb")
-    text = { path => "class SearchController\n#{body}\nend\n" }
+  def rewrite(body, parent: "Object", extra: "", override: false, receiver: "Order", added: Set[2], previous: nil, result: "untyped", path: "app/controllers/search_controller.rb")
+    text = { path => "class SearchController\n#{body}\nend\nclass Order < #{parent}\n  #{extra}\nend\n" }
     signature = ->(type) { "class SearchController\n  def query: (#{receiver} order, bool paid) -> #{type}\nend\nclass Order\n#{"  def public_send: (String) -> Integer\n" if override}  def mark_as_paid: () -> String\n  def mark_as_due: () -> String\nend\n" }
     rows = Sigfactory::PatchedSignatures.rows(before: {}, after: text,
       signed_before: previous ? [signature.call(previous)] : [], signed_after: [signature.call(result)],

@@ -7,8 +7,8 @@ module Sigfactory
   module PatchForms
     # @rbs definition: PatchedSignatures::Def
     # @rbs added: Set[Integer]
-    #: (PatchedSignatures::Def, Set[Integer], PatchedSignatures::signatures, ?overrides_send: bool) -> String?
-    def self.rewrite(definition, added, signatures, overrides_send: false)
+    #: (PatchedSignatures::Def, Set[Integer], PatchedSignatures::signatures, ?ordinary: Set[String]) -> String?
+    def self.rewrite(definition, added, signatures, ordinary: Set.new)
       body = definition.node.body
       return unless body.is_a?(Prism::StatementsNode)
 
@@ -34,7 +34,7 @@ module Sigfactory
       # A case still leaves the result untyped when the receiver has
       # no class or either branch returns an unknown value.
       # An override can handle the name without calling either method.
-      return if overrides_send || signatures.keys.any? { |_, name| name == "public_send" }
+      return if signatures.keys.any? { |_, name| name == "public_send" }
       method = signatures[[definition.owner, definition.name]]
       return unless method && method.overloads.one?
       function = method.overloads.fetch(0).method_type.type
@@ -42,6 +42,7 @@ module Sigfactory
       param = function.required_positionals.find { _1.name.to_s == receiver }
       return unless param && param.type.is_a?(RBS::Types::ClassInstance)
       owner = "::#{param.type.name.to_s.delete_prefix("::")}"
+      return unless ordinary.include?(owner)
       return unless choices.captures.all? do |name|
         target = signatures[[owner, "mark_as_#{name}"]]
         next false unless target && target.visibility != :private && target.overloads.one?
