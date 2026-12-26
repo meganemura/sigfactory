@@ -168,6 +168,14 @@ class InterfacesShopTest < Minitest::Test
 
         class Editor
           include SelectableFields
+
+          def extended(value)
+            value.test_label
+          end
+
+          def guarded(value)
+            value.upcase
+          end
         end
       APP
       Probe.write(dir, "test/editor_test.rb", <<~APP)
@@ -176,11 +184,41 @@ class InterfacesShopTest < Minitest::Test
           test "empty" do
             Editor.new.edit(fields: { title: "abc" })
             Editor.new.edit(fields: {})
+            Editor.new.edit(fields: 7)
+            assert_raises(NoMethodError) { Editor.new.guarded(7) }
+            Editor.new.extended(7)
+          end
+        end
+
+        class Numeric
+          def test_label
+            "number"
           end
         end
       APP
+      Probe.write(dir, "sig/rspec.rbs", <<~RBS)
+        module RSpec
+          def self.describe: (*untyped) ?{ () -> untyped } -> untyped
+          module Core
+            class ExampleGroup
+            end
+          end
+        end
+      RBS
+      Probe.write(dir, "spec/models/editor_spec.rb", <<~SPEC)
+        RSpec.describe Editor do
+          context "a nested group" do
+            it "passes a number" do
+              Editor.new.edit(fields: 7)
+            end
+          end
+        end
+      SPEC
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       signature = File.read(File.join(dir, "sig/sigfactory/selectable_fields.rbs"))
+      assert_match(/editor_test\.rb:6:.*Integer/, out, err)
+      assert_match(/editor_spec\.rb:4:.*Integer/, out, err)
+      refute_match(/editor_test\.rb:[78]:/, out, err)
       assert_includes signature, "def edit: (?fields: ::Sigfactory::_Needs_select)"
       assert_match(/editor_test.*\[warning\] Empty hash/, out, err)
     end
