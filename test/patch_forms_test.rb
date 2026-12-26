@@ -5,7 +5,7 @@ require "test_helper"
 class PatchFormsTest < Minitest::Test
   def test_only_a_new_untyped_query_result
     body = "def query = params[:q]"
-    assert_includes rewrite(body), "params[:q].to_s"
+    assert_includes rewrite(body), '`"#{params[:q]}"`'
     assert_nil rewrite(body, added: Set.new)
     assert_nil rewrite(body, previous: "untyped")
     assert_nil rewrite(body, result: "String")

@@ -68,8 +68,10 @@ status at 0.
   rewrite. For a leak without a rewrite, read the reason alongside the
   handwritten type. Fix the value at its source and rerun the command.
   For a suggested edit, check that the rewrite preserves
-  the intended behavior. For a text query, `params[:q].to_s` treats a
-  missing query as an empty string. For a computed method name, a `case`
+  the intended behavior. For a text query, `"#{params[:q]}"` calls
+  `to_s` and treats a missing query as an empty string. Interpolation
+  gives the expression a known String type even if the receiver of
+  `to_s` is untyped. For a computed method name, a `case`
   can make the possible calls explicit. Rerun the command and check the
   resulting types as well as the exit status.
 - **2** means the comparison could not run. Check the ref, the generated

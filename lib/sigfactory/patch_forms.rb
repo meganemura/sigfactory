@@ -18,7 +18,7 @@ module Sigfactory
 
       at = "#{definition.path}:#{call.location.start_line}"
       if definition.path.start_with?("app/controllers/") && definition.owner.end_with?("Controller") && call.slice == "params[:q]"
-        return "#{at}: `params[:q]` has no known result type. For a text query where a missing value means an empty string, write `params[:q].to_s`."
+        return %(#{at}: `params[:q]` has no known result type. For a text query where a missing value means an empty string, write `"\#{params[:q]}"`. Interpolation calls `to_s` and makes the String result explicit.)
       end
 
       # A literal pair gives every branch without guessing names from the
