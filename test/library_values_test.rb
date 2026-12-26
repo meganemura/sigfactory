@@ -21,14 +21,14 @@ class LibraryValuesTest < Minitest::Test
      *member.makes.map { "#{Sigfactory::Contracts.factory(_1)}#new" }].compact
   end
 
-  def found(files, facts = Shop.facts)
+  def found(files, facts = Shop.facts, checked: nil)
     Dir.mktmpdir do |root|
       files.each do |path, code|
         full = File.join(root, path)
         FileUtils.mkdir_p(File.dirname(full))
         File.write(full, code)
       end
-      Sigfactory::Workspace.new(root, contracts: SHIPPED).send(:written_variables, files.keys.grep(%r{\A(?:app|lib)/.*\.rb\z}), facts)
+      Sigfactory::Workspace.new(root, contracts: SHIPPED).send(:written_variables, checked || files.keys.grep(%r{\A(?:app|lib)/.*\.rb\z}), facts)
     end
   end
 
@@ -43,6 +43,23 @@ class LibraryValuesTest < Minitest::Test
   def assert_kept(method, *texts) = assert_empty(texts.select { withheld?(method, _1) }, "#{method} loses the type")
 
   MAIL = "ActionMailer::Base#mail"
+
+  def test_checking_a_mailbox_example_does_not_change_the_mailer
+    path = "spec/mailboxes/inbox_spec.rb"
+    example = ->(call) { "RSpec.describe InboxMailbox, type: :mailbox do\n  it { #{call} }\nend" }
+    [[], [path]].each do |checked|
+      places = found({ path => example.call("mail = process(letter)") }, checked:)
+      refute places.key?("process"), checked.inspect
+      ["mailer.process(:receipt)", "mailer.instance_exec { process(:receipt) }", "send(:process, :receipt)"].each do |call|
+        assert_equal path, found({ path => example.call(call) }, checked:)["process"], call
+      end
+      body = "class Outbox < ActionMailer::Base; def again = process(:receipt); end"
+      assert_equal path, found({ path => body }, checked:)["process"]
+    end
+    [example.call("mailing { process(:receipt) }"), "process(:receipt)", "Other.describe { it { process(:receipt) } }"].each do |code|
+      assert_equal path, found({ path => code }, checked: [path])["process"], code
+    end
+  end
 
   # A mailer's process asks for the name of the action, so Ruby raises on a
   # call with nothing in its parentheses before the body runs.
