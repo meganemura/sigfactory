@@ -8,12 +8,17 @@ A procedure that recurs is a skill in `.agents/skills/<name>/SKILL.md`, which Co
 
 - [sigfactory-lean-verification](.agents/skills/sigfactory-lean-verification/SKILL.md): infer a Ruby or Rails contract, write a Lean model, measure generated RBS.
 - [sigfactory-ci-speed](.agents/skills/sigfactory-ci-speed/SKILL.md): make CI, the tests, or `sigfactory rbs` faster with the same results.
-- [sigfactory-rails-contracts](.agents/skills/sigfactory-rails-contracts/SKILL.md): type a method of Rails or another gem with a contract; the issues labeled `queue: contract` are the list of where to start.
-- [sigfactory-allowlist-rule](.agents/skills/sigfactory-allowlist-rule/SKILL.md): add a typing rule as an allowlist behind a default-off switch; the issues labeled `queue: rule` are the list.
+- [sigfactory-rails-contracts](.agents/skills/sigfactory-rails-contracts/SKILL.md): audit a shipped library contract in the contract queue.
+- [sigfactory-allowlist-rule](.agents/skills/sigfactory-allowlist-rule/SKILL.md): audit a switched application rule in the rule queue.
 - [sigfactory-soundness-hunt](.agents/skills/sigfactory-soundness-hunt/SKILL.md): find values a written type does not hold, and keep each as a case in `test/probes/`.
 - [sigfactory-runtime-review](.agents/skills/sigfactory-runtime-review/SKILL.md): check with sigtap that the types a merged change writes for a Rails app hold while its suite runs; the queue `runtime` of `bin/queue` is the list.
+- [sigfactory-verdict](.agents/skills/sigfactory-verdict/SKILL.md) — Deliver an independent exact-SHA CLEAR or HOLD with controls and limits.
+- [sigfactory-type-app](.agents/skills/sigfactory-type-app/SKILL.md) — Reach full method coverage in an authorized test copy. Verify handwritten types against leaks, checks and tests.
+- [sigfactory-premises](.agents/skills/sigfactory-premises/SKILL.md) — Reduce unsupported trust and reconcile the remaining ledger with pinned evidence.
+- [sigfactory-integration](.agents/skills/sigfactory-integration/SKILL.md) — Check ordering, exact-head reviews and CI. Leave integration to an authorized maintainer and verify main afterward.
+- [sigfactory-learning-pages](.agents/skills/sigfactory-learning-pages/SKILL.md) — Align both languages with shipped behavior and verify the built site and published links.
 
-Read the skill before a task it covers. After the task, improve the skill from what the run taught: correct a wrong or stale step, add a trap with its way out, remove a step that did not help ([Keep a skill current](.agents/skills/README.md#keep-a-skill-current)). Put that change in the work's pull request. A skill whose work comes as items names its queue of `bin/queue` and takes the next item until the queue is empty ([Work a queue](.agents/skills/README.md#work-a-queue)). A procedure you ran by hand that another agent will run again becomes a new skill, with a row here.
+Read the relevant skill first. Follow [Work a queue](.agents/skills/README.md#work-a-queue) for queued work. Fix broken commands and stale paths immediately. Record other observations under [Keep a skill current](.agents/skills/README.md#keep-a-skill-current). Register recurring jobs in both indexes after checking the evidence.
 
 ## Lean verification
 
@@ -21,10 +26,10 @@ Read [the research goals](docs/goals.md) and [the verification plan](verificatio
 For generation rules, start with [Verified RBS Generation](docs/verified-rbs-generation.md) for the proof boundary, test commands and next experiment.
 
 Use the [repo-local sigfactory-lean-verification skill](.agents/skills/sigfactory-lean-verification/SKILL.md) when inferring a Ruby or Rails contract, writing a Lean model, checking a counterexample, or measuring generated RBS.
-The skill starts with a repeatable shop fixture run and links to the experiment-specific commands in [the verification notes](verification/README.md).
+The skill links to a repeatable Shop fixture run and the experiment-specific commands in [the verification notes](verification/README.md).
 
 A contract under `verification/` is keyed on premises about the library's code, never on a gem version, and no list of versions lives in the code.
-The rules, which the skill gives in full:
+The rules, with examples in the skill’s evidence reference:
 
 - A marker line names its method (`"Owner#name: line"`), and that method's body is on the reviewed list, `verification/metrics/premises.lock/`, with a claim: one sentence on what the contracts take from the method.
 - A changed body gets on the list only after someone read its diff against the claim (`verification/dependencies/method_review.rb`), with a note that says why the claim holds. Never add a body unread.
@@ -358,6 +363,9 @@ This repository is intended for public release.
 Write all committed text in English: code, comments, docs, commit messages.
 Japanese is for three places. The chats of `docs/learn/ja/` follow `docs/learn/en/` in the same commit (`docs/learn/README.md`). `README.ja.md` follows `README.md` in the same commit, in natural Japanese, one sentence per line, with no em dash. `verification/metrics/page.ja.txt` holds the Japanese of the project page, and a change to an English sentence of the page changes it in the same commit; `verification/metrics/japanese_test.rb` names each sentence that has none.
 Do not reference private tools, private repositories, or internal working documents in committed content. Fixtures use the invented shop, never a real app's names, code, or schema.
+Publish only aggregate counts and percentages for real applications. Keep file and line findings, leak lists, premise tables and lists of reasons for `untyped` private.
+Use Shop or invented code for examples. Report possible security issues privately to the maintainer alone.
+Check `verification/targets/APPROVED_APPS.md` and the scope of authorization before running an application. Never infer permission from a missing list.
 
 ## Rules
 
