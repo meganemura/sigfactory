@@ -52,8 +52,8 @@ class PremiseRootsTest < Minitest::Test
     Dir.mktmpdir do |dir|
       files = {
         "shop.gemspec" => 'Gem::Specification.new { |s| s.name = "shop"; s.version = "1"; s.summary = "Shop"; s.authors = ["Shop"]; s.files = ["lib/cart.rb"] }',
-        "lib/cart.rb" => "class Cart\n  def price = 1\nend\n",
-        "sig/hand/cart.rbs" => "class Cart\n  def price: () -> String\nend\n",
+        "lib/cart.rb" => "class Cart\n  def price(*args) = 1\nend\n",
+        "sig/hand/cart.rbs" => "class Cart\n  def price: () -> String\n           | (untyped) -> Integer\nend\n",
         "Steepfile" => "target :lib do\n  check 'lib'\n  signature 'sig'\nend\n",
         "config/sigfactory.rb" => "Sigfactory.infer_types = true\n"
       }
@@ -63,7 +63,39 @@ class PremiseRootsTest < Minitest::Test
       end
       status, out, err = Shop.sigfactory(dir, "assumed", "--roots", "--json")
       assert_equal 0, status, err
-      assert out.lines.map { JSON.parse(_1) }.any? { |item| item["subjects"].any? { _1.include?("price") } }
+      rows = out.lines.map { JSON.parse(_1) }
+      items = rows.flat_map { _1.fetch("declarations", []) }.uniq
+      assert_equal [[2, "String"], [3, "Integer"]], items.map { _1.values_at("line", "type") }.sort
+      assert items.all? { _1["column"].is_a?(Integer) }
+    end
+  end
+
+  def test_coverage_does_not_hide_another_overload
+    Dir.mktmpdir do |root|
+      hand = { "agree" => 0, "of" => "Cart#tax", "message" => "unknown",
+               "path" => "cart.rbs", "line" => 2, "column" => 8, "type" => "String" }
+      leak = { "subject" => "Cart#tax", "kind" => "rule", "what" => "unknown",
+               "path" => "cart.rbs", "line" => 2, "column" => 8, "type" => "String" }
+      other = hand.merge("column" => 21)
+      rows = report(root, hand, other, leak, leak)
+      assert_equal rows, report(root, leak, other, hand)
+      assert_equal [8, 21], rows.flat_map { _1.fetch("declarations") }.map { _1.fetch("column") }.sort
+      assert_equal [21], rows.find { _1["kind"] == "hand" }.fetch("declarations").map { _1.fetch("column") }
+    end
+  end
+
+  def test_an_unlocated_overload_keeps_both_columns_and_counts_the_name_once
+    Dir.mktmpdir do |root|
+      text = "class Cart\n  def tax: () -> String | (untyped) -> String\nend\n"
+      claims = Sigfactory::HandLines.claims("cart.rbs" => text)
+      reader = Sigfactory::PremiseRoots.new(root)
+      claims.each { reader.declare(_1) }
+      reader.add("path" => "cart.rbs", "line" => 2, "type" => "String",
+                 "subject" => "the result of Cart#tax", "kind" => "unread", "what" => "unknown")
+      item = JSON.parse(reader.lines(json: true).fetch(0))
+      assert_equal 1, item.fetch("count")
+      assert_equal [17, 39], item.fetch("declarations").map { _1.fetch("column") }.sort
+      assert_equal 2, reader.lines(json: false).first.scan("cart.rbs:2:").size
     end
   end
 end

@@ -6,20 +6,28 @@ module Sigfactory
     class Invalid < StandardError
     end
 
-    @groups: Hash[String, Array[String]]
+    @covered: Hash[String, bool]
 
-    @reviews: Hash[String, untyped]
+    @declarations: Hash[String, Array[String]]
 
-    @lock: String
-
-    @stamp: String
+    @columns: Hash[String, Array[Integer]]
 
     @hand: Hash[String, String]
 
-    @covered: Hash[String, bool]
+    @stamp: String
+
+    @lock: String
+
+    @reviews: Hash[String, untyped]
+
+    @groups: Hash[String, Array[String]]
 
     # @rbs root: String
     def initialize: (String root) -> void
+
+    # Leaks omit columns. Index the original claims before reading the reports.
+    # : (HandLines::Claim) -> void
+    def declare: (HandLines::Claim) -> void
 
     # @rbs row: Hash[String, untyped]
     # : (Hash[String, untyped]) -> void
@@ -31,10 +39,13 @@ module Sigfactory
 
     private
 
+    # : (Hash[String, untyped], String, Integer?) -> String
+    def declaration: (Hash[String, untyped], String, Integer?) -> String
+
     # @rbs key: String
     # @rbs names: Array[String]
-    # : (String, Array[String]) -> Hash[Symbol, untyped]
-    def entry: (String, Array[String]) -> Hash[Symbol, untyped]
+    # : (String, Array[String], Array[String]) -> Hash[Symbol, untyped]
+    def entry: (String, Array[String], Array[String]) -> Hash[Symbol, untyped]
 
     # @rbs item: Hash[Symbol, untyped]
     # : (Hash[Symbol, untyped]) -> String
