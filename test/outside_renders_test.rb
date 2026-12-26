@@ -19,6 +19,17 @@ class OutsideRendersTest < Minitest::Test
     assert_equal [false], OUTSIDE.scan(text).map(&:named)
   end
 
+  def test_a_renderer_can_reach_the_receiver_through_a_local_or_branch
+    writes = ["@r = (page)", "@r = ((page))", "@r = page.itself", "copy = page; @r = copy",
+              "@r = page || fallback", "@r = ready ? page : other", "@r ||= page", "@r, @other = page, nil"]
+    writes.product(["(@r)", "@r.itself", "r", "self.r", "(local = @r; local)"]).each do |write, receiver|
+      text = "class Service; attr_reader :r; def initialize(page); #{write}; end; def go(name) = #{receiver}.render(name); end"
+      assert_equal [true], OUTSIDE.scan(text).map(&:named), text
+      fixed = text.sub(write, "@r = Markdown.new")
+      assert_equal [false], OUTSIDE.scan(fixed).map(&:named), fixed
+    end
+  end
+
   def test_a_receiver_that_the_words_around_call_a_controller
     {
       "HeldController.render(:show)" => [false, true],
