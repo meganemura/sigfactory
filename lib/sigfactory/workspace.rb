@@ -675,10 +675,12 @@ module Sigfactory
         tree = Trees.of(text)
         names = text.scan(/[^\s"'\x60(){}\[\],;]+/).grep(/\//).map(&:to_s)
         if tree.success?
+          directory = File.dirname(File.join(root, file))
           nodes = [tree.value] #: Array[Prism::Node]
           nodes.each do |node|
             nodes.concat(node.compact_child_nodes)
-            names << node.unescaped if node.is_a?(Prism::StringNode)
+            name = RunPatterns.written_path(node, directory)
+            names << name if name
           end
         end
         names.uniq.each do |name|

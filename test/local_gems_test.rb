@@ -96,6 +96,22 @@ class LocalGemsTest < Minitest::Test
     end
   end
 
+  def test_written_paths_into_a_bundle_store
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.dirname(File.join(dir, CACHE)))
+      File.write(File.join(dir, CACHE), "class Price; end")
+      File.symlink("lib", File.join(dir, "vendor/cache/kit/linked"))
+      ['load "vendor/cache/kit/lib/" "price.rb"', 'require_relative "vendor/cache/kit/lib/" "price"',
+       'load "vendor/cache/" + "kit/lib/price.rb"', 'load File.join("vendor", "cache", "kit", "lib", "price.rb")',
+       'load "#{__dir__}/vendor/cache/kit/lib/price.rb"', 'load "vendor/cache/kit/linked/" "price.rb"'].each do |line|
+        File.write(File.join(dir, "app.rb"), line)
+        app = Sigfactory::Workspace.new(dir)
+        def app.local_gems = ["vendor/cache/kit/"]
+        assert_includes app.other_texts([]), CACHE, line
+      end
+    end
+  end
+
   def test_installed_gems_and_their_direct_loads
     path = "vendor/bundle/ruby/4.0.0/gems/kit-1.0/lib/price.rb"
     files = [path]
