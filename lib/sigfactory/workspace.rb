@@ -2362,6 +2362,11 @@ module Sigfactory
       # so a definition of that name takes the type away as one of its own does.
       typed.each do |member|
         in_sight = resting.include?(member.method_name)
+        # The model calls all.find_by_token_for. Its generated relation
+        # and the association relations inherit that method from Relation.
+        if member.by.include?("ActiveRecord::TokenFor::RelationMethods##{member.name}")
+          asked << [member.name, "ActiveRecord::Relation", member.method_name, in_sight]
+        end
         member.calls.each do |call|
           owner, _, name = call.partition("#")
           asked << [name, owner, Signatures.call_key(member, name), in_sight] << [name, owner, member.method_name, in_sight]
