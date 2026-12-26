@@ -23,3 +23,4 @@ Read `verification/contracts/README.md`, `docs/goals.md` and the contract README
 
 - Check conflict blocks, yielded arguments and permission state as well as fresh keys.
 - A method inherited or replaced at runtime can disagree with the file on disk.
+- For a nested def installed by `module_exec`, review its lexical key and check dispatch on the installation host. Test a prepended replacement there.
