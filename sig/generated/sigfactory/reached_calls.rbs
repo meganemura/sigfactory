@@ -1,0 +1,57 @@
+# Generated from lib/sigfactory/reached_calls.rb with RBS::Inline
+
+module Sigfactory
+  # The calls that a change reaches without touching them: those that stand
+  # outside the methods it touches and may now be given a value they were
+  # never given before. It is pure: the rows of PatchedSignatures and the
+  # calls the checker found in, the places out.
+  #
+  # Only a result counts. What a parameter takes is worked out from its
+  # callers, so a caller never breaks on it, and a call that no longer fits
+  # the def is refused by the check. A result that lost a possible value
+  # breaks no caller either.
+  module ReachedCalls
+    # What a method may give now and did not before, as its types, and the
+    # places that take it, each as `path:line`.
+    class Reach < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader gains(): Array[String]
+
+      attr_reader places(): Array[String]
+
+      def self.new: (String owner, String name, Array[String] gains, Array[String] places) -> instance
+                  | (owner: String, name: String, gains: Array[String], places: Array[String]) -> instance
+
+      def self.members: () -> [ :owner, :name, :gains, :places ]
+
+      def members: () -> [ :owner, :name, :gains, :places ]
+    end
+
+    # @rbs rows: Array[PatchedSignatures::Row]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs inside: ^(String, Integer) -> bool
+    # : (Array[PatchedSignatures::Row], Array[Parameters::Call]) { (String, Integer) -> bool } -> Array[Reach]
+    def self.of: (Array[PatchedSignatures::Row], Array[Parameters::Call]) { (String, Integer) -> bool } -> Array[Reach]
+
+    # The places, one line each with its code, under what each now gets.
+    # @rbs reached: Array[Reach]
+    # : (Array[Reach]) { (String, Integer) -> String? } -> String
+    def self.text: (Array[Reach]) { (String, Integer) -> String? } -> String
+
+    # @rbs row: PatchedSignatures::Row
+    # : (PatchedSignatures::Row) -> Array[String]
+    def self.gains: (PatchedSignatures::Row) -> Array[String]
+
+    # The types a signature may give, each member of a union on its own.
+    # @rbs signature: String?
+    # : (String?) -> Array[String]?
+    def self.results: (String?) -> Array[String]?
+
+    # @rbs type: untyped
+    # : (untyped) -> Array[String]
+    def self.split: (untyped) -> Array[String]
+  end
+end
