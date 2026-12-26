@@ -1017,8 +1017,8 @@ No complete reviewed count
 Latest generation samples
 型生成の直近の計測
 
-Find a misspelled column in a Rails query. sigfactory reads your app and writes type signatures (RBS) for the checker.
-Rails のクエリでカラム名の打ち間違いを見つけましょう。sigfactory はアプリを読み、チェッカーが使う型の宣言を RBS で書きます。
+sigfactory reads your Rails app and writes type signatures (RBS). Use them to check queries before they run.
+sigfactory は Rails アプリを読み、型の宣言（RBS）を書きます。その宣言を使って、クエリを実行する前に間違いを探せます。
 
 Start without handwritten types. Review each warning. The checker can miss mistakes and flag valid code. Test checks are off by default.
 手書きの型がなくても始められます。見落としや正しいコードへの指摘もあるので、一つずつ確かめてください。テストのチェックは初期設定ではオフです。
@@ -1035,14 +1035,14 @@ Install
 Coverage
 計測結果
 
-Shop has a <code>status</code> column. The checker spots <code>staus</code> before the query runs.
-Shop アプリのカラムは <code>status</code> です。クエリを実行する前に、<code>staus</code> という打ち間違いを見つけられます。
+The Shop app has a <code>status</code> column. The checker catches the missing <code>t</code> in <code>staus</code>.
+Shop アプリのカラム名は <code>status</code> です。<code>staus</code> と書くと、チェッカーが打ち間違いを知らせます。
 
-<a1>Try the typo in the sample shop →</a> <a2>Install in your Rails app ↓</a>
-<a1>Shop アプリで試す →</a> <a2>自分の Rails アプリに入れる ↓</a>
+<a1>See the error in Shop →</a> <a2>Install in your Rails app ↓</a>
+<a1>Shop アプリのエラー例を見る →</a> <a2>自分の Rails アプリに入れる ↓</a>
 
-Use Ruby 4.0+ and Steep 2.2. Add the gem to your Gemfile. The init command boots Rails and runs the first check.
-Ruby 4.0 以上と Steep 2.2 を使います。Gemfile に gem を追加すると、init コマンドで Rails を起動して最初のチェックを実行できます。
+Use Ruby 4.0+ and Steep 2.2. Add the gem to your Gemfile, then run the commands from the app root. The first check boots Rails.
+Ruby 4.0 以上と Steep 2.2 を使います。Gemfile に gem を追加し、アプリのルートで次のコマンドを実行します。最初のチェックで Rails が起動します。
 
 <a1>Full setup guide</a>
 <a1>セットアップの詳しい手順</a>
@@ -1056,8 +1056,8 @@ Shop アプリの Order から生成した型を見る
 What if an agent writes the type?
 エージェントが書いた型はどう確かめる？
 
-An agent says a gift message is a string. What if a caller sends the number 42? Our goal is to narrow the assumptions behind the types to a list you can review.
-エージェントが贈り物のメッセージに文字列の型を付けました。呼び出す側が数値の 42 を渡したらどうなるでしょう。型を支える前提を、人が読み切れる数まで減らすのが目標です。
+An agent gives a gift message the type <code>String</code>. A caller can still pass the number <code>42</code>. Check the value where it enters the app so you no longer have to trust every caller.
+エージェントが贈り物のメッセージに <code>String</code> という型を付けても、呼び出す側が数値の <code>42</code> を渡すかもしれません。受け取るところで値を確かめれば、すべての呼び出し元が文字列を渡すと仮定せずに済みます。
 
 <a1>Find the call and check the value →</a>
 <a1>呼び出し元を探して値を確かめる →</a>
@@ -1094,3 +1094,18 @@ App code uses inference. We have no official count yet for types written by an a
 
 How were these two columns measured?
 集計方法とテストの対象を見る
+
+Check a batch of types with a coding agent
+エージェントと一緒に複数の型をまとめて確かめる
+
+Save the generated signatures. From the app root, run the matching sigfactory checkout’s <code>bin/check-hand</code> before editing. Have the agent draft related types in <code>sig/hand/</code>. Compare diagnostics using the same saved signatures.
+生成した型の宣言を保存します。編集前に、アプリのルートから同じ版の sigfactory にある <code>bin/check-hand</code> を実行します。関連する型をエージェントに <code>sig/hand/</code> にまとめて書いてもらい、保存した宣言を使って編集前後の指摘を比べます。
+
+A clean comparison can miss mistakes. Regenerate with <code>rbs</code> after the batch, run <code>check</code> and inspect <code>assumed --leaks</code>. Fix unsupported types and rerun the checks and tests.
+指摘が増えなくても見落としはあります。まとめて書いたら <code>rbs</code> で再生成し、<code>check</code> を実行して <code>assumed --leaks</code> で型の前提が崩れそうな箇所を調べます。根拠のない型を直してチェックとテストをやり直します。
+
+Allow time for full regeneration on large apps. The official measurements do not time <code>rbs</code> separately. The time for <code>init</code> includes the first check.
+大きなアプリでは全体の再生成に時間がかかります。公式の計測では <code>rbs</code> 単独の所要時間はまだわかりません。<code>init</code> の時間には最初のチェックも含まれます。
+
+<a1>Follow the agent guide</a>
+<a1>エージェントと型を付ける手順を読む（英語）</a>

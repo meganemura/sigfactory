@@ -87,13 +87,13 @@ module Dashboard
         #{navigation}
         <img class="hero-mark" src="./sigfactory.svg" alt="" width="256" height="256">
         <h1>More types. <span>Fewer assumptions.</span></h1>
-        <p class="mission">Find a misspelled column in a Rails query. sigfactory reads your app and writes type signatures (RBS) for the checker.</p>
+        <p class="mission">sigfactory reads your Rails app and writes type signatures (RBS). Use them to check queries before they run.</p>
         <div class="example">
           <pre>Order.where(<mark>staus</mark>: "paid")</pre>
-          <p>Shop has a <code>status</code> column. The checker spots <code>staus</code> before the query runs.</p>
+          <p>The Shop app has a <code>status</code> column. The checker catches the missing <code>t</code> in <code>staus</code>.</p>
         </div>
         <div class="actions">
-          <a href="./learn/the-typo.html">Try the typo in the sample shop →</a>
+          <a href="./learn/the-typo.html">See the error in Shop →</a>
           <a href="#generate">Install in your Rails app ↓</a>
         </div>
       </header>

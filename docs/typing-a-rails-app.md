@@ -1,6 +1,9 @@
 # Add types to a Rails app with a coding agent
 
 Use this procedure when a Rails app already [runs sigfactory](../README.md#quick-start).
+Full regeneration can take time on large apps. The [official measurements](metrics.md)
+do not yet time `rbs` separately. Save full runs for the baseline, a batch
+of edits and the final comparison after fixing leaks.
 Aim to leave the next maintainer as few signatures and assumptions to check as possible.
 
 1. **Make a repeatable copy.** Pin the app revision, Ruby, lockfile,
@@ -29,12 +32,13 @@ Aim to leave the next maintainer as few signatures and assumptions to check as p
    keep `DIR/Steepfile` in the output directory. Replacing the app's
    `Steepfile` with it can widen the next run's scope and change generated
    signatures even when the Ruby code stays the same.
-3. **Pick one missing type.** Run `bundle exec sigfactory untyped --lines`.
+3. **Choose a group of related missing types.** Run `bundle exec sigfactory untyped --lines`.
    Start with a line that affects several callers. Read the implementation,
    callers, defaults and rescue paths. Check unsaved records and omitted
    blocks. A test can disprove a type, but it cannot tell you all the values
    a method accepts.
-4. **State the smallest fact you need.** Prefer an existing conversion or
+4. Before editing, [save a draft check](#check-a-draft-without-regenerating).
+   **State the smallest fact you need.** Prefer an existing conversion or
    validation at the input boundary. If the fact belongs in RBS, put it in
    `sig/hand/` and leave `sig/sigfactory/` to the generator. If callers only
    need a few operations, consider an interface. Leave the place untyped
@@ -52,7 +56,13 @@ Aim to leave the next maintainer as few signatures and assumptions to check as p
 
    Here every input is allowed because the method handles unmatched values.
    An integer-only parameter would exclude a call with an existing amount.
-5. **Check what the type depends on.** Run `bundle exec sigfactory assumed`.
+5. **Check the batch.**
+   Have the agent write related declarations together. Repeat the draft check
+   against the same generated signatures as you revise them. A clean diff
+   can miss a bad type. Run `bundle exec sigfactory rbs` and
+   `bundle exec sigfactory check` on the batch before checking for leaks.
+
+   **Check what each type depends on.** Run `bundle exec sigfactory assumed`.
    Its “writer alone” count flags handwritten types where the checker
    found an untyped value or saw no value it could confirm.
    Even if that count is zero, run `bundle exec sigfactory assumed --leaks --json`.
