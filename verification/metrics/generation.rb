@@ -108,6 +108,22 @@ module Dashboard
     %(<strong>#{format("%.1f%%", 100.0 * known / total)}</strong><small>#{numbers.join(" / ")}</small>)
   end
 
+  # Older reviewed rows may predate the extra "forms" setting. Only the
+  # inference-on count is needed here. Never substitute a partial count.
+  def self.reviewed_places(history)
+    samples = {}
+    history.select(&:official?).each do |run|
+      run.targets.each do |app, row|
+        body = row["on"]
+        next unless APPS.include?(app) && body && !body["partial"] && typed(body["total"])&.total&.positive?
+        next if samples[app] && samples[app]["at"] >= row.fetch("at")
+
+        samples[app] = row.merge("body" => body)
+      end
+    end
+    samples
+  end
+
   def self.app_and_tests(samples)
     places = APPS.map do |app|
       body = samples.dig(app, "body")
@@ -119,11 +135,16 @@ module Dashboard
       name = app ? NAMES.fetch(app) : "All four apps"
       found = app ? places[i - 1] : whole
       test = app ? calls[i - 1] : calls.transpose.map(&:sum)
-      %(<tr><th scope="row">#{name}</th><td>#{coverage_pair(found&.all, found&.total)}</td><td>#{coverage_pair(*test)}</td></tr>)
+      stamp = samples.dig(app, "at")
+      source = %(<small>#{h(stamp[0, 10])} · #{revision(samples[app]["sha"])}</small>) if stamp && found
+      value = found ? coverage_pair(found.all, found.total) : "No complete reviewed count"
+      %(<tr><th scope="row">#{name}</th><td>#{value}#{source}</td><td>#{coverage_pair(*test)}</td></tr>)
     end
     <<~HTML
       <h3>App code and tests</h3>
       <p>We count places with a type in app code and calls with a known receiver class in tests. The two shares do not add up.</p>
+      <p>App code shows the latest complete, reviewed count for each app (UTC). We skip partial runs and results awaiting review. The total needs all four apps.</p>
+      <p>These are derived types. We have no official measurement yet for types written by a coding agent.</p>
       <table class="app-tests">
         <thead><tr><th scope="col">App</th><th scope="col">App code · places</th><th scope="col">Tests · calls</th></tr></thead>
         <tbody>#{rows.join}</tbody>
@@ -241,9 +262,10 @@ module Dashboard
       </section>
       <section class="overview" id="generation">
         <h2>How much of my app gets typed?</h2>
+        #{app_and_tests(reviewed_places(history))}
+        <h3>Latest generation samples</h3>
         <p>Default <code>init</code> on four pinned Rails apps in the test environment, without handwritten RBS or a collection. Each measured row shows the app revision, UTC measurement time and sigfactory commit.</p>
         #{'<p class="bad">Preliminary measurements · review pending</p>' if preliminary}
-        #{app_and_tests(samples)}
         <h3 id="typed">Places with a type</h3>
         <p><strong>Higher is better, and the goal is 100%.</strong> A place is a method's result, a parameter, or an instance variable of the app. In the empty part of each bar the signature still says <code>untyped</code>.</p>
         #{typed_cards(samples)}

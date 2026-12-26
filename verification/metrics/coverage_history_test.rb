@@ -8,6 +8,23 @@ require_relative "keep_samples"
 
 class CoverageHistoryTest < Minitest::Test
   PIN = "e" * 40
+  def test_reviewed_places_skip_pending_and_partial_samples_even_without_forms
+    lines = (1..4).map do |n|
+      JSON.generate("target" => "lobsters", "at" => "2026-12-0#{n}T00:00:00Z", "sha" => n.to_s * 40,
+                    "on" => counts(n, 10).merge("partial" => n == 3))
+    end
+    runs = Dashboard.coverage_runs(lines.join("\n"))
+    runs[-1] = runs.last.with(pending: 1)
+    selected = Dashboard.reviewed_places(runs.reverse)
+    assert_equal "2" * 40, selected.fetch("lobsters").fetch("sha")
+    html = Dashboard.app_and_tests(selected)
+    assert_includes html, "2026-12-02"
+    assert_includes html, "2 / 10"
+    refute_includes html, "4 / 10"
+    assert_empty Dashboard.reviewed_places(runs.last(2))
+    assert_equal 4, Dashboard.reviewed_places([runs.last.with(pending: 0)]).dig("lobsters", "body", "total", "typed")
+  end
+
 
   def test_calls_in_tests_are_separate_from_app_places
     apps = Dashboard::APPS.to_h { |app| [app, { "body" => counts(5, 10) }] }
@@ -19,7 +36,7 @@ class CoverageHistoryTest < Minitest::Test
     apps["lobsters"]["body"]["partial"] = true
     partial = Dashboard.app_and_tests(apps)
     refute_includes partial, "20 / 40"
-    assert_includes partial, "Not measured"
+    assert_includes partial, "No complete reviewed count"
     assert_includes partial, "32,937 / 42,446"
   end
 
