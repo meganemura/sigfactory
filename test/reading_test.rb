@@ -87,7 +87,9 @@ class ReadingTest < Minitest::Test
       File.write(library, text)
       File.write(app, app_text)
       booted = File.expand_path("../lib/sigfactory/booted/lookup.rb", __dir__)
-      assert system(RbConfig.ruby, "-r", booted, "-r", library, "-r", app, "-e", "Sigfactory::Lookup.write(ARGV.fetch(0))", lookup)
+      # Bundler first: Ruby 4.1 brings a newer json than the lock has, and
+      # the reader requires json, as it does in an app that has booted.
+      assert system(RbConfig.ruby, "-r", "bundler/setup", "-r", booted, "-r", library, "-r", app, "-e", "Sigfactory::Lookup.write(ARGV.fetch(0))", lookup)
     end
     signatures = File.join(@dir, "sig")
     loader = RBS::EnvironmentLoader.new
@@ -248,7 +250,7 @@ class ReadingTest < Minitest::Test
       File.write(text, COMPILED_GEM)
       File.binwrite(file, "\x7FELF\0\xFF".b + strings.join(between).b + "\0")
       booted = File.expand_path("../lib/sigfactory/booted/lookup.rb", __dir__)
-      assert system(RbConfig.ruby, "-r", booted, "-r", text, "-e", "Sigfactory::Lookup.write(ARGV.fetch(0))", "#{dir}/lookup.json")
+      assert system(RbConfig.ruby, "-r", "bundler/setup", "-r", booted, "-r", text, "-e", "Sigfactory::Lookup.write(ARGV.fetch(0))", "#{dir}/lookup.json")
       answers = JSON.parse(File.read("#{dir}/lookup.json"))
       File.write("#{dir}/lookup.json", JSON.generate(answers.merge("compiled" => [file])))
       env = RBS::Environment.from_loader(RBS::EnvironmentLoader.new).resolve_type_names
@@ -373,7 +375,7 @@ class ReadingTest < Minitest::Test
       root = File.realpath(@dir)
       booted = File.expand_path("../lib/sigfactory/booted/lookup.rb", __dir__)
       File.write(File.join(root, "app.rb"), app)
-      assert system(RbConfig.ruby, "-r", booted, "-r", "#{root}/sheet.rb", "-r", "#{root}/app.rb", "-e", "Sigfactory::Lookup.write(ARGV.fetch(0))", "#{root}/lookup.json")
+      assert system(RbConfig.ruby, "-r", "bundler/setup", "-r", booted, "-r", "#{root}/sheet.rb", "-r", "#{root}/app.rb", "-e", "Sigfactory::Lookup.write(ARGV.fetch(0))", "#{root}/lookup.json")
       env = RBS::Environment.from_loader(RBS::EnvironmentLoader.new).resolve_type_names
       read = Sigfactory::Reading.open("#{root}/lookup.json", own: ["#{root}/app.rb"]).reader(env, signatures: "#{root}/sig") {}
       assert_equal [wanted], [names(read.result("Sheet", false, :tone))], app
@@ -402,7 +404,7 @@ class ReadingTest < Minitest::Test
       File.write("#{root}/library.rb", "#{library}\n")
       File.write("#{root}/app.rb", "class Till#{above}\n  def initialize = #{code}\n  def open = @open\nend\n")
       booted = File.expand_path("../lib/sigfactory/booted/lookup.rb", __dir__)
-      assert system(RbConfig.ruby, "-r", booted, "-r", "#{root}/library.rb", "-r", "#{root}/app.rb", "-e", "Sigfactory::Lookup.write(ARGV.fetch(0))", "#{root}/lookup.json")
+      assert system(RbConfig.ruby, "-r", "bundler/setup", "-r", booted, "-r", "#{root}/library.rb", "-r", "#{root}/app.rb", "-e", "Sigfactory::Lookup.write(ARGV.fetch(0))", "#{root}/lookup.json")
       program = Sigfactory::Reading.open("#{root}/lookup.json", own: ["#{root}/app.rb"], withdrawn: withdrawn) or return :unread
       env = RBS::Environment.from_loader(RBS::EnvironmentLoader.new).resolve_type_names
       names(program.reader(env, signatures: "#{root}/sig") {}.result("Till", false, :open))
