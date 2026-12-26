@@ -83,7 +83,7 @@ class PatchLeaksTest < Minitest::Test
       write.call("Steepfile", "target :lib do\n  check \"lib\"\n  signature \"sig\"\nend\n")
       write.call("config/sigfactory.rb", "Sigfactory.infer_types = true\n")
       write.call("sig/hand.rbs", "class Desk\n  def title: (String text) -> String\nend\n")
-      source = "require \"json\"\nclass Desk\n  def size = 1\n  def raise(*) = nil\n  def title(text)\n    text\n  end\nend\n"
+      source = "require \"json\"\nclass Desk\n  def size = 1\n  def title(text)\n    text\n  end\nend\n"
       write.call("lib/desk.rb", source)
       code, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, code, err
@@ -98,6 +98,14 @@ class PatchLeaksTest < Minitest::Test
       code, out, err = Shop.sigfactory(root, "rbs", "--since", "HEAD")
       assert_equal 0, code, out + err
       refute_includes err, "new leak"
+
+      overridden = source.sub("    text\n", "    JSON.parse(text)\n").sub("  def size", "  def raise(*) = nil\n  def size")
+      write.call("lib/desk.rb", overridden)
+      code, out, err = Shop.sigfactory(root, "rbs", "--since", "HEAD")
+      assert_equal 0, code, out + err
+      refute_includes out, "::Kernel.raise("
+      assert_includes err, "may redefine raise"
+      assert_includes err, "1 new leak"
     end
   end
 end

@@ -100,8 +100,8 @@ module Sigfactory
     # : (String) -> Integer
     def signatures_since: (String) -> Integer
 
-    # : (Change, Facts) -> Integer
-    def leaks_since: (Change, Facts) -> Integer
+    # : (Change, Facts, Hash[String, String]) -> Integer
+    def leaks_since: (Change, Facts, Hash[String, String]) -> Integer
 
     # The folders whose code is not the app's own to a reader of a patch.
     NO_APP_CODE: Array[String]

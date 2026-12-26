@@ -90,6 +90,9 @@ value
 
 Run the app's tests. A guard changes what happens on bad input. Keep the
 promised type precise and handle invalid input at the boundary.
+If the app may redefine `raise`, the checker cannot confirm that a guard
+stops execution. The command counts the leak and explains why it has
+withheld the guard.
 
 #### GitHub Actions
 

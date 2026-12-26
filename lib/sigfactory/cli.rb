@@ -316,7 +316,7 @@ module Sigfactory
       rows = rows.reject { _1.path.start_with?(*NO_APP_CODE) }
       if rows.empty?
         @err.puts "sigfactory: the change since #{ref} touches no method and alters no signature"
-        return leaks_since(change, facts)
+        return leaks_since(change, facts, texts)
       end
 
       @out.puts PatchedSignatures.text(rows)
@@ -332,15 +332,15 @@ module Sigfactory
       findings.each { @out.puts "", _1 }
       rest = unknown.size - findings.size
       @err.puts "sigfactory: #{count(rest, "new untyped result")} with no known rewrite" if rest.positive?
-      status = leaks_since(change, facts)
+      status = leaks_since(change, facts, texts)
       status.zero? && !findings.empty? ? 1 : status
     rescue Change::Unknown => e
       @err.puts "sigfactory: #{e.message}"
       2
     end
 
-    #: (Change, Facts) -> Integer
-    def leaks_since(change, facts)
+    #: (Change, Facts, Hash[String, String]) -> Integer
+    def leaks_since(change, facts, texts)
       return 0 if signature_texts.empty? && !change.handwritten?(@workspace.root)
       unless facts.infer_types
         @err.puts "sigfactory: comparing written types requires Sigfactory.infer_types = true"
@@ -357,10 +357,19 @@ module Sigfactory
 
       after = patch_entries(facts) or return 2
       fresh, fixed = PatchLeaks.compare(before, after)
-      messages = fresh.filter_map { PatchLeaks.advice(_1) }.uniq
-      messages.each { @out.puts _1 }
+      messages = fresh.filter_map { PatchLeaks.advice(_1) }
+      # A guard the checker cannot trust leaves the same leak on a rerun.
+      unless messages.empty?
+        names = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
+        replaced = Interfaces.replaced(Redefined.definitions(texts), texts, names)
+        if replaced.call(:raise)
+          @err.puts "sigfactory: no guard suggested because the app may redefine raise"
+          messages.clear
+        end
+      end
+      messages.uniq.each { @out.puts _1 }
       @err.puts "sigfactory: #{count(fixed, "leak")} removed" if fixed.positive?
-      other = fresh.count { PatchLeaks.advice(_1).nil? }
+      other = fresh.size - messages.size
       @err.puts "sigfactory: #{count(other, "new leak")} without a known rewrite" if other.positive?
       messages.empty? ? 0 : 1
     end
