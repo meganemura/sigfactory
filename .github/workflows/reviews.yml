@@ -30,7 +30,7 @@ jobs:
       actions: read
     outputs:
       types: ${{ steps.diff.outputs.types }}
-      batch: ${{ steps.diff.outputs.batch }}
+      batches: ${{ steps.diff.outputs.batches }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,7 +40,16 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
         run: |
-          echo "batch=$((GITHUB_RUN_NUMBER / 64))" >> "$GITHUB_OUTPUT"
+          # Keep group 7 (runs 448–511) through the transition. Start
+          # a new series at run 512 for shard 0, 515 for shard 1, etc.
+          # Later groups last 96 runs each. Staggering the boundaries
+          # lets the other shards keep waiting for their base rows.
+          # Use distinct names even if the old workflow ran past 511.
+          batches=$(jq -cn --argjson run "$GITHUB_RUN_NUMBER" \
+            '[range(12) | ($run - 512 - 3 * .) as $offset |
+              if $offset < 0 then "7"
+              else "spread-" + ($offset / 96 | floor | tostring) end]')
+          echo "batches=$batches" >> "$GITHUB_OUTPUT"
           if git diff --quiet "$BEFORE" HEAD -- lib exe Gemfile.lock bin/probe test/probes test/fixture/shop/sig/sigfactory; then
             echo "types=false" >> "$GITHUB_OUTPUT"
           else
@@ -93,9 +102,9 @@ jobs:
     # publish its rows before another push starts that shard and looks for
     # its base. Arrival order can vary, so a missing row still runs.
     # The default queue replaces pending jobs. The longer queue holds 100.
-    # Each group spans at most 64 runs with one job per shard per run.
+    # Each group spans at most 97 runs (64 + 11 × 3 in the transition).
     concurrency:
-      group: reviews-probes-${{ needs.changes.outputs.batch }}-${{ matrix.shard }}
+      group: reviews-probes-${{ fromJSON(needs.changes.outputs.batches)[matrix.shard] }}-${{ matrix.shard }}
       queue: max
     permissions:
       contents: read
