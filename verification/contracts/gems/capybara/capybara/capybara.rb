@@ -27,6 +27,7 @@ module Contracts
     # The place before the old stage, after the surface of the models.
     after "model_surface"
 
+    at_run_time "Capybara::DSL constant lookup", assumed: "No code replaces the library constant used by page under a hidden name."
     at_run_time "Capybara.current_driver, session_name, app and specified_session", assumed: "The supplied session or the session pool entry for this driver, name and app is a Capybara session."
     at_run_time "Capybara.threadsafe and config.default_max_wait_time", free: "The setting selects where the wait time is saved and restored. It does not change the value returned by the block."
     at_run_time "session_options.default_max_wait_time and predicates_wait", free: "Timing affects whether a match is found. The predicates still return true or false."

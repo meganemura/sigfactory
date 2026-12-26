@@ -30,6 +30,8 @@ Only where `test/test_helper.rb` includes `Capybara::DSL` directly in the body o
 
 ## What it assumes
 
+- No code replaces the library constant used by `page` under a hidden name. Visible replacements withdraw the type.
+
 - The test helper includes `Capybara::DSL` in `ActionDispatch::IntegrationTest`.
 - The returns are those of `rack_test` for the locked Capybara.
 - `visit` returns the driver's result and `within` returns its block, so both stay untyped.

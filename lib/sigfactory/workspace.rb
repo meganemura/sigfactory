@@ -3242,7 +3242,7 @@ module Sigfactory
       "ActiveSupport::CachingKeyGenerator#generate_key" => /\bCachingKeyGenerator\b|@(?:cache_keys|key_generator)\b/,
       "Rails::Application#key_generator" => /@key_generators\b/,
       # A test can install a nearer constant after the application boots.
-      "Capybara::DSL#page" => /\b(?:const_set|autoload|stub_const)\b|\b(?:class|module)\s+(?:::)?Capybara\b|\bCapybara\b(?:\s|\\\n|#[^\n]*\n)*(?:[,)]|in\b|\|\|=|&&=|=(?!=))|(?<!:)[:'"]Capybara\b|\bCapybara::DSL\s*\.\s*(?:include|prepend|module_eval|class_eval)\b|\bcapybara_specified_session\b|@(?:session_pool|specified_session)\b/,
+      "Capybara::DSL#page" => /\b(?:const_set|autoload|stub_const)\b|\b(?:class|module)\s+(?:::)?(?:\w+\s*::\s*)*Capybara\b|\bCapybara\b(?:\s|\\\n|#[^\n]*\n)*(?:[,)]|in\b|\|\|=|&&=|=(?!=))|(?<!:)[:'"]Capybara\b|\bCapybara\s*::\s*DSL\s*(?:\.|::|&\.)|\bcapybara_specified_session\b|@(?:session_pool|specified_session)\b/,
       "RSpec::Matchers#expect" => /\b(?:(?:Value|Block)?ExpectationTarget|UndefinedValue)\b/,
       "Rails::<<self#env" => /\bEnvironmentInquirer\b/
     }.freeze #: Hash[String, Regexp]

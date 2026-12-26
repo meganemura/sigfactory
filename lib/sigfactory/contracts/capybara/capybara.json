@@ -80,6 +80,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
+        "No code replaces the library constant used by page under a hidden name.",
         "The supplied session or the session pool entry for this driver, name and app is a Capybara session.",
         "The session keeps the scope it pushes for within until the block exits and then restores the previous one.",
         "the test helper includes Capybara::DSL in ActionDispatch::IntegrationTest",

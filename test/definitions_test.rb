@@ -190,6 +190,12 @@ class DefinitionsTest < Minitest::Test
     assert_match changed, "stub_const(name, Fake)"
     assert_match changed, "Capybara::DSL.include Extra"
     assert_match changed, "Capybara::DSL.prepend Extra"
+    assert_match changed, "module ExtraShelf::Capybara; end"
+    assert_match changed, "class ::Outer::ExtraShelf::Capybara; end"
+    assert_match changed, "Capybara::DSL.send(:include, ExtraShelf)"
+    assert_match changed, "Capybara::DSL.__send__(:prepend, ExtraShelf)"
+    assert_match changed, 'Capybara::DSL.const_set("Capybara", Fake)'
+    assert_match changed, "Capybara::DSL.const_set(:Capybara, Fake)"
     refute_match changed, "# Capybara runs the browser"
     refute_match changed, "include Capybara::DSL"
     refute_match changed, "include ::Capybara::DSL"
