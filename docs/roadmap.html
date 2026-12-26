@@ -5,6 +5,7 @@
 <ol>
 <li>Make checks useful. Aim for zero false findings and safe renames for nine in ten names the app is free to change.</li>
 <li>Give every method result, parameter and instance variable in the app a type. sigfactory derives types from evidence. A coding agent writes the remaining types as promises where the code supports them. Count the two separately.</li>
+<li>Include tests in the app. Track calls with a known receiver class in examples and setup blocks. When app code changes, aim to flag the test lines it breaks before the suite runs.</li>
 <li>Keep the list of assumptions short. Find the lines where a promise might break. Check values there when the app requires it. Check library facts against the locked source and leave the remaining assumptions about the app for a person to review.</li>
 </ol>
 <p>Set <code>Sigfactory.infer_types = true</code> in <code>config/sigfactory.rb</code> first (off by default). Try <code>sigfactory assumed --leaks</code> on handwritten signatures. It can point to a call that passes a value of unknown type. A complete list for a running Rails app is still a goal. <a href="./learn/a-promise.html">Try it in the shop</a>.</p>
