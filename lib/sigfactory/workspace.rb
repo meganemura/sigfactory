@@ -6616,7 +6616,12 @@ module Sigfactory
         # A gem's callers may rely on contextual typing, so its published
         # signature stays unchanged. Here we need only the writer's behavior.
         writers = plain? ? KeptArguments.decide(methods, late, open: Set.new, ancestors: ancestors) : kept_arguments
-        @judged = Leaks::Judged.new(classes:, writers:, decisions:, more:, seen: asked, rounds:)
+        # A constant read by its short name may find a different value
+        # under a surrounding namespace, or one assigned by a test.
+        nested = (outlines + facts.namespaces).map { _1.name.delete_prefix("::") }.grep(/::/).to_set { _1.split("::").last.to_s }
+        simple = classes.reject { _1.include?("::") || nested.include?(_1) || facts.stand_ins.include?(_1) }.to_a
+        known_classes = simple - ClosedWorld.constants_given(every_text.values, simple, beside: true)
+        @judged = Leaks::Judged.new(records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
         return Settled.new(decisions:, rounds:, touched: [], bounded:)
       end
       project.locals_at({})

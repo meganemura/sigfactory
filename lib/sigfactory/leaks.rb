@@ -36,6 +36,7 @@ module Sigfactory
       :decisions, #: Results::Decisions
       :more, #: Hash[[String, String, String], Array[String]]
       :seen, #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]
+      :records, #: Set[String]
       :classes, #: Set[String]
       :writers, #: Set[[String, String, bool]]
       :rounds #: Integer
@@ -112,7 +113,7 @@ module Sigfactory
     #: (Hash[String, String], Judged) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
     def self.of(signatures, judged, &text)
       claims = HandLines.claims(signatures)
-      roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, &text)
+      roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, &text)
       seen = HandLines.of(signatures, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column], _1] }
       rules = Rules.new(judged)
       # HandLines goes by the method that a call reached. One that the checker
@@ -311,14 +312,16 @@ module Sigfactory
     class Roots
       # @rbs @calls: Hash[[String, Integer, String], Array[Parameters::Call]]
       # @rbs @results: Hash[[String, Integer], Results::Result]
+      # @rbs @records: Set[String]
       # @rbs @classes: Set[String]
       # @rbs @text: ^(String) -> String?
 
       # @rbs calls: Array[Parameters::Call]
       # @rbs results: Array[Results::Result]
       # @rbs &text: (String) -> String?
-      #: (Array[Parameters::Call], Array[Results::Result], Set[String]) { (String) -> String? } -> void
-      def initialize(calls, results, classes, &text)
+      #: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String]) { (String) -> String? } -> void
+      def initialize(calls, results, classes, records, &text)
+        @records = records
         @classes = classes
         @calls = calls.group_by { [_1.path, _1.line, _1.name] }
         @results = results.to_h { [[_1.path, _1.line], _1] }
@@ -342,13 +345,15 @@ module Sigfactory
           return []
         end
 
-        # Only drop a known class when another branch still accounts
-        # for the open result. Never discard the last explanation.
+        # A case without an else may still give nil. When only known
+        # classes remain, require an explicit exit on the unmatched path.
         if claim.kind == "result" && given.size > 1
           arms = Results.arms(claim.type).map { _1.sub("singleton(::", "singleton(") }
           other = given.reject do |item|
             item.is_a?(Prism::ConstantReadNode) && @classes.include?(item.slice) && arms.include?("singleton(#{item.slice})")
           end
+          return [] if other.empty? && closed_case?(body, path)
+
           given = other unless other.empty?
         end
         found = given.flat_map { follow(_1, path, body, []) }.uniq
@@ -356,6 +361,27 @@ module Sigfactory
       end
 
       private
+
+      #: (Prism::Node, String) -> bool
+      def closed_case?(body, path)
+        return false unless body.is_a?(Prism::DefNode) && body.body.is_a?(Prism::StatementsNode)
+        return false if @results[[path, body.location.start_line]]&.returns&.any?
+
+        branch = body.body.body.last
+        return false unless branch.is_a?(Prism::CaseNode) && branch.conditions.all? { |arm| arm.statements&.body&.last.is_a?(Prism::ConstantReadNode) }
+
+        raises?(branch.else_clause&.statements, path)
+      end
+
+      #: (Prism::StatementsNode?, String) -> bool
+      def raises?(statements, path)
+        stop = statements&.body
+        call = stop&.first
+        return false unless stop&.one? && call.is_a?(Prism::CallNode) && call.receiver.nil? && call.name == :raise && !call.block
+
+        raises = @calls.fetch([path, call.location.start_line, "raise"], [])
+        raises.one? && raises.first.reached == ["::Kernel#raise"] && raises.first.gives == "bot"
+      end
 
       # Accept only the very read tested on the returning path. A call
       # repeated after a test may give a different value.
@@ -371,11 +397,7 @@ module Sigfactory
           return false unless type.end_with?("?")
           test = branch.predicate
         elsif branch == read && (guard = statements[-2]).is_a?(Prism::UnlessNode) && !guard.else_clause
-          stop = guard.statements&.body
-          call = stop&.first
-          return false unless stop&.one? && call.is_a?(Prism::CallNode) && call.receiver.nil? && call.name == :raise && !call.block
-          raises = @calls.fetch([path, call.location.start_line, "raise"], [])
-          return false unless raises.one? && raises.first.reached == ["::Kernel#raise"] && raises.first.gives == "bot"
+          return false unless raises?(guard.statements, path)
 
           test = guard.predicate
         else
@@ -389,7 +411,12 @@ module Sigfactory
 
         # The receiver may be a shadowing constant, or have its own ===.
         tests = @calls.fetch([path, (test.message_loc || test.location).start_line, "==="], [])
-        name = type.delete_suffix("?").delete_prefix("::")
+        # The generated _Unsaved interface admits both saved and unsaved
+        # records. A class check says nothing about any other interface.
+        expected = type.delete_suffix("?")
+        model = expected.split(" & ").first.to_s
+        expected = model if @records.include?(model) && expected == Signatures.unsaved(model.delete_prefix("::"))
+        name = expected.delete_prefix("::")
         tests.one? && tests.first.reached == ["::Module#==="] && tests.first.receiver_type == "singleton(::#{name})"
       end
 

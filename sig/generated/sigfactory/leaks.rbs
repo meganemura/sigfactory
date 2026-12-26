@@ -31,18 +31,20 @@ module Sigfactory
 
       attr_reader seen(): [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ]
 
+      attr_reader records(): Set[String]
+
       attr_reader classes(): Set[String]
 
       attr_reader writers(): Set[[ String, String, bool ]]
 
       attr_reader rounds(): Integer
 
-      def self.new: (Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] classes, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
-                  | (decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], classes: Set[String], writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
+      def self.new: (Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
+                  | (decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
 
-      def self.members: () -> [ :decisions, :more, :seen, :classes, :writers, :rounds ]
+      def self.members: () -> [ :decisions, :more, :seen, :records, :classes, :writers, :rounds ]
 
-      def members: () -> [ :decisions, :more, :seen, :classes, :writers, :rounds ]
+      def members: () -> [ :decisions, :more, :seen, :records, :classes, :writers, :rounds ]
     end
 
     # One way a wrong value may come to a written line. at is the place in the
@@ -172,6 +174,8 @@ module Sigfactory
 
       @classes: Set[String]
 
+      @records: Set[String]
+
       @results: Hash[[ String, Integer ], Results::Result]
 
       @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
@@ -179,8 +183,8 @@ module Sigfactory
       # @rbs calls: Array[Parameters::Call]
       # @rbs results: Array[Results::Result]
       # @rbs &text: (String) -> String?
-      # : (Array[Parameters::Call], Array[Results::Result], Set[String]) { (String) -> String? } -> void
-      def initialize: (Array[Parameters::Call], Array[Results::Result], Set[String]) { (String) -> String? } -> void
+      # : (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String]) { (String) -> String? } -> void
+      def initialize: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String]) { (String) -> String? } -> void
 
       # @rbs claim: HandLines::Claim
       # @rbs path: String
@@ -189,6 +193,12 @@ module Sigfactory
       def of: (HandLines::Claim, String, Integer) -> Array[[ String?, String ]]
 
       private
+
+      # : (Prism::Node, String) -> bool
+      def closed_case?: (Prism::Node, String) -> bool
+
+      # : (Prism::StatementsNode?, String) -> bool
+      def raises?: (Prism::StatementsNode?, String) -> bool
 
       # Accept only the very read tested on the returning path. A call
       # repeated after a test may give a different value.

@@ -33,6 +33,38 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_a_case_must_cover_every_exit_and_use_the_named_classes
+    source = <<~RUBY
+      require "json"
+      class Pen; end
+      class Desk
+        def choose(t)
+          case JSON.parse(t)
+          when "a" then Pen
+          when "b" then Desk
+          else raise NameError
+          end
+        end
+      end
+    RUBY
+    signature = <<~RBS
+      class Pen
+      end
+      class Desk
+        def choose: (String t) -> (singleton(Pen) | singleton(Desk))
+      end
+    RBS
+    subject = "the result of Desk#choose"
+    status, found, err, = leaks(source, signature)
+    assert_equal 0, status, err
+    refute_includes found.map(&:first), subject
+    [source.sub("else raise NameError", ""), source.sub("class Desk", "class Desk; Pen = 42")].each do |broken|
+      status, found, err, = leaks(broken, signature)
+      assert_equal 0, status, err
+      assert_includes found.map(&:first), subject
+    end
+  end
+
   def test_only_the_tested_value_is_known
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       require "json"
@@ -206,6 +238,36 @@ class LeaksTest < Minitest::Test
     assert_equal 2, status
     assert_empty found
     assert_includes err, "needs Sigfactory.infer_types = true"
+  end
+end
+
+# A check of the model accepts a record in either state. The name of
+# an interface alone cannot establish this for an unrelated class.
+class LeaksRecordTest < Minitest::Test
+  Call = Data.define(:path, :line, :name, :reached, :receiver_type, :gives)
+  Claim = Data.define(:kind, :name, :type)
+
+  def result(type, records)
+    calls = [
+      Call.new("desk.rb", 3, "===", ["::Module#==="], "singleton(::Item)", "bool"),
+      Call.new("desk.rb", 3, "raise", ["::Kernel#raise"], nil, "bot")
+    ]
+    text = <<~RUBY
+      def item
+        value = lookup
+        raise TypeError unless Item === value
+        value
+      end
+    RUBY
+    roots = Sigfactory::Leaks::Roots.new(calls, [], Set["Item"], records) { text }
+    roots.of(Claim.new("result", "item", type), "desk.rb", 1)
+  end
+
+  def test_only_the_generated_interface_relaxes_the_readers
+    type = Sigfactory::Signatures.unsaved("Item")
+    assert_empty result(type, Set["::Item"])
+    refute_empty result(type, Set.new)
+    refute_empty result("::Item & ::Item::_Other", Set["::Item"])
   end
 end
 
