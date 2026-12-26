@@ -37,6 +37,30 @@ class ReflectTest < Minitest::Test
     assert_equal %w[Helper], names.call(Set["Assertions"])
   end
 
+  def test_the_query_helper_must_be_the_one_rails_would_require
+    Dir.mktmpdir do |dir|
+      feature = "example_queries"
+      path = File.join(dir, "#{feature}.rb")
+      Dir.mkdir(File.join(dir, "other"))
+      shadow = File.join(dir, "other", "#{feature}.rb")
+      File.write(path, "")
+      File.write(shadow, "")
+      begin
+        $LOAD_PATH.unshift(dir)
+        assert Sigfactory::Reflect.fixture_feature?(feature, path)
+        $LOAD_PATH.unshift(File.dirname(shadow))
+        refute Sigfactory::Reflect.fixture_feature?(feature, path)
+        $LOAD_PATH.delete(File.dirname(shadow))
+        $LOADED_FEATURES << shadow
+        refute Sigfactory::Reflect.fixture_feature?(feature, path)
+      ensure
+        $LOAD_PATH.delete(dir)
+        $LOAD_PATH.delete(File.dirname(shadow))
+        $LOADED_FEATURES.delete(shadow)
+      end
+    end
+  end
+
   class Product; end
   class Item < Class.new(Class.new(Product)); end
   class CustomType; end

@@ -440,6 +440,11 @@ module Sigfactory
     # : () -> void
     def self.refuse_databases: () -> void
 
+    # Rails uses a feature name. An earlier load path entry or a feature
+    # already loaded from elsewhere can give a different file.
+    # : (String, String) -> bool
+    def self.fixture_feature?: (String, String) -> bool
+
     # The class that Rails mixes the fixtures of the tests into.
     FIXTURE_TEST: String
 
