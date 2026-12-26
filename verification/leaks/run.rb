@@ -12,7 +12,7 @@ def exercise(example, subject = nil)
   Dir.mktmpdir do |dir|
     {
       "desk.gemspec" => 'Gem::Specification.new { |s| s.name = "desk"; s.version = "1.0"; s.summary = "Desk"; s.authors = ["Nobody"]; s.files = ["lib/desk.rb"] }',
-      "lib/desk.rb" => example.ruby,
+      **(example.ruby.is_a?(Hash) ? example.ruby : { "lib/desk.rb" => example.ruby }),
       "sig/hand/desk.rbs" => example.signature,
       "Steepfile" => "target :lib do\n  check \"lib\"\n  signature \"sig\"\nend\n",
       "config/sigfactory.rb" => "Sigfactory.infer_types = true\n"
@@ -23,7 +23,7 @@ def exercise(example, subject = nil)
     end
     RBS::Parser.parse_signature(example.signature)
     code = "require 'desk'; exit((#{example.broken}) ? 0 : 1)"
-    raise example.name unless system(RbConfig.ruby, "-I#{dir}/lib", "-e", code)
+    raise example.name unless system(RbConfig.ruby, "-I#{dir}/lib", "-e", code, chdir: dir)
 
     status, out, err = Shop.sigfactory(dir, "assumed", "--leaks", "--json")
     raise "#{example.name}: #{err}" unless status == 0

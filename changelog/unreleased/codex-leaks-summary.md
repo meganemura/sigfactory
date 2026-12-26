@@ -4,3 +4,4 @@
 - Leak and root reports count raising entry checks separately from caller checks and flag later writes. An unresolved receiver no longer adds a warning for an explicitly supplied argument of the right type. A checked constructor that writes its only argument directly can rule out an early read. Result examples show class checks that do not rely on the value answering honestly.
 - Entry checks can appear together and include the rejected argument’s `inspect` in an exception message. Reports keep warnings for competing definitions, indirect local writes and replaced rest argument iteration.
 - Entry checks keep warnings when a subclass or a module can replace a method or constructor, or when a nested constant can shadow the class used by a guard.
+- Guarded parameters keep their warnings when a competing definition has an uncertain superclass or appears in an unchecked script or test. Guards also need an unambiguous class name.

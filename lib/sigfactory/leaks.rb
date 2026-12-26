@@ -30,10 +30,41 @@ module Sigfactory
   # It is pure: texts and answers in. It knows Prism, RBS, and nothing of the
   # checker, Rails, or files.
   module Leaks
+    # A missing superclass in an outline can mean either Object or an
+    # expression the outline cannot name. Keep the distinction for dispatch.
+    # A class opened without a parent may also have been assigned earlier.
+    #: (Hash[String, String?], Array[String], Set[String]) -> [Hash[String, String?], Set[String]]
+    def self.entry_classes(parents, texts, nested)
+      nested = nested.dup
+      names = parents.keys.flat_map { _1.split("::") }.uniq
+      uncertain = ClosedWorld.constants_given(texts, names, beside: true).to_set
+      texts.each do |text|
+        next unless text.match?(/\b(?:class|module)\b/)
+
+        root = Trees.of(text).value
+        top = root.statements.body
+        nodes = [root] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          next unless node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+
+          name = node.name.to_s
+          nested << name unless top.include?(node) && node.constant_path.is_a?(Prism::ConstantReadNode)
+          next unless node.is_a?(Prism::ClassNode) && (parent = node.superclass)
+
+          # A qualified or computed expression can select another class
+          # through an alias, even when its final component looks familiar.
+          uncertain << name unless parent.is_a?(Prism::ConstantReadNode) && top.include?(node) && parents[name] == parent.name.to_s
+        end
+      end
+      known = parents.reject { |name, _| name.split("::").any? { uncertain.include?(_1) } }
+      [known, nested]
+    end
+
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
     Judged = Data.define(
-      :hierarchy, #: Receivers::Hierarchy
+      :parents, #: Hash[String, String?]
       :nested, #: Set[String]
       :inventory, #: Array[Redefined::Definition]
       :named, #: Hash[[String, Integer], String]
@@ -1074,9 +1105,7 @@ module Sigfactory
         return false if methods.empty? && claim.name != "initialize"
         return false if methods.any? { _1.overloaded || _1.replaced || _1.over || !_1.family.empty? || !_1.ahead.empty? }
 
-        hierarchy = judged.hierarchy
-        receivers = Set[claim.owner, Redefined::ANY, Redefined::OBJECT]
-        receivers.merge(Receivers.descendants(hierarchy, claim.owner))
+        parents = judged.parents
         candidates = judged.inventory.select do |definition|
           # As in ClosedWorld, a prepend contributes its module's own
           # definitions and a computed load contributes the loaded texts.
@@ -1091,8 +1120,14 @@ module Sigfactory
 
           owners.any? do |owner|
             name = owner.delete_prefix("::")
-            (receivers.include?(name) && (definition.singleton.nil? || definition.singleton == claim.singleton)) ||
-              (hierarchy.modules.include?(name) && !definition.singleton)
+            # A module may supply an instance method to a class or its
+            # singleton class. A guarded module has no fixed set of hosts.
+            next true unless parents.key?(claim.owner)
+            next true if !definition.singleton && !parents.key?(name)
+            next false unless definition.singleton.nil? || definition.singleton == claim.singleton
+
+            above, complete = Receivers.ancestry(parents, name)
+            !complete || above.include?(claim.owner) || Receivers::ROOTS.include?(claim.owner)
           end
         end
         only = candidates.first
@@ -1140,7 +1175,11 @@ module Sigfactory
 
           # A namespace opened through a constant alias may hide the
           # top-level guard class even if the checker reports that class.
-          next false if test.receiver.is_a?(Prism::ConstantReadNode) && @nested.include?(test.receiver.name.to_s)
+          if test.receiver.is_a?(Prism::ConstantReadNode)
+            next false if @nested.include?(test.receiver.name.to_s)
+          else
+            next false if test.receiver.parent
+          end
           next false if @class_tests&.other_answer?(test.receiver)
 
           args = test.arguments&.arguments
