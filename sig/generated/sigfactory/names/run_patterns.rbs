@@ -52,8 +52,6 @@ module Sigfactory
     # : () -> Array[String]
     def patterns: () -> Array[String]
 
-    INDIRECT: Set[Symbol]
-
     DISPATCH: Regexp
 
     # For gems keep every file on an unresolved load, even beside a
@@ -68,12 +66,6 @@ module Sigfactory
     def gem_patterns: (String) -> Array[String]
 
     private
-
-    # A single File.basename after a fixed directory cannot add another
-    # path component. An arbitrary interpolation may introduce "..".
-    # @rbs node: Prism::InterpolatedStringNode
-    # : (Prism::InterpolatedStringNode) -> bool
-    def basename_tail?: (Prism::InterpolatedStringNode) -> bool
 
     # @rbs names: Set[Symbol]
     # : (Set[Symbol]) -> Array[Prism::CallNode]

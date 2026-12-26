@@ -82,6 +82,21 @@ class LocalGemsTest < Minitest::Test
     assert_empty apart("true", "app/show.erb" => '<form method="post"><% send(name, file) %>')
   end
 
+  def test_an_unresolved_send_preserves_the_prior_installation_boundary
+    Dir.mktmpdir do |dir|
+      root = "vendor/bundle/ruby/4.0.0/gems/kit-1.0/"
+      path = "#{root}lib/price.rb"
+      FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+      File.write(File.join(dir, path), "class Price; end")
+      ["send(name, file)", "load '#{path}'"].each do |code|
+        File.write(File.join(dir, "app.rb"), code)
+        app = Sigfactory::Workspace.new(dir)
+        app.define_singleton_method(:local_gems) { [root] }
+        assert_equal code.start_with?("load"), app.other_texts([]).key?(path)
+      end
+    end
+  end
+
   def test_installed_gems_and_their_direct_loads
     path = "vendor/bundle/ruby/4.0.0/gems/kit-1.0/lib/price.rb"
     files = [path]
@@ -92,13 +107,15 @@ class LocalGemsTest < Minitest::Test
     assert_equal files, loaded.("load ARGV.first")
   end
 
-  def test_only_a_known_binstub_or_directory_leaves_the_other_gems_apart
+  def test_computed_paths_keep_all_candidates
     all = [CACHE, OTHER, PATH]
-    assert_equal all, apart('load Gem.bin_path("clip", "clip")')
+    assert_empty apart('load Gem.bin_path("clip", "clip")')
     assert_empty apart('load Gem.bin_path(name, "clip")')
     assert_empty apart('module Gem; def self.bin_path(*) = "price.rb"; end; load Gem.bin_path("clip", "clip")')
-    assert_equal all, apart('require "support/#{File.basename(path)}"')
-    assert_equal [PATH], apart('require "kit/lib/#{File.basename(path)}"')
+    assert_empty apart('load "vendor/cache/kit/../kit/lib/#{File.basename(ENV.fetch(\'SOURCE\'))}"')
+    assert_empty apart('load "vendor/cache/kit/lib/../lib/#{File.basename(path)}"')
+    assert_empty apart('require "support/#{File.basename(path)}"')
+    assert_empty apart('require "kit/lib/#{File.basename(path)}"')
     assert_empty apart('require "support/#{path}"')
     assert_equal all, apart('require_relative "price"')
     assert_empty apart("true", "app/show.erb" => "<% load name %>")

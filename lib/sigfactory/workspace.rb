@@ -623,6 +623,10 @@ module Sigfactory
         roots = local_gems | ToolFiles.locked(bundled)
         libraries, files = files.partition { _1.start_with?(*roots) }
         files.reject! { _1.match?(INSTALLED_GEMS) }
+        # An unresolved send must not pull the entire Ruby installation
+        # into the app. Keep the existing installed-gem boundary unless
+        # a text names the installation, including a relative path.
+        installed, libraries = libraries.partition { _1.match?(INSTALLED_GEMS) }
         # A directory link gives a gem a second path that a load can
         # spell. Keep the original texts when names are ambiguous.
         if !libraries.empty? && files.any? { File.symlink?(File.join(@root, _1)) }
@@ -642,6 +646,10 @@ module Sigfactory
           listing = true if added.each_value.any? { LoadedFiles.unspelled?(_1) }
           paths |= listed(apart) if listing
           apart -= paths
+          if !installed.empty? && added.each_value.any? { _1.match?(%r{ruby/+\d+\.\d+\.\d+/}) }
+            libraries.concat(installed)
+            installed.clear
+          end
           loaded = ToolFiles.loaded_gems(libraries, added, INSTALLED_GEMS)
           libraries -= loaded
           paths.concat(loaded)

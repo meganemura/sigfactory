@@ -82,8 +82,7 @@ module Sigfactory
       found.uniq.reject { _1.start_with?("gem:") }
     end
 
-    INDIRECT = %i[send __send__ public_send method public_method instance_method public_instance_method].to_set.freeze #: Set[Symbol]
-    DISPATCH = /\b(?:send|__send__|public_send|method|public_method|instance_method|public_instance_method)\b(?!:)/ #: Regexp
+    DISPATCH = /\b(?:send|__send__|public_send|method|public_method|instance_method|public_instance_method|alias_method|alias)\b(?!:)/ #: Regexp
 
     # For gems keep every file on an unresolved load, even beside a
     # listing that might not be its source. A template may carry Ruby.
@@ -91,16 +90,11 @@ module Sigfactory
     # @rbs text: String
     #: (String, String) -> Array[String]
     def self.for_gems(path, text)
-      return [EVERY] if text.match?(/\bdef\s+(?:[\w:]+\.)?(?:basename|expand_path)\b|\bFile\s*=(?![=>~])/)
-      # A binstub only identifies an executable where the app gives
-      # Gem.bin_path no other meaning.
-      return [EVERY] if text.include?("bin_path") && text.gsub(/\bload\b[ (]*Gem\.bin_path\(/, "").match?(/\bbin_path\b/)
       return [] unless text.match?(LoadedFiles::WORDS) || text.match?(DISPATCH)
 
-      if path.end_with?(".erb")
-        text = text.gsub(/<%#.*?%>/m, "").gsub(/(<form\s[^<>%]*)\bmethod\s*=/i, '')
-      end
-      return [] unless text.match?(LoadedFiles::WORDS) || text.match?(DISPATCH)
+      text = text.gsub(/<%#.*?%>/m, "").gsub(/<form\s[^<>%]*\bmethod\s*=/i, "") if path.end_with?(".erb")
+      return [EVERY] if text.match?(DISPATCH)
+      return [] unless text.match?(LoadedFiles::WORDS)
 
       parsed = Trees.of(text)
       return [EVERY] unless parsed.success?
@@ -119,42 +113,14 @@ module Sigfactory
 
           return [EVERY] if LoadedFiles::RUN_NAMES.include?(node.unescaped)
         when Prism::CallNode
-          if INDIRECT.include?(node.name)
-            args = node.arguments&.arguments || []
-            key = args.first
-            # A send needs both a method name and a path. A Method
-            # object can receive the path later, outside this text.
-            if key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)
-              return [EVERY] if INDIRECT.include?(key.unescaped.to_sym)
-              next
-            end
-            if %i[send __send__ public_send].include?(node.name)
-              next if args.size == 1 && !key.is_a?(Prism::SplatNode) && !key.is_a?(Prism::ForwardingArgumentsNode)
-            end
-            return [EVERY]
-          end
-          next unless LoadedFiles::RUNS.include?(node.name) || LoadedFiles::TAKES.include?(node.name)
-          # Kernel.load and Kernel.require are callable through any
-          # alias of Kernel. Only discard a require for a group or key.
-          if node.name == :require && node.receiver
-            first = node.arguments&.arguments&.first
-            next if first.is_a?(Prism::SymbolNode)
-            next if node.receiver.slice.delete_prefix("::") == "Bundler" && first.is_a?(Prism::SplatNode) && first.expression&.slice == "Rails.groups"
-          end
+          return [EVERY] if LoadedFiles::TAKES.include?(node.name)
+          next unless LoadedFiles::RUNS.include?(node.name)
 
           arg = node.arguments&.arguments&.at(node.name == :autoload ? 1 : 0)
+          # Only literal paths can reduce the set. A basename, join or
+          # expand_path call can have a different receiver or body.
           if EVALS.include?(node.name)
-            next if !arg && node.block.is_a?(Prism::BlockNode)
-            next if (arg.is_a?(Prism::StringNode) || arg.is_a?(Prism::InterpolatedStringNode)) && !arg.slice.match?(LoadedFiles::WORDS) && !arg.slice.match?(/\b(?:read|binread|open)\b/)
-          end
-          return [EVERY] unless arg
-          if node.name == :parse_file
-            found.concat(run(arg))
-          elsif LoadedFiles::TAKES.include?(node.name) || EVALS.include?(node.name)
             return [EVERY]
-          elsif arg.is_a?(Prism::CallNode) && arg.name == :expand_path && arg.receiver&.slice.to_s.delete_prefix("::") == "File" && (first = arg.arguments&.arguments&.first).is_a?(Prism::StringNode)
-            found << first.unescaped.squeeze("/")
-            found << File.basename(first.unescaped)
           elsif arg.is_a?(Prism::StringNode)
             name = arg.unescaped.squeeze("/")
             # A relative require starts beside the caller. A bare
@@ -168,13 +134,6 @@ module Sigfactory
             else
               found << File.expand_path(name, "/").delete_prefix("/")
             end
-          elsif arg.is_a?(Prism::InterpolatedStringNode) && basename_tail?(arg)
-            found << shape(arg).squeeze("/")
-          elsif arg.is_a?(Prism::CallNode) && Redefined.gem_bin?(arg)
-            executable = arg.arguments&.arguments&.last
-            return [EVERY] unless executable.is_a?(Prism::StringNode)
-
-            found << executable.unescaped
           else
             return [EVERY]
           end
@@ -184,20 +143,6 @@ module Sigfactory
     end
 
     private
-
-    # A single File.basename after a fixed directory cannot add another
-    # path component. An arbitrary interpolation may introduce "..".
-    # @rbs node: Prism::InterpolatedStringNode
-    #: (Prism::InterpolatedStringNode) -> bool
-    def basename_tail?(node)
-      prefix, tail = node.parts
-      return false unless node.parts.size == 2 && prefix.is_a?(Prism::StringNode) && prefix.unescaped.end_with?("/")
-      return false unless tail.is_a?(Prism::EmbeddedStatementsNode)
-
-      body = tail.statements&.body || []
-      call = body.first
-      body.size == 1 && call.is_a?(Prism::CallNode) && call.name == :basename && call.receiver&.slice.to_s.delete_prefix("::") == "File"
-    end
 
     # @rbs names: Set[Symbol]
     #: (Set[Symbol]) -> Array[Prism::CallNode]
