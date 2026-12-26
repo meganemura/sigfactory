@@ -4,7 +4,7 @@
 # and one argument. Use the lib directory of the revision under review.
 # "claims" requires declaration-level evidence; "patch" and "heredocs"
 # need a revision with PatchLeaks. These probes deliberately fail when
-# a required link disappears. "rounds" only prints a synthetic example.
+# a required link disappears. "rounds" checks a synthetic dependency.
 require "tmpdir"
 
 def report(rows, declarations = [])
@@ -71,21 +71,34 @@ def patch
   puts "124 comparisons conserve occurrences across exact matches and renames"
 end
 
-# Exercise the actual cutoff on a synthetic dependency. The next step is
-# a model of a reader of a, not a claim about a particular application.
+# Model successive cutoffs. The checker proposes a type for a again
+# after the first pass. b reads a, while c is independent.
 def rounds
   require "sigfactory"
-  a, b = %w[a b].map do |name|
+  rows = %w[a b c].map do |name|
     Sigfactory::Results::Decision.new(owner: "X", name:, singleton: false, type: "::String", reason: nil, pure: false)
   end
-  before = Sigfactory::Results::Decisions.new(methods: [a, b], variables: [], parameters: [])
-  step = lambda do |rows|
-    x, y = rows.methods
-    rows.with(methods: [x.with(type: nil), y.with(type: x.type)])
+  decisions = Sigfactory::Results::Decisions.new(methods: rows, variables: [], parameters: [])
+  moving = Set.new
+  history = []
+  loop do
+    a, b, c = decisions.methods
+    proposed = history.empty? ? nil : "::String"
+    found = decisions.with(methods: [a.with(type: proposed), b.with(type: a.type), c])
+    found = Sigfactory::Workspace.without_moving(found, moving)
+    more = Sigfactory::Workspace.moving(decisions, found) - moving
+    decisions = Sigfactory::Workspace.without_moving(found, moving.merge(more))
+    history << decisions.methods.map(&:type)
+    break if more.empty?
+
+    raise "too many fresh rows" if history.size > rows.size
   end
-  after = step.call(before)
-  kept = Sigfactory::Workspace.allocate.send(:unsettled, before, after)
-  p cutoff: kept.methods.map(&:type), rechecked: step.call(kept).methods.map(&:type)
+  cutoff, rechecked, settled = history
+  raise "wrong cutoff" unless cutoff == [nil, "::String", "::String"]
+  raise "dependent or independent row changed unexpectedly" unless rechecked == [nil, nil, "::String"]
+  raise "did not settle on the next check" unless history.size == 3 && settled == rechecked
+
+  p cutoff:, rechecked:, settled:
 end
 
 def heredocs
