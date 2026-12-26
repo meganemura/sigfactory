@@ -84,6 +84,7 @@ module Sigfactory
              sigfactory unchecked [--json] [PATH ...]
              sigfactory untyped [--json] [--all | --roots | --lines [--passed REPORT]]
              sigfactory assumed [--roots | --leaks] [--json] [PATH ...]
+             sigfactory assumed --roots --json --with-inputs
              sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]
              sigfactory templates DIR
              sigfactory checked [--frozen] DIR
@@ -115,11 +116,14 @@ module Sigfactory
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE = File.join(Workspace::SIGNATURES, "x.rbs") #: String
 
+    attr_reader :entry_checks #: Array[[HandLines::Claim, String]]
+
     # @rbs stdout: IO
     # @rbs stderr: IO
     # @rbs root: String
     # @rbs contracts: Array[Contracts::Contract]
     def initialize(stdout: $stdout, stderr: $stderr, root: Dir.pwd, contracts: Contracts.shipped) #: void
+      @entry_checks = []
       @out = stdout
       @err = stderr
       @workspace = Workspace.new(root, contracts: contracts)
@@ -146,6 +150,7 @@ module Sigfactory
       parser.on("--json") { options[:json] = true } if %w[facts check unchecked untyped assumed stats].include?(command)
       parser.on("--all") { options[:all] = true } if command == "untyped"
       parser.on("--roots") { options[:roots] = true } if %w[untyped assumed].include?(command)
+      parser.on("--with-inputs") { options[:inputs] = true } if command == "assumed"
       parser.on("--leaks") { options[:leaks] = true } if command == "assumed"
       parser.on("--lines") { options[:lines] = true } if command == "untyped"
       parser.on("--since REF") { |value| ref = value } if command == "rbs"
@@ -172,7 +177,8 @@ module Sigfactory
         options[:roots] ? roots(json: options.fetch(:json)) : untyped(json: options.fetch(:json), all: options.fetch(:all))
       when "assumed"
         return usage if options[:roots] && (options[:leaks] || !paths.empty?)
-        return premise_roots(json: options.fetch(:json)) if options[:roots]
+        return usage if options[:inputs] && !(options[:roots] && options[:json])
+        return premise_roots(json: options.fetch(:json), inputs: options.fetch(:inputs, false)) if options[:roots]
 
         options[:leaks] ? leaks(paths, json: options.fetch(:json)) : assumed(paths, json: options.fetch(:json))
       when "stats" then stats(paths, json: options.fetch(:json), frozen: options.fetch(:frozen), evidence: evidence)
@@ -1033,22 +1039,38 @@ module Sigfactory
     end
 
     # @rbs json: bool
-    #: (json: bool) -> Integer
-    def premise_roots(json:)
+    # @rbs inputs: bool
+    #: (json: bool, inputs: bool) -> Integer
+    def premise_roots(json:, inputs:)
       report = PremiseRoots.new(@workspace.root)
       HandLines.claims(signature_texts).each { report.declare(_1) }
-      Tempfile.create("sigfactory-assumed") do |file|
-        commands = [%w[assumed --json]]
-        commands << %w[assumed --leaks --json] unless signature_texts.empty?
-        commands.each do |args|
+      # Keep the raw rows only on request. Re-running the two commands
+      # separately can repeat a full round of leak analysis.
+      assumed = [] #: Array[untyped]
+      leaks = [] #: Array[untyped]
+      commands = [%w[assumed --json]]
+      commands << %w[assumed --leaks --json] unless signature_texts.empty?
+      commands.each do |args|
+        Tempfile.create("sigfactory-assumed") do |file|
           reader = CLI.new(stdout: file, stderr: @err, root: @workspace.root, contracts: @workspace.contracts)
           status = reader.run(args)
+          reader.entry_checks.each { |claim, _| report.checked(claim) }
           return status unless status.zero?
+
+          file.rewind
+          file.each_line do |line|
+            row = JSON.parse(line)
+            report.add(row)
+            (args.include?("--leaks") ? leaks : assumed) << row if inputs
+          end
         end
-        file.rewind
-        file.each_line { |line| report.add(JSON.parse(line)) }
       end
-      report.lines(json:).each { |line| @out.puts line }
+      lines = report.lines(json:)
+      if inputs
+        @out.puts JSON.generate(assumed:, leaks:, roots: lines.map { JSON.parse(_1) })
+      else
+        lines.each { |line| @out.puts line }
+      end
       0
     rescue PremiseRoots::Invalid => e
       @err.puts "sigfactory: #{e.message}"
@@ -1074,23 +1096,22 @@ module Sigfactory
       end
 
       result = leak_report(texts, project, declared, facts, sources) or return 2
-      claims, found, rounds = result
+      claims, found, rounds, entries, checks = result
       unless paths.empty?
         claims = claims.select { paths.include?(_1.path) }
         found = found.select { paths.include?(_1.path) }
+      end
+      @entry_checks = entries.select { |claim, _| paths.empty? || paths.include?(claim.path) }
+      callers = checks.count { |claim, _| paths.empty? || paths.include?(claim.path) }
+      unless @entry_checks.empty? && callers.zero?
+        @entry_checks.each { |claim, at| @err.puts "#{claim.subject} checked at entry (raises at runtime) at #{at}" }
+        @err.puts "#{count(@entry_checks.size, "parameter")} checked at entry, #{count(callers, "argument")} checked at call sites"
       end
       if json
         found.each { @out.puts JSON.generate(_1.to_h) }
       else
         groups = Leaks.groups(found, by_file: true)
-        groups.each do |lines|
-          row = found.fetch(lines.fetch(0) - 1)
-          reason = row.what == Leaks::HIDDEN ? "further reasons behind this refusal were not checked" : row.what
-          example = "#{row.path}:#{row.line}: #{row.kind} to #{row.subject}: #{reason}#{" (#{row.at})" if row.at}"
-          places = lines.filter_map { found.fetch(_1 - 1).at }.uniq.size
-          across = places > 1 ? " at #{places} places" : ""
-          @out.puts(lines.one? ? example : "#{lines.size} leaks#{across}, for example #{example} [--json lines #{Leaks.ranges(lines)}]")
-        end
+        groups.each { |lines| @out.puts Leaks.describe(found, lines) }
         @err.puts "#{count(groups.size, "group")} shown, largest groups first" if groups.size < found.size
       end
       open = found.map { [_1.path, _1.line, _1.subject] }.uniq.size
@@ -1099,7 +1120,7 @@ module Sigfactory
     end
 
     # Both commands must judge the same written types with the same rules.
-    #: (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [Array[HandLines::Claim], Array[Leaks::Leak], Integer]?
+    #: (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [Array[HandLines::Claim], Array[Leaks::Leak], Integer, Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]?
     def leak_report(texts, project, declared, facts, sources)
       judged = Declarations.read(@workspace.root, project.libraries(SIGNATURE), cache: File.join(@workspace.root, Workspace::CACHE), own: false)
       early = Leaks::Early.new(variables: [], openings: {})
@@ -1107,8 +1128,8 @@ module Sigfactory
       # whole tree even when a later round fails.
       @workspace.holding_signatures { write_signatures(project, facts, declared, sources, judged:, early:) }
       answer = @workspace.judged or return nil
-      claims, found = Leaks.of(texts, answer, early) { text_of(_1) }
-      [claims, found, answer.rounds]
+      claims, found, entries, checks = Leaks.of(texts, answer, early) { text_of(_1) }
+      [claims, found, answer.rounds, entries, checks]
     end
 
     # A written type belongs to no checked file, so only a run over the whole

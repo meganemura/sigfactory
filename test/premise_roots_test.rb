@@ -67,6 +67,37 @@ class PremiseRootsTest < Minitest::Test
       items = rows.flat_map { _1.fetch("declarations", []) }.uniq
       assert_equal [[2, "String"], [3, "Integer"]], items.map { _1.values_at("line", "type") }.sort
       assert items.all? { _1["column"].is_a?(Integer) }
+
+      status, out, err = Shop.sigfactory(dir, "assumed", "--roots", "--json", "--with-inputs")
+      assert_equal 0, status, err
+      combined = JSON.parse(out)
+      assert_equal rows, combined.fetch("roots")
+      { "assumed" => [], "leaks" => ["--leaks"] }.each do |key, args|
+        status, raw, err = Shop.sigfactory(dir, "assumed", "--json", *args)
+        assert_equal 0, status, err
+        assert_equal raw.lines.map { JSON.parse(_1) }, combined.fetch(key)
+      end
+      refute_empty combined.fetch("leaks")
+
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = false\n")
+      status, out, = Shop.sigfactory(dir, "assumed", "--roots", "--json", "--with-inputs")
+      assert_equal 2, status
+      assert_empty out
+
+      File.rename(File.join(dir, "sig/hand/cart.rbs"), File.join(dir, "cart.rbs"))
+      status, out, err = Shop.sigfactory(dir, "assumed", "--roots", "--json", "--with-inputs")
+      assert_equal 0, status, err
+      assert_empty JSON.parse(out).fetch("leaks")
+    end
+  end
+
+  def test_inputs_require_a_whole_project_json_report
+    Dir.mktmpdir do |dir|
+      [[], ["--json"], ["--roots"], %w[--leaks --json], %w[--roots --json sig/hand]].each do |args|
+        status, out, = Shop.sigfactory(dir, "assumed", "--with-inputs", *args)
+        refute_equal 0, status
+        assert_empty out
+      end
     end
   end
 
@@ -81,6 +112,35 @@ class PremiseRootsTest < Minitest::Test
       assert_equal rows, report(root, leak, other, hand)
       assert_equal [8, 21], rows.flat_map { _1.fetch("declarations") }.map { _1.fetch("column") }.sort
       assert_equal [21], rows.find { _1["kind"] == "hand" }.fetch("declarations").map { _1.fetch("column") }
+    end
+  end
+
+  def test_shared_summary_maps_each_leak_to_its_original_root
+    Dir.mktmpdir do |root|
+      reader = Sigfactory::PremiseRoots.new(root)
+      reader.add("method" => "Cart#save", "assumed" => "one caller")
+      sites = %w[cart.rb:2 cart.rb:3 cart.rb:2]
+      sites.each_with_index do |site, index|
+        reader.add("path" => "cart.rbs", "line" => index + 1, "column" => 7,
+                   "subject" => "item of Cart#save", "kind" => "rule", "type" => "String",
+                   "at" => site, "what" => "the value passed at #{site} is untyped")
+      end
+      json = reader.lines(json: true)
+      lines = reader.lines(json: false)
+      assert_equal 2, lines.size
+      assert_includes lines.first, "one caller"
+      assert_includes lines.last, "3 leaks at 2 places"
+      assert_includes lines.last, "[--leaks --json lines 1-3]"
+      original = json.map { JSON.parse(_1) }
+      refs = original.each_index.select { original[_1]["kind"] == "rule" }.map { _1 + 1 }
+      assert_includes lines.last, "[--roots --json lines #{Sigfactory::Leaks.ranges(refs)}]"
+      assert_equal 2, refs.size
+      assert_equal 2, refs.map { original[_1 - 1]["id"] }.uniq.size
+      sites.each_with_index do |site, i|
+        item = original.find { _1["site"] == site }
+        assert_includes item["declarations"].map { _1.values_at("path", "line", "column") }, ["cart.rbs", i + 1, 7]
+      end
+      assert_equal json, reader.lines(json: true)
     end
   end
 

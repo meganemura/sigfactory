@@ -3,12 +3,15 @@
 
 require "digest"
 require "json"
+require_relative "leaks"
 
 module Sigfactory
   # The reporter only reads evidence. A human review never affects inference.
   class PremiseRoots
     class Invalid < StandardError; end
 
+    # @rbs @leaks: Array[Leaks::Leak]
+    # @rbs @keys: Array[String]
     # @rbs @groups: Hash[String, Array[String]]
     # @rbs @reviews: Hash[String, untyped]
     # @rbs @lock: String
@@ -20,6 +23,8 @@ module Sigfactory
 
     # @rbs root: String
     def initialize(root) #: void
+      @leaks = []
+      @keys = []
       @groups = {}
       @hand = {}
       @covered = {}
@@ -43,6 +48,13 @@ module Sigfactory
       (@columns[key] ||= []) << claim.column
     end
 
+    # Do not reintroduce a guarded parameter as an unexplained hand line.
+    #: (HandLines::Claim) -> void
+    def checked(claim)
+      row = { "path" => claim.path, "line" => claim.line, "type" => claim.type }
+      @covered[declaration(row, claim.subject, claim.column)] = true
+    end
+
     # @rbs row: Hash[String, untyped]
     #: (Hash[String, untyped]) -> void
     def add(row)
@@ -55,6 +67,8 @@ module Sigfactory
         source = row["kind"] == "unread" ? "unknown" : "application"
         key = JSON.generate([source, at, row.fetch("kind"), row.fetch("what")])
         (@groups[key] ||= []) << subject
+        @keys << key
+        @leaks << Leaks::Leak.new(row["path"].to_s, row["line"].to_i, row["type"].to_s, subject, row["kind"], row["at"], row["what"])
         lookup = JSON.generate([row["path"], row["line"], row["type"], subject])
         columns = row["column"] ? [row["column"]] : @columns.fetch(lookup, [nil])
         columns.each do |column|
@@ -90,9 +104,22 @@ module Sigfactory
         groups[key] = [subject]
         (declarations[key] ||= []) << location
       end
-      groups.map { |key, names| entry(key, names.uniq.sort, declarations.fetch(key, []).uniq.sort) }
-        .sort_by { |item| [-(item[:count] || -1), item[:id]] }
-        .map { |item| json ? JSON.generate(item) : describe(item) }
+      ordered = groups.keys.map { |key| [key, entry(key, groups.fetch(key).uniq.sort, declarations.fetch(key, []).uniq.sort)] } #: Array[[String, Hash[Symbol, untyped]]]
+      ordered.sort_by! { |_, item| [-(item[:count] || -1), item[:id]] }
+      return ordered.map { |_, item| JSON.generate(item) } if json
+
+      # Link directly to the unchanged review units, even when several
+      # roots share one example or a signature has multiple overloads.
+      numbers = {} #: Hash[String, Integer]
+      ordered.each_with_index { |pair, index| numbers[pair.first] = index + 1 }
+      other = ordered.filter_map { |_, item| describe(item) if %w[assumed hand].include?(item[:kind]) }
+      other + Leaks.groups(@leaks, by_file: true).map do |lines|
+        indices = lines.map { numbers.fetch(@keys.fetch(_1 - 1)) }.uniq.sort
+        sample = @leaks.fetch(lines.first - 1)
+        columns = @columns.fetch(JSON.generate([sample.path, sample.line, sample.type, sample.subject]), [])
+        location = columns.map { "#{sample.path}:#{sample.line}:#{_1}" }.uniq.join(", ") unless columns.empty?
+        "#{Leaks.describe(@leaks, lines, location:)} [--roots --json lines #{Leaks.ranges(indices)}]"
+      end
     end
 
     private

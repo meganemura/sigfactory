@@ -53,6 +53,8 @@ module Sigfactory
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE: String
 
+    attr_reader entry_checks: Array[[ HandLines::Claim, String ]]
+
     # @rbs stdout: IO
     # @rbs stderr: IO
     # @rbs root: String
@@ -321,8 +323,9 @@ module Sigfactory
     def assumed: (Array[String], json: bool) -> Integer
 
     # @rbs json: bool
-    # : (json: bool) -> Integer
-    def premise_roots: (json: bool) -> Integer
+    # @rbs inputs: bool
+    # : (json: bool, inputs: bool) -> Integer
+    def premise_roots: (json: bool, inputs: bool) -> Integer
 
     # The places where a type written by hand may be broken though all the
     # others hold, each at its line (Leaks). paths are signature files, and
@@ -333,8 +336,8 @@ module Sigfactory
     def leaks: (Array[String], json: bool) -> Integer
 
     # Both commands must judge the same written types with the same rules.
-    # : (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [Array[HandLines::Claim], Array[Leaks::Leak], Integer]?
-    def leak_report: (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [ Array[HandLines::Claim], Array[Leaks::Leak], Integer ]?
+    # : (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [Array[HandLines::Claim], Array[Leaks::Leak], Integer, Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]?
+    def leak_report: (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [ Array[HandLines::Claim], Array[Leaks::Leak], Integer, Array[[ HandLines::Claim, String ]], Set[[ HandLines::Claim, String ]] ]?
 
     # A written type belongs to no checked file, so only a run over the whole
     # project lists it.

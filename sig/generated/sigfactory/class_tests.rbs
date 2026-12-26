@@ -63,6 +63,8 @@ module Sigfactory
 
     @raise_replaced: bool
 
+    @inspect_replaced: bool
+
     @dynamic: bool
 
     @written: Set[String]
@@ -94,6 +96,9 @@ module Sigfactory
     # A singleton method on the receiver can return instead of raising.
     # : () -> bool
     def raise_replaced?: () -> bool
+
+    # : () -> bool
+    def inspect_replaced?: () -> bool
 
     # Whether Active Support may be loaded.
     # : () -> bool
