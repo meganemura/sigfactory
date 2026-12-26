@@ -29,6 +29,8 @@ module Sigfactory
   #   there, so a write of a local in it is one that they do not know.
   # - `@a, @b = value`. Ruby takes an object with no `to_ary` whole, as a
   #   Hash or a Range, and the checkers call `to_a` on it.
+  # - `order&.note and return`, with order read after. The checkers take the
+  #   nil from order there, though it is nil whenever the note is not asked.
   module MisreadForms
     # A text that may hold one.
     MAY: Regexp
@@ -38,6 +40,14 @@ module Sigfactory
 
     # A text that may hold a multiple assignment.
     TAKES_APART: Regexp
+
+    # A text that may leave where a safe call gives a value.
+    SAFE_EXIT: Regexp
+
+    EXITS: Array[singleton(Prism::Node)]
+
+    # The calls of Kernel that never come back.
+    STOPS: Array[Symbol]
 
     # The calls of Ruby's own that take no value from their block.
     DROPS: Array[Symbol]
@@ -96,6 +106,24 @@ module Sigfactory
     # @rbs node: Prism::Node
     # : (Prism::Node) -> String?
     def self.unread_write: (Prism::Node) -> String?
+
+    # The places of the `and`s that leave where a safe call gives a value,
+    # with what the call is on read again: after it, or anywhere in the scope
+    # where a loop or a block may come to it again.
+    # @rbs root: Prism::Node
+    # : (Prism::Node) -> Set[Integer]
+    def self.left_behind: (Prism::Node) -> Set[Integer]
+
+    # What the safe calls that a value ends with are on, as written.
+    # @rbs node: Prism::Node?
+    # @rbs safe: bool -- whether a safe call stands around the node
+    # : (Prism::Node?, ?bool) -> Array[String]
+    def self.safe_receivers: (Prism::Node?, ?bool) -> Array[String]
+
+    # Whether a value is an exit written out.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.leaves?: (Prism::Node?) -> bool
 
     # What a call holds of the forms, for the reason.
     # @rbs call: Prism::Node

@@ -1,0 +1,1 @@
+- Leave results untyped when a safe call can skip an early exit and the checker drops nil from a later read of its receiver.

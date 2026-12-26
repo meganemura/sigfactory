@@ -36,6 +36,8 @@ module Sigfactory
   #   there, so a write of a local in it is one that they do not know.
   # - `@a, @b = value`. Ruby takes an object with no `to_ary` whole, as a
   #   Hash or a Range, and the checkers call `to_a` on it.
+  # - `order&.note and return`, with order read after. The checkers take the
+  #   nil from order there, though it is nil whenever the note is not asked.
   module MisreadForms
     # A text that may hold one.
     MAY = /\|[^|]*[=:*][^|]*\||\|(?:\s|#[^\n]*\n)*\(|&[\s(]*(?:->|(?:Kernel\.)?lambda\b)/ #: Regexp
@@ -45,6 +47,14 @@ module Sigfactory
 
     # A text that may hold a multiple assignment.
     TAKES_APART = /[,*)]\s*[^=\n]*=(?![=~>])/ #: Regexp
+
+    # A text that may leave where a safe call gives a value.
+    SAFE_EXIT = /&\..*?(?:\band\b|&&)/m #: Regexp
+
+    EXITS = [Prism::ReturnNode, Prism::NextNode, Prism::BreakNode, Prism::RedoNode, Prism::RetryNode].freeze #: Array[singleton(Prism::Node)]
+
+    # The calls of Kernel that never come back.
+    STOPS = %i[raise fail throw exit exit! abort].freeze #: Array[Symbol]
 
     # The calls of Ruby's own that take no value from their block.
     DROPS = %i[each each_with_index each_with_object each_pair each_key each_value each_slice each_cons each_char each_line reverse_each times upto downto step loop tap].freeze #: Array[Symbol]
@@ -62,10 +72,11 @@ module Sigfactory
       blocks = written.match?(MAY)
       safe = written.match?(SAFE_WRITE)
       taken = written.match?(TAKES_APART) ? taken(Trees.parse(text).value) : {} #: Hash[Integer, bool]
-      return NextValues::NONE unless blocks || safe || taken.any?
+      left = written.match?(SAFE_EXIT) ? left_behind(Trees.parse(text).value) : Set.new #: Set[Integer]
+      return NextValues::NONE unless blocks || safe || taken.any? || left.any?
 
       reason = ->(node, ends) { "it takes the value of a multiple assignment" if node.is_a?(Prism::MultiWriteNode) && taken[node.location.start_offset] == ends }
-      within = found(text) { |node| reason.(node, false) || (misread(node) if blocks) || (unread_write(node) if safe) }
+      within = found(text) { |node| reason.(node, false) || (misread(node) if blocks) || (unread_write(node) if safe) || ("it leaves with a safe call and `and`" if node.is_a?(Prism::AndNode) && left.include?(node.location.start_offset)) }
       return within unless taken.value?(true)
 
       # Where the def alone gives the value, no write in it holds it.
@@ -173,6 +184,67 @@ module Sigfactory
       "it writes a local in the value of a `#{node.operator_loc.slice}` after `&.`" if found
     end
 
+    # The places of the `and`s that leave where a safe call gives a value,
+    # with what the call is on read again: after it, or anywhere in the scope
+    # where a loop or a block may come to it again.
+    # @rbs root: Prism::Node
+    #: (Prism::Node) -> Set[Integer]
+    def self.left_behind(root)
+      found = Set.new #: Set[Integer]
+      scopes = [root] #: Array[Prism::Node]
+      scopes.each do |scope|
+        ands = [] #: Array[[Prism::AndNode, bool]]
+        nodes = [[scope, false]] #: Array[[Prism::Node, bool]]
+        nodes.each do |node, again|
+          again ||= [Prism::BlockNode, Prism::LambdaNode, Prism::WhileNode, Prism::UntilNode, Prism::ForNode].any? { node.is_a?(_1) }
+          ands << [node, again] if node.is_a?(Prism::AndNode) && leaves?(node.right)
+          node.compact_child_nodes.each { |child| NextValues::SCOPES.any? { child.is_a?(_1) } ? scopes << child : nodes << [child, again] }
+        end
+        ands.each do |one, again|
+          on = safe_receivers(one.left)
+          next if on.empty?
+
+          at = one.location
+          found << at.start_offset if nodes.any? { |node, _| (again || node.location.start_offset >= at.end_offset) && on.include?(node.slice) }
+        end
+      end
+      found
+    end
+
+    # What the safe calls that a value ends with are on, as written.
+    # @rbs node: Prism::Node?
+    # @rbs safe: bool -- whether a safe call stands around the node
+    #: (Prism::Node?, ?bool) -> Array[String]
+    def self.safe_receivers(node, safe = false)
+      case node
+      when Prism::AndNode
+        safe_receivers(node.left, safe) + safe_receivers(node.right, safe)
+      when Prism::ParenthesesNode
+        safe_receivers(node.body, safe)
+      when Prism::StatementsNode then safe_receivers(node.body.last, safe)
+      when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode then safe_receivers(node.value, safe)
+      when Prism::CallNode
+        on = node.receiver or return []
+        safe ||= node.safe_navigation?
+        found = safe_receivers(on, safe)
+        safe ? [on.slice, *found] : found
+      else safe && node ? [node.slice] : []
+      end
+    end
+
+    # Whether a value is an exit written out.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.leaves?(node)
+      case node
+      when Prism::AndNode, Prism::OrNode then leaves?(node.right)
+      when Prism::ParenthesesNode then leaves?(node.body)
+      when Prism::StatementsNode then leaves?(node.body.last)
+      when Prism::CallNode then STOPS.include?(node.name)
+      else EXITS.any? { node.is_a?(_1) }
+      end
+    end
+
     # What a call holds of the forms, for the reason.
     # @rbs call: Prism::Node
     #: (Prism::Node) -> String?
@@ -258,6 +330,6 @@ module Sigfactory
     #: (Prism::Node?) -> Prism::ParametersNode?
     def self.listed(node) = node.is_a?(Prism::BlockParametersNode) ? node.parameters : nil
 
-    private_class_method :misread, :first_alone?, :whole, :list?, :taken, :one_value?, :takes_values?, :listed
+    private_class_method :left_behind, :safe_receivers, :leaves?, :misread, :first_alone?, :whole, :list?, :taken, :one_value?, :takes_values?, :listed
   end
 end
