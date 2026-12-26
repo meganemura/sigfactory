@@ -226,10 +226,15 @@ module ProbeTool
     sha, status = Open3.capture2("git", "-C", ROOT, "rev-parse", "--verify", "#{ref}^{commit}")
     abort "bin/probe: no commit #{ref}" unless status.success?
     dir = File.join(Dir.tmpdir, "sigfactory-probe-#{sha.strip[0, 12]}")
-    return dir if File.exist?(File.join(dir, "exe/sigfactory"))
+    # Two runs that start at once, as two tests do, ask for one folder: the
+    # second waits, since git refuses it and half a checkout is no base.
+    File.open("#{dir}.lock", File::CREAT | File::RDWR) do |lock|
+      lock.flock(File::LOCK_EX)
+      return dir if File.exist?(File.join(dir, "exe/sigfactory"))
 
-    _, status = Open3.capture2e("git", "-C", ROOT, "worktree", "add", "--detach", dir, sha.strip)
-    abort "bin/probe: could not check out #{ref}" unless status.success?
+      out, status = Open3.capture2e("git", "-C", ROOT, "worktree", "add", "--detach", dir, sha.strip)
+      abort "bin/probe: could not check out #{ref}: #{out}" unless status.success?
+    end
     dir
   end
 
