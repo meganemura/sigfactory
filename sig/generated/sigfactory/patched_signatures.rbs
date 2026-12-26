@@ -89,6 +89,14 @@ module Sigfactory
     # : (Array[Row]) -> String
     def self.fenced: (Array[Row]) -> String
 
+    # Aliases and generated methods need not appear in the signatures.
+    # A computed name could also replace public_send.
+    # : (Prism::Node) -> bool
+    def self.overrides_dispatch?: (Prism::Node) -> bool
+
+    # : (Prism::Node?) -> bool
+    def self.other_name?: (Prism::Node?) -> bool
+
     # Every def that stands in a class or module by name, with the last one of
     # a name, which is the one Ruby runs.
     # @rbs texts: Hash[String, String]

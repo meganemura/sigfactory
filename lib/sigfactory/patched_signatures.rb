@@ -61,7 +61,8 @@ module Sigfactory
       new = defs(after)
       was = signed(signed_before)
       now = signed(signed_after)
-      overrides_send = new.keys.any? { |_, name| name == "public_send" } || after.values.any? { _1.match?(/\b(?:alias|alias_method|define_method)\b[^\n]*\bpublic_send\b/) }
+      overrides_send = after.values.any? { _1.include?("public_send") } &&
+        after.values.any? { overrides_dispatch?(Trees.of(_1).value) }
       origins = ValueOrigins.new(after, decisions)
       (new.keys | old.keys).filter_map do |key|
         # A method that the change takes out stands where it stood.
@@ -116,6 +117,30 @@ module Sigfactory
       "#{lines.join("\n")}\n```\n"
     end
     private_class_method :fenced
+
+    # Aliases and generated methods need not appear in the signatures.
+    # A computed name could also replace public_send.
+    #: (Prism::Node) -> bool
+    def self.overrides_dispatch?(node)
+      case node
+      when Prism::DefNode
+        return true if node.name == :public_send
+      when Prism::AliasMethodNode
+        return true unless other_name?(node.new_name)
+      when Prism::CallNode
+        if %i[alias_method define_method define_singleton_method remove_method undef_method].include?(node.name)
+          return true unless other_name?(node.arguments&.arguments&.first)
+        end
+      when Prism::UndefNode
+        return true unless node.names.all? { other_name?(_1) }
+      end
+      node.compact_child_nodes.any? { overrides_dispatch?(_1) }
+    end
+
+    #: (Prism::Node?) -> bool
+    def self.other_name?(node)
+      (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped != "public_send"
+    end
 
     # Every def that stands in a class or module by name, with the last one of
     # a name, which is the one Ruby runs.

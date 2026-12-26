@@ -24,7 +24,10 @@ class PatchFormsTest < Minitest::Test
     assert_nil rewrite(body, added: Set[4], receiver: "untyped")
     assert_nil rewrite(body, added: Set[4], override: true)
     assert_nil rewrite(body + "class Order\n  alias public_send dispatch\nend\n", added: Set[4])
-    fix = rewrite(body, added: Set[4])
+    ["alias_method(\n :public_send, :route)", "define_method(\n 'public_send') { 42 }", "define_method(name) { 42 }"].each do |override|
+      assert_nil rewrite(body + "class Order\n  #{override}\nend\n", added: Set[4])
+    end
+    fix = rewrite(body + "class Order\n  alias_method(:ship, :route)\nend\n", added: Set[4])
     assert_includes fix, 'when "paid" then order.mark_as_paid'
     assert_includes fix, 'when "due" then order.mark_as_due'
     assert_includes fix, "else raise ArgumentError"
