@@ -9,8 +9,8 @@ Give a ready or blocked decision for the current head and record the evidence. W
 
 ## Evidence
 
-Compare `gh pr checks NUMBER` with required jobs and `gh pr view NUMBER --json headRefOid,mergeable,reviewDecision,state,mergeCommit`. Require successful checks, satisfied ordering and all required independent verdicts for that exact SHA. After landing confirm `git merge-base --is-ancestor MERGE origin/main` exits zero on a fresh fetch.
-Inspect author, patch and the latest verdicts for later holds. Require the CI passed gate and inspect every job. Confirm the expected merge commit and compare coverage on unchanged inputs where applicable.
+Inspect the author, diff, ordering and latest verdicts for the full head from `gh pr view NUMBER --json headRefOid,mergeable,reviewDecision`. Require all independent clearances for that SHA, no later holds and a successful CI passed gate in `gh pr checks NUMBER`. Account for every job.
+For batches, verify each cleared head with `git merge-base --is-ancestor HEAD_SHA BATCH_SHA` (exit zero). After landing, repeat against freshly fetched `origin/main` for the merge and each head. Compare coverage on fixed inputs where applicable.
 
 ## Constraints
 
@@ -23,5 +23,5 @@ Read `AGENTS.md`, `CONTRIBUTING.md` and `.github/workflows/ci.yml`. Start with `
 ## Traps
 
 - Head changes invalidate old evidence. Recheck the base and overlapping files.
-- A queued, skipped or absent check is not a successful run. Inspect the workflow conditions.
-- An empty queue is a chance to audit earlier main runs for regressions.
+- Verify skip conditions. Never count pending or absent checks as passed.
+- A green run can use a stale base. Find the tested merge SHA in the checkout log. Compare its tree with the intended result and its first parent with current main. Resolve drift and verify the combined changes before landing.
