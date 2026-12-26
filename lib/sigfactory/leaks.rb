@@ -419,12 +419,39 @@ module Sigfactory
       :openings #: Hash[String, String]
     )
 
+    # Match the resolved type back to the original declaration by its
+    # source position. Keep the spelling the author used in the report.
+    # A relative Card inside Desk can mean Desk::Card or a class in an
+    # enclosing namespace, even when ::Card is also declared.
+    #: (Hash[String, String]) -> Hash[[String, Integer, Integer], String]
+    def self.guard_types(signatures)
+      env = RBS::Environment.new
+      signatures.each do |path, text|
+        buffer, directives, declarations = RBS::Parser.parse_signature(RBS::Buffer.new(name: Pathname(path), content: text))
+        env.add_source(RBS::Source::RBS.new(buffer, directives, declarations))
+      end
+      types = {} #: Hash[[String, Integer, Integer], String]
+      env.resolve_type_names.each_rbs_source do |source|
+        path = source.buffer.name.to_s
+        source.declarations.each do |decl|
+          HandLines.claimed(decl, "", path).compact.each do |line|
+            types[[path, line.line, line.column]] = line.type
+          end
+        end
+      end
+      types
+    rescue RBS::BaseError
+      # A broken or conflicting declaration cannot justify a guard.
+      {}
+    end
+
     # @rbs signatures: Hash[String, String]
     # @rbs judged: Judged
     # @rbs &text: (String) -> String?
     #: (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
     def self.of(signatures, judged, early, &text)
       claims = HandLines.claims(signatures, true)
+      resolved = guard_types(signatures)
       roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, judged.class_tests, judged.nested, judged.unmixed, &text)
       seen = HandLines.of(signatures, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column], _1] }
       guards = roots.guarded_sites(judged.seen[1])
@@ -444,12 +471,20 @@ module Sigfactory
         line = seen[[claim.path, claim.line, claim.column]] unless accessor
         role = claim.kind
         claim = claim.with(kind: role == "reader" ? "result" : "argument") if accessor
+        type = resolved.fetch([claim.path, claim.line, claim.column], "")
+        # Generated declarations are outside the handwritten environment.
+        # Do not infer a top-level spelling if the implementation also
+        # declares that short name under a namespace.
+        if !claim.type.start_with?("::") && type == "::#{claim.type}" && judged.nested.include?(claim.type)
+          type = ""
+        end
+        guard = claim.with(type:)
         found = [] #: Array[[String, String?, String]]
         found.concat(values(claim, line, roots)) if line
         found << ["unread", nil, UNSEEN] if (line.nil? || (line.agree.zero? && line.open.empty?)) && !%w[other rest relation yield].include?(claim.kind)
         found.concat(unmatched.fetch(claim.name, []).filter_map { |call| missed(claim, call) }) if claim.kind == "argument"
         said = claim.kind == "yield" ? roots.yields(claim) : rules.of(claim, line)
-        if claim.kind == "store" && !claim.singleton && said.any? { _1.first == "early" } && roots.guarded_write?(claim, judged.inputs)
+        if claim.kind == "store" && !claim.singleton && said.any? { _1.first == "early" } && roots.guarded_write?(guard, judged.inputs)
           # A constructor refusal about allocation, inheritance or another
           # path is independent of the guard and must survive.
           said.reject! { |kind, _, reason| kind == "early" && reason.start_with?("::#{claim.owner}#") && reason.end_with?(" reads it before a write") }
@@ -465,7 +500,7 @@ module Sigfactory
             next false unless kind == "rule" && place && what == "the value passed at #{place} is untyped"
 
             file, _, number = place.rpartition(":")
-            roots.checked_argument?(claim, file, number.to_i)
+            roots.checked_argument?(guard, file, number.to_i)
           end
         end
         # An unresolved receiver may dispatch elsewhere. If the slot
@@ -512,7 +547,7 @@ module Sigfactory
           found << ["unread", at, why]
         end
         if !found.empty? && %w[argument rest].include?(role)
-          entry = roots.entry(claim, judged) do |reason|
+          entry = roots.entry(guard, judged) do |reason|
             # Keep every original site. Replace the generic suggestion
             # where present, otherwise explain the check on one row only.
             index = found.index { |kind, _, why| kind == "unread" && why.start_with?("check `#{claim.parameter}` at entry") }
@@ -1099,7 +1134,13 @@ module Sigfactory
           if test.is_a?(Prism::CallNode) && test.name == :=== && test.receiver.is_a?(Prism::ConstantReadNode)
             name = test.receiver.name.to_s
             argument = test.arguments&.arguments&.first
-            if argument.is_a?(Prism::LocalVariableReadNode) && argument.name == checked && claim.type.delete_prefix("::") == name
+            if argument.is_a?(Prism::LocalVariableReadNode) && argument.name == checked
+              if claim.type.start_with?("::") && claim.type.end_with?("::#{name}") && claim.type != "::#{name}"
+                yield "At #{site}, check which class `#{name}` denotes. The written type resolves to `#{claim.type}`"
+                return
+              end
+              return unless claim.type == "::#{name}" || (claim.type == name && !@nested.include?(name))
+
               why = if @nested.include?(name)
                       "a nested constant"
                     elsif @unmixed&.include?(claim.owner) == false
@@ -1301,7 +1342,7 @@ module Sigfactory
             name = row.receiver_type.to_s[/\Asingleton\(::([\w:]+)\)\z/, 1]
             next false unless name && row.reached == ["::Module#==="] && (initialization || !@records.include?("::#{name}"))
 
-            arms.any? { |arm| arm.delete_prefix("::") == name || (arm == "nil" && name == "NilClass") }
+            arms.any? { |arm| arm == "::#{name}" || (arm == name && !@nested.include?(name)) || (arm == "nil" && name == "NilClass") }
           end
         end
       end
