@@ -9,7 +9,7 @@ Reach the requested method coverage on a fixed file set. Tie each handwritten ty
 
 ## Evidence
 
-Compare `bundle exec sigfactory stats --json` before and after `bundle exec sigfactory check`. Confirm the actual numerator and denominator, zero diagnostics and a passing application suite. Run `bundle exec sigfactory assumed --leaks --json` after each correction. Explain residual subjects and evidence per location.
+Run `bundle exec sigfactory check` and the suite on each revision. Require clean results and compare counts and denominators with `bundle exec sigfactory stats --json`. Run `bundle exec sigfactory assumed --leaks --json` after each correction. Diff leaks by subject and location. Explain new, cleared and remaining rows.
 
 ## Constraints
 
@@ -24,4 +24,4 @@ Read the project Steepfile, `config/sigfactory.rb` and `sig/`. Start with `bundl
 - A leak assumes other declarations hold. Inspect circular support and later container writes.
 - A one-line assertion must fail for the bad value. Test the boundary and its valid neighbor.
 - Empty output without loaded signatures proves nothing. Report verified coverage separately.
-- For repeat measurements keep lock, inputs and handwritten signatures identical. Keep caches outside the project and record every untraceable row.
+- A net gain can hide lost types. Compare typed slots by owner, method and position, accounting for every loss. Pin inputs, lock and unchanged declarations. Keep caches outside the project and record untraceable rows.
