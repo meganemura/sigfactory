@@ -5,7 +5,9 @@
 # This models the body of page. It does not start a browser.
 require "sigfactory"
 
-changed = Sigfactory::Workspace::SPELLED.fetch("Capybara::DSL#page")
+changed = Sigfactory::Workspace::SPELLED.fetch("Capybara::DSL#page") do
+  abort "choose a lib revision with the page source check"
+end
 sources = [
   "Capybara::DSL::Capybara = Fake",
   "module ExtraShelf; end; module ExtraShelf::Capybara; def self.current_session = 42; end; Capybara::DSL.send(:include, ExtraShelf)",
@@ -15,7 +17,7 @@ sources = [
   "module Extra; Capybara, X = Fake, 1; end; Capybara::DSL.include Extra",
   "module Extra; Capybara, X = Fake, 1; end; Capybara::DSL.prepend Extra"
 ]
-sources.each do |source|
+missed = sources.reject do |source|
   # Top-level lookup matters. An enclosing test module would give
   # Capybara lexical priority over constants in DSL ancestors.
   program = <<~CODE
@@ -32,8 +34,9 @@ sources.each do |source|
     raise "no displacement" unless host.page == 42
   CODE
   raise source unless system(RbConfig.ruby, "-e", program)
-  raise "missed displacement: #{source}" unless changed.match?(source)
+  changed.match?(source)
 end
 raise "normal inclusion blocked" if changed.match?("include ::Capybara::DSL")
 
+abort "missed displacements: #{missed.join(", ")}" unless missed.empty?
 puts "#{sources.size} runtime displacements detected"
