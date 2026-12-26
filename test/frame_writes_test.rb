@@ -27,6 +27,10 @@ class FrameWritesTest < Minitest::Test
       assert_equal [1], scan.call("assert_no_difference('#{name}.#{take}(:push)#{invoke}; 0') {}", name)
       assert_empty scan.call("assert_no_difference('#{name}.#{take}(:size).call; 0') {}", name)
     end
+    %w[items @items].product(["itself", "tap {}", "method(:itself).call", "public_method(:itself).()", "method(:to_a).to_proc.call"]).each do |name, via|
+      assert_equal [1], scan.call("assert_no_difference('#{name}.#{via}.push(1); 0') {}", name)
+      assert_empty scan.call("assert_no_difference('#{name}.#{via}.size; 0') {}", name)
+    end
     assert_equal [1], scan.call("assert_no_difference('@items = [1]; 0') {}", "@items")
   end
 
