@@ -172,17 +172,18 @@ module Dashboard
       %(<tr><th scope="row">#{name}</th><td>#{value}#{source}</td><td>#{coverage_pair(*test)}</td></tr>)
     end
     <<~HTML
-      <h3>App code and tests</h3>
-      <p>We count places with a type in app code and calls with a known receiver class in tests. The two shares do not add up.</p>
-      <p>App code shows the latest complete, reviewed count for each app (UTC). We skip partial runs and results awaiting review. The total needs all four apps.</p>
-      <p>These are derived types. We have no official measurement yet for types written by a coding agent.</p>
+      <p>App code counts method results, parameters and instance variables with a derived type. Tests count calls where the checker knows the receiver class. Read each column separately.</p>
+      <p class="note">App code uses inference. We have no official count yet for types written by an agent.</p>
       <table class="app-tests">
         <thead><tr><th scope="col">App</th><th scope="col">App code · places</th><th scope="col">Tests · calls</th></tr></thead>
         <tbody>#{rows.join}</tbody>
       </table>
-      <p class="note">App code uses inference. Tests include examples and setup blocks. In <code>order.save</code>, the receiver is <code>order</code>.</p>
       #{test_measurement(test_run)}
+      <details class="topic"><summary>How were these two columns measured?</summary>
+      <p>App code shows the latest complete, reviewed count for each app (UTC). We skip partial runs and results awaiting review. The total needs all four apps.</p>
+      <p class="note">Tests include examples and setup blocks. In <code>order.save</code>, the receiver is <code>order</code>.</p>
       <p>Test checking is off by default. Our goal is to flag the test lines an app change breaks before you run the suite. We have not measured how well we can do that yet.</p>
+      </details>
     HTML
   end
 
@@ -266,9 +267,8 @@ module Dashboard
     end
     <<~HTML
       <section class="overview" id="generate">
-        <p class="eyebrow">01 / Generate</p>
         <h2>Start with the Rails app you have</h2>
-        <p>Use Ruby 4.0+ and a working development database. Add the gem, then let Rails boot for the first check.</p>
+        <p>Use Ruby 4.0+ and Steep 2.2. Add the gem to your Gemfile. The init command boots Rails and runs the first check.</p>
         <div class="snippets">
           <article><h3>Gemfile</h3><pre>group :development do
         gem "sigfactory", require: false
@@ -276,6 +276,9 @@ module Dashboard
           <article><h3>Terminal</h3><pre>bundle install
       bundle exec sigfactory init</pre></article>
         </div>
+        <p>Start without handwritten types. Review each warning. The checker can miss mistakes and flag valid code. Test checks are off by default.</p>
+        <a href="#{REPOSITORY}#quick-start">Full setup guide</a>
+        <details class="topic"><summary>See the signature generated for Order in Shop</summary>
         <h3>From a Rails enum to a caught typo</h3>
         <p>In the sample shop, Order declares three possible states. The generated reader also allows nil, and <code>%a{pure}</code> says that a call changes nothing, so a nil check holds for the next call. Try a misspelled column in a query and run <code>bundle exec sigfactory check</code>.</p>
         <div class="snippets">
@@ -289,11 +292,17 @@ module Dashboard
           Order has no column staus. Did you mean <strong>status</strong>?</article>
         </div>
         <p>Where evidence runs out, signatures keep <code>untyped</code>. Reaching 100% is a long-term research goal.</p>
-        <a href="#{REPOSITORY}#quick-start">Full setup guide</a> · <a href="#{REPOSITORY}/tree/main/test/fixture/shop">Explore Shop</a>
+        <a href="#{REPOSITORY}/tree/main/test/fixture/shop">Explore Shop</a>
+        </details>
+        <h2>What if an agent writes the type?</h2>
+        <p>An agent says a gift message is a string. What if a caller sends the number 42? Our goal is to narrow the assumptions behind the types to a list you can review.</p>
+        <a href="./learn/a-promise.html">Find the call and check the value →</a>
+        <p><a href="./learn/">Learn it in short chats</a> (<a href="./learn/ja/" lang="ja" hreflang="ja">日本語</a>)</p>
       </section>
       <section class="overview" id="generation">
-        <h2>How much of my app gets typed?</h2>
+        <h2>How much can sigfactory derive on real Rails apps?</h2>
         #{app_and_tests(reviewed_places(history), test_run: reviewed_tests(history))}
+        <details class="topic"><summary>Compare default settings with inference and see the history</summary>
         <h3>Latest generation samples</h3>
         <p>Default <code>init</code> on four pinned Rails apps in the test environment, without handwritten RBS or a collection. Each measured row shows the app revision, UTC measurement time and sigfactory commit.</p>
         #{'<p class="bad">Preliminary measurements · review pending</p>' if preliminary}
@@ -315,6 +324,7 @@ module Dashboard
         <p>Default skeletons preserve method shapes. To fill in parameters we need evidence about callers. Dynamic dispatch can hide those callers, and a later write can invalidate a field type. Tracking these dependencies is an open research problem.</p>
         <a href="#{REPOSITORY}/blob/main/docs/research/2026-12/21-pages.md">Counting rules and limitations</a> ·
         <a href="#{REPOSITORY}/actions/workflows/samples.yml">Measurement runs</a>
+        </details>
       </section>
     HTML
   end
