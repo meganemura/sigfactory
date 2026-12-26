@@ -17,6 +17,19 @@ class ClosedWorldTest < Minitest::Test
     end
   end
 
+  def test_a_method_can_be_taken_from_a_module_under_another_name
+    defs = "module Quoted; def quote = total; end; module Plain; def title = 1; end"
+    ["source = Quoted; source", "Other = Quoted; Other", "(Quoted)", "pick(Quoted)", "self"].product(
+      ["instance_method(:quote)", "public_instance_method('quote')", "send(:instance_method, :quote)"],
+      ["bind_call(self)", "bind(self).call"]
+    ).each do |receiver, take, invoke|
+      text = "#{receiver}.#{take}.#{invoke}"
+      owners = Sigfactory::ClosedWorld.rebound("a.rb" => text, "b.rb" => defs)
+      assert_includes owners, "Quoted", text
+      refute_includes owners, "Plain", text
+    end
+  end
+
   def test_a_def_another_definition_may_replace_is_named_with_its_reason
     texts = { "lib/box.rb" => "class Box\n  def x = 1\n  define_method(:x) { 2 }\n  def y = 3\nend\n" }
 
