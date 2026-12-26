@@ -22,6 +22,7 @@ For crashes, preserve the failing command and require normal completion on both 
 - Session helpers: put a same-named provider constant in a module included by the helper. Use parallel assignment and check both the booted lookup and the source scan for later writes.
 - Guard advice: use a zero-argument method that returns a string once and an integer next. Count evaluations and repeat with a local definition of `raise` that returns nil.
 - Multiline repairs: apply the suggested guard to both literal and interpolated heredocs passed to `JSON.parse`. Parse and run the edited method to catch missing terminators and guards swallowed by the string.
+- Rename detection: rename an endless method returning a heredoc, then change only the text before the terminator. Check that the second edit reports the new violation even if the inferred class stays the same.
 - Dispatch advice: compare `public_send` with the suggested direct call after overriding it via `alias`, multiline `alias_method`, `send(:alias_method, ...)` or `define_method`. Also try a `BasicObject` receiver whose `method_missing` returns 42 while the target returns a string.
 - Reopened receivers: create the class with `Class.new(BasicObject)` or in a conditional before reopening it without a superclass. Check that the rewrite preserves the original dispatch result.
 - Boot recording: compare a same-process `exec` with a child started by `system` or `spawn`. The recorder must survive the first and leave a child's minimal model stub alone.
