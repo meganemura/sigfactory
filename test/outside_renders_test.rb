@@ -8,6 +8,17 @@ require "sigfactory/outside_renders"
 class OutsideRendersTest < Minitest::Test
   OUTSIDE = Sigfactory::OutsideRenders
 
+  def test_a_service_may_hold_the_renderer_it_was_given
+    ["page", "page = nil", "page:", "page: nil", "other, page"].product(["render(name)", "render_to_string(name)"], ["@r", "@source"]).each do |param, call, var|
+      text = "class Service; def initialize(#{param}) = #{var} = page; def go(name) = #{var}.#{call}; end"
+      assert_equal [true], OUTSIDE.scan(text).map(&:named), text
+      fixed = text.sub("= page;", "= Markdown.new;")
+      assert_equal [false], OUTSIDE.scan(fixed).map(&:named), fixed
+    end
+    text = "class One; def initialize(r) = @r = r; end; class Two; def go(name) = @r.render(name); end"
+    assert_equal [false], OUTSIDE.scan(text).map(&:named)
+  end
+
   def test_a_receiver_that_the_words_around_call_a_controller
     {
       "HeldController.render(:show)" => [false, true],
