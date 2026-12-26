@@ -530,9 +530,7 @@ module Sigfactory
           root = Trees.of(@text.call(result.path) || "").value
           walk(root, root) do |node, _|
             next unless node.is_a?(Prism::DefNode) && node.location.start_line == result.line && node.name.to_s == claim.name
-            next unless node.body
-
-            pending = [node.body] #: Array[Prism::Node]
+            pending = node.compact_child_nodes #: Array[Prism::Node]
             pending.each do |child|
               next if child.is_a?(Prism::DefNode) || child.is_a?(Prism::ClassNode) || child.is_a?(Prism::ModuleNode)
 
@@ -540,6 +538,7 @@ module Sigfactory
               if child.is_a?(Prism::YieldNode)
                 found << ["unread", "#{result.path}:#{child.location.start_line}", "check the values passed to the block by `#{short(child)}` against `#{claim.type}`"]
               elsif (child.is_a?(Prism::LocalVariableReadNode) && child.name == node.parameters&.block&.name) ||
+                    (child.is_a?(Prism::CallNode) && %i[binding eval local_variable_get].include?(child.name)) ||
                     child.is_a?(Prism::ForwardingArgumentsNode) || child.is_a?(Prism::ForwardingSuperNode) ||
                     child.is_a?(Prism::SuperNode) || (child.is_a?(Prism::BlockArgumentNode) && !child.expression)
                 found << ["unread", "#{result.path}:#{child.location.start_line}", "check calls through the captured or forwarded block here, including later calls through another name"]

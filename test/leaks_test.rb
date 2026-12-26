@@ -77,8 +77,26 @@ class LeaksTest < Minitest::Test
     assert found.all? { _1[1] == "unread" }
   end
 
+  def test_a_default_argument_can_yield_before_the_method_body
+    [["x = yield(43)", "?untyped x"], ["x: yield(43)", "?x: untyped"]].each do |parameter, type|
+      status, found, err, = leaks(<<~RUBY, <<~RBS)
+        class Desk
+          def visit(#{parameter})
+            yield "safe"
+          end
+        end
+      RUBY
+        class Desk
+          def visit: (#{type}) { (String) -> void } -> void
+        end
+      RBS
+      assert_equal 0, status, err
+      assert_equal %w[lib/desk.rb:2 lib/desk.rb:3], found.map { _1[2] }.uniq.sort
+    end
+  end
+
   def test_a_yield_does_not_account_for_other_uses_of_the_block
-    ["fn.call(43)", "[43].each(&fn)", "other = fn; other.call(43)"].each do |use|
+    ["fn.call(43)", "[43].each(&fn)", "other = fn; other.call(43)", "binding.local_variable_get(:fn).call(43)"].each do |use|
       status, found, err, = leaks(<<~RUBY, <<~RBS)
         class Desk
           def visit(&fn)
