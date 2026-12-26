@@ -102,6 +102,41 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_a_keyword_promised_to_a_block_names_the_yield
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def show
+          yield(label: 1)
+        end
+      end
+    RUBY
+      class Desk
+        def show: () { (label: String) -> untyped } -> void
+      end
+    RBS
+    assert_equal 0, status, err
+    assert_equal ["keyword label that Desk#show hands its block", "unread", "lib/desk.rb:3"], found.first.take(3)
+  end
+
+  def test_the_relationship_and_the_interface_member_are_distinct_promises
+    signature = <<~RBS
+      interface _Tag
+        def tag: () -> String
+        alias label tag
+      end
+      class Desk < Object
+        include _Tag
+      end
+      module Stock : Desk
+        extend Stock
+        prepend Stock
+      end
+    RBS
+    claims = Sigfactory::HandLines.claims({ "desk.rbs" => signature })
+    assert_equal [2, 3, 5, 6, 8, 9, 10], claims.map(&:line)
+    assert_equal ["interface member", "interface member", "superclass", "include", "self type", "extend", "prepend"], claims.map(&:parameter)
+  end
+
   def test_a_known_return_can_disagree_behind_an_untyped_exit
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       require "json"

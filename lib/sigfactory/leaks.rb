@@ -206,9 +206,9 @@ module Sigfactory
         line = seen[[claim.path, claim.line, claim.column]]
         found = [] #: Array[[String, String?, String]]
         found.concat(values(claim, line, roots)) if line
-        found << ["unread", nil, UNSEEN] if (line.nil? || (line.agree.zero? && line.open.empty?)) && claim.kind != "other"
+        found << ["unread", nil, UNSEEN] if (line.nil? || (line.agree.zero? && line.open.empty?)) && !%w[other relation yield].include?(claim.kind)
         found.concat(unmatched.fetch(claim.name, []).filter_map { |call| missed(claim, call) }) if claim.kind == "argument"
-        said = rules.of(claim, line)
+        said = claim.kind == "yield" ? roots.yields(claim) : rules.of(claim, line)
         # The rule names why no value was seen, where it says anything.
         found.reject! { |kind, _, what| kind == "unread" && what == UNSEEN } if found.size > 1 || said.any? { |kind, _, what| %w[rule other].include?(kind) && (claim.kind != "argument" || what.match?(/no call the checker read|passe[sd]|leaves it to its default/)) }
         # Where the rule names the same call, its reason says the same twice.
@@ -307,6 +307,14 @@ module Sigfactory
               when "result" then @methods.fetch([claim.owner, claim.name, claim.singleton], nil)
               when "store" then @variables.fetch([claim.owner, claim.singleton ? "self.#{claim.name}" : claim.name], nil)
               when "argument" then @parameters.fetch([claim.owner, method, claim.parameter.to_s], nil)
+              when "relation"
+                why = case claim.parameter
+                      when "superclass" then "check the superclass in the Ruby class declaration"
+                      when "self type" then "check every object that can receive this module's methods"
+                      when "interface member" then "check each implementation of this interface member"
+                      else "check whether Ruby supplies the declared #{claim.parameter} and its methods"
+                      end
+                return [["unread", "#{claim.path}:#{claim.line}", why]]
               else return [["unread", nil, "a line of this form is not asked about"]]
               end
         return [["unread", nil, unasked(claim)]] unless row
@@ -506,6 +514,35 @@ module Sigfactory
           end
         end
         found.empty? ? [["#{path}:#{line}", "`#{short(given.first)}` has no type, for a reason not found"]] : found
+      end
+
+      # A block can also be forwarded, captured or called in another
+      # method. Direct yields supply concrete places to check, without
+      # certifying that those are all the calls of the block.
+      #: (HandLines::Claim) -> Array[[String, String?, String]]
+      def yields(claim)
+        found = [] #: Array[[String, String?, String]]
+        @results.each_value do |result|
+          next unless result.owner == "::#{claim.owner}" && result.name == claim.name && result.singleton == claim.singleton
+
+          root = Trees.of(@text.call(result.path) || "").value
+          walk(root, root) do |node, _|
+            next unless node.is_a?(Prism::DefNode) && node.location.start_line == result.line && node.name.to_s == claim.name
+            next unless node.body
+
+            pending = [node.body] #: Array[Prism::Node]
+            pending.each do |child|
+              next if child.is_a?(Prism::DefNode) || child.is_a?(Prism::ClassNode) || child.is_a?(Prism::ModuleNode)
+
+              pending.concat(child.compact_child_nodes)
+              next unless child.is_a?(Prism::YieldNode)
+
+              found << ["unread", "#{result.path}:#{child.location.start_line}", "check the values passed to the block by `#{short(child)}` against `#{claim.type}`"]
+            end
+          end
+        end
+        found << ["unread", nil, "check the arguments of the block, including calls through a forwarded block"] if found.empty?
+        found
       end
 
       # The argument must be the first thing evaluated after the guard.
