@@ -5,6 +5,7 @@
 **Together with a coding agent, give every place in a Rails application a type, and show what those types take on trust as a list short enough for a person to read.**
 
 A place is a method's result, a parameter, or an instance variable of the application's own code.
+The application includes its tests. In tests, measure the calls whose receiver class is known, including calls inside examples and setup blocks. A change to the application should identify the test lines it breaks before the suite runs.
 Three things must be true, and they are the goal:
 
 1. **It is useful.** A person or an agent changes the code safely, on the strength of the types. `sigfactory check` runs with Steep or scarp, and every line it prints is a real fault of the code or a real gap in what the application states. A false "may be nil" is a bug of sigfactory, even when the type that caused it is right. A refactoring tool can rename nine of ten of the names that the application is free to change.
