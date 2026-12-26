@@ -23,3 +23,5 @@ Inspect `.github/workflows`, `bin/test` and `tmp/test-times.json` if available. 
 
 - Separate cache hits from fresh work. A fast skipped job proves nothing.
 - Shared cores and duplicated caches can erase parallel gains.
+- Count cancelled draft runs as well as completed runs. Sum start-to-finish time only for jobs assigned a runner. A queued job can have a start timestamp without ever running.
+- A draft defers the CI workload until ready for review. Check both events on the same commit. The draft gate must fail even when its dependencies skip.
