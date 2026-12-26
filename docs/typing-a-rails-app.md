@@ -25,6 +25,10 @@ Aim to leave the next maintainer as few signatures and assumptions to check as p
    Start each comparison from a copy of this baseline,
    including the entire generated signature directory. Handwritten signatures
    may refer to interfaces in `sig/sigfactory/_needs.rbs`.
+   If you also run `bundle exec sigfactory checked DIR` for a rename tool,
+   keep `DIR/Steepfile` in the output directory. Replacing the app's
+   `Steepfile` with it can widen the next run's scope and change generated
+   signatures even when the Ruby code stays the same.
 3. **Pick one missing type.** Run `bundle exec sigfactory untyped --lines`.
    Start with a line that affects several callers. Read the implementation,
    callers, defaults and rescue paths. Check unsaved records and omitted
