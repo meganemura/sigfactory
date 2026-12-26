@@ -327,7 +327,7 @@ module Sigfactory
     # @rbs signatures: Hash[String, String]
     # @rbs judged: Judged
     # @rbs &text: (String) -> String?
-    #: (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
+    #: (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
     def self.of(signatures, judged, early, &text)
       claims = HandLines.claims(signatures, true)
       roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, judged.class_tests, &text)
@@ -337,6 +337,7 @@ module Sigfactory
       # HandLines goes by the method that a call reached. One that the checker
       # refused, or whose receiver has no type, reached none.
       unmatched = judged.seen[1].select { _1.reached.empty? }.group_by { _1.name == "new" ? "initialize" : _1.name }
+      entries = [] #: Array[[HandLines::Claim, String]]
       leaks = claims.flat_map do |claim|
         if claim.kind == "result" && judged.writers.include?(["::#{claim.owner}", claim.name, claim.singleton])
           inputs = claims.select { |other| other.kind == "argument" && other.owner == claim.owner && other.name == claim.name && other.singleton == claim.singleton && other.number == 0 }
@@ -350,7 +351,7 @@ module Sigfactory
         claim = claim.with(kind: role == "reader" ? "result" : "argument") if accessor
         found = [] #: Array[[String, String?, String]]
         found.concat(values(claim, line, roots)) if line
-        found << ["unread", nil, UNSEEN] if (line.nil? || (line.agree.zero? && line.open.empty?)) && !%w[other relation yield].include?(claim.kind)
+        found << ["unread", nil, UNSEEN] if (line.nil? || (line.agree.zero? && line.open.empty?)) && !%w[other rest relation yield].include?(claim.kind)
         found.concat(unmatched.fetch(claim.name, []).filter_map { |call| missed(claim, call) }) if claim.kind == "argument"
         said = claim.kind == "yield" ? roots.yields(claim) : rules.of(claim, line)
         if claim.kind == "store" && !claim.singleton && said.any? { _1.first == "early" } && roots.guarded_write?(claim, judged.inputs)
@@ -372,8 +373,8 @@ module Sigfactory
             roots.checked_argument?(claim, file, number.to_i)
           end
         end
-        # Even a compatible value at an unresolved call is only a candidate.
-        # Give the reader its location without treating it as a reached call.
+        # An unresolved receiver may dispatch elsewhere. If the slot
+        # is supplied and fits either way, keep only independent reasons.
         unreachable = said.any? { |kind, _, why| kind == "rule" && why == Parameters::UNREACHED }
         if claim.kind == "argument" && (unreachable || found.any? { _1.last == UNSEEN })
           candidates = unmatched.fetch(claim.name, []).select do |call|
@@ -382,6 +383,11 @@ module Sigfactory
           unless candidates.empty?
             found.reject! { _1.last == UNSEEN }
             candidates.each do |call|
+              if said.empty? && compatible_slot?(claim, call)
+                roots.checked_argument?(claim, call.path, call.line)
+                next
+              end
+
               place = "#{call.path}:#{call.line}".sub(TEMPLATE, "\\1")
               found << ["unread", place, "check whether this call of `#{call.name}` reaches the declared method and supplies this parameter"]
             end
@@ -401,6 +407,12 @@ module Sigfactory
         guards.fetch([claim.kind, key], []).each do |at, why|
           found << ["unread", at, why]
         end
+        if !found.empty? && %w[argument rest].include?(role) && (entry = roots.entry(claim, judged.inputs))
+          site, writes = entry
+          entries << [claim, site]
+          found.clear
+          writes.each { |at| found << ["unread", at, "check this write or possible change to `#{claim.parameter}` after its entry check"] }
+        end
         found.uniq.map do |kind, at, what|
           if kind == "rule" && what.start_with?("the value written at ", "the value passed at ") && what.include?("is untyped")
             model = claim.type.split(" & ").first.to_s.delete_prefix("::")
@@ -413,11 +425,20 @@ module Sigfactory
           Leak.new(path: claim.path, line: claim.line, type: claim.type, subject: claim.subject, kind:, at:, what:)
         end
       end
-      [claims.reject { %w[reader writer].include?(_1.kind) }, leaks]
+      [claims.reject { %w[reader writer].include?(_1.kind) }, leaks, entries, roots.caller_checks]
     end
 
     NO_WRITE = "no write of it was read, so a read of it may give nil" #: String
     UNSEEN = "no value was compared with it" #: String
+
+    #: (HandLines::Claim, Parameters::Call) -> bool
+    def self.compatible_slot?(claim, call)
+      return false if call.spread || call.placed
+      given = claim.number ? call.arguments[claim.number]&.last : call.keywords[claim.parameter.to_s]
+      return false unless given && !given.empty? && !given.match?(/\b(?:untyped|bot)\b/)
+
+      Rules.outside(given, claim.type).empty?
+    end
 
     # What a call that reached no method may still bring to a parameter: nil
     # where it passes nothing there, or only what the line says.
@@ -557,7 +578,12 @@ module Sigfactory
           ["rule", at, reason.sub(/, so sigfactory leaves (?:it|its result|its parameters) untyped\z/, "")]
         end #: Array[[String, String?, String]]
         definitions&.each do |body|
-          rows << ["unread", "#{body.path}:#{body.line}", "even if you check `#{claim.parameter}` at entry to `#{claim.name}`, the call has already happened. Check the value before passing it"]
+          advice = if @judged.records.include?("::#{claim.type.delete_prefix("::").delete_suffix("?")}")
+                     "check that `#{claim.parameter}` is a saved record before passing it. A class check at entry also accepts unsaved records"
+                   else
+                     "check `#{claim.parameter}` at entry to `#{claim.name}` with a raising class check, or check each value before passing it"
+                   end
+          rows << ["unread", "#{body.path}:#{body.line}", advice]
         end
         # Such calls all bring one value, the default's, so one row says it.
         left, rows = rows.partition { _1.last.match?(DEFAULTED) }
@@ -683,11 +709,14 @@ module Sigfactory
       # @rbs @classes: Set[String]
       # @rbs @text: ^(String) -> String?
 
+      attr_reader :caller_checks #: Set[[HandLines::Claim, String]]
+
       # @rbs calls: Array[Parameters::Call]
       # @rbs results: Array[Results::Result]
       # @rbs &text: (String) -> String?
       #: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?) { (String) -> String? } -> void
       def initialize(calls, results, classes, records, class_tests = nil, &text)
+        @caller_checks = Set.new
         @class_tests = class_tests
         @records = records
         @classes = classes
@@ -878,12 +907,88 @@ module Sigfactory
           value = store.value
           next unless value.is_a?(Prism::LocalVariableReadNode) && node.parameters&.slice == value.name.to_s
           next unless guard.is_a?(Prism::UnlessNode) && !guard.else_clause && raises?(guard.statements, write.path)
-          next unless guard.statements&.slice&.match?(/\Araise(?: TypeError)?\z/) && guard.predicate.is_a?(Prism::CallNode)
+          next unless literal_raise?(guard.statements) && guard.predicate.is_a?(Prism::CallNode)
           next unless guard.predicate.receiver.is_a?(Prism::ConstantReadNode)
 
           found = accepts?(guard.predicate, value.name, write.path, claim.type, initialization: true)
         end
         found
+      end
+
+      # Only this definition's body benefits. The call itself still happened.
+      #: (HandLines::Claim, Inputs?) -> [String, Array[String]]?
+      def entry(claim, inputs)
+        return unless inputs && claim.parameter
+        owner = "::#{claim.owner}"
+        defs = inputs.results.select { _1.owner == owner && _1.name == claim.name && _1.singleton == claim.singleton }
+        result = defs.first
+        return unless defs.one? && result
+
+        methods = inputs.methods.select { _1.owner == owner && _1.name == claim.name && _1.singleton == claim.singleton }
+        return if methods.empty? && claim.name != "initialize"
+        return if methods.any? { _1.overloaded || _1.replaced || _1.over || !_1.family.empty? || !_1.ahead.empty? }
+
+        tree = Trees.of(@text.call(result.path) || "").value
+        nodes = [] #: Array[Prism::DefNode]
+        walk(tree, tree) do |node, _|
+          nodes << node if node.is_a?(Prism::DefNode) && node.name.to_s == claim.name && node.location.start_line == result.line
+        end
+        node = nodes.first
+        return unless nodes.one? && node && node.body.is_a?(Prism::StatementsNode)
+        params = node.parameters
+        return unless params && params.optionals.empty? && params.posts.empty?
+        return unless params.keywords.all? { _1.is_a?(Prism::RequiredKeywordParameterNode) || (_1.is_a?(Prism::OptionalKeywordParameterNode) && (_1.value.is_a?(Prism::FalseNode) || _1.value.is_a?(Prism::NilNode))) }
+
+        local = claim.parameter.to_sym
+        first = node.body.body.first
+        return unless params.requireds.all? { _1.is_a?(Prism::RequiredParameterNode) }
+        if claim.kind == "rest"
+          return unless params.rest.is_a?(Prism::RestParameterNode) && params.rest.name == local && params.requireds.size == claim.number
+          return unless first.is_a?(Prism::CallNode) && first.name == :each && !first.arguments && first.receiver.is_a?(Prism::LocalVariableReadNode) && first.receiver.name == local
+          return if inputs.results.any? { _1.name == "each" && _1.owner == "::Array" }
+          each = @calls.fetch([result.path, first.location.start_line, "each"], [])
+          return unless each.one? && each.first.reached == ["::Array#each"]
+          block = first.block
+          return unless block.is_a?(Prism::BlockNode) && block.parameters.is_a?(Prism::BlockParametersNode)
+          item = block.parameters.parameters&.requireds&.first
+          return unless item.is_a?(Prism::RequiredParameterNode) && block.parameters.slice == "|#{item.name}|"
+          return unless block.body.is_a?(Prism::StatementsNode) && block.body.body.one?
+
+          guard = block.body.body.first
+          checked = item.name
+        else
+          param = claim.number ? params.requireds[claim.number] : params.keywords.find { _1.is_a?(Prism::RequiredKeywordParameterNode) && _1.name == local }
+          return unless (param.is_a?(Prism::RequiredParameterNode) || param.is_a?(Prism::RequiredKeywordParameterNode)) && param.name == local
+
+          guard = first
+          checked = local
+        end
+        return unless guard.is_a?(Prism::UnlessNode) && !guard.else_clause && raises?(guard.statements, result.path) && literal_raise?(guard.statements)
+        return unless accepts?(guard.predicate, checked, result.path, claim.type)
+
+        writes = [] #: Array[String]
+        reads = Set.new #: Set[Integer]
+        walk(node.body, node) do |part, _|
+          return if part.is_a?(Prism::SuperNode) || part.is_a?(Prism::ForwardingSuperNode)
+          return if part.is_a?(Prism::CallNode) && %i[binding eval local_variable_set].include?(part.name)
+          if claim.kind == "rest"
+            # A direct, non-mutating read of the fresh rest array is safe.
+            # An alias, an indexed write or passing it on needs inspection.
+            if part.is_a?(Prism::CallNode) && part.receiver.is_a?(Prism::LocalVariableReadNode) &&
+                (part == first || (%i[sum length size empty?].include?(part.name) && !part.arguments && !part.block))
+              reads << part.receiver.location.start_offset if part.receiver
+            end
+            if part.is_a?(Prism::LocalVariableReadNode) && part.name == local && !reads.include?(part.location.start_offset)
+              writes << "#{result.path}:#{part.location.start_line}"
+            end
+          end
+          next unless part.is_a?(Prism::LocalVariableWriteNode) || part.is_a?(Prism::LocalVariableTargetNode) ||
+            part.is_a?(Prism::LocalVariableAndWriteNode) || part.is_a?(Prism::LocalVariableOrWriteNode) || part.is_a?(Prism::LocalVariableOperatorWriteNode)
+          next unless part.name == local
+
+          writes << "#{result.path}:#{part.location.start_line}"
+        end
+        ["#{result.path}:#{guard.location.start_line}", writes.uniq]
       end
 
       # The argument must be the first thing evaluated after the guard.
@@ -931,10 +1036,28 @@ module Sigfactory
             found = true if accepts?(guard.predicate, value.name, path, claim.type)
           end
         end
-        found && count == 1
+        return false unless found && count == 1
+
+        @caller_checks << [claim, "#{path}:#{line}"]
+        true
       end
 
       private
+
+      # Evaluating a message must not publish self or exit before the write.
+      #: (Prism::StatementsNode?) -> bool
+      def literal_raise?(statements)
+        call = statements&.body&.first
+        return false unless call.is_a?(Prism::CallNode)
+
+        args = call.arguments&.arguments || []
+        return true if args.empty?
+        return true if args.one? && args.first.is_a?(Prism::StringNode)
+
+        exception, message = args
+        !exception.nil? && args.size <= 2 && %w[TypeError ArgumentError RuntimeError StandardError].include?(exception.slice.delete_prefix("::")) &&
+          (message.nil? || message.is_a?(Prism::StringNode))
+      end
 
       #: (Prism::Node, Symbol, String, String, ?initialization: bool) -> bool
       def accepts?(predicate, local, path, type, initialization: false)

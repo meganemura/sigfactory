@@ -48,6 +48,13 @@ module Sigfactory
       (@columns[key] ||= []) << claim.column
     end
 
+    # Do not reintroduce a guarded parameter as an unexplained hand line.
+    #: (HandLines::Claim) -> void
+    def checked(claim)
+      row = { "path" => claim.path, "line" => claim.line, "type" => claim.type }
+      @covered[declaration(row, claim.subject, claim.column)] = true
+    end
+
     # @rbs row: Hash[String, untyped]
     #: (Hash[String, untyped]) -> void
     def add(row)

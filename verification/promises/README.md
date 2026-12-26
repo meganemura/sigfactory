@@ -33,6 +33,7 @@ It lists, from the text alone, the places where a promise can break, and proves 
 | A hash assignment | Its key or value can break a separate promise (`hash_complete`, `needs_hash_key`, `needs_hash_value`) |
 | An argument at any position | That position may receive a different class (`arguments_complete`, `needs_second_argument`) |
 | A yield or the block's return | The offending value can travel in either direction (`block_complete`, `needs_yield`, `needs_block_result`) |
+| A parameter read after a raising check | Every checked value fits until the next write (`reads_after_entry`, `needs_unchanged_input`) |
 | A tested field read | A truthy value can still have the wrong class (`tested_read_complete`, `needs_tested_read`) |
 | A write to a class variable | A later write can break the type of the shared slot (`class_variable_complete`, `needs_class_variable`) |
 
@@ -122,6 +123,16 @@ These forms are not made up. In the 78 variables that the Ruby files of Writeboo
 So the order of calls decides most reads, and types that look at one method alone leave them open.
 Some callbacks write on some ways only: one leaves `@client` nil for its own command line client, on purpose. There `::Client?` is the true line.
 
+
+The call and a read inside the method are separate events. A check at
+entry leaves the call unchanged. The reports count parameters stopped at
+entry separately on stderr. In `Flow.enter` a failed test raises before
+the body reads any value. Success preserves the entire input list, with
+each class in the written type. The translation assumes a first statement,
+no earlier default expression using the input, the standard class test and
+raise, and ordinary Array iteration for a rest parameter. It applies only
+to this definition. Later writes and possible changes to the array need
+their own checks. A class test alone cannot establish a saved record.
 
 ## Which check closes a leak
 

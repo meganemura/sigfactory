@@ -113,11 +113,14 @@ module Sigfactory
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE = File.join(Workspace::SIGNATURES, "x.rbs") #: String
 
+    attr_reader :entry_checks #: Array[[HandLines::Claim, String]]
+
     # @rbs stdout: IO
     # @rbs stderr: IO
     # @rbs root: String
     # @rbs contracts: Array[Contracts::Contract]
     def initialize(stdout: $stdout, stderr: $stderr, root: Dir.pwd, contracts: Contracts.shipped) #: void
+      @entry_checks = []
       @out = stdout
       @err = stderr
       @workspace = Workspace.new(root, contracts: contracts)
@@ -1018,6 +1021,7 @@ module Sigfactory
         commands.each do |args|
           reader = CLI.new(stdout: file, stderr: @err, root: @workspace.root, contracts: @workspace.contracts)
           status = reader.run(args)
+          reader.entry_checks.each { |claim, _| report.checked(claim) }
           return status unless status.zero?
         end
         file.rewind
@@ -1049,10 +1053,16 @@ module Sigfactory
       end
 
       result = leak_report(texts, project, declared, facts, sources) or return 2
-      claims, found, rounds = result
+      claims, found, rounds, entries, checks = result
       unless paths.empty?
         claims = claims.select { paths.include?(_1.path) }
         found = found.select { paths.include?(_1.path) }
+      end
+      @entry_checks = entries.select { |claim, _| paths.empty? || paths.include?(claim.path) }
+      callers = checks.count { |claim, _| paths.empty? || paths.include?(claim.path) }
+      unless @entry_checks.empty? && callers.zero?
+        @entry_checks.each { |claim, at| @err.puts "#{claim.subject} checked at entry (raises at runtime) at #{at}" }
+        @err.puts "#{count(@entry_checks.size, "parameter")} checked at entry, #{count(callers, "argument")} checked at call sites"
       end
       if json
         found.each { @out.puts JSON.generate(_1.to_h) }
@@ -1067,7 +1077,7 @@ module Sigfactory
     end
 
     # Both commands must judge the same written types with the same rules.
-    #: (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [Array[HandLines::Claim], Array[Leaks::Leak], Integer]?
+    #: (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [Array[HandLines::Claim], Array[Leaks::Leak], Integer, Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]?
     def leak_report(texts, project, declared, facts, sources)
       judged = Declarations.read(@workspace.root, project.libraries(SIGNATURE), cache: File.join(@workspace.root, Workspace::CACHE), own: false)
       early = Leaks::Early.new(variables: [], openings: {})
@@ -1075,8 +1085,8 @@ module Sigfactory
       # whole tree even when a later round fails.
       @workspace.holding_signatures { write_signatures(project, facts, declared, sources, judged:, early:) }
       answer = @workspace.judged or return nil
-      claims, found = Leaks.of(texts, answer, early) { text_of(_1) }
-      [claims, found, answer.rounds]
+      claims, found, entries, checks = Leaks.of(texts, answer, early) { text_of(_1) }
+      [claims, found, answer.rounds, entries, checks]
     end
 
     # A written type belongs to no checked file, so only a run over the whole

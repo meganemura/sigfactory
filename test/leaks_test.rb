@@ -421,6 +421,113 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_unresolved_calls_must_supply_a_compatible_argument
+    claim = Sigfactory::HandLines.claims("desk.rbs" => "class Desk\n  def draw: (color: Symbol) -> void\nend\n").first
+    call = Data.define(:arguments, :keywords, :spread, :placed).new([], { "color" => "::Symbol" }, nil, nil)
+    assert Sigfactory::Leaks.compatible_slot?(claim, call)
+    assert Sigfactory::Leaks.compatible_slot?(claim, call.with(keywords: { "color" => ":red" }))
+    refute Sigfactory::Leaks.compatible_slot?(claim, call.with(spread: "**options"))
+    refute Sigfactory::Leaks.compatible_slot?(claim, call.with(keywords: {}))
+    %w[nil untyped Integer].each do |type|
+      refute Sigfactory::Leaks.compatible_slot?(claim, call.with(keywords: { "color" => type }))
+    end
+  end
+
+  def test_roots_count_entry_checks_separately
+    leaks("class Desk\n  def save(name)\n    raise unless String === name\n  end\nend\n",
+          "class Desk\n  def save: (String name) -> void\nend\n") do |dir|
+      status, out, err = Shop.sigfactory(dir, "assumed", "--roots", "--json")
+      assert_equal 0, status, err
+      assert_includes err, "1 parameter checked at entry, 0 arguments checked at call sites"
+      refute_includes out, "name of Desk#save"
+    end
+  end
+
+  def test_entry_checks_do_not_cover_overrides_or_super
+    status, rows, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def save(item)
+          raise unless String === item
+        end
+      end
+      class Small < Desk
+        def save(item) = item
+      end
+      class Large < Desk
+        def save(item)
+          raise unless String === item
+          super
+        end
+      end
+    RUBY
+      class Desk
+        def save: (String item) -> void
+      end
+      class Small < Desk
+        def save: (String item) -> void
+      end
+      class Large < Desk
+        def save: (String item) -> void
+      end
+    RBS
+    assert_equal 0, status, err
+    %w[Desk Small Large].each { |owner| assert_includes rows.map(&:first), "item of #{owner}#save", err }
+  end
+
+  def test_entry_checks_apply_to_one_body_and_keep_later_writes
+    source = <<~RUBY
+      class Desk
+        def take(item)
+          raise ArgumentError, "invalid" unless String === item
+          item
+        end
+        def change(item)
+          raise unless String === item
+          item = nil
+        end
+        def late(item, before = item)
+          raise unless String === item
+        end
+        def weak(item)
+          raise unless item.is_a?(String)
+        end
+        def total(*items)
+          items.each { |n| raise unless Integer === n }
+          items.sum
+        end
+        def grow(*items)
+          items.each { |n| raise unless Integer === n }
+          items << nil
+        end
+      end
+      class Other
+        def take(item) = item
+      end
+    RUBY
+    signature = <<~RBS
+      class Desk
+        def take: (String item) -> void
+        def change: (String item) -> void
+        def late: (String item, ?String before) -> void
+        def weak: (String item) -> void
+        def total: (*Integer items) -> void
+        def grow: (*Integer items) -> void
+      end
+      class Other
+        def take: (String item) -> void
+      end
+    RBS
+    status, rows, err, = leaks(source, signature)
+    assert_equal 0, status, err
+    assert_includes err, "4 parameters checked at entry"
+    refute_includes rows.map(&:first), "item of Desk#take"
+    refute_includes rows.map(&:first), "*items of Desk#total"
+    assert_includes rows.map(&:first), "item of Other#take"
+    %w[weak late].each { |name| assert_includes rows.map(&:first), "item of Desk##{name}" }
+    assert rows.any? { |who, _, at, _| who == "item of Desk#change" && at == "lib/desk.rb:8" }, rows.inspect
+    assert rows.any? { |who, _, at, _| who == "*items of Desk#grow" && at == "lib/desk.rb:22" }, rows.inspect
+  end
+
   def test_a_guarded_constructor_only_excludes_an_early_read_on_success
     path = "desk.rb"
     claim = Sigfactory::HandLines.claims("desk.rbs" => "class Desk\n  @card: Card\nend\n").first
@@ -436,6 +543,12 @@ class LeaksTest < Minitest::Test
       roots.guarded_write?(claim, data)
     end
     assert check.call(text, stop, inputs)
+    ['raise TypeError, "invalid"', 'raise ArgumentError', 'raise(::ArgumentError, "invalid")', 'raise "invalid"'].each do |form|
+      assert check.call(text.sub("raise TypeError", form), stop, inputs), form
+    end
+    ['raise TypeError, "#{publish(self)}"', 'raise ArgumentError, publish(self)', 'raise MyError, "bad"'].each do |form|
+      refute check.call(text.sub("raise TypeError", form), stop, inputs), form
+    end
     refute check.call(text, stop.with(reached: ["::Desk#raise"]), inputs)
     refute check.call(text, stop.with(gives: "nil"), inputs)
     refute check.call(text.sub("raise TypeError", "raise publish(self)"), stop, inputs)
