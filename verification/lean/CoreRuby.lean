@@ -819,6 +819,18 @@ mutual
       (hmc : e.mixinsClosed reach sub c = true)
       (hsafe : WritesSafe sub c x ts exprTy self e s1) :
       IvarInv Γ p reach sub c x ts s2 ∧ HeapClassStable s1 s2 ∧ (∀ oid, s2.heap oid = none ↔ s1.heap oid = none) ∧ out ≠ .exhausted := by
+      -- The remaining writes are a subset of the original expression's.
+      -- Evaluating a prefix preserves the class used to check them.
+      have safeAfter {next : State} (stable : HeapClassStable s1 next)
+          (domain : ∀ oid, next.heap oid = none ↔ s1.heap oid = none)
+          {writes : List Expr} (inside : writes ⊆ e.writesTo x) :
+          ∀ o, next.heap self = some o → sub c o.klass = true →
+            ∀ r ∈ writes, ∃ t ∈ ts, exprTy r = some t := by
+        intro o found relevant r member
+        obtain ⟨old, was, same⟩ := self_class_unchanged stable domain o found
+        exact hsafe old was (same.symm ▸ relevant) r (inside member)
+      have safeHere {writes : List Expr} (inside : writes ⊆ e.writesTo x) :=
+        safeAfter (heapClassStable_refl s1) (fun _ => Iff.rfl) inside
       match heval with
       | .lit _ =>
         exact ⟨hinv, heapClassStable_refl s1, fun _ => Iff.rfl, by simp⟩
@@ -865,63 +877,49 @@ mutual
         simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
         simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
         simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
-        have hsafe1 : WritesSafe sub c x ts exprTy self e1 s1 := by
-          intro o ho hk r hr
-          exact hsafe o ho hk r (List.mem_append_left _ hr)
+        have hsafe1 : WritesSafe sub c x ts exprTy self e1 s1 :=
+          safeHere (List.subset_append_left ..)
         obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hlib hprog he1 hinv hnoHavoc.1 hhyps.1 hmc.1 hsafe1
-        have hsafe2 : WritesSafe sub c x ts exprTy self e2 s2' := by
-          intro o2 h2 hk2 r hr
-          obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab1 hdom1 o2 h2
-          rw [← hk1] at hk2
-          exact hsafe o1 h1 hk2 r (List.mem_append_right _ hr)
+        have hsafe2 : WritesSafe sub c x ts exprTy self e2 s2' :=
+          safeAfter hstab1 hdom1 (List.subset_append_right ..)
         obtain ⟨hinv3, hstab2, hdom2, hne⟩ := go_eval hGamma hlib hprog he2 hinv2 hnoHavoc.2 hhyps.2 hmc.2 hsafe2
         exact ⟨hinv3, heapClassStable_trans hstab1 hstab2, fun oid => (hdom2 oid).trans (hdom1 oid), hne⟩
       | .seqExhausted (e1 := e1) (e2 := e2) he1 =>
         simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
         simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
         simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
-        have hsafe1 : WritesSafe sub c x ts exprTy self e1 s1 := by
-          intro o ho hk r hr
-          exact hsafe o ho hk r (List.mem_append_left _ hr)
+        have hsafe1 : WritesSafe sub c x ts exprTy self e1 s1 :=
+          safeHere (List.subset_append_left ..)
         obtain ⟨_, _, _, hne⟩ := go_eval hGamma hlib hprog he1 hinv hnoHavoc.1 hhyps.1 hmc.1 hsafe1
         exact absurd rfl hne
       | .branchTrue (cond := cond) (t := t) (e := e) (s2 := s2') hcond ht =>
         simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
         simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
         simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
-        have hsafe1 : WritesSafe sub c x ts exprTy self cond s1 := by
-          intro o ho hk r hr
-          exact hsafe o ho hk r (List.mem_append_left _ (List.mem_append_left _ hr))
+        have hsafe1 : WritesSafe sub c x ts exprTy self cond s1 :=
+          safeHere (List.Subset.trans (List.subset_append_left ..) (List.subset_append_left ..))
         obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hlib hprog hcond hinv hnoHavoc.1.1 hhyps.1.1 hmc.1.1 hsafe1
-        have hsafe2 : WritesSafe sub c x ts exprTy self t s2' := by
-          intro o2 h2 hk2 r hr
-          obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab1 hdom1 o2 h2
-          rw [← hk1] at hk2
-          exact hsafe o1 h1 hk2 r (List.mem_append_left _ (List.mem_append_right _ hr))
+        have hsafe2 : WritesSafe sub c x ts exprTy self t s2' :=
+          safeAfter hstab1 hdom1 (List.Subset.trans (List.subset_append_right ..) (List.subset_append_left ..))
         obtain ⟨hinv3, hstab2, hdom2, hne⟩ := go_eval hGamma hlib hprog ht hinv2 hnoHavoc.1.2 hhyps.1.2 hmc.1.2 hsafe2
         exact ⟨hinv3, heapClassStable_trans hstab1 hstab2, fun oid => (hdom2 oid).trans (hdom1 oid), hne⟩
       | .branchFalse (cond := cond) (t := t) (e := e) (s2 := s2') hcond he =>
         simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
         simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
         simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
-        have hsafe1 : WritesSafe sub c x ts exprTy self cond s1 := by
-          intro o ho hk r hr
-          exact hsafe o ho hk r (List.mem_append_left _ (List.mem_append_left _ hr))
+        have hsafe1 : WritesSafe sub c x ts exprTy self cond s1 :=
+          safeHere (List.Subset.trans (List.subset_append_left ..) (List.subset_append_left ..))
         obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hlib hprog hcond hinv hnoHavoc.1.1 hhyps.1.1 hmc.1.1 hsafe1
-        have hsafe2 : WritesSafe sub c x ts exprTy self e s2' := by
-          intro o2 h2 hk2 r hr
-          obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab1 hdom1 o2 h2
-          rw [← hk1] at hk2
-          exact hsafe o1 h1 hk2 r (List.mem_append_right _ hr)
+        have hsafe2 : WritesSafe sub c x ts exprTy self e s2' :=
+          safeAfter hstab1 hdom1 (List.subset_append_right ..)
         obtain ⟨hinv3, hstab2, hdom2, hne⟩ := go_eval hGamma hlib hprog he hinv2 hnoHavoc.2 hhyps.2 hmc.2 hsafe2
         exact ⟨hinv3, heapClassStable_trans hstab1 hstab2, fun oid => (hdom2 oid).trans (hdom1 oid), hne⟩
       | .loopDone (cond := cond) (b := b) hcond =>
         simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
         simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
         simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
-        have hsafe1 : WritesSafe sub c x ts exprTy self cond s1 := by
-          intro o ho hk r hr
-          exact hsafe o ho hk r (List.mem_append_left _ hr)
+        have hsafe1 : WritesSafe sub c x ts exprTy self cond s1 :=
+          safeHere (List.subset_append_left ..)
         obtain ⟨hinv2, hstab, hdom, _⟩ := go_eval hGamma hlib hprog hcond hinv hnoHavoc.1 hhyps.1 hmc.1 hsafe1
         exact ⟨hinv2, hstab, hdom, by simp⟩
       | .loopStep (cond := cond) (b := b) (s2 := s2') (s3 := s3') hcond hb hrest =>
@@ -931,46 +929,32 @@ mutual
         simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
         simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
         simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
-        have hsafe1 : WritesSafe sub c x ts exprTy self cond s1 := by
-          intro o ho hk r hr
-          exact hsafe o ho hk r (List.mem_append_left _ hr)
+        have hsafe1 : WritesSafe sub c x ts exprTy self cond s1 :=
+          safeHere (List.subset_append_left ..)
         obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hlib hprog hcond hinv hnoHavoc.1 hhyps.1 hmc.1 hsafe1
-        have hsafe2 : WritesSafe sub c x ts exprTy self b s2' := by
-          intro o2 h2 hk2 r hr
-          obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab1 hdom1 o2 h2
-          rw [← hk1] at hk2
-          exact hsafe o1 h1 hk2 r (List.mem_append_right _ hr)
+        have hsafe2 : WritesSafe sub c x ts exprTy self b s2' :=
+          safeAfter hstab1 hdom1 (List.subset_append_right ..)
         obtain ⟨hinv3, hstab2, hdom2, _⟩ := go_eval hGamma hlib hprog hb hinv2 hnoHavoc.2 hhyps.2 hmc.2 hsafe2
         have hstab12 := heapClassStable_trans hstab1 hstab2
         have hdom12 : ∀ oid, s3'.heap oid = none ↔ s1.heap oid = none := fun oid => (hdom2 oid).trans (hdom1 oid)
-        have hsafe3 : WritesSafe sub c x ts exprTy self (.loop cond b) s3' := by
-          intro o3 h3 hk3 r hr
-          obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab12 hdom12 o3 h3
-          rw [← hk1] at hk3
-          exact hsafe o1 h1 hk3 r hr
+        have hsafe3 : WritesSafe sub c x ts exprTy self (.loop cond b) s3' :=
+          safeAfter hstab12 hdom12 (List.Subset.refl _)
         obtain ⟨hinv4, hstab3, hdom3, hne⟩ := go_eval hGamma hlib hprog hrest hinv3 hnoHavoc_loop hhyps_loop hmc_loop hsafe3
         exact ⟨hinv4, heapClassStable_trans hstab12 hstab3, fun oid => (hdom3 oid).trans (hdom12 oid), hne⟩
       | .callRecv (recv := recv) (args := args) (blk := blk) (s2 := s2') (s3 := s3') (s4 := s4) (rid := rid) (rklass := rklass) (body := body) hrecv hargs hblk hrid hanc hmeth hbody =>
         simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
         simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
         simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
-        have hsaferecv : WritesSafe sub c x ts exprTy self recv s1 := by
-          intro o ho hk r hr
-          exact hsafe o ho hk r (List.mem_append_left _ (List.mem_append_left _ hr))
+        have hsaferecv : WritesSafe sub c x ts exprTy self recv s1 :=
+          safeHere (List.Subset.trans (List.subset_append_left ..) (List.subset_append_left ..))
         obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hlib hprog hrecv hinv hnoHavoc.1.1 hhyps.1.1 hmc.1.1 hsaferecv
-        have hsafeargs : ListWritesSafe sub c x ts exprTy self args s2' := by
-          intro o2 h2 hk2 r hr
-          obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab1 hdom1 o2 h2
-          rw [← hk1] at hk2
-          exact hsafe o1 h1 hk2 r (List.mem_append_left _ (List.mem_append_right _ hr))
+        have hsafeargs : ListWritesSafe sub c x ts exprTy self args s2' :=
+          safeAfter hstab1 hdom1 (List.Subset.trans (List.subset_append_right ..) (List.subset_append_left ..))
         obtain ⟨hinv3, hstab2, hdom2⟩ := go_list hGamma hlib hprog hargs hinv2 hnoHavoc.1.2 hhyps.1.2 hmc.1.2 hsafeargs
         have hstab12 := heapClassStable_trans hstab1 hstab2
         have hdom12 : ∀ oid, s3'.heap oid = none ↔ s1.heap oid = none := fun oid => (hdom2 oid).trans (hdom1 oid)
-        have hsafeblk : OptWritesSafe sub c x ts exprTy self blk s3' := by
-          intro o3 h3 hk3 r hr
-          obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab12 hdom12 o3 h3
-          rw [← hk1] at hk3
-          exact hsafe o1 h1 hk3 r (List.mem_append_right _ hr)
+        have hsafeblk : OptWritesSafe sub c x ts exprTy self blk s3' :=
+          safeAfter hstab12 hdom12 (List.subset_append_right ..)
         obtain ⟨hinv4, hstab3, hdom3⟩ := go_opt hGamma hlib hprog hblk hinv3 hnoHavoc.2 hhyps.2 hmc.2 hsafeblk
         have hstab123 := heapClassStable_trans hstab12 hstab3
         have hdom123 : ∀ oid, s4.heap oid = none ↔ s1.heap oid = none := fun oid => (hdom3 oid).trans (hdom12 oid)
@@ -998,11 +982,8 @@ mutual
           intro o1 h1 hk1 r hr
           exact hsafe o1 h1 hk1 r (List.mem_append_left _ (List.mem_append_right _ hr))
         obtain ⟨hinv2, hstab1, hdom1⟩ := go_list hGamma hlib hprog hargs hinv hnoHavoc.1.2 hhyps.1.2 hmc.1.2 hsafeargs
-        have hsafeblk : OptWritesSafe sub c x ts exprTy self blk s2' := by
-          intro o2 h2 hk2 r hr
-          obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab1 hdom1 o2 h2
-          rw [← hk1] at hk2
-          exact hsafe o1 h1 hk2 r (List.mem_append_right _ hr)
+        have hsafeblk : OptWritesSafe sub c x ts exprTy self blk s2' :=
+          safeAfter hstab1 hdom1 (List.subset_append_right ..)
         obtain ⟨hinv3, hstab2, hdom2⟩ := go_opt hGamma hlib hprog hblk hinv2 hnoHavoc.2 hhyps.2 hmc.2 hsafeblk
         have hstab12 := heapClassStable_trans hstab1 hstab2
         have hdom12 : ∀ oid, s3.heap oid = none ↔ s1.heap oid = none := fun oid => (hdom2 oid).trans (hdom1 oid)
@@ -1097,23 +1078,16 @@ mutual
         simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
         simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
         simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
-        have hsaferecv : OptWritesSafe sub c x ts exprTy self recv s1 := by
-          intro o ho hk r hr
-          exact hsafe o ho hk r (List.mem_append_left _ (List.mem_append_left _ hr))
+        have hsaferecv : OptWritesSafe sub c x ts exprTy self recv s1 :=
+          safeHere (List.Subset.trans (List.subset_append_left ..) (List.subset_append_left ..))
         obtain ⟨hinv2, hstab1, hdom1⟩ := go_opt hGamma hlib hprog hrecv hinv hnoHavoc.1.1 hhyps.1.1.2 hmc.1.1 hsaferecv
-        have hsafeargs : ListWritesSafe sub c x ts exprTy self args s2' := by
-          intro o2 h2 hk2 r hr
-          obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab1 hdom1 o2 h2
-          rw [← hk1] at hk2
-          exact hsafe o1 h1 hk2 r (List.mem_append_left _ (List.mem_append_right _ hr))
+        have hsafeargs : ListWritesSafe sub c x ts exprTy self args s2' :=
+          safeAfter hstab1 hdom1 (List.Subset.trans (List.subset_append_right ..) (List.subset_append_left ..))
         obtain ⟨hinv3, hstab2, hdom2⟩ := go_list hGamma hlib hprog hargs hinv2 hnoHavoc.1.2 hhyps.1.2 hmc.1.2 hsafeargs
         have hstab12 := heapClassStable_trans hstab1 hstab2
         have hdom12 : ∀ oid, s3'.heap oid = none ↔ s1.heap oid = none := fun oid => (hdom2 oid).trans (hdom1 oid)
-        have hsafeblk : OptWritesSafe sub c x ts exprTy self blk s3' := by
-          intro o3 h3 hk3 r hr
-          obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab12 hdom12 o3 h3
-          rw [← hk1] at hk3
-          exact hsafe o1 h1 hk3 r (List.mem_append_right _ hr)
+        have hsafeblk : OptWritesSafe sub c x ts exprTy self blk s3' :=
+          safeAfter hstab12 hdom12 (List.subset_append_right ..)
         obtain ⟨hinv4, hstab3, hdom3⟩ := go_opt hGamma hlib hprog hblk hinv3 hnoHavoc.2 hhyps.2 hmc.2 hsafeblk
         have hstab123 := heapClassStable_trans hstab12 hstab3
         have hdom123 : ∀ oid, s4.heap oid = none ↔ s1.heap oid = none := fun oid => (hdom3 oid).trans (hdom12 oid)
@@ -1193,9 +1167,8 @@ mutual
         simp only [Expr.listHasHavoc, Bool.or_eq_false_iff] at hnoHavoc
         simp only [Expr.listHypsIn, Bool.and_eq_true] at hhyps
         simp only [Expr.listMixinsClosed, Bool.and_eq_true] at hmc
-        have hsafe1 : WritesSafe sub c x ts exprTy self e s1 := by
-          intro o ho hk r hr
-          exact hsafe o ho hk r (List.mem_append_left _ hr)
+        have hsafe1 : WritesSafe sub c x ts exprTy self e s1 :=
+          fun o ho hk r hr => hsafe o ho hk r (List.mem_append_left _ hr)
         obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hlib hprog he hinv hnoHavoc.1 hhyps.1 hmc.1 hsafe1
         have hsafe2 : ListWritesSafe sub c x ts exprTy self es' s2' := by
           intro o2 h2 hk2 r hr
