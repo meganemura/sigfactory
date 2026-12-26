@@ -21,14 +21,14 @@ class LibraryValuesTest < Minitest::Test
      *member.makes.map { "#{Sigfactory::Contracts.factory(_1)}#new" }].compact
   end
 
-  def found(files, facts = Shop.facts)
+  def found(files, facts = Shop.facts, checked: nil)
     Dir.mktmpdir do |root|
       files.each do |path, code|
         full = File.join(root, path)
         FileUtils.mkdir_p(File.dirname(full))
         File.write(full, code)
       end
-      Sigfactory::Workspace.new(root, contracts: SHIPPED).send(:written_variables, files.keys.grep(%r{\A(?:app|lib)/.*\.rb\z}), facts)
+      Sigfactory::Workspace.new(root, contracts: SHIPPED).send(:written_variables, checked || files.keys.grep(%r{\A(?:app|lib)/.*\.rb\z}), facts)
     end
   end
 
@@ -43,6 +43,22 @@ class LibraryValuesTest < Minitest::Test
   def assert_kept(method, *texts) = assert_empty(texts.select { withheld?(method, _1) }, "#{method} loses the type")
 
   MAIL = "ActionMailer::Base#mail"
+
+  def test_a_checked_mailbox_example_can_run_on_a_mailer
+    path = "spec/mailers/quiet_spec.rb"
+    ["process(:quiet)", "mail = process(:quiet)"].each do |call|
+      source = <<~SPEC
+        RSpec.describe QuietMailer do
+          def self.it(&body) = QuietMailer.new.instance_exec(&body)
+          it do
+            #{call}
+            message
+          end
+        end
+      SPEC
+      assert_equal path, found({ path => source }, checked: [path])["process"], call
+    end
+  end
 
   # A mailer's process asks for the name of the action, so Ruby raises on a
   # call with nothing in its parentheses before the body runs.
