@@ -61,6 +61,12 @@ module Sigfactory
 
     @timed: bool
 
+    @raise_replaced: bool
+
+    @dynamic: bool
+
+    @written: Set[String]
+
     @equal: bool
 
     @any: bool
@@ -81,6 +87,13 @@ module Sigfactory
     # The checker may name Module#=== even when Ruby will run an override.
     # : (Prism::Node?) -> bool
     def other_answer?: (Prism::Node?) -> bool
+
+    # : (Prism::Node) -> bool
+    def shadowed?: (Prism::Node) -> bool
+
+    # A singleton method on the receiver can return instead of raising.
+    # : () -> bool
+    def raise_replaced?: () -> bool
 
     # Whether Active Support may be loaded.
     # : () -> bool

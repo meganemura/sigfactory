@@ -65,6 +65,9 @@ module Sigfactory
 
     # @rbs @any: bool
     # @rbs @equal: bool
+    # @rbs @written: Set[String]
+    # @rbs @dynamic: bool
+    # @rbs @raise_replaced: bool
     # @rbs @timed: bool
     # @rbs @others: Hash[String, Set[String]]
 
@@ -77,9 +80,12 @@ module Sigfactory
     def initialize(texts, stand_ins, given)
       @any = ASKS.any? { given.call(_1) } || AssociationWrites.stood_in?(unmocked(texts), stand_ins - READ)
       @equal = given.call(:===)
+      @raise_replaced = given.call(:raise)
       @timed = stand_ins.any? { READ.include?(_1) } || texts.each_value.any? { _1.scrub.match?(TIMED) }
+      @written = Set.new
+      @dynamic = false
       @others = Hash.new { |all, name| all[name] = Set.new }
-      texts.each_value { |text| constants(text) if text.match?(/\b[A-Z]\w*\s*(?:\|\|)?=\s*(?:::)?[A-Z]/) }
+      texts.each_value { |text| constants(text) if text.match?(/\bconst_set\b|\b[A-Z]\w*\s*(?:\|\||&&)?[=,]/) }
     end
 
     # Whether a text may hold such a test. One with no call in it may.
@@ -89,7 +95,16 @@ module Sigfactory
 
     # The checker may name Module#=== even when Ruby will run an override.
     #: (Prism::Node?) -> bool
-    def other_answer?(receiver) = among?(receiver, EQUALS, @equal)
+    def other_answer?(receiver)
+      (receiver && shadowed?(receiver)) || among?(receiver, EQUALS, @equal)
+    end
+
+    #: (Prism::Node) -> bool
+    def shadowed?(receiver) = @dynamic || @written.include?(receiver.slice.split("::").last.to_s)
+
+    # A singleton method on the receiver can return instead of raising.
+    #: () -> bool
+    def raise_replaced? = @raise_replaced
 
     # Whether Active Support may be loaded.
     #: () -> bool
@@ -131,9 +146,32 @@ module Sigfactory
     # Notes each constant a text writes with another constant.
     #: (String) -> void
     def constants(text)
+      aliases = text.match?(/\b[A-Z]\w*\s*(?:\|\|)?=\s*(?:::)?[A-Z]/)
       nodes = [Trees.of(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
+        # A guard can name a constant inherited from a prepended module.
+        # Keep possible writes separate from aliases used by the type rules.
+        case node
+        when Prism::CallNode
+          args = node.arguments&.arguments || []
+          selector = args.first
+          indirect = %i[send __send__ public_send].include?(node.name) &&
+                     (selector.is_a?(Prism::SymbolNode) || selector.is_a?(Prism::StringNode)) && selector.unescaped == "const_set"
+          if node.name == :const_set || indirect
+            key = args[indirect ? 1 : 0]
+            if key.is_a?(Prism::StringNode) || key.is_a?(Prism::SymbolNode)
+              @written << key.unescaped.scrub
+            else
+              @dynamic = true
+            end
+          end
+        when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode
+          @written << node.name.to_s
+        when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode
+          @written << node.target.name.to_s
+        end
+        next unless aliases
         next unless node.is_a?(Prism::ConstantWriteNode) || node.is_a?(Prism::ConstantOrWriteNode) || node.is_a?(Prism::ConstantPathWriteNode)
 
         name = node.is_a?(Prism::ConstantPathWriteNode) ? node.target.name : node.name

@@ -76,11 +76,11 @@ module Sigfactory
 
     # Every written type of the files but untyped and top, which claim nothing.
     # @rbs signatures: Hash[String, String]
-    #: (Hash[String, String]) -> Array[Claim]
-    def self.claims(signatures)
+    #: (Hash[String, String], ?bool) -> Array[Claim]
+    def self.claims(signatures, accessors = false)
       signatures.flat_map do |path, text|
         _, _, decls = RBS::Parser.parse_signature(RBS::Buffer.new(name: Pathname(path), content: text))
-        decls.flat_map { claimed(_1, "", path) }.compact
+        decls.flat_map { claimed(_1, "", path) }.compact.reject { !accessors && %w[reader writer].include?(_1.kind) }
       rescue RBS::ParsingError => e
         [Claim.new(path:, line: e.location&.start_line || 1, column: 0, type: "", subject: "a file that does not parse", kind: "other", owner: "", name: "", singleton: false, parameter: nil, number: nil)]
       end
@@ -91,31 +91,75 @@ module Sigfactory
     # @rbs path: String
     #: (untyped, String, String) -> Array[Claim?]
     def self.claimed(decl, around, path)
+      if decl.is_a?(RBS::AST::Declarations::ClassAlias) || decl.is_a?(RBS::AST::Declarations::ModuleAlias)
+        role = decl.is_a?(RBS::AST::Declarations::ClassAlias) ? "class alias" : "module alias"
+        target = decl.new_name.to_s
+        owner = target.start_with?("::") ? target.delete_prefix("::") : [around, target].reject(&:empty?).join("::")
+        at = decl.location
+        return [Claim.new(path:, line: at&.start_line || 1, column: at&.start_column || 0,
+                          type: decl.old_name.to_s, subject: "#{role} #{owner}", kind: "relation",
+                          owner:, name: target, singleton: false, parameter: role, number: nil)]
+      end
+
+      if decl.is_a?(RBS::AST::Declarations::Interface)
+        interface = [around, decl.name.to_s.delete_prefix("::")].reject(&:empty?).join("::")
+        return decl.members.map { relation(_1, interface, "interface member", path) }
+      end
+
       unless decl.is_a?(RBS::AST::Declarations::Class) || decl.is_a?(RBS::AST::Declarations::Module)
         type = decl.respond_to?(:type) ? decl.type : nil
         return [type && claim(type, "#{decl.name}", path, "other", around, decl.name.to_s, false)]
       end
 
       owner = [around, decl.name.to_s.delete_prefix("::")].reject(&:empty?).join("::")
-      decl.members.flat_map do |member|
-        case member
-        when RBS::AST::Members::InstanceVariable, RBS::AST::Members::ClassInstanceVariable
-          own = member.is_a?(RBS::AST::Members::ClassInstanceVariable)
-          [claim(member.type, "#{member.name} of #{owner}#{" itself" if own}", path, "store", owner, member.name.to_s, own)]
-        when RBS::AST::Members::ClassVariable then [claim(member.type, "#{member.name} of #{owner}", path, "other", owner, member.name.to_s, true)]
-        when RBS::AST::Members::AttrReader, RBS::AST::Members::AttrWriter, RBS::AST::Members::AttrAccessor
-          name = member.ivar_name == false ? nil : (member.ivar_name || "@#{member.name}").to_s
-          [claim(member.type, "#{name || member.name} of #{owner}", path, name ? "store" : "other", owner, name || member.name.to_s, member.kind == :singleton)]
-        when RBS::AST::Members::MethodDefinition
-          (member.kind == :singleton_instance ? [true, false] : [member.kind == :singleton]).flat_map { |singleton| method_claims(owner, member, singleton, path) }
-        when RBS::AST::Members::Alias
-          # The new name has the type of the old one, whatever Ruby has there.
-          at = member.location
-          [Claim.new(path:, line: at&.start_line || 1, column: at&.start_column || 0, type: "alias of #{member.old_name}", subject: "#{owner}#{member.kind == :singleton ? "." : "#"}#{member.new_name}", kind: "other", owner:, name: member.new_name.to_s, singleton: member.kind == :singleton, parameter: nil, number: nil)]
-        when RBS::AST::Members::Base then []
-        else claimed(member, owner, path)
-        end
+      ancestors = if decl.is_a?(RBS::AST::Declarations::Module)
+                    decl.self_types.map { relation(_1, owner, "self type", path) }
+                  elsif decl.super_class
+                    [relation(decl.super_class, owner, "superclass", path)]
+                  else
+                    []
+                  end #: Array[Claim?]
+      decl.members.each do |member|
+        part = case member
+               when RBS::AST::Members::InstanceVariable, RBS::AST::Members::ClassInstanceVariable
+                 own = member.is_a?(RBS::AST::Members::ClassInstanceVariable)
+                 [claim(member.type, "#{member.name} of #{owner}#{" itself" if own}", path, "store", owner, member.name.to_s, own)]
+               when RBS::AST::Members::ClassVariable then [claim(member.type, "#{member.name} of #{owner}", path, "other", owner, member.name.to_s, true)]
+               when RBS::AST::Members::AttrReader, RBS::AST::Members::AttrWriter, RBS::AST::Members::AttrAccessor
+                 name = member.ivar_name == false ? nil : (member.ivar_name || "@#{member.name}").to_s
+                 own = member.kind == :singleton
+                 subject = "#{name || member.name} of #{owner}"
+                 # An override need not return the stored value or store its input.
+                 parts = [claim(member.type, subject, path, name ? "store" : "other", owner, name || member.name.to_s, own)]
+                 parts << claim(member.type, subject, path, "reader", owner, member.name.to_s, own) unless member.is_a?(RBS::AST::Members::AttrWriter)
+                 parts << claim(member.type, subject, path, "writer", owner, "#{member.name}=", own, nil, 0) unless member.is_a?(RBS::AST::Members::AttrReader)
+                 parts
+               when RBS::AST::Members::MethodDefinition
+                 (member.kind == :singleton_instance ? [true, false] : [member.kind == :singleton]).flat_map { |singleton| method_claims(owner, member, singleton, path) }
+               when RBS::AST::Members::Alias
+                 # The new name has the type of the old one, whatever Ruby has there.
+                 at = member.location
+                 [Claim.new(path:, line: at&.start_line || 1, column: at&.start_column || 0, type: "alias of #{member.old_name}", subject: "#{owner}#{member.kind == :singleton ? "." : "#"}#{member.new_name}", kind: "other", owner:, name: member.new_name.to_s, singleton: member.kind == :singleton, parameter: nil, number: nil)]
+               when RBS::AST::Members::Include then [relation(member, owner, "include", path)]
+               when RBS::AST::Members::Extend then [relation(member, owner, "extend", path)]
+               when RBS::AST::Members::Prepend then [relation(member, owner, "prepend", path)]
+               when RBS::AST::Members::Base then next
+               else claimed(member, owner, path)
+               end
+        ancestors.concat(part)
       end
+      ancestors
+    end
+
+    # @rbs owner: String
+    # @rbs member: untyped
+    #: (untyped, String, String, String) -> Claim
+    def self.relation(member, owner, role, path)
+      at = member.location
+      name = member.is_a?(RBS::AST::Members::Alias) ? member.new_name.to_s : member.name.to_s
+      Claim.new(path:, line: at&.start_line || 1, column: at&.start_column || 0,
+                type: at&.source || name, subject: "#{role} #{name} of #{owner}",
+                kind: "relation", owner:, name:, singleton: role == "extend", parameter: role, number: nil)
     end
 
     # @rbs owner: String
@@ -129,10 +173,13 @@ module Sigfactory
       several = member.overloads.size != 1
       member.overloads.flat_map do |overload|
         type = overload.method_type
-        function = type.type
-        next [claim(function.return_type, "the result of #{whose}", path, "other", owner, name, singleton)] unless function.is_a?(RBS::Types::Function)
-
         found = [] #: Array[Claim?]
+        if (receiver = type.block&.self_type)
+          found << claim(receiver, "self in the block of #{whose}", path, "relation", owner, name, singleton, "block self")
+        end
+        function = type.type
+        next found + [claim(function.return_type, "the result of #{whose}", path, "other", owner, name, singleton)] unless function.is_a?(RBS::Types::Function)
+
         found << claim(function.return_type, "the result of #{whose}", path, several ? "other" : "result", owner, name, singleton) unless name == "initialize" || function.return_type.to_s == "void"
         (function.required_positionals + function.optional_positionals).each_with_index do |param, number|
           found << claim(param.type, "#{param.name || "parameter #{number + 1}"} of #{whose}", path, several ? "other" : "argument", owner, name, singleton, param.name&.to_s, number)
@@ -142,7 +189,13 @@ module Sigfactory
         rests.each { |param| found << claim(param.type, "*#{param.name} of #{whose}", path, "other", owner, name, singleton) }
         block = type.block&.type
         if block.is_a?(RBS::Types::Function)
-          (block.required_positionals + block.optional_positionals).each { |param| found << claim(param.type, "what #{whose} hands its block", path, "other", owner, name, singleton) }
+          (block.required_positionals + block.optional_positionals).each { |param| found << claim(param.type, "what #{whose} hands its block", path, "yield", owner, name, singleton) }
+          block.required_keywords.merge(block.optional_keywords).each do |key, param|
+            found << claim(param.type, "keyword #{key} that #{whose} hands its block", path, "yield", owner, name, singleton)
+          end
+          [block.rest_positionals, block.rest_keywords, *block.trailing_positionals].compact.each do |param|
+            found << claim(param.type, "what #{whose} hands its block through #{param == block.rest_keywords ? "**" : "*"}#{param.name}", path, "yield", owner, name, singleton)
+          end
           found << claim(block.return_type, "what the block of #{whose} gives", path, "other", owner, name, singleton) unless block.return_type.to_s == "void"
         end
         found

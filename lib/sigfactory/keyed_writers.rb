@@ -391,6 +391,27 @@ module Sigfactory
       end
     end
 
+    # A reader can have several independent calls supplying unknown keys.
+    # Reuse the receiver and shape checks of the writer rule for each.
+    #: (Array[Parameters::Method], Array[Parameters::Call], Hash[[String, String], [Array[String], Array[String]]]) -> Hash[[String, String], Array[String]]
+    def fillings(methods, calls, around)
+      places = calls.group_by { |call| [call.path, call.line, call.name] } #: Hash[place, Array[Parameters::Call]]
+      found = {} #: Hash[[String, String], Array[String]]
+      methods.each do |method|
+        next if method.open || !method.name.end_with?("=")
+
+        above, family = around.fetch([method.owner, method.name])
+        word = Parameters.called_as(method).delete_suffix("=")
+        record = !above.all? { QUIET.include?(_1) }
+        next unless record || builds?(family)
+
+        sites = @fills.keys.select { |at| !@shaped.fetch(at, nil)&.none? { _1.match?(word) } && fills?(at, above, family, places) }
+        @merged.each { |at, body| sites << at if record && merges?(at, body, above, family, places) }
+        found[[method.owner, "@#{word}"]] = sites.uniq.map { |at| "the call of #{at[2]} at #{at[0]}:#{at[1]} may hand it a hash whose keys no text spells" }
+      end
+      found
+    end
+
     # Why a call that the checker does not show may run the writer, nil where
     # none may. above names what the classes that hold the writer inherit from
     # and mix in outside the app, and family the app's classes whose objects or

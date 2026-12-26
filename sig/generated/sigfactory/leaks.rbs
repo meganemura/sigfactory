@@ -25,6 +25,8 @@ module Sigfactory
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
     class Judged < Data
+      attr_reader inputs(): Inputs?
+
       attr_reader decisions(): Results::Decisions
 
       attr_reader more(): Hash[[ String, String, String ], Array[String]]
@@ -41,12 +43,12 @@ module Sigfactory
 
       attr_reader rounds(): Integer
 
-      def self.new: (Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
-                  | (decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
+      def self.new: (Inputs? inputs, Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
+                  | (inputs: Inputs?, decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
 
-      def self.members: () -> [ :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
+      def self.members: () -> [ :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
 
-      def members: () -> [ :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
+      def members: () -> [ :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
     end
 
     # One way a wrong value may come to a written line. at is the place in the
@@ -76,6 +78,22 @@ module Sigfactory
 
     PLACE: Regexp
 
+    # Group by the reason the rule gives, keeping the original row numbers.
+    # A generic refusal at a call or write has no identifying detail beyond
+    # its location. A wider type alone says nothing about another promise.
+    # : (Array[Leak]) -> Array[Array[Integer]]
+    def self.groups: (Array[Leak]) -> Array[Array[Integer]]
+
+    # These are one-based line numbers in the ungrouped JSON stream.
+    # : (Array[Integer]) -> String
+    def self.ranges: (Array[Integer]) -> String
+
+    # Replaying the rule without a call must also remove it from the
+    # independent list of possible sites. Otherwise the replay reports the
+    # very call just removed as one that the checker failed to read.
+    # : (Hash[[String, bool], UnsharedObjects::Kept], String, bool, Set[[String, Integer]]) -> Hash[[String, bool], UnsharedObjects::Kept]
+    def self.remaining: (Hash[[ String, bool ], UnsharedObjects::Kept], String, bool, Set[[ String, Integer ]]) -> Hash[[ String, bool ], UnsharedObjects::Kept]
+
     # Every reason that keeps a method's parameters untyped, one after the
     # other: what the first one names is taken away and the rule is asked
     # again. The rule gives its first reason alone, and closing that one would
@@ -85,14 +103,48 @@ module Sigfactory
     # @rbs method: Parameters::Method
     # @rbs names: Array[Parameters::Name]
     # @rbs calls: Array[Parameters::Call]
-    # @rbs &decide: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool unread) -> Array[Parameters::Decision]
-    # : (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
-    def self.behind: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
+    # @rbs &decide: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool unread, Set[[String, Integer]] gone) -> Array[Parameters::Decision]
+    # : (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[String, Integer]]) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
+    def self.behind: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[ String, Integer ]]) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
 
     TEMPLATE: Regexp
 
     # The rule stops at a reason that nothing here can take away.
     HIDDEN: String
+
+    class Inputs < Data
+      attr_reader mutations(): Hash[String, Array[String]]
+
+      attr_reader fillings(): Hash[[ String, String ], Array[String]]
+
+      attr_reader accessors(): Array[Redefined::Definition]
+
+      attr_reader methods(): Array[Results::Method]
+
+      attr_reader results(): Array[Results::Result]
+
+      attr_reader writes(): Array[Results::Assignment]
+
+      attr_reader settled(): Array[[ String, String ]]
+
+      def self.new: (Hash[String, Array[String]] mutations, Hash[[ String, String ], Array[String]] fillings, Array[Redefined::Definition] accessors, Array[Results::Method] methods, Array[Results::Result] results, Array[Results::Assignment] writes, Array[[ String, String ]] settled) -> instance
+                  | (mutations: Hash[String, Array[String]], fillings: Hash[[ String, String ], Array[String]], accessors: Array[Redefined::Definition], methods: Array[Results::Method], results: Array[Results::Result], writes: Array[Results::Assignment], settled: Array[[ String, String ]]) -> instance
+
+      def self.members: () -> [ :mutations, :fillings, :accessors, :methods, :results, :writes, :settled ]
+
+      def members: () -> [ :mutations, :fillings, :accessors, :methods, :results, :writes, :settled ]
+    end
+
+    # Once the first refusal agrees with the rule, remove just that value
+    # and ask again. The type left over can itself exceed the written type.
+    # A refusal from a different stage still needs the unread row.
+    class Inputs
+      # : (String, String, bool, String) -> [Array[String], String?]?
+      def exits: (String, String, bool, String) -> [ Array[String], String? ]?
+
+      # : (String, String, String) -> [Array[String], String?]?
+      def stores: (String, String, String) -> [ Array[String], String? ]?
+    end
 
     class Early < Data
       attr_reader variables(): Array[Assigned::Variable]
@@ -112,6 +164,8 @@ module Sigfactory
     # @rbs &text: (String) -> String?
     # : (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
     def self.of: (Hash[String, String], Judged, Early) { (String) -> String? } -> [ Array[HandLines::Claim], Array[Leak] ]
+
+    NO_WRITE: String
 
     UNSEEN: String
 
@@ -178,6 +232,11 @@ module Sigfactory
       # : (HandLines::Claim, String) -> Array[[String, String?, String]]
       def held: (HandLines::Claim, String) -> Array[[ String, String?, String ]]
 
+      # A class covers its literals. The converse would hide a different
+      # literal of the same class, or a value known only by its class.
+      # : (String, String) -> Array[String]
+      def self.outside: (String, String) -> Array[String]
+
       # @rbs type: String
       # : (String) -> Array[String]
       def self.arms: (String) -> Array[String]
@@ -210,6 +269,18 @@ module Sigfactory
       # @rbs line: Integer
       # : (HandLines::Claim, String, Integer) -> Array[[String?, String]]
       def of: (HandLines::Claim, String, Integer) -> Array[[ String?, String ]]
+
+      # A block can also be forwarded, captured or called in another
+      # method. Direct yields supply concrete places to check, without
+      # certifying that those are all the calls of the block.
+      # : (HandLines::Claim) -> Array[[String, String?, String]]
+      def yields: (HandLines::Claim) -> Array[[ String, String?, String ]]
+
+      # A checker may have narrowed a local already. Its apparent agreement
+      # with a handwritten result or parameter then rests on the constant
+      # in the test naming the expected class at run time.
+      # : (Array[Parameters::Call]) -> Hash[[String, String], Array[String]]
+      def guarded_sites: (Array[Parameters::Call]) -> Hash[[ String, String ], Array[String]]
 
       # The argument must be the first thing evaluated after the guard.
       # Another call, a splat, or another write may change which value
