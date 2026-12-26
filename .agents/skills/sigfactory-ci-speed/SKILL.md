@@ -22,6 +22,7 @@ Inspect `.github/workflows`, `bin/test` and `tmp/test-times.json` if available. 
 ## Traps
 
 - Separate cache hits from fresh work. A fast skipped job proves nothing.
+- Compare the last test and probe finish times on full pull request runs. Probes finished last in 12 of 12 runs, by a median of 21.6 minutes. Listing probes first is a scheduling experiment. GitHub can start independent jobs in any order. Measure actual starts and the time to `CI passed` under similar loads.
 - Shared cores and duplicated caches can erase parallel gains.
 - Count cancelled draft runs as well as completed runs. Sum start-to-finish time only for jobs assigned a runner. A queued job can have a start timestamp without ever running.
 - A draft defers the CI workload until ready for review. Check both events on the same commit. The draft gate must fail even when its dependencies skip.

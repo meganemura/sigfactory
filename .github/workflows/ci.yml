@@ -102,6 +102,101 @@ jobs:
           echo "probes=$probes" >> "$GITHUB_OUTPUT"
           echo "verified=$verified" >> "$GITHUB_OUTPUT"
 
+  # The known counterexamples: each case under test/probes is a small
+  # project with a run-time value that the type sigfactory writes must
+  # hold (bin/probe). The cases run on this commit and on the one before
+  # it (the base of a pull request), and the job fails only where a HOLE
+  # or an error is new, so a case main still fails does not stop a change
+  # that leaves it as it was. Rows are cached by the code that wrote them,
+  # so the side that shares the base's lib/, exe/, and lock is read from
+  # the cache main saved, and twenty machines share the rest: a machine is
+  # ready in 45 seconds, so more of them cost next to nothing, and a round
+  # stays below the 40 jobs that ran side by side at most. A push to main
+  # runs the same comparison in the Reviews workflow, which saves the rows,
+  # so it does not run here a second time.
+  probes:
+    needs: changes
+    if: needs.changes.outputs.probes == 'true' && !(github.workflow == 'CI' && github.event_name == 'push')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    env:
+      # A path with .. in it is one that actions/cache refuses with a warning.
+      SIGFACTORY_PROBE_CACHE: ${{ github.workspace }}/tmp/probe-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
+        with:
+          ruby-version: "4.1"
+          bundler-cache: true
+      # A shop case boots a copy of the fixture, as the fixture tests do.
+      - name: Install the fixture's bundle
+        uses: ./.github/actions/shop-bundle
+      # A pull request keys its cache on the base it compares with. The
+      # Reviews workflow saves each push to main under its own code, which is
+      # the base of the next pull request.
+      - id: key
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          side=HEAD
+          if [ "$EVENT" = pull_request ]; then side=HEAD^1; fi
+          trees() { for path in lib exe Gemfile.lock; do git rev-parse "$1:$path"; done | sha256sum | cut -c1-16; }
+          echo "trees=$(trees "$side")" >> "$GITHUB_OUTPUT"
+          echo "head=$(trees HEAD)" >> "$GITHUB_OUTPUT"
+      # Every row the Reviews workflow kept, since a new case moves the ones
+      # after it to another shard, and then what this shard kept before, for
+      # a rerun.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          key: probes-all-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-any
+          restore-keys: |
+            probes-all-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
+            probes-all-${{ hashFiles('bin/probe') }}-
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          key: probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-any
+          restore-keys: |
+            probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
+            probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-
+      # A row that does not parse stops bin/probe, and a kept cache cannot be
+      # written again. Without the row, the case runs.
+      - run: ruby -rjson -e 'Dir[File.join(ENV.fetch("SIGFACTORY_PROBE_CACHE"), "*.json")].each { |row| JSON.parse(File.read(row)) rescue (warn(row); File.delete(row)) }'
+      - run: touch "$RUNNER_TEMP/started"
+      # scarp alone, as the other jobs of a push or a pull request check.
+      # A case that holds here cannot fail the job, so its base does not run
+      # (--new-holes), which halves a run that finds no rows. The Reviews
+      # workflow runs both sides in full after the merge.
+      - run: bundle exec bin/probe --checker scarp -j 4 --base HEAD^1 --new-holes --shard ${{ matrix.shard }}/20 test/probes
+      # A row this run did not read belongs to other code. Saved again, the
+      # rows of every commit would pile up in each cache.
+      - if: always()
+        run: if [ -d "$SIGFACTORY_PROBE_CACHE" ]; then find "$SIGFACTORY_PROBE_CACHE" -name '*.json' ! -newer "$RUNNER_TEMP/started" -delete; fi
+      # The rows are saved also when the job fails, so a rerun reads them.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always()
+        with:
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          key: probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-${{ github.sha }}-${{ github.run_attempt }}
+      # Main cannot read a pull request's cache, so the rows are kept as an
+      # artifact too, under the code they were run on: the Reviews workflow
+      # finds them there after the merge and runs none of them again.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: probe-rows-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.head }}-${{ matrix.shard }}
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 3
+
   # The fixture tests boot test/fixture/shop with its own bundle, so it is
   # installed first, and SIGFACTORY_FIXTURE=required fails a test that
   # would skip without it. The shop has no RBS collection, and this job
@@ -228,101 +323,6 @@ jobs:
           bundler-cache: true
       - run: bundle exec rbs-inline --output=sig/generated lib
       - run: bundle exec scarp check --severity-level=hint
-
-  # The known counterexamples: each case under test/probes is a small
-  # project with a run-time value that the type sigfactory writes must
-  # hold (bin/probe). The cases run on this commit and on the one before
-  # it (the base of a pull request), and the job fails only where a HOLE
-  # or an error is new, so a case main still fails does not stop a change
-  # that leaves it as it was. Rows are cached by the code that wrote them,
-  # so the side that shares the base's lib/, exe/, and lock is read from
-  # the cache main saved, and twenty machines share the rest: a machine is
-  # ready in 45 seconds, so more of them cost next to nothing, and a round
-  # stays below the 40 jobs that ran side by side at most. A push to main
-  # runs the same comparison in the Reviews workflow, which saves the rows,
-  # so it does not run here a second time.
-  probes:
-    needs: changes
-    if: needs.changes.outputs.probes == 'true' && !(github.workflow == 'CI' && github.event_name == 'push')
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
-    env:
-      # A path with .. in it is one that actions/cache refuses with a warning.
-      SIGFACTORY_PROBE_CACHE: ${{ github.workspace }}/tmp/probe-cache
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-          persist-credentials: false
-      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
-        with:
-          ruby-version: "4.1"
-          bundler-cache: true
-      # A shop case boots a copy of the fixture, as the fixture tests do.
-      - name: Install the fixture's bundle
-        uses: ./.github/actions/shop-bundle
-      # A pull request keys its cache on the base it compares with. The
-      # Reviews workflow saves each push to main under its own code, which is
-      # the base of the next pull request.
-      - id: key
-        env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          side=HEAD
-          if [ "$EVENT" = pull_request ]; then side=HEAD^1; fi
-          trees() { for path in lib exe Gemfile.lock; do git rev-parse "$1:$path"; done | sha256sum | cut -c1-16; }
-          echo "trees=$(trees "$side")" >> "$GITHUB_OUTPUT"
-          echo "head=$(trees HEAD)" >> "$GITHUB_OUTPUT"
-      # Every row the Reviews workflow kept, since a new case moves the ones
-      # after it to another shard, and then what this shard kept before, for
-      # a rerun.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
-          key: probes-all-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-any
-          restore-keys: |
-            probes-all-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
-            probes-all-${{ hashFiles('bin/probe') }}-
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
-          key: probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-any
-          restore-keys: |
-            probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
-            probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-
-      # A row that does not parse stops bin/probe, and a kept cache cannot be
-      # written again. Without the row, the case runs.
-      - run: ruby -rjson -e 'Dir[File.join(ENV.fetch("SIGFACTORY_PROBE_CACHE"), "*.json")].each { |row| JSON.parse(File.read(row)) rescue (warn(row); File.delete(row)) }'
-      - run: touch "$RUNNER_TEMP/started"
-      # scarp alone, as the other jobs of a push or a pull request check.
-      # A case that holds here cannot fail the job, so its base does not run
-      # (--new-holes), which halves a run that finds no rows. The Reviews
-      # workflow runs both sides in full after the merge.
-      - run: bundle exec bin/probe --checker scarp -j 4 --base HEAD^1 --new-holes --shard ${{ matrix.shard }}/20 test/probes
-      # A row this run did not read belongs to other code. Saved again, the
-      # rows of every commit would pile up in each cache.
-      - if: always()
-        run: if [ -d "$SIGFACTORY_PROBE_CACHE" ]; then find "$SIGFACTORY_PROBE_CACHE" -name '*.json' ! -newer "$RUNNER_TEMP/started" -delete; fi
-      # The rows are saved also when the job fails, so a rerun reads them.
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: always()
-        with:
-          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
-          key: probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-${{ github.sha }}-${{ github.run_attempt }}
-      # Main cannot read a pull request's cache, so the rows are kept as an
-      # artifact too, under the code they were run on: the Reviews workflow
-      # finds them there after the merge and runs none of them again.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: probe-rows-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.head }}-${{ matrix.shard }}
-          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
-          if-no-files-found: ignore
-          overwrite: true
-          retention-days: 3
 
   # The Verified RBS comparison of the shop: Lean checks the candidates,
   # the withdrawal, and the emitted overloads the Writer gives for the
