@@ -72,3 +72,9 @@ In a booted copy of the shop, a method of eleven classes was given another body 
 All of the five files is right but for the 18 forms that do not count and the five of `kept, in a test`, which have no row at 49aa0464e either. In the shop every replaced body keeps its row, and so do the two controls, since a mixin whose target the texts do not show stands in it: a check by a short name does not count there, and one by `::String` does.
 
 `entry_mixed.rb` has 14 more forms of the second cause. Two have no row, and are left for a later change: `Desk.class_eval("include JSON")`, a mixin in a text, and `Desk.extend(JSON)` for a method written in `class << self`.
+
+## At 97604e9a2
+
+The six files are right but for the 18 forms that do not count: `kept, in a test` and the two forms of `entry_mixed.rb` have their row now. `reasons.rb` has 42 writes of the variable from `test/`, `Rakefile`, and `bin/`, in 14 spellings, all named, and 13 forms of what a row says about a check that does not count.
+
+One advice is wrong. For a class in a module, `module Shop; class Desk; def take: (Card item)` with `Card === item`, the row says ``Use `::Card === item` ``, though the type is `Shop::Card`. Followed, a right value raises NameError, or is refused where a top-level `Card` exists. The same for a `Card` inside `Desk`. For a top-level type the advice is right, and the row goes away.
