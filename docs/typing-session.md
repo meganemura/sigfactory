@@ -64,6 +64,15 @@ you can explain. Prefer the interface a caller needs when the class is
 unknown. Leave a gap open if you cannot justify a useful type. Never fill
 gaps with broad types such as `Object?` just to move the count.
 
+Before copying a generated interface, follow the value past the first
+method. For example, a constructor might call only `cart.id` and save
+`@cart`. A reader can then expose the same object to code that calls
+`cart.items`. A draft promising only `id` may pass against the old reader
+signature. After regeneration the reader may lose `items`. Check that
+every producer supports both operations and their result types before
+writing an interface under `sig/hand/`. Check forwarded arguments and
+overridden framework readers in the same way.
+
 ## 3. Check each batch without regenerating
 
 ```sh
@@ -115,8 +124,11 @@ Exit 1 from `typing-loss` means at least one newly untyped place.
 If a place lost its type, inspect the reported hand line. Restore just the
 missing part of its earlier declaration. The tool tries replacements in
 memory. An unresolved loss needs a smaller comparison in a fresh copy.
-Split the suspected edits and retain independent changes. Never accept a
-loss simply because the total improved.
+Group edits by shared state, forwarded calls and method names. Inspect
+the generated signature diff across all files, including other classes
+with the same method name. Split the suspected group and regenerate in
+separate copies from the same baseline to confirm the cause. Keep
+independent changes. Never accept a loss simply because the total improved.
 
 ## 5. Close leaks and report what remains
 
