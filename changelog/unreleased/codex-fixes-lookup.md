@@ -1,0 +1,1 @@
+- Read the actual parent and hidden methods of a class even when it overrides `superclass` or `is_a?`.

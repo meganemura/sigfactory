@@ -277,6 +277,21 @@ class ReflectTest < Minitest::Test
     def self.equal?(*) = raise
   end
 
+  def test_lookup_finds_undefined_methods_despite_class_overrides
+    parent = Class.new { def label = 1 }
+    [:superclass, :is_a?].product([:raise, :missing, :wrong_arity, :delegate], [true, false, nil]).each do |name, action, value|
+      child = Class.new(parent) { undef_method :label }
+      case action
+      when :raise then child.define_singleton_method(name) { |*| raise "called #{name}" }
+      when :missing then child.define_singleton_method(name) { |*| value }
+      when :wrong_arity then child.define_singleton_method(name) { |a, b| [a, b] }
+      when :delegate then child.define_singleton_method(name) { |*args| super(*args) }
+      end
+      assert_includes Sigfactory::Lookup.undefined(child), "label"
+      refute_includes Sigfactory::Lookup.undefined(parent), "label"
+    end
+  end
+
   def test_booted_lookup_reads_owners_and_constants_without_calling_equal
     assert_equal [["ReflectTest::Marker::TOKEN"], []], Sigfactory::Lookup.held(Marker, []).drop(1)
     assert_equal ["@tag"], Sigfactory::Lookup.writers(Marker)
