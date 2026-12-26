@@ -76,6 +76,8 @@ With `full` and `whole`, a class whose `initialize` writes the variable has none
 While `initialize` runs, self has its class and may lack variables.
 `log(self)` ahead of the last write hands on such an object, and is listed (`an_unfinished_object_is_listed`).
 `User === value` asks the class alone, and an object from `User.allocate` or from YAML passes with no variables. So the check stays listed where the class has a `full` line (`a_check_does_not_finish_an_object`).
+Where it has none, no line is broken: each read of such a variable is listed as one that may give nil. What a library keeps in variables of its own, as `@attributes` of a record, has no line here, and the signatures of that library stand on it.
+A model of Active Record is the common case. `new`, `create!`, and `becomes` run `initialize`, and `Person.find` does not: a variable that `initialize` writes is nil on the record that it gives (8.1.4.1). So `full` is false for a model whose records are loaded, and that is part of what the signature of `find` has to say. Write such a variable in `after_initialize`, which runs for both.
 
 These forms are not made up. In the 78 variables that the Ruby files of Writebook use (at 45422f2, tests and templates left out), counted from the syntax:
 
@@ -128,8 +130,17 @@ A model of Active Record 8.1.4.1 answers `===` with Ruby's own method.
 Three more things have to hold for any of these:
 
 - `raise` is Kernel's own on the object that runs the check. With a `raise` that returns, every value goes on.
-- The value that was checked is the one that is read later (see `eval` and the like below).
+- The value that was checked is the one that is read later. So check a local or a parameter that nothing writes afterwards (see `eval` and the like below).
 - `|| user.nil?` asks the value again, and an object with `def nil? = true` passes. `NilClass === user` asks the class.
+
+A check is about one value. `raise unless User === current_user` followed by `notify(current_user)` calls the method twice, and the second call may give a Guest (`asking_a_call_closes_nothing`).
+The same goes for `@user`, which any call in between may write. Take the value once:
+
+~~~ruby
+user = current_user
+raise unless User === user
+notify(user)
+~~~
 
 A check at the head of a method closes no call. The Guest arrives, and then the method raises. It gives a type to the reads below it, in that one def: a method of a class below has a body of its own.
 
@@ -151,17 +162,21 @@ A translator has to keep to these forms, since the proof cannot see where it doe
 | A name that the class lacks, where it has a `method_missing` | A row for the name with the def of `method_missing`, whose own calls are then listed (`another_name_is_listed`) |
 | `public_send(:notify, x)`, `method(:notify).call(x)`, `instance_method(:notify).bind_call(desk, x)` | A call of `notify` by name, or by any name where the text does not show it. For `bind_call`, a name of its own that gives that very def, as for `super`. A method object that goes elsewhere is an `unread` at the place that takes it |
 | `define_method`, `class_eval`, `prepend`, a `def` that runs later, in code that was read | A row for each def that may ever answer the name, beside the first, from the start. Each such def has the line of the name, so its result can leak. Where the name or the class is not shown, `unread` |
-| `include`, `extend`, or `prepend` of a module, also one that runs later or on one object | A row in `above` for each class whose object may ever get the module, from the start, and rows in `answers` for the methods it brings. `Guest.new.extend(Loud)` puts Loud above Guest. Where the object or the module is not shown, `unread` |
+| `include`, `extend`, or `prepend` of a module | Rows in `answers`, from the start, for the methods it brings, for each class whose object may ever get it. A row in `above` only where each object of the class has the module for all its life, as with an `include` in the body of the class: such a row says so of every object (`a_row_above_is_for_every_object`). For a module that comes later or to one object, as `Guest.new.extend(Loud)`, there is none, and so no Guest fits a line that says Loud. A `Loud === value` may then say yes of a Guest, so it is an `outer` value and no `check`. Where the object or the module is not shown, `unread` |
 | A def on one object: `def guest.quiet`, `define_singleton_method` | A row for the class of the object, beside the def that the class has |
 | `return value if test` | A `branch`: the value in one arm, all that follows in the other, so both are ends of the def. A def with a `return` that has no such form, as one in a loop or in an argument, runs as `unread` |
-| A check | `check` with the object that is asked. The table then needs each `is_a?` and `===` that any class has, those of the libraries too. A `===` that asks the value again, as `other.is_a?(self)` does, is a check that asks the value |
+| A check | `check` with the object that is asked. The table then needs each `is_a?` and `===` that any class has, those of the libraries too. The check gives on the value that it asked, and a second `current_user` or `@user` after it is a call or a `read` of its own. A `===` that asks the value again, as `other.is_a?(self)` does, is a check that asks the value |
 | `raise` on an object that has a `raise` of its own | A plain call, so what follows still runs |
 | A method in the table with no text, as one written in C | Nothing to do: it runs as `unread` |
 | A def where a local can change out of sight: code that gets its Binding (`eval`, `binding.local_variable_set`), a write in the body, the `rescue`, or the `ensure` of a `begin`, a loop, a second write | Each read of the local is an `outer` value with no type. `unread` does not write a local |
-| `User.new(x)` | `new`, where `new` is Ruby's own for that class. Else a call of the `new` that the class has |
+| A method that a refinement gives, where the file has `using` | A row for its def beside the first, as for `define_method` |
+| `box.user = value` | A call of `user=`, and then the value itself: Ruby gives `value` and not what the def gives |
+| `instance_eval`, `instance_exec`, `class_exec` | The block runs on another self. There are no blocks here, so `unread` |
+| `User.new(x)` | `new`, where `new` is Ruby's own for that class. Else a call of the `new` that the class has. A constant that some text gives another value, a stub of it in a test included, may name another class: a `branch` for each, and `unread` where they are not shown |
 | `new(x)` in `def self.build`, `page.class.new(x)` | A `branch` with one `new` for each class it may be, those below included, since each may have an `initialize` of its own. Where they are not shown, `unread` |
 | An argument that the call leaves out | The default as the argument of that call, or an `outer` value with no type where it reads the object |
 | `rescue` | `rescue`, with the body and the handler. The handler may start from any point of the body, with what was written up to there |
+| `catch`, `throw` | A `throw` is a raise that a `rescue` lets by, as any raise in the model may be. The `catch` is the `rescue` that ends it, and its value has no type (`a_throw_passes_the_rescue`) |
 | A loop, `retry` | A def on the same object that may call itself |
 | `ensure` | The clause stands behind the body, and again in a `rescue` in front of a raise. A clause with a `return`, or a `break` or `next` that leaves it, ends the raise: a def with one runs as `unread` |
 | `@x`, `attr_reader`, `instance_variable_get(name)` | A `read`, of any variable where the name is not shown. `defined?(@x)` and `instance_variables` are values with no type |
@@ -171,10 +186,13 @@ A translator has to keep to these forms, since the proof cannot see where it doe
 | `@x` in a class body or in `def self.name` | A variable of the class as an object, which has a class of its own in the table. `@@x` is not in the model |
 | A library that writes a variable of the object, as Rails does with `@template` | A `store` in the main program ahead of the code that reads it, or `unread`. If neither is there, the read is listed |
 | A template that reads `@user` | The view is another object. Rails copies the variables, so a `store` on the view of a `read` on the controller |
-| `before_action`, `after_action` | A def on the controller that calls the one after the other. A condition is a `branch`, and so is a callback that stops the request |
+| `before_action`, `after_action`, `prepend_before_action` | A def on the controller for each class and action, that calls the ones that run there, in the order Rails has them. A condition is a `branch`, and so is a callback that stops the request |
+| `skip_before_action`, also in a class below | The def of that class and action has no such call. So the `ready` of an action that both classes run needs the callback in both |
+| `around_action` | The code ahead of its `yield`, a `branch` that holds the rest of the chain, since one with no `yield` stops the request, and the code behind it. Such a callback may write the variable again |
+| A callback of a model, as `before_save` | A call in what `save` does. `throw :abort` in one leaves out the rest and the save, and `save` comes back with false, so what they write is not there. The whole chain stands in a `rescue` |
 | `User.allocate` | `made`. It has its class as its type only where the class has no `full` line |
 | `dup`, `clone` | `made`, a `store` of each variable from a `read` of the first object, and the call of `initialize_dup` or `initialize_clone`, which a class may have of its own. Ruby's own calls `initialize_copy`. Else `unread`, whose value has no type |
 | `Marshal.load`, `YAML.load` | `unread`: such an object never ran `initialize`, and its variables hold anything |
-| `super` | A call by a name of its own, which the table gives to the method above |
+| `super` | A call by a name of its own. For each class of the object, the table gives it to the def that comes next in the `ancestors` of that class, and `above` says nothing of that order. With `prepend M` in `Sub`, both `M` and what `Sub` inherits from are above `Sub`, and yet the `super` of `M` runs the def of `Sub` |
 
 Next come blocks, and a test of a variable that types the next read.

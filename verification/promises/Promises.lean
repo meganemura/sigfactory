@@ -1744,6 +1744,31 @@ theorem another_name_is_listed :
     leaks (otherName 0) { lines with takes := fun d => if d = 0 then some [user] else none } = [.arg 1 0] ∧
     leaks (otherName 1) { lines with takes := fun d => if d = 0 then some [user] else none } = [.arg 11 0] := by decide
 
+/-- `raise unless User === desk.current`, and then `desk.notify(desk.current)`
+    or, where one local holds the value, `desk.notify(user)`. -/
+def asks (again : Bool) : Program :=
+  let value (site : Site) : Expr := .call site (.made desk) (some [log]) (.made nothing)
+  let check : Expr := .check 6 (.object userClass eqq) [user] (value 2)
+  { program (if again then .seq check (.call 1 (.made desk) (some [notify]) (value 3))
+      else .bind check (.call 1 (.made desk) (some [notify]) (.var 0))) with bodies := [.self, .outer 5 none] }
+
+/-- **A check is about one value.** Asked of a method, it closes nothing: the
+    next call of the method may give another object. Asked of a local, it
+    closes the leak. -/
+theorem asking_a_call_closes_nothing :
+    let pr := { lines with takes := fun d => if d = 0 then some [user] else none }
+    leaks (asks true) pr = [.arg 1 0] ∧ leaks (asks false) pr = [] := by decide
+
+/-- **A row above is for every object of the class.** Loud is a module that
+    one Guest was extended with. With a row for Guest, each Guest passes for
+    a Loud and the list is empty, so there is no such row, and the Guest is
+    listed. -/
+theorem a_row_above_is_for_every_object :
+    let loud : Cls := 6
+    let pr := { lines with takes := fun d => if d < 2 then some [loud] else none }
+    leaks { start (.made guest) with above := [(admin, user), (guest, loud)] } pr = [] ∧
+    leaks (start (.made guest)) pr = [.arg 1 0] := by decide
+
 /-- Taken alone, the line of `log` stands on the one call that `notify`
     makes. The JSON that goes to `notify` is then no premise of it by name:
     the two lists are two ways to trust the same line. -/
@@ -2028,6 +2053,15 @@ theorem a_memo_and_a_rescue :
       = [.signature 11, .early 21] ∧
     leaks (program request (.rescue (write 10 (.outer 11 (some [user]))) (.made nothing))) ordered_
       = [.signature 11, .unwritten 1] := by decide
+
+/-- A `throw` passes each `rescue` on its way to the `catch`, which is the
+    outer `rescue` here. The inner one writes the variable too, and that is
+    of no use. -/
+theorem a_throw_passes_the_rescue :
+    let sets (site : Site) := write site (.outer 11 (some [user]))
+    leaks (program request (.rescue (sets 10) (sets 12))) ordered_ = [.signature 11, .signature 11] ∧
+    leaks (program request (.rescue (.rescue (sets 10) (sets 12)) (.made nothing))) ordered_
+      = [.signature 11, .signature 11, .unwritten 1] := by decide
 
 end Page
 
