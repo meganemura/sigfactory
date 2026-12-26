@@ -458,6 +458,10 @@ module Sigfactory
       names ? names.any? { HELD.include?(_1) } : !Assigned::Code.affixed?(name, HELD)
     end
 
+    # A bound method can be called later in the expression, including
+    # through a variable or a block supplied to another call.
+    LIST_DISPATCH = (SENDERS + %i[method public_method]).freeze #: Array[Symbol]
+
     # Active Support runs an assertion string in the binding of its block.
     # A bare name in the string can be a local of that frame even though
     # Prism sees a call when it parses the string on its own.
@@ -481,17 +485,17 @@ module Sigfactory
             next unless on
 
             method = node.name
-            if SENDERS.include?(method)
+            if LIST_DISPATCH.include?(method)
               (node.arguments&.arguments || []).each do |argument|
                 sent = CollectionFlow.literal_name(argument)
                 break unless sent
 
                 method = sent
-                break unless SENDERS.include?(method)
+                break unless LIST_DISPATCH.include?(method)
               end
             end
             # An unresolved send can also name a mutator.
-            names << on.slice if SENDERS.include?(method) || CollectionFlow::MUTATORS.include?(method)
+            names << on.slice if LIST_DISPATCH.include?(method) || CollectionFlow::MUTATORS.include?(method)
           end
         end
       end
