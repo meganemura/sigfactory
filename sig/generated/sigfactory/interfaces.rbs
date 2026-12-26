@@ -622,6 +622,13 @@ module Sigfactory
     # : (Needs, Known, ?AnyValue?, ?answers: ^(String, String) -> bool, ?only: ^(String, Needs::place) -> bool) -> [Array[Row], Array[Decision]]
     def self.candidates: (Needs, Known, ?AnyValue?, ?answers: ^(String, String) -> bool, ?only: ^(String, Needs::place) -> bool) -> [ Array[Row], Array[Decision] ]
 
+    # An early return or a short circuit can accept even a BasicObject.
+    # A call that converts the parameter before that point still needs to_s.
+    # @rbs node: Prism::DefNode
+    # @rbs name: String
+    # : (Prism::DefNode, String) -> bool
+    def self.skips_string?: (Prism::DefNode, String) -> bool
+
     # What is asked beside a class: the methods that its signature shows are
     # said by its name.
     # @rbs value: Hash[String, bool]
