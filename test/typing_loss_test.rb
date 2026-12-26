@@ -71,4 +71,18 @@ class TypingLossTest < Minitest::Test
       assert_equal original, TypingLoss.read(File.join(root, "sig"))
     end
   end
+
+  def test_shared_draft_loses_both_results
+    Dir.mktmpdir do |root|
+      files = { "lib/a.rb" => "class A; def f = 1; def self.f = 2; def keep = 3; end" }
+      generated = "class A\n  def f: () -> Integer\n  def self.f: () -> Integer\n  def keep: () -> Integer\nend\n"
+      before = { "sigfactory/a.rbs" => generated }
+      FileUtils.mkdir_p(File.join(root, "sig/sigfactory"))
+      File.write(File.join(root, "sig/sigfactory/a.rbs"), generated)
+      File.write(File.join(root, "sig/a.rbs"), "class A\n  def self?.f: () -> untyped\nend\n")
+      rows = TypingLoss.report(files, before, TypingLoss.draft_signatures(root))[:newly_untyped]
+      assert_equal %w[A#f A.f], rows.map { _1[:subject] }.sort
+      assert_equal [2, 2], rows.map { _1.fetch(:restoring_line).fetch(:line) }
+    end
+  end
 end
