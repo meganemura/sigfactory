@@ -480,11 +480,20 @@ module Sigfactory
         guards.fetch([claim.kind, key], []).each do |at, why|
           found << ["unread", at, why]
         end
-        if !found.empty? && %w[argument rest].include?(role) && (entry = roots.entry(claim, judged))
-          site, writes = entry
-          entries << [claim, site]
-          found.clear
-          writes.each { |at| found << ["unread", at, "check this write or possible change to `#{claim.parameter}` after its entry check"] }
+        if !found.empty? && %w[argument rest].include?(role)
+          entry = roots.entry(claim, judged) do |reason|
+            # Keep every original site. Replace the generic suggestion
+            # where present, otherwise explain the check on one row only.
+            index = found.index { |kind, _, why| kind == "unread" && why.start_with?("check `#{claim.parameter}` at entry") }
+            kind, at, why = found.fetch(index || 0)
+            found[index || 0] = [kind, at, index ? reason : "#{why}. #{reason}"]
+          end
+          if entry
+            site, writes = entry
+            entries << [claim, site]
+            found.clear
+            writes.each { |at| found << ["unread", at, "check this write or possible change to `#{claim.parameter}` after its entry check"] }
+          end
         end
         found.uniq.map do |kind, at, what|
           if kind == "rule" && what.start_with?("the value written at ", "the value passed at ") && what.include?("is untyped")
@@ -993,7 +1002,7 @@ module Sigfactory
       end
 
       # Only this definition's body benefits. The call itself still happened.
-      #: (HandLines::Claim, Judged) -> [String, Array[String]]?
+      #: (HandLines::Claim, Judged) { (String) -> void } -> [String, Array[String]]?
       def entry(claim, judged)
         inputs = judged.inputs
         return unless inputs && claim.parameter
@@ -1003,8 +1012,6 @@ module Sigfactory
         return unless defs.one? && result
 
         return if judged.named.key?([result.path, result.line])
-
-        return unless only_body?(claim, judged, inputs, result)
 
         tree = Trees.of(@text.call(result.path) || "").value
         nodes = [] #: Array[Prism::DefNode]
@@ -1055,8 +1062,28 @@ module Sigfactory
           checked = local
         end
         return unless guard.is_a?(Prism::UnlessNode) && !guard.else_clause && raises?(guard.statements, result.path) && simple_raise?(guard.statements, checked)
-        return unless accepts?(guard.predicate, checked, result.path, claim.type, owner: claim.owner)
+        site = "#{result.path}:#{guard.location.start_line}"
+        unless accepts?(guard.predicate, checked, result.path, claim.type, owner: claim.owner)
+          test = guard.predicate
+          if test.is_a?(Prism::CallNode) && test.name == :=== && test.receiver.is_a?(Prism::ConstantReadNode)
+            name = test.receiver.name.to_s
+            argument = test.arguments&.arguments&.first
+            if argument.is_a?(Prism::LocalVariableReadNode) && argument.name == checked && claim.type.delete_prefix("::") == name
+              why = if @nested.include?(name)
+                      "a nested constant"
+                    elsif @unmixed&.include?(claim.owner) == false
+                      "a constant from a mixin"
+                    end
+              yield "At #{site}, `#{name}` may resolve to #{why}. Use `::#{name} === #{checked}` to test the top-level class" if why
+            end
+          end
+          return
+        end
 
+        if (obstacle = competing_body(claim, judged, inputs, result))
+          yield "The check at #{site} covers only this body. #{obstacle}"
+          return
+        end
         writes = [] #: Array[String]
         reads = Set.new #: Set[Integer]
         walk(node.body, node) do |part, _|
@@ -1079,7 +1106,7 @@ module Sigfactory
 
           writes << "#{result.path}:#{part.location.start_line}"
         end
-        ["#{result.path}:#{guard.location.start_line}", writes.uniq]
+        [site, writes.uniq]
       end
 
       # The argument must be the first thing evaluated after the guard.
@@ -1138,12 +1165,9 @@ module Sigfactory
       # A guard protects only its own body. Include all possible receivers
       # even for constructors, which have no result method with a family.
       # A module may be prepended indirectly or extend a single receiver.
-      #: (HandLines::Claim, Judged, Inputs, Results::Result) -> bool
-      def only_body?(claim, judged, inputs, result)
+      #: (HandLines::Claim, Judged, Inputs, Results::Result) -> String?
+      def competing_body(claim, judged, inputs, result)
         methods = inputs.methods.select { _1.owner == result.owner && _1.name == claim.name && _1.singleton == claim.singleton }
-        return false if methods.empty? && claim.name != "initialize"
-        return false if methods.any? { _1.overloaded || _1.replaced || _1.over || !_1.family.empty? || !_1.ahead.empty? }
-
         parents = judged.parents
         candidates = judged.inventory.select do |definition|
           # As in ClosedWorld, a prepend contributes its module's own
@@ -1170,7 +1194,18 @@ module Sigfactory
           end
         end
         only = candidates.first
-        candidates.one? && !only.nil? && only.def && only.path == result.path && only.line == result.line
+        unless candidates.one? && only && only.def && only.path == result.path && only.line == result.line
+          other = candidates.find { !_1.def || _1.path != result.path || _1.line != result.line }
+          return "Check whether the definition at #{other.path}:#{other.line} can also handle `#{claim.name}`" if other
+
+          return "Check which definition handles `#{claim.name}`"
+        end
+        return "Check the callers of `#{claim.name}`" if methods.empty? && claim.name != "initialize"
+        if methods.any? { _1.overloaded || _1.replaced || _1.over || !_1.family.empty? || !_1.ahead.empty? }
+          return "Check other definitions and overloads of `#{claim.name}`"
+        end
+
+        nil
       end
 
       # Evaluating a message must not publish self or exit before the write.
