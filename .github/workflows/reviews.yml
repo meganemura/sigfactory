@@ -89,6 +89,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
     strategy:
       fail-fast: false
       # Two pull requests merged close together leave code that no run has
@@ -135,6 +136,22 @@ jobs:
         with:
           name: kept-rows
           path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+      # While this shard waited for a machine, the previous push may have
+      # finished its matching shard. Look again for that one artifact on
+      # main. Keep existing rows. bin/probe still checks the full key for
+      # each case and runs it on a miss, including when shards have shifted.
+      - name: Pick up base rows published while this shard waited
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: probe-rows-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.before }}-${{ matrix.shard }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$NAME&per_page=20" \
+            --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].id // empty')
+          [ -n "$id" ] || exit 0
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/base-rows.zip"
+          echo "Reading main artifact $id for $NAME"
+          unzip -nq "$RUNNER_TEMP/base-rows.zip" '*.json' -d "$SIGFACTORY_PROBE_CACHE"
       # A row that does not parse stops bin/probe, and a kept cache cannot be
       # written again. Without the row, the case runs.
       - run: ruby -rjson -e 'Dir[File.join(ENV.fetch("SIGFACTORY_PROBE_CACHE"), "*.json")].each { |row| JSON.parse(File.read(row)) rescue (warn(row); File.delete(row)) }'
