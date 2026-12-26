@@ -109,11 +109,14 @@ module Sigfactory
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE = File.join(Workspace::SIGNATURES, "x.rbs") #: String
 
+    attr_reader :entry_checks #: Array[[HandLines::Claim, String]]
+
     # @rbs stdout: IO
     # @rbs stderr: IO
     # @rbs root: String
     # @rbs contracts: Array[Contracts::Contract]
     def initialize(stdout: $stdout, stderr: $stderr, root: Dir.pwd, contracts: Contracts.shipped) #: void
+      @entry_checks = []
       @out = stdout
       @err = stderr
       @workspace = Workspace.new(root, contracts: contracts)
@@ -903,6 +906,7 @@ module Sigfactory
         commands.each do |args|
           reader = CLI.new(stdout: file, stderr: @err, root: @workspace.root, contracts: @workspace.contracts)
           status = reader.run(args)
+          reader.entry_checks.each { |claim, _| report.checked(claim) }
           return status unless status.zero?
         end
         file.rewind
@@ -939,10 +943,16 @@ module Sigfactory
       # whole tree even when a later round fails.
       @workspace.holding_signatures { write_signatures(project, facts, declared, sources, judged:, early:) }
       answer = @workspace.judged or return 2
-      claims, found = Leaks.of(texts, answer, early) { text_of(_1) }
+      claims, found, entries, checks = Leaks.of(texts, answer, early) { text_of(_1) }
       unless paths.empty?
         claims = claims.select { paths.include?(_1.path) }
         found = found.select { paths.include?(_1.path) }
+      end
+      @entry_checks = entries.select { |claim, _| paths.empty? || paths.include?(claim.path) }
+      callers = checks.count { |claim, _| paths.empty? || paths.include?(claim.path) }
+      unless @entry_checks.empty? && callers.zero?
+        @entry_checks.each { |claim, at| @err.puts "#{claim.subject} checked at entry (raises at runtime) at #{at}" }
+        @err.puts "#{count(@entry_checks.size, "parameter")} checked at entry, #{count(callers, "argument")} checked at call sites"
       end
       if json
         found.each { @out.puts JSON.generate(_1.to_h) }

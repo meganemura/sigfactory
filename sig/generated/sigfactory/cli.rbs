@@ -51,6 +51,8 @@ module Sigfactory
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE: String
 
+    attr_reader entry_checks: Array[[ HandLines::Claim, String ]]
+
     # @rbs stdout: IO
     # @rbs stderr: IO
     # @rbs root: String

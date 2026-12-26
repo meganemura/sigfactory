@@ -32,6 +32,19 @@ transitive dependencies between differently worded conditions. An agent
 can investigate these separately. A diagnostic may describe an unreachable
 call and still needs review.
 
+## Checks at method entry
+
+Both reports count checks at entry separately from checks at call sites on
+standard error. A first statement such as `raise ArgumentError, "invalid"
+unless String === name` can protect the body even if the caller is unknown.
+A wrong value still reaches the call and raises at runtime. This only covers
+the definition with the guard. The reports keep later writes for review.
+
+For a positional rest parameter, check each value before using the array,
+for example `items.each { |n| raise unless Integer === n }`. Passing the array
+on can expose it to mutation. A class check also leaves open any promise
+that requires a saved record.
+
 ## Record a source check
 
 Keep `.sigfactory/premises.json` local. Copy the library entry's `id` as
