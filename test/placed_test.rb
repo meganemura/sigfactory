@@ -43,6 +43,17 @@ class PlacedTest < Minitest::Test
     assert_empty found.unsettled
   end
 
+  def test_a_literal_can_spell_the_missing_constant_hook_with_escapes
+    parents = { "Crate" => nil, "Box" => "Crate" }
+    body = "#{CRATE}class Box < Crate\n  include Lost\nend\n"
+    ['"const_\x6dissing"', ':"const_missin\147"', '%Q{\u0063onst_missing}'].each do |literal|
+      text = "#{body}Object.define_singleton_method(#{literal}) { |_| Crate }\n"
+      assert_equal [nil], scan(text, parents:).mixed.map(&:first), literal
+    end
+    assert_empty scan(body + 'other = "\xff"', parents:).mixed
+    assert_empty scan(body + 'other = "const_\x6diss"', parents:).mixed
+  end
+
   def test_a_def_on_one_object_writes_on_an_object_no_text_shows
     ["def crate.poke = @x = 's'\n", "class << crate\n  def poke = @x = 's'\nend\n"].each do |write|
       assert_includes scan("#{CRATE}crate = Crate.new\n#{write}").loose, "@x", write
