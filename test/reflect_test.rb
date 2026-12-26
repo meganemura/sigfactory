@@ -37,6 +37,28 @@ class ReflectTest < Minitest::Test
     assert_equal %w[Helper], names.call(Set["Assertions"])
   end
 
+  def test_the_load_path_must_be_known_on_the_way_into_the_helper
+    Dir.mktmpdir do |root|
+      Dir.mkdir(File.join(root, "test"))
+      direct = -> { Sigfactory::Inputs.direct_test_loads?(root) }
+      refute direct.call
+      File.write(File.join(root, "test/test_helper.rb"), "require 'rails/test_help'")
+      entry = File.join(root, "test/queries_test.rb")
+      File.write(entry, "# frozen_string_literal: true\nrequire 'test_helper'\n")
+      assert direct.call
+      File.write(entry, "require 'application_system_test_case'")
+      refute direct.call
+      system = File.join(root, "test/application_system_test_case.rb")
+      File.write(system, "require 'test_helper'")
+      assert direct.call
+      File.write(system, "require_relative 'redirect'\nrequire 'test_helper'")
+      refute direct.call
+      File.write(system, "require 'test_helper'")
+      File.write(File.join(root, "test/other.rb"), "$:.unshift(dir)\nrequire 'test_helper'")
+      refute direct.call
+    end
+  end
+
   def test_query_assertions_require_a_known_helper_preamble
     preamble = "ENV[\"RAILS_ENV\"] ||= \"test\"\nrequire_relative \"../config/environment\"\n"
     helper = "require \"rails/test_help\"\n"

@@ -35,6 +35,33 @@ module Sigfactory
       "config/routes.rb", "config/routes/**/*.rb"
     ].freeze #: Array[String]
 
+    QUERY_HELPER = "test/test_helper.rb" #: String
+
+    # The runner never executes tests. Only rely on the boot's load path
+    # when every test starts by loading the helper, with no intervening
+    # code. System tests may go through the usual base class.
+    #: (String) -> bool
+    def self.direct_test_loads?(root)
+      return false unless File.file?(File.join(root, QUERY_HELPER))
+
+      direct = [%q[require "test_helper"], %q[require 'test_helper']]
+      system = [%q[require "application_system_test_case"], %q[require 'application_system_test_case']]
+      first = lambda do |source|
+        source.each_line.lazy.map(&:strip).find { !_1.empty? && !_1.start_with?("#") }.to_s
+      end #: ^(String) -> String
+      base = "test/application_system_test_case.rb"
+      through = File.file?(File.join(root, base)) && direct.include?(first.call(text(File.join(root, base))))
+      Dir.glob("{test,spec}/**/*.rb", base: root).all? do |path|
+        next true if path == QUERY_HELPER
+
+        source = text(File.join(root, path))
+        next true unless path.end_with?("_test.rb") || source.match?(%r{\b(?:test_helper|rails/test_help|application_system_test_case)\b})
+
+        line = first.call(source)
+        direct.include?(line) || (through && system.include?(line))
+      end
+    end
+
     # The files the facts of a project with no Rails app depend on: its
     # gemspec, its lock, which says which libraries its bundle holds, and
     # the switches of config/sigfactory.rb. Its classes and modules are
