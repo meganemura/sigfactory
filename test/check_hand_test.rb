@@ -1,0 +1,60 @@
+# frozen_string_literal: true
+
+# A draft checks the body and its caller without changing the saved RBS.
+require "test_helper"
+require "stringio"
+load File.expand_path("../bin/check-hand", __dir__)
+
+class CheckHandTest < Minitest::Test
+  def test_only_matching_members_are_removed
+    generated = <<~RBS
+      # café
+      module Store
+        class Item
+          @amount: untyped
+          def amount: () -> untyped
+                    | (Integer) -> untyped
+          def self.amount: () -> String
+        end
+      end
+      class Other
+        def amount: () -> Integer
+      end
+    RBS
+    names = Set[["::Store::Item", :instance, :amount], ["::Store::Item", :ivar, :@amount]]
+    copy = CheckHand.overlay("item.rbs", generated, names)
+    assert_equal generated.lines.size, copy.lines.size
+    refute_includes copy, "untyped"
+    assert_includes copy, "def self.amount: () -> String"
+    assert_includes copy, "def amount: () -> Integer"
+    RBS::Parser.parse_signature(copy)
+  end
+
+  def test_draft
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check \"lib\"\n  signature \"sig\"\nend\n")
+        File.write("lib/item.rb", "class Item\n  def label(n) = n.to_s\nend\n")
+        File.write("lib/use.rb", "Item.new.label(1)\n")
+        path = "sig/sigfactory/item.rbs"
+        saved = "class Item\n  def label: (untyped) -> untyped\nend\n"
+        File.write(path, saved)
+        hand = "sig/hand/item.rbs"
+        File.write(hand, "class Item\n  def label: (String) -> Integer\nend\n")
+        out = StringIO.new
+        err = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, err)
+        assert_includes out.string, "lib/item.rb:"
+        assert_includes out.string, "lib/use.rb:"
+        assert_includes err.string, "Untyped and unseen calls"
+        File.write(hand, "class Item\n  def label: (Integer) -> String\nend\n")
+        assert_equal 0, CheckHand.run(root, StringIO.new, err)
+        File.write(hand, "class Item\n  def label: (\n")
+        assert_equal 2, CheckHand.run(root, StringIO.new, err)
+        assert_equal saved, File.read(path)
+        refute File.exist?(".sigfactory")
+      end
+    end
+  end
+end

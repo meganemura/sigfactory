@@ -68,3 +68,38 @@ Aim to leave the next maintainer as few signatures and assumptions to check as p
    halve the edits and repeat until you isolate the cause. Keep a guard only
    when the app should reject the values it excludes. Remove any handwritten
    type the checker can now derive without it.
+
+## Check a draft without regenerating
+
+With a sigfactory checkout matching the app's bundle, run the following
+from the app root. Use a private temporary directory outside the app.
+Keep the Ruby sources, generated signatures and Steepfile fixed between
+runs. The first run records existing diagnostics before you edit RBS.
+
+```sh
+tool=/path/to/sigfactory/bin/check-hand
+work=$(mktemp -d)
+bundle exec ruby "$tool" > "$work/before"
+# Write or revise declarations in sig/hand/.
+bundle exec ruby "$tool" > "$work/after"
+diff -u "$work/before" "$work/after"
+```
+
+Read the summary on stderr for each run. Exit 1 means diagnostics were
+found, including existing ones. If a run fails to load the project or
+parse RBS, fix that before comparing the reports. A plain
+`sigfactory check --frozen` can recompute the rounds when the draft changes.
+
+The tool uses scarp when available, otherwise Steep. It copies signatures
+into a temporary directory and removes generated definitions of the same
+methods and instance variables there. This avoids duplicate definitions.
+It checks the Ruby files in the Steepfile together so a caller in another
+file can reveal a bad argument. It also lists handwritten types for which
+a value was untyped or no value could be followed.
+
+A clean diff cannot establish a type. The checker trusts the saved
+signatures, including results that may change after regeneration. It can
+miss dynamic calls and calls on untyped receivers. It does not boot Rails,
+apply the full set of sigfactory checks, or measure gains. Finish with
+`sigfactory rbs`, `sigfactory check`, `sigfactory assumed --leaks --json`,
+the coverage comparison and the app's tests.
