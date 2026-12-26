@@ -8,6 +8,66 @@ require "sigfactory/workspace"
 # ClosedWorld is the one entry the typing rules ask whether a method may be
 # replaced, so it loads on its own and gives the defs Redefined reads.
 class ClosedWorldTest < Minitest::Test
+  def test_an_unbound_method_can_run_on_an_object_without_the_module
+    %w[Quoted ::Quoted Sales::Quoted ::Sales::Quoted].product(["instance_method", "public_instance_method", "send(:instance_method, :quote)", "public_send('public_instance_method', :quote)"], ["bind(self).call", "bind_call(self)"]).each do |owner, lookup, use|
+      call = "#{owner}.#{lookup.include?("(") ? lookup : "#{lookup}(:quote)"}"
+      assert_equal Set["Quoted"], Sigfactory::ClosedWorld.rebound("a.rb" => "#{call}.#{use}")
+      assert_equal Set["Quoted"], Sigfactory::ClosedWorld.rebound("a.rb" => "def pick = #{call}", "b.rb" => "pick.#{use}")
+      assert_empty Sigfactory::ClosedWorld.rebound("a.rb" => "#{call}.source_location")
+    end
+  end
+
+  def test_a_method_can_be_taken_from_a_module_under_another_name
+    defs = "module Quoted; def quote = total; end; module Plain; def title = 1; end"
+    ["source = Quoted; source", "Other = Quoted; Other", "(Quoted)", "pick(Quoted)", "self"].product(
+      ["instance_method(:quote)", "public_instance_method('quote')", "send(:instance_method, :quote)"],
+      ["bind_call(self)", "bind(self).call"]
+    ).each do |receiver, take, invoke|
+      text = "#{receiver}.#{take}.#{invoke}"
+      owners = Sigfactory::ClosedWorld.rebound("a.rb" => text, "b.rb" => defs)
+      assert_includes owners, "Quoted", text
+      refute_includes owners, "Plain", text
+    end
+  end
+
+  def test_both_the_module_and_method_name_can_come_from_locals
+    defs = "module Quoted; def quote = total; end; module Plain; def title = 1; end"
+    [":quote", "'quote'", "(:quote)", "name()", "true ? :quote : :other"].product(
+      ["instance_method", "public_instance_method"], ["bind(self).call", "bind_call(self)"]
+    ).each do |key, take, invoke|
+      text = "source = Quoted; key = #{key}; source.#{take}(key).#{invoke}"
+      owners = Sigfactory::ClosedWorld.rebound("a.rb" => text, "b.rb" => defs)
+      assert_includes owners, "Quoted", text
+      refute_includes owners, "Plain", text
+    end
+  end
+
+  def test_another_file_can_supply_both_lookup_arguments
+    defs = "module Quoted; def quote = total; end; module Plain; def title = 1; end"
+    [":quote", "'quote'", "(:quote)", "%i[quote].first", "true ? :quote : :other"].product(
+      ["instance_method", "public_instance_method"], ["bind(self).call", "bind_call(self)"]
+    ).each do |key, take, invoke|
+      text = "source, key = Pair.values; source.#{take}(key).#{invoke}"
+      pair = "module Pair; def self.values = [Quoted, #{key}]; end"
+      owners = Sigfactory::ClosedWorld.rebound("a.rb" => text, "b.rb" => defs, "c.rb" => pair)
+      assert_includes owners, "Quoted", text
+      refute_includes owners, "Plain", text
+    end
+  end
+
+  def test_a_module_value_can_travel_with_a_computed_method_name
+    defs = "module Quoted; def quote_total = total; end; module Plain; def title = 1; end; class A; include Plain; end"
+    ["Quoted", "::Quoted", "Outer::Quoted", "Object.const_get(:Quoted)", "Object.const_get('Quoted')"].product(
+      ["instance_method", "public_instance_method"], ["bind(self).call", "bind_call(self)"]
+    ).each do |owner, take, invoke|
+      pair = "module Pair; def self.values = [#{owner}, %w[quote total].join('_').to_sym]; end"
+      text = "source, key = Pair.values; source.#{take}(key).#{invoke}"
+      owners = Sigfactory::ClosedWorld.rebound("a.rb" => text, "b.rb" => defs, "c.rb" => pair)
+      assert_includes owners, "Quoted", text
+      refute_includes owners, "Plain", text
+    end
+  end
+
   def test_a_def_another_definition_may_replace_is_named_with_its_reason
     texts = { "lib/box.rb" => "class Box\n  def x = 1\n  define_method(:x) { 2 }\n  def y = 3\nend\n" }
 

@@ -4,6 +4,7 @@ require "test_helper"
 require "active_support/core_ext/object/blank"
 require "delegate"
 require "tmpdir"
+require "open3"
 require "sigfactory/every_answer"
 
 # What the bodies that answer a name in a process give.
@@ -98,6 +99,37 @@ class EveryAnswerTest < Minitest::Test
     "class Crate\n  def send(*) = 3\nend" => "send",
     "module Front\n  def send(...) = super\nend\nclass Crate\n  def send(*) = 3\n  prepend Front\nend" => "send"
   }.freeze
+
+  def test_a_replacement_of_nil_equality_cannot_make_a_body_look_like_nil
+    # Keep the replacement out of the process that runs the other tests.
+    Dir.mktmpdir do |dir|
+      script = File.join(dir, "comparison.rb")
+      File.write(script, <<~'RUBY')
+        require "sigfactory/every_answer"
+        classes = [BasicObject, Kernel, NilClass, TrueClass, FalseClass, Object]
+        answers = -> { Sigfactory::EveryAnswer.new(classes) { File.basename(_1) }.answers }
+        puts answers.call.fetch("==").gives
+        class NilClass
+          def ==(other) = :unexpected
+        end
+        class Other
+          def blank? = unknown(1)
+        end
+        classes << Other
+        result = answers.call
+        puts result.fetch("==").held
+        puts result.fetch("blank?").held
+        puts result.fetch("equal?").gives
+      RUBY
+      out, err, status = Open3.capture3(RbConfig.ruby, "-I", File.expand_path("../lib", __dir__), script)
+      assert status.success?, err
+      before, equality, unknown, identity = out.lines.map(&:strip)
+      assert_equal "bool", before
+      assert_match(/NilClass#==/, equality)
+      assert_match(/Other#blank\?/, unknown)
+      assert_equal "bool", identity
+    end
+  end
 
   def test_a_body_is_held_by_another_class_that_answers_what_it_ends_with
     base = [BasicObject, Kernel, Object, Module, Class, String, Array]

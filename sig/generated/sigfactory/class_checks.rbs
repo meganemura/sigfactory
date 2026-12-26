@@ -58,6 +58,8 @@ module Sigfactory
 
     @equal: bool
 
+    @negation: bool
+
     @asked: Array[Symbol]
 
     @nesting: Hash[String, Hash[Integer, Array[String]]]
@@ -77,9 +79,10 @@ module Sigfactory
     # @rbs later: Set[String]? -- the last names of the modules that code run after the boot mixes in, nil for any
     # @rbs parameters: ^(String) -> Integer -- how many type parameters a class has
     # @rbs equal: bool -- whether no code of the app gives a class or a module a `===`
+    # @rbs negation: bool -- whether the app leaves boolean negation alone
     # @rbs asked: Array[Symbol] -- the tests that count of those that the value answers itself
-    # : (Hash[String, String] texts, own: Set[String], known: ^(String) -> bool, apart: Array[String], shadowed: Array[String], ?inside: Array[String], ?later: Set[String]?, ?parameters: ^(String) -> Integer, ?equal: bool, ?asked: Array[Symbol]) -> void
-    def initialize: (Hash[String, String] texts, own: Set[String], known: ^(String) -> bool, apart: Array[String], shadowed: Array[String], ?inside: Array[String], ?later: Set[String]?, ?parameters: ^(String) -> Integer, ?equal: bool, ?asked: Array[Symbol]) -> void
+    # : (Hash[String, String] texts, own: Set[String], known: ^(String) -> bool, apart: Array[String], shadowed: Array[String], ?inside: Array[String], ?later: Set[String]?, ?parameters: ^(String) -> Integer, ?equal: bool, ?negation: bool, ?asked: Array[Symbol]) -> void
+    def initialize: (Hash[String, String] texts, own: Set[String], known: ^(String) -> bool, apart: Array[String], shadowed: Array[String], ?inside: Array[String], ?later: Set[String]?, ?parameters: ^(String) -> Integer, ?equal: bool, ?negation: bool, ?asked: Array[Symbol]) -> void
 
     # What is sure of a value where a condition came out true, or false: each
     # entry holds the types of which the value has one.

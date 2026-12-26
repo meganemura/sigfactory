@@ -1,0 +1,72 @@
+# frozen_string_literal: true
+
+# Every place counted as untyped needs a row, even when the rounds
+# recorded no reason or an overload makes a parameter ambiguous.
+require_relative "test_helper"
+load File.expand_path("../bin/typing-list", __dir__)
+
+class TypingListTest < Minitest::Test
+  FILES = {
+    "lib/item.rb" => <<~RUBY,
+      class Item
+        def price(n, tax:)
+          @amount = n
+          tax
+        end
+        def self.price(n) = n
+      end
+    RUBY
+    "lib/use.rb" => "Item.new.price(1, tax: 2)\n"
+  }.freeze
+
+  RBS = <<~RBS
+    class Item
+      def price: (Integer, tax: untyped) -> untyped
+      def self.price: (untyped) -> Integer
+    end
+  RBS
+
+  RESULTS = {
+    "methods" => [{ "owner" => "::Item", "name" => "price", "reason" => "unknown result" }],
+    "parameters" => [{ "owner" => "::Item", "method" => "price", "parameter" => "tax", "reason" => "unknown tax" }],
+    "variables" => [{ "owner" => "::Item", "name" => "@amount", "reason" => "unknown store" }]
+  }.freeze
+
+  def test_inventory
+    report = TypingList.report(FILES, [RBS], RESULTS, "Item#price" => 7)
+    rows = report[:files].fetch("lib/item.rb")
+    assert_equal 4, report[:counts]["untyped"]
+    assert_equal 4, rows.sum { _1[:missing].size }
+    first = rows.first
+    assert_equal "Item#price", first[:subject]
+    assert_equal 7, first[:estimate]
+    assert_equal ["unknown result", "unknown tax"], first[:missing].map { _1[:reason] }
+    assert_equal "lib/use.rb", first[:possible_callers].first[:path]
+    assert_includes first[:bodies].first[:code], "@amount = n"
+    variable = rows.find { _1[:subject] == "Item @amount" }
+    assert_equal "unknown store", variable[:missing].first[:reason]
+    assert_equal first[:bodies], variable[:bodies]
+    singleton = rows.find { _1[:subject] == "Item.price" }
+    assert_equal "n", singleton[:missing].first[:name]
+    assert_match(/No reason/, singleton[:missing].first[:reason])
+  end
+
+  def test_declarations_without_a_def
+    files = { "lib/cart.rb" => "class Cart\n  attr_reader :price\n  delegate :count, to: :items, prefix: true\nend\n" }
+    report = TypingList.report(files, ["class Cart\nend\n"], RESULTS)
+    rows = report[:files].fetch("lib/cart.rb")
+    assert_equal report[:counts]["untyped"], rows.sum { _1[:missing].size }
+    assert_equal [2, 3], rows.flat_map { _1[:possible_declarations].map { |site| site[:line] } }.sort
+  end
+
+  def test_overloads_and_reopenings
+    signatures = [RBS.sub("-> untyped", "-> untyped\n           | () -> String")]
+    files = FILES.merge("lib/again.rb" => "class Item\n  def price(n) = n\nend\n")
+    report = TypingList.report(files, signatures, RESULTS)
+    rows = report[:files].values.flatten
+    assert_equal report[:counts]["untyped"], rows.sum { _1[:missing].size }
+    price = rows.find { _1[:subject] == "Item#price" }
+    assert_equal 2, price[:bodies].size
+    assert_includes price[:missing].map { _1[:slot] }, ["place", 0]
+  end
+end

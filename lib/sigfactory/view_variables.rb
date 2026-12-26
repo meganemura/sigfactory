@@ -771,7 +771,8 @@ module Sigfactory
       # @rbs texts: Hash[String, String]
       #: (Hash[String, String]) -> Array[Site]
       def outside_sites(texts)
-        found = texts.sort.flat_map { |path, text| OutsideRenders.scan(text).map { [path, _1] } } #: Array[[String, OutsideRenders::Found]]
+        inherited = OutsideRenders.stored_in(texts.values)
+        found = texts.sort.flat_map { |path, text| OutsideRenders.scan(text, inherited).map { [path, _1] } } #: Array[[String, OutsideRenders::Found]]
         handed = found.any? { |_, each| !each.named } && texts.each_value.any? { OutsideRenders.hands_on?(_1) }
         own = OwnRenders.new(texts)
         found.filter_map do |path, each|

@@ -1,0 +1,146 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# One private JSON document for a batch of handwritten signatures. The
+# inventory is the one stats counts. Saved decisions explain what stopped
+# inference but do not tell us whether a handwritten signature filled a gap.
+require_relative "../lib/sigfactory"
+require "json"
+
+module TypingList
+  module_function
+
+  def reasons(results)
+    rows = {}
+    results.fetch("methods").each do |row|
+      key = row.fetch("owner").delete_prefix("::") + (row["singleton"] ? "." : "#") + row.fetch("name")
+      rows[[key, nil]] = row["reason"]
+    end
+    results.fetch("variables").each do |row|
+      rows[[row.fetch("owner").delete_prefix("::"), row.fetch("name")]] = row["reason"]
+    end
+    results.fetch("parameters").each do |row|
+      key = "#{row.fetch("owner").delete_prefix("::")}##{row.fetch("method")}"
+      rows[[key, row.fetch("parameter")]] = row["reason"]
+    end
+    rows
+  end
+
+  # A name match can include a different receiver. Retain the expression
+  # so a reader can reject it, and never treat the count as a predicted gain.
+  def index(files)
+    callers = Hash.new { |h, k| h[k] = [] }
+    macros = Hash.new { |h, k| h[k] = [] }
+    methods = Hash.new { |h, k| h[k] = [] }
+    files.each do |path, text|
+      Sigfactory::Trees.nodes(Sigfactory::Trees.of(text).value).each do |node|
+        next unless node.is_a?(Prism::CallNode)
+
+        if %i[attr_reader attr_writer attr_accessor delegate alias_method].include?(node.name) && !node.receiver
+          # An accessor has a declaration instead of a def. Ask the same
+          # outline reader about prefixes and writer names. These remain
+          # candidates because another class in the file may use the name.
+          wrapper = "class Example\n#{node.slice}\nend"
+          Sigfactory::Outline.of(wrapper, hooks: Sigfactory::Workspace::HOOKS).each do |ns|
+            ns.defined_methods.each do |member|
+              macros[[path, member.name]] << { path:, line: node.location.start_line, code: node.slice }
+            end
+          end
+        end
+        callers[node.name.to_s] << { path:, line: node.location.start_line, code: node.slice }
+      end
+      Sigfactory::Outline.of(text, hooks: Sigfactory::Workspace::HOOKS).each do |ns|
+        ns.defined_methods.each do |method|
+          key = ns.name.delete_prefix("::") + (method.singleton ? "." : "#") + method.name
+          methods[key] << [path, method]
+        end
+      end
+    end
+    [methods, callers, macros]
+  end
+
+  def parameter(methods, slot)
+    kind, index = slot
+    return index if kind == "key"
+
+    names = methods.map do |_, method|
+      params = method.parameters
+      tail = params.index { %w[opt rest].include?(_1.kind) } || params.size
+      params.each_with_index.filter_map do |param, i|
+        name = param.kind
+        name = "post" if name == "req" && i > tail
+        name = "place" if %w[req opt].include?(name)
+        param.name if name == kind
+      end[index]
+    end.uniq
+    names.first if names.one?
+  end
+
+  def bodies(files)
+    found = Hash.new { |h, k| h[k] = [] }
+    Sigfactory::Needs.defs(files).each do |key, defs|
+      defs.each do |definition|
+        node = definition.node
+        body = { path: definition.path, line: node.location.start_line, code: Sigfactory::PatchedSignatures.source(node) }
+        found[[key.delete_prefix("::"), nil]] << body
+        owner = key.delete_prefix("::").split(/[.#]/, 2).first
+        Sigfactory::Assigned::Code.writes(node).each { |var| found[[owner, var.to_s]] << body }
+      end
+    end
+    found
+  end
+
+  def report(files, signatures, results, advice = {})
+    why = reasons(results)
+    methods, callers, macros = index(files)
+    definitions = bodies(files)
+    groups = {}
+    counts = Sigfactory::TypeBreakdown.new(files).measure(signatures) do |key, slot|
+      ivar = slot&.first == "ivar"
+      name = ivar ? slot.last : slot && parameter(methods[key], slot)
+      id = [key, ivar ? name : nil]
+      row = groups[id] ||= begin
+        bodies = definitions[id]
+        paths = bodies.map { _1[:path] }.uniq
+        paths = methods[key].map(&:first).uniq if paths.empty? && !ivar
+        method = key.split(/[.#]/, 2).last
+        declarations = bodies.empty? ? paths.flat_map { macros[[_1, method]] } : []
+        calls = ivar ? [] : callers[method]
+        { subject: ivar ? "#{key} #{name}" : key, path: paths.first, bodies:,
+          possible_declarations: declarations, possible_callers: calls, estimate: ivar ? nil : advice[key], missing: [] }
+      end
+      reason = why[[key, name]] if !slot || name
+      row[:missing] << { slot: slot || ["result"], name:, reason: reason || "No reason recorded for this place" }
+    end
+    totals = Sigfactory::TypeBreakdown.to_h(counts)
+    raise ArgumentError, totals["reason"] unless totals["total"]
+
+    rows = groups.values.sort_by { |r| [-r[:estimate].to_i, -r[:possible_callers].size, r[:subject]] }
+    { counts: totals, files: rows.group_by { _1[:path] || "(no source located)" },
+      limits: "Saved reasons may be stale. Callers match by name and miss dynamic calls. " \
+              "Estimates from untyped --lines are upper bounds. No types were checked." }
+  end
+
+  def run(root, lines)
+    project = Sigfactory::Project.open(root)
+    facts = JSON.parse(File.read(".sigfactory/facts.json"))
+    folders = Sigfactory::TypeBreakdown.folders(facts.dig("inputs", "patterns") || []).map { "#{_1}/" }
+    paths = project.checked_files.select { _1.end_with?(".rb") && _1.start_with?(*folders) }
+    files = paths.to_h { [_1, Sigfactory::Inputs.text(_1)] }
+    files.each { |path, text| raise ArgumentError, "Invalid Ruby: #{path}" unless Sigfactory::Trees.of(text).success? }
+    advice = {}
+    if lines
+      File.foreach(lines) do |line|
+        row = JSON.parse(line)
+        advice[row.fetch("method").delete_prefix("::")] = row.fetch("count")
+      end
+    end
+    report(files, Dir["sig/**/*.rbs"].sort.map { Sigfactory::Inputs.text(_1) },
+           JSON.parse(File.read(".sigfactory/results.json")), advice)
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  abort "usage: bin/typing-list [saved-untyped-lines.jsonl]" if ARGV.size > 1
+  puts JSON.pretty_generate(TypingList.run(Dir.pwd, ARGV.first))
+end
