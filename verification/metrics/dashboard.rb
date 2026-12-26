@@ -25,6 +25,7 @@ module Dashboard
   require_relative "progress"
   require_relative "coverage_history"
   require_relative "japanese"
+  NAV_STYLE = File.read(File.join(__dir__, "navigation.css"))
   PROGRESS_STYLE = File.read(File.join(__dir__, "progress.css"))
   # The roadmap is prose the owner edits, kept as HTML beside the docs, so
   # one page shows where the project is going and what it measures now.
@@ -348,9 +349,9 @@ module Dashboard
 
   # The two languages of the page, the one the reader is in first said as
   # such. The Japanese page is in ja/, as the learning pages are.
-  def self.switch(language)
-    english = %(<a href="#{language == 'en' ? './' : '../'}" lang="en" hreflang="en" title="English"#{' aria-current="true"' if language == 'en'}>EN</a>)
-    japanese = %(<a href="#{language == 'ja' ? './' : './ja/'}" lang="ja" hreflang="ja" title="日本語"#{' aria-current="true"' if language == 'ja'}>JA</a>)
+  def self.switch(language, file: "")
+    english = %(<a href="#{language == 'en' ? './' : '../'}#{file}" lang="en" hreflang="en" title="English"#{' aria-current="true"' if language == 'en'}>EN</a>)
+    japanese = %(<a href="#{language == 'ja' ? './' : './ja/'}#{file}" lang="ja" hreflang="ja" title="日本語"#{' aria-current="true"' if language == 'ja'}>JA</a>)
     %(<span class="language">#{english}<span>/</span>#{japanese}</span>)
   end
 
@@ -373,7 +374,7 @@ module Dashboard
       <title>sigfactory · Verified Ruby Development</title>
       <link rel="alternate" hreflang="en" href="#{SITE}">
       <link rel="alternate" hreflang="ja" href="#{SITE}ja/">
-      <style>#{STYLE}#{PROGRESS_STYLE}</style>
+      <style>#{STYLE}#{NAV_STYLE}#{PROGRESS_STYLE}</style>
       </head>
       <body>
       <main class="viz-root">

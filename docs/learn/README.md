@@ -19,7 +19,7 @@ They are at https://meganemura.github.io/sigfactory/learn/ in English, drawn in 
 `en/` and `ja/` hold the sources, one Markdown file per chat with the same name in both, in the form that [dialogue](https://github.com/meganemura/dialogue) reads.
 The file names have no number: `dialogue.json` gives the order, so a new chat in the middle changes no address.
 `examples/chats.lean` holds the Lean code that chats 10 to 12 show, and `examples/proofs.lean` the code of the extra chats on Lean. A reader can open each in a browser, and CI runs Lean on both.
-`docs/learn/build.sh FOLDER` builds both languages, and the Pages workflow runs it. It needs Node 22.18 or later.
+`docs/learn/build.sh FOLDER` builds both languages, and the Pages workflow runs it. It needs Node 22.18 or later and Ruby 4.1 for the shared navigation.
 
 ## Write
 
