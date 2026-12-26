@@ -1846,6 +1846,10 @@ module Sigfactory
         place = sources.sort.find { |_, text| text.match?(words) }&.first
         found[member.method_name] ||= place if place
       end
+      if facts.check_tests && typed.any? { _1.method_name == "Capybara::DSL#page" }
+        place = Workspace.page_override(whole, definitions)
+        found["Capybara::DSL#page"] ||= place if place
+      end
       typed.select { CONFIGURATION_READERS.include?(_1.method_name) }.each do |member|
         place = sources.find { |_, text| Workspace.configures?(text) }&.first
         found[member.method_name] ||= place if place
@@ -3228,6 +3232,27 @@ module Sigfactory
       spaces = facts.namespaces.to_h { [_1.name, _1] }
       groups = facts.namespaces.group_by { last.(_1.name) }.except(*written, *facts.constants.map { last.(_1.to_s) })
       writers.to_h { |writer| [writer, groups.select { |_, group| group.all? { answers_itself?(_1, writer, spaces) } }.keys.to_set] }
+    end
+
+    # A shared context can install a def directly on the example group.
+    # It then wins even when the DSL itself has its original reader.
+    # A module configured in a different file can also answer first.
+    #: (Hash[String, String], Array[Redefined::Definition]) -> String?
+    def self.page_override(texts, definitions)
+      places = definitions.select { ClosedWorld.gives?(_1, "page") }
+      texts.each do |path, text|
+        if text.match?(/\b(?:shared_context|shared_examples(?:_for)?|ExampleGroup)\b/) &&
+           (places.any? { _1.path == path } || Outline.spelled_in(text, ["page"]).any?)
+          return path
+        end
+        next unless text.include?("configure")
+
+        Specs.included(Trees.parse(text).value).each do |included|
+          name = included.path.split("::").last
+          return path if places.any? { |place| place.owners&.any? { _1.split("::").last == name } }
+        end
+      end
+      nil
     end
 
     # The words that take a type away wherever a text of the app spells

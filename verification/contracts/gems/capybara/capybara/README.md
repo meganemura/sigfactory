@@ -46,3 +46,8 @@ A nested Capybara constant in the DSL, its enclosing module or the
 singleton class can change lookup while leaving both method bodies
 intact. Such a binding withdraws the type, as does a replacement of the
 session constructor.
+
+A shared context can define a reader on an example group after boot.
+A reader on the example group's base class or a configured module can
+also answer before the DSL. The generated contract withdraws its result
+when it sees these competing definitions.

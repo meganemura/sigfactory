@@ -115,6 +115,21 @@ class DefinitionsTest < Minitest::Test
 
   def running(key) = Sigfactory::Definitions.running(key, @file, SHEET, @dir)
 
+  def test_page_can_be_hidden_on_the_example_group
+    override = lambda do |*sources|
+      texts = sources.each_with_index.to_h { |text, i| ["spec/probe#{i}.rb", text] }
+      Sigfactory::Workspace.page_override(texts, Sigfactory::Redefined.definitions(texts))
+    end
+    assert override.call('RSpec.shared_context("extra") { def page = 42 }', 'RSpec.configure { |c| c.include_context "extra" }')
+    assert override.call('RSpec.shared_context("extra") { let(:page) { 42 } }')
+    assert override.call("class RSpec::Core::ExampleGroup; def page = 42; end")
+    configured = "RSpec.configure { |c| c.include OtherPages }"
+    assert override.call("module OtherPages; def page = 42; end", configured)
+    refute override.call("module OtherPages; def title = 42; end", configured)
+    refute override.call("class Book; def page = 42; end", configured)
+    refute override.call('RSpec.shared_context("extra") { def title = 42 }')
+  end
+
   def test_expectation_target_constants_cannot_be_shadowed_inside_the_factory
     source = <<~RUBY
       module RSpec
