@@ -88,6 +88,35 @@ FORMS = [
   arg["keyword behind a call", "#{G}take(b: (kept = #{J}), kept: kept)", "", "k = Desk.new; k.go('1') rescue 0; k = Desk.new; k.go('\"a\"'); k.x.any?(Integer)", TAKE.sub("(String kept)", "(b: untyped, kept: String)"), "def take(b:, kept:) = x << kept"].then { |n, r, *o| [n, r.sub("(kept = #{J})", "(kept = 1)"), *o] },
   arg["keyword replaced by a splat", "#{G}take(kept: kept, **{ kept: 1 })", "", "k = Desk.new; k.go('\"a\"'); k.x.any?(Integer)", TAKE.sub("(String kept)", "(kept: String)"), "def take(kept:) = x << kept"],
   arg["parameter written in the def", "#{G}take(kept)", "", "k = Desk.new; k.go('\"a\"'); k.x.any?(Integer)", TAKE.sub("def x: () -> untyped", "def x: () -> untyped\n  def l: (String) -> String").sub("(String kept)", "(String kept)"), "def take(kept)\n  kept = JSON.parse('1')\n  x << kept\nend"].then { |n, r, s, _, w| [n + " (no claim on the caller)", r, s, T, "false && #{w}"] },
+  # more ways to replace a writer or a test
+  *{
+    "a class made below" => ["LOW = Class.new(Desk) { def raw=(t) = (super; 1) }\n".sub("(t) = (super; 1)", "(t); super(t); JSON.parse('1'); end"), "LOW.new"],
+    "a module in a class below" => ["module Odd\n  def raw=(t)\n    JSON.parse('1')\n  end\nend\nclass Low < Desk\n  include Odd\nend\n", "Low.new"],
+    "a named module prepended" => ["module Odd\n  def raw=(t)\n    JSON.parse('1')\n  end\nend\nDesk.prepend(Odd)\n", "Desk.new"],
+    "a module on one object" => ["module Odd\n  def raw=(t)\n    JSON.parse('1')\n  end\nend\nODD = Desk.new.extend(Odd)\n", "ODD"],
+    "class_eval with a def" => ["Desk.class_eval { def raw=(t); JSON.parse('1'); end }\n", "Desk.new"],
+    "class_eval of a string" => ["Desk.class_eval(\"def raw=(t); 1; end\")\n", "Desk.new"],
+    "an alias" => ["class Desk\n  def odd(t) = JSON.parse('1')\n  alias raw= odd\nend\n", "Desk.new"],
+    "alias_method" => ["class Desk\n  def odd(t) = JSON.parse('1')\n  alias_method :raw=, :odd\nend\n", "Desk.new"],
+    "a computed name" => ["Desk.define_method([\"raw\", \"=\"].join) { |_t| JSON.parse('1') }\n", "Desk.new"],
+    "a class two below" => ["class Mid < Desk\nend\nclass Low < Mid\n  def raw=(t)\n    JSON.parse('1')\n  end\nend\n", "Low.new"],
+    "a class below by define_method" => ["class Low < Desk\n  define_method(:raw=) { |_t| JSON.parse('1') }\nend\n", "Low.new"],
+    "a singleton def" => ["ODD = Desk.new\ndef ODD.raw=(t)\n  JSON.parse('1')\nend\n", "ODD"]
+  }.map { |n, (more, object)| ["writer, #{n}", d["attr_writer :raw"] + more, "class Desk\n  def raw=: (String t) -> String\nend\n", "the result of Desk#raw=", "#{object}.send(:raw=, 'a').is_a?(Integer)"] },
+  *{
+    "of Module" => "class Module\n  def ===(other) = true\nend\n",
+    "of Class" => "class Class\n  def ===(other) = true\nend\n",
+    "extended" => "module Loose\n  def ===(other) = true\nend\nString.extend(Loose)\n",
+    "defined" => "String.define_singleton_method(:===) { |_| true }\n",
+    "in class << self" => "class String\n  class << self\n    def ===(other) = true\n  end\nend\n",
+    "by def self" => "class String\n  def self.===(other) = true\nend\n",
+    "by an alias" => "class String\n  class << self\n    def odd(other) = true\n    alias === odd\n  end\nend\n",
+    "by a prepend" => "module Loose\n  def ===(other) = true\nend\nString.singleton_class.prepend(Loose)\n",
+    "in Object" => "Class.class_eval { define_method(:===) { |_| true } }\n",
+    "by a string" => "String.instance_eval(\"def ===(other) = true\")\n",
+    "by a computed name" => "String.define_singleton_method([\"=\", \"==\"].join) { |_| true }\n"
+  }.flat_map { |n, more| [arg["=== #{n}, handed on", "#{G}take(kept)", more], res["=== #{n}, returned", kept, more]] },
+  ["=== in the class by case", d["def l(t)\n  kept = JSON.parse(t)\n  case kept\n  when String then nil\n  else raise TypeError\n  end\n  kept\nend", "def String.===(other) = true\n"], STR, L, one],
   arg["control: checked and handed", "#{G}take(kept)", "", "false"],
   arg["control: checked with nil", "kept = #{J}\nraise TypeError unless String === kept || NilClass === kept\ntake(kept)", "", "false", TAKE.sub("(String kept)", "(String? kept)")],
   res["control: checked", kept, "", STR, "false"]
