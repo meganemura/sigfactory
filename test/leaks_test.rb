@@ -396,6 +396,55 @@ class LeaksTest < Minitest::Test
     assert_equal Set["save", "other"], held.named
   end
 
+  def test_the_suggested_result_check_rejects_an_object_that_lies_about_its_class
+    row = Sigfactory::Leaks::Leak.new("desk.rbs", 2, "::Integer", "the result of Desk#count", "result", "desk.rb:3", "unknown")
+    guard = Sigfactory::Leaks.describe([row], [1])[/`(raise unless Integer === x)`/, 1]
+    assert_equal "raise unless Integer === x", guard
+    refute_includes Sigfactory::Leaks.describe([row.with(type: "Array[Integer]")], [1]), "raise unless"
+    liar = Object.new
+    def liar.is_a?(_type) = true
+    assert liar.is_a?(Integer)
+    refute Integer === liar
+    [guard, "raise unless x.is_a?(Integer)"].each do |check|
+      status, found, err, = leaks(<<~RUBY, "class Desk\n  def count: (String text) -> Integer\nend\n")
+        require "json"
+        class Desk
+          def count(text)
+            x = JSON.parse(text)
+            #{check}
+            x
+          end
+        end
+      RUBY
+      assert_equal 0, status, err
+      assert_equal check != guard, found.any? { _1.first == row.subject }, found.inspect
+    end
+  end
+
+  def test_a_guarded_constructor_only_excludes_an_early_read_on_success
+    path = "desk.rb"
+    claim = Sigfactory::HandLines.claims("desk.rbs" => "class Desk\n  @card: Card\nend\n").first
+    text = "class Desk\n def initialize(card)\n  raise TypeError unless Card === card\n  @card = card\n end\nend"
+    call = Data.define(:path, :line, :name, :receiver_type, :reached, :gives)
+    stop = call.new(path, 3, "raise", nil, ["::Kernel#raise"], "bot")
+    test = call.new(path, 3, "===", "singleton(::Card)", ["::Module#==="], "bool")
+    body = Sigfactory::Results::Result.new(path:, line: 2, owner: "::Desk", name: "initialize", singleton: false, body: "::Card", body_text: nil, returns: [])
+    write = Sigfactory::Results::Assignment.new(path:, line: 4, owner: "::Desk", name: "@card", type: "::Card", within: "initialize", singleton: false)
+    inputs = Sigfactory::Leaks::Inputs.new({}, {}, [], [], [body], [write], [])
+    check = lambda do |ruby, halt, data|
+      roots = Sigfactory::Leaks::Roots.new([halt, test], [body], Set.new, Set["::Card"]) { ruby }
+      roots.guarded_write?(claim, data)
+    end
+    assert check.call(text, stop, inputs)
+    refute check.call(text, stop.with(reached: ["::Desk#raise"]), inputs)
+    refute check.call(text, stop.with(gives: "nil"), inputs)
+    refute check.call(text.sub("raise TypeError", "raise publish(self)"), stop, inputs)
+    refute check.call(text.sub("  @card", "  return if pending?; @card"), stop, inputs)
+    refute check.call(text.sub(" end\nend", " rescue TypeError\n end\nend"), stop, inputs)
+    refute check.call(text, stop, inputs.with(writes: [write, write.with(type: "nil")]))
+    refute check.call(text, stop, inputs.with(writes: [write.with(type: "nil")]))
+  end
+
   def test_an_unreached_parameter_points_to_the_matching_definition
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       class Desk
@@ -416,6 +465,7 @@ class LeaksTest < Minitest::Test
     assert rows.any? { _1.last == Sigfactory::Parameters::UNREACHED }
     assert_equal ["lib/desk.rb:3"], rows.select { _1[1] == "unread" }.map { _1[2] }
     assert rows.any? { _1.last.include?("check `item` at entry") }
+    assert rows.any? { _1.last.include?("before passing it") }
   end
 
   def test_a_known_return_can_disagree_behind_an_untyped_exit
