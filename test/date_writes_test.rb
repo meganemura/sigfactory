@@ -10,6 +10,17 @@ class DateWritesTest < Minitest::Test
     scan = lambda do |setup, read = "note.placed_at", columns = Set[column]|
       Sigfactory::DateWrites.scan("def go(text)\n  #{setup}\n  #{read}\nend", [call], columns).defs.keys
     end
+    ["note = Order.new; note.tap { |o| o.assign_attributes(text) }",
+     "note = Order.new; note.tap { it.assign_attributes(text) }",
+     "note = Order.new; note.tap { _1.attributes = text }",
+     "note = Order.new; note.tap { |o| copy = o; copy.attributes = text }",
+     "other = Order.new(text); note, = [other]", "_, note = nil, Order.new(text)",
+     "note = Order.new; (o, _), = [[note, nil]]; o.attributes = text"].each do |setup|
+      assert_equal [1], scan.call(setup), setup
+    end
+    assert_equal [1], scan.call("nil", "Order.new.tap { |v| v.assign_attributes(text) }.placed_at")
+    assert_empty scan.call("Order.new.tap { |v| v.assign_attributes(text) }", "Order.new.tap { |v| v.id }.placed_at")
+    assert_empty scan.call("note, _ = [Order.new, Order.new(text)]")
     ["note = Order.new(JSON.parse(text))", "note = Order.new(**text)", "note = Order.new; note.assign_attributes(text)",
      "other = Order.new(text); note = other", "note = Order.new; other = note; other.attributes = text",
      "note = Order.new; [1].each { note.assign_attributes(text) }"].each do |setup|

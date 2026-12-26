@@ -25,8 +25,9 @@ module Sigfactory
     # Two occurrences of Order.new can give different records. Only
     # assignments between them give a reason to follow the same write.
     # @rbs node: Prism::Node?
-    # : (Prism::Node?) -> String
-    def self.reference: (Prism::Node?) -> String
+    # @rbs taps: Array[Prism::CallNode]
+    # : (Prism::Node?, Array[Prism::CallNode]) -> String
+    def self.reference: (Prism::Node?, Array[Prism::CallNode]) -> String
 
     # A row passed as a whole or through ** has no list of known values.
     # @rbs call: Prism::CallNode

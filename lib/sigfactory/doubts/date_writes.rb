@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "collection_flow"
 require_relative "misread_forms"
 
 module Sigfactory
@@ -43,6 +44,7 @@ module Sigfactory
         nodes.each do |node|
           node.compact_child_nodes.each { |child| NextValues::SCOPES.any? { child.is_a?(_1) } ? scopes << child : nodes << child }
         end
+        taps = nodes.filter_map { |call| call if call.is_a?(Prism::CallNode) && call.name == :tap && call.block.is_a?(Prism::BlockNode) }
         names = Set.new #: Set[String]
         pairs = [] #: Array[[String, String]]
         # In (Order.new(row)).created_at the read starts before the
@@ -50,15 +52,19 @@ module Sigfactory
         nodes.sort_by { _1.location.end_offset }.each do |node|
           case node
           when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode
-            pairs << [node.name.to_s, reference(node.value)]
+            pairs << [node.name.to_s, reference(node.value, taps)]
+          when Prism::MultiWriteNode
+            CollectionFlow.written_targets(node).each do |target, value|
+              pairs << [target.name.to_s, reference(value, taps)] if value
+            end
           when Prism::CallNode
             if reads.include?([(node.message_loc || node.location).start_line, node.name.to_s])
-              unsafe << node if names.include?(reference(node.receiver))
+              unsafe << node if names.include?(reference(node.receiver, taps))
             end
             if FILLS.include?(node.name) && unknown?(node)
-              names << reference(node.receiver)
+              names << reference(node.receiver, taps)
             elsif MAKES.include?(node.name) && unknown?(node)
-              names << reference(node)
+              names << reference(node, taps)
             else
               next
             end
@@ -77,15 +83,31 @@ module Sigfactory
     # Two occurrences of Order.new can give different records. Only
     # assignments between them give a reason to follow the same write.
     # @rbs node: Prism::Node?
-    #: (Prism::Node?) -> String
-    def self.reference(node)
+    # @rbs taps: Array[Prism::CallNode]
+    #: (Prism::Node?, Array[Prism::CallNode]) -> String
+    def self.reference(node, taps)
       case node
       when nil then "self"
-      when Prism::ParenthesesNode then reference(node.body)
-      when Prism::StatementsNode then reference(node.body.last)
+      when Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode
+        # Bind the argument only in its own block. Two consecutive calls
+        # can use the same parameter name for different records.
+        taps.reverse_each do |tap|
+          block = tap.block
+          next unless block.is_a?(Prism::BlockNode) && block.location.start_offset < node.location.start_offset && node.location.end_offset <= block.location.end_offset
+
+          name = case params = block.parameters
+                 when Prism::NumberedParametersNode then "_1"
+                 when Prism::ItParametersNode then "it"
+                 when Prism::BlockParametersNode then params.parameters&.requireds&.first&.slice
+                 end
+          return reference(tap.receiver, taps) if name == node.slice
+        end
+        node.slice
+      when Prism::ParenthesesNode then reference(node.body, taps)
+      when Prism::StatementsNode then reference(node.body.last, taps)
       when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode then node.name.to_s
       when Prism::CallNode
-        return reference(node.receiver) if %i[itself tap].include?(node.name)
+        return reference(node.receiver, taps) if %i[itself tap].include?(node.name)
 
         MAKES.include?(node.name) ? "new at #{node.location.start_offset}" : node.slice
       else node.slice
