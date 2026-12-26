@@ -66,3 +66,9 @@ All 408 forms of the four files above are right, the 47 of the last section too.
 Five more forms have no row at either commit: a file in `test/` writes the variable that a checked `initialize` sets (`kept, in a test`). Not counted against the command are bodies in `tmp/`, `log/`, `sig/`, and `node_modules/`, in the Ruby part of a shell script, and in a template that no text runs (18 forms).
 
 In a booted copy of the shop, a method of eleven classes was given another body from `test/`, `spec/`, `bin/`, `script/`, `vendor/`, `db/seeds.rb`, a Rake file, an initializer, `lib/`, a model, and a file at the root: each keeps its row. So does `Request === item` in a class that includes `Rack`. The two controls lose theirs, as they should.
+
+## At 02237809e
+
+All of the five files is right but for the 18 forms that do not count and the five of `kept, in a test`, which have no row at 49aa0464e either. In the shop every replaced body keeps its row, and so do the two controls, since a mixin whose target the texts do not show stands in it: a check by a short name does not count there, and one by `::String` does.
+
+`entry_mixed.rb` has 14 more forms of the second cause. Two have no row, and are left for a later change: `Desk.class_eval("include JSON")`, a mixin in a text, and `Desk.extend(JSON)` for a method written in `class << self`.
