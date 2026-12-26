@@ -475,7 +475,7 @@ module Sigfactory
         tree = Trees.parse(code.unescaped)
         next unless tree.success?
 
-        yielding = [] #: Array[[Prism::BlockNode, Prism::CallNode]]
+        yielding = [] #: Array[[Prism::BlockNode | Prism::BlockArgumentNode, Prism::CallNode]]
         nodes = [tree.value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
@@ -483,7 +483,7 @@ module Sigfactory
           when Prism::InstanceVariableWriteNode then names << node.name.to_s
           when Prism::CallNode
             block = node.block
-            yielding << [block, node] if block.is_a?(Prism::BlockNode)
+            yielding << [block, node] if block
             on = WrittenValues.unwrapped(node.receiver)
             next unless on
 
@@ -509,7 +509,14 @@ module Sigfactory
         # A block argument may be the receiver, an element of it or
         # one of the arguments. Follow nested blocks inside out.
         yielding.reverse_each do |block, source|
-          next unless block.locals.any? { names.include?(_1.to_s) } || (block.parameters.is_a?(Prism::ItParametersNode) && names.include?("it"))
+          if block.is_a?(Prism::BlockArgumentNode)
+            # A proc may be built elsewhere in the expression, so its
+            # parameter need not belong to the call that yields to it.
+            sent = CollectionFlow.literal_name(block.expression)
+            next unless sent ? CollectionFlow::MUTATORS.include?(sent) : !names.empty?
+          else
+            next unless block.locals.any? { names.include?(_1.to_s) } || (block.parameters.is_a?(Prism::ItParametersNode) && names.include?("it"))
+          end
 
           list_reads(source.receiver, names)
           list_reads(source.arguments, names)

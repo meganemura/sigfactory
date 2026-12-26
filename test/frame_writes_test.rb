@@ -47,6 +47,12 @@ class FrameWritesTest < Minitest::Test
       end
       assert_empty scan.call("assert_no_difference('#{route.sub("OP", "size")}; 0') {}", name)
     end
+    %w[items @items].product(%w[tap then], ["->(v) { v.OP }", "proc { |v| v.OP }", "lambda { |v| v.OP }",
+                                         "Proc.new { |v| v.OP }", "proc { _1.OP }"]).each do |name, call, via|
+      expression = "#{name}.#{call}(&#{via})"
+      assert_equal [1], scan.call("assert_no_difference('#{expression.sub("OP", "push(1)")}; 0') {}", name), expression
+      assert_empty scan.call("assert_no_difference('#{expression.sub("OP", "size")}; 0') {}", name), expression
+    end
     assert_equal [1], scan.call("assert_no_difference('@items = [1]; 0') {}", "@items")
   end
 
