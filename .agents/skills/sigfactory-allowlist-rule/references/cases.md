@@ -1,24 +1,24 @@
 # Field notes
 
-## 2. Group the sites first
+## Group the sites first
 
 - From the reasons in the `untyped.jsonl` of the `signatures-*` artifacts, or from `bin/typediff --reasons RESULTS`, list where the slots of the cause come from, grouped by shape: the code around the site, who calls it, and how. Post the grouping on the issue, as counts and shapes in invented names, before you write code. It often shows that one or two sites hold most of the slots.
 - The latest Targets documents live on the `targets` branch (`runs/<run>/<target>.json` holds `kpi.slots.causes`) and in the run's `signatures-*` / `numbers-*` artifacts. A cause that leaves one app at 0 typed slots is often one open definition, not hundreds of sites: run `Redefined.places` on that app's `app/` and `lib/` texts and count the reasons before grouping.
-## 3. Write the allowlist
+## Write the allowlist
 
 - Enumerate every way into the code the rule types. For a method, that is every call of its name anywhere in the checked texts, not only the calls in the defs of its own class. Each of these must either be on your list and proved, or keep the slot untyped with a reason:
   - a block in the class body (`before_action { ... }`, `rescue_from X do ... end`), a lambda in a constant, a module the class includes, a superclass's or another class's def, a template;
   - a call by a computed name: `send`, `public_send`, `__send__`, and a method object from `method`, `instance_method`, and the rest.
 - Read those lists from `lib/sigfactory/closed_world.rb` (`ClosedWorld::SENDS`, `METHOD_OBJECTS`, `BODIES`, `STRING_EVALS`) and literal values from `lib/sigfactory/literal.rb`. A rule with a list of its own disagrees with the others somewhere, and the place they disagree is a hole.
-- Refuse narrowly. A send by a computed name on an unrelated receiver, such as a model, does not reach a helper; refusing every helper for it frees nothing in the app the rule was for. Check each refusal against the grouping of the analysis.
+- Refuse narrowly. A send by a computed name on an unrelated receiver, such as a model, does not reach a helper; refusing every helper for it frees nothing in the app the rule was for. Check each refusal against the grouping of the dispatch audit.
 - Every slot the rule leaves untyped keeps a reason a reader can act on. `sigfactory untyped` prints it, and the cause table counts it.
 
-## 4. Put it behind a switch
+## Put it behind a switch
 
 - Read the switch with `ENV["SIGFACTORY_<NAME>"] == "1"` and add the name to `Workspace::KEYED_SWITCHES`; `test/workspace_switches_test.rb` fails on a switch that is not there. Default off means the default output does not change, so the change is low risk.
-- Test each shape the rule types, and each way in from the analysis as a case that must stay untyped. A test of the pure module with invented code is faster than a fixture run.
+- Test each shape the rule types, and each way in from the dispatch audit as a case that must stay untyped. A test of the pure module with invented code is faster than a fixture run.
 
-## 5. Attack it before you hand it on
+## Attack it before you hand it on
 
 - Write the ways code elsewhere can replace the method or write the variable, and run them:
 

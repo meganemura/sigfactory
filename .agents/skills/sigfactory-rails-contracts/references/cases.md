@@ -1,6 +1,6 @@
 # Field notes
 
-## 2. Find out why it is untyped
+## Find out why it is untyped
 
 Before you write anything, look for a contract that already types the method (`grep -rn "Owner#name" verification/contracts`, and `ruby verification/contracts/list.rb --index`). Often one exists and does not stand in the app:
 
@@ -10,13 +10,13 @@ Before you write anything, look for a contract that already types the method (`g
 
 Fix the existing contract in those cases. Write a new one only for a method that no contract types.
 
-## 3. Read the library
+## Read the library
 
 - Read the method in the gem's source at the version of the lock, and every method its body calls that decides the value: the owner Ruby names (`Owner#name` is the module or class that defines it, not a class that includes it), the overloads, the hooks that run first, and what an app can change.
 - Write down the premises: each body the type stands on, each value read at run time, and what an app may do to break it (reopen the owner, prepend a module, define the name on a subclass, set a config value).
 - Choose the cases you will type as an allowlist: the call shapes and argument types whose result the bodies settle. Every other shape stays `untyped`. Removing bad shapes one by one does not converge against a soundness review; listing the good ones does.
 
-## 4. Write the folder
+## Write the folder
 
 Follow the README: one folder under `verification/contracts/gems/<gem>/<contract>/`, with `README.md`, the contract class, its Lean model, its conformance, and tests. Copy [strong_parameters](../../../../verification/contracts/gems/actionpack/strong_parameters/), the folder the README names as the example.
 
@@ -25,7 +25,7 @@ Follow the README: one folder under `verification/contracts/gems/<gem>/<contract
 - A type every app gets goes through `gives` (the shipped form). Then run `ruby verification/contracts/shipped.rb --cache DIR` to write `lib/sigfactory/contracts/`, with `DIR` from `ruby verification/dependencies/cache_shop.rb DIR`.
 - `examples` must refuse a wrong use as well as accept the right one.
 
-## 5. Check it at run time
+## Check it at run time
 
 - The conformance runs the gem's own code on each case of the model, in the shop or the target's bundle, and the contract writes only when the gems agree.
 - Add the shapes that should stay untyped, and the ways an app can break a premise, as cases in `test/probes/` (a file that sets `SHOP` boots the fixture shop). See [sigfactory-soundness-hunt](../../sigfactory-soundness-hunt/SKILL.md) for the form.

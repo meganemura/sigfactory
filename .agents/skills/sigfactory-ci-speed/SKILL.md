@@ -6,7 +6,6 @@ description: Speed up CI, tests or signature generation without changing results
 ## Outcome
 
 Identify a measured bottleneck, submit one optimization and verify elapsed time in merged CI. Report a no-change decision when improvements fall within noise.
----
 
 ## Evidence
 

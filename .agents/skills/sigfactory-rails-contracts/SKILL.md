@@ -6,7 +6,6 @@ description: Check or repair a shipped Rails or gem contract against the locked 
 ## Outcome
 
 Resolve a contract queue item by aligning the shipped signature, implementation evidence, Lean model and executable conformance. Submit the correction and recheck after integration.
----
 
 ## Evidence
 

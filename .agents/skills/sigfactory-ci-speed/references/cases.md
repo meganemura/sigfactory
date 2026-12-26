@@ -1,6 +1,6 @@
 # Field notes
 
-## 1. Find where the time goes
+## Find where the time goes
 
 Start from a number, not from a guess.
 
@@ -28,7 +28,7 @@ Start from a number, not from a guess.
 - `sigfactory rbs` on an app: the run has stages (the facts boot, the rounds of types from bodies, the checked files). Time each before you choose one. On a large app the rounds take most of the time.
 - The probes job: `bin/probe` keeps each row in a cache keyed by the trees of `lib/`, `exe/`, the lock, and the text of `bin/probe`. A change to `bin/probe` itself makes every row cold. The Reviews workflow saves the rows of each push to main, and a pull request reads them for its base side. CI runs with `--new-holes`: a case that holds on the change cannot fail the job, so its base is read from the kept rows and never run, and only a hole here runs there too. Reviews reads both sides in full, from the rows that the pull request's own CI kept as artifacts under the code's name, and runs only the ones it does not find there. Before, two or three pushes close together held 36 machines for 20 minutes each, and the pull requests waited in the queue: look at the runs that are open before you make a job shorter. Read the log of the cache steps too: a cache that is refused only prints a warning, and once no row was saved for days (`Relative pathing '.' and '..' is not allowed`).
 
-## 2. Reproduce the slow run here
+## Reproduce the slow run here
 
 A number from another machine is a hint. Reproduce it before you change code.
 
@@ -42,7 +42,7 @@ A number from another machine is a hint. Reproduce it before you change code.
   Use the Ruby the app pins. Keep a copy of `sig/sigfactory/` and `.sigfactory/results.json` from the first run to compare with later.
 - Time with several runs, and compare the median. `hyperfine` does this when it is installed; else run the command three times with `time`.
 
-## 3. Profile
+## Profile
 
 Use vernier for wall time in Ruby. It is not in the Gemfile, so install it outside the bundle and leave `Gemfile.lock` as it is:
 
@@ -59,7 +59,7 @@ RUBYOPT="-r/tmp/vernier_hook.rb" bundle exec ruby -Ilib exe/sigfactory rbs
 
 The output is a Firefox profiler JSON. Open it in the profiler, or sum the self time by function from its `stackTable` and `samples` with a short Ruby script. Install vernier once for each Ruby you profile, since it has a native part.
 
-## 4. Change the code
+## Change the code
 
 Shapes that gave real gains before:
 
@@ -131,13 +131,13 @@ Measure each change alone. To compare two versions, run four copies of the shop 
 - What a child of `SideBySide` remembers dies with it. `ClassesAbove` kept what it had looked up in the process, a cache was held to that record, and what the children had looked up was gone: the facts were the same, while the next boot could have taken stale answers. Compare `.sigfactory/cache/` of both runs too, not only the output.
 
 
-## 5. Prove the results did not change
+## Prove the results did not change
 
 1. Compare the output of the reproduced run before and after the change: `diff -r` of `sig/sigfactory/`, and `diff -u` of `.sigfactory/results.json` (only the top-level `"key"` line changes when `lib/` changes, because `results_key` hashes `lib/sigfactory/`; every method, variable, and parameter entry must stay identical).
 2. Run the whole suite once: `bundle exec bin/test`.
 3. Run `bundle exec rbs-inline --output=sig/generated lib` and `bundle exec steep check`, and commit the regenerated `sig/generated/` with the change.
 
-## 6. Hand it on
+## Hand it on
 
 - One purpose for each pull request. Give the number before and after, the command, the Ruby, and the machine (cores and memory).
 - A speed-up a gem user can notice, such as a faster `sigfactory rbs`, adds a file under `changelog/unreleased/`. A change to CI alone adds none. `changelog/README.md` has the form.

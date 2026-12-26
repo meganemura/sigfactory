@@ -12,7 +12,7 @@ sigtap runs a command with a TracePoint on every method a signature declares, an
 | `modeled: ...` | such a write that sigfactory models; not a finding |
 
 A finding that the base run also has is not the change's: rows of Ruby's own signatures (core RBS) appear on both sides and cancel. A review passes with 0 new findings and 0 new `refuted:` lines on every app.
-## 2. Write the signatures on both sides
+## Write the signatures on both sides
 
 For each app, in a copy of it per side, never in the app itself (`bin/worktree REF DIR` gives each ref its own checkout):
 
@@ -20,9 +20,9 @@ For each app, in a copy of it per side, never in the app itself (`bin/worktree R
 bundle exec ruby -I<checkout>/lib <checkout>/exe/sigfactory rbs
 ~~~
 
-with `Sigfactory.infer_types = true` in the copy's `config/sigfactory.rb`. Turn on a switch the change adds when its new types appear only with that switch on, on both copies. Leave a switch the merge turns on by default unset, so each side uses its own default. Boot the copy in the test environment, so a Postgres app uses the test database the suite uses. On a reused copy, delete `.sigfactory/facts.json` before the write: the copy can keep facts from an earlier checkout, and `sigfactory rbs` then writes signatures from those facts. After the write, the facts file's mtime must be from this boot; a short log with no `wrote` lines is not proof that the app booted. Keep `.sigfactory/results.json` of each side: `bin/typediff BASE_RESULTS NEW_RESULTS` lists the slots the change gained, lost, or changed, which tells you where to look in the analysis and whether to add `--ivars`. Also compare the files under `sig/sigfactory/`. A change can rewrite a signature that Signatures writes from the model, such as `dup`, while `results.json` stays the same. `bin/typediff` then lists no names, and `--only` would watch nothing. A unified diff can also show a method moved with the same type: compare the lines as a set before you call the types changed.
+with `Sigfactory.infer_types = true` in the copy's `config/sigfactory.rb`. Turn on a switch the change adds when its new types appear only with that switch on, on both copies. Leave a switch the merge turns on by default unset, so each side uses its own default. Boot the copy in the test environment, so a Postgres app uses the test database the suite uses. On a reused copy, delete `.sigfactory/facts.json` before the write: the copy can keep facts from an earlier checkout, and `sigfactory rbs` then writes signatures from those facts. After the write, the facts file's mtime must be from this boot; a short log with no `wrote` lines is not proof that the app booted. Keep `.sigfactory/results.json` of each side: `bin/typediff BASE_RESULTS NEW_RESULTS` lists the slots the change gained, lost, or changed, which tells you where to look in the dispatch audit and whether to add `--ivars`. Also compare the files under `sig/sigfactory/`. A change can rewrite a signature that Signatures writes from the model, such as `dup`, while `results.json` stays the same. `bin/typediff` then lists no names, and `--only` would watch nothing. A unified diff can also show a method moved with the same type: compare the lines as a set before you call the types changed.
 
-## 3. Run the suite under sigtap
+## Run the suite under sigtap
 
 ~~~sh
 bundle exec ruby -I<sigtap>/lib <sigtap>/exe/sigtap run --dir tap-SIDE -- bundle exec rspec   # or bin/rails test
@@ -34,7 +34,7 @@ bundle exec ruby -I<sigtap>/lib <sigtap>/exe/sigtap diff tap-BASE tap-NEW
 - `--only NAMES` with the methods `bin/typediff --names` gave narrows the new side when the suite is slow. A narrowed run has no meaningful gone rows; count only new ones.
 - `run --dir` exits 2 when the folder already holds `plan.json`. Delete an incomplete folder before a rerun.
 
-## 4. Read each new row before you call it a hole
+## Read each new row before you call it a hole
 
 1. Open the method's source and the call site the row names. Check the value's class against the written type, with `nil` and subclasses.
    A row `expected Model & Model::_Unsaved, given Model` can be a record whose row is not written, while `_Unsaved` lists a method RBS::Test will not accept: a private method (`initialize_copy`, or a private method of the app written `(*untyped, **untyped)`), or `(*untyped)` against a method that takes no rest (`dup`, `tap`). Read the interface and the record's public methods before you call the value saved. A leftover `_Unsaved` row on both sides is not new.

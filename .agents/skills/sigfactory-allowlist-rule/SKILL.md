@@ -6,7 +6,6 @@ description: Audit or narrow a switched rule for application code when a caller 
 ## Outcome
 
 Resolve a rule queue item with a witness for each allowed shape and a conservative fallback. Submit the regression and correction together and verify the merged default and switched outputs.
----
 
 ## Evidence
 
@@ -22,5 +21,5 @@ Read `docs/goals.md`, `test/probes/README.md` and the relevant pure module. For 
 
 ## Traps
 
-- Compare shorthand and braced interpolation in separate files. A file-level filter can hide a caller.
+- Compare shorthand and braced interpolation in separate files. Check the final rule decision as well as its file filter.
 - Test runtime writers, callbacks and direct calls separately. A missing dependency edge proves no ordering.

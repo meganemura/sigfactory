@@ -1,6 +1,6 @@
 # Field notes
 
-## 1. Read the change
+## Read the change
 
 Find the rule that the change adds or widens. For each type it now writes, write down its premises: what must be true at run time for the type to hold. Typical premises:
 
@@ -17,7 +17,7 @@ Find the rule that the change adds or widens. For each type it now writes, write
 
 A rule that types only a listed set of shapes (an allowlist) is easier to check: check that every shape outside the list stays `untyped`, then attack the shapes on it.
 
-## 2. Attack each premise
+## Attack each premise
 
 1. Start with the catalog. `bin/probe-variants` writes one case for each known way that code elsewhere can replace a method or write a variable:
 
@@ -45,7 +45,7 @@ A rule that types only a listed set of shapes (an allowlist) is easier to check:
 
 5. A hole that needs a booted Rails app (an association, a callback, an RSpec group) goes in a file that sets `SHOP`, which runs its cases in one copy of the fixture shop. Write the value as a literal of Ruby's own classes, or as `Instance[%w[...]]` with the ancestors of an app class. `test/probes/README.md` has the form.
 
-## 3. Confirm at run time
+## Confirm at run time
 
 `bin/probe` runs the expression in a fresh Ruby and checks the value with RBS's own run-time type check. Before you report a hole:
 
@@ -60,13 +60,13 @@ A rule that types only a listed set of shapes (an allowlist) is easier to check:
 - Run both checkers. `bin/probe` runs Steep and scarp unless `--checker` names one, and they can differ.
 - Sort each hole: new in the change (a regression), or already on main (a known hole that the change did not close).
 
-## 4. Keep the case
+## Keep the case
 
 Every counterexample becomes a case in `test/probes/`, also one that main still fails. CI's `probes` job runs every case on each change and its base, and fails only where a `HOLE` or an `error` is new, so a known hole does not block other work, and a change that closes it shows the case as gone.
 
 1. Cut a branch from the newest main.
 2. Add the case to a file of its kind, `test/probes/<kind>/casesN.rb`, or start a new folder for a new kind. Start the file with a comment that says what the cases attack.
-3. Run the file with `--base main` as in the analysis.
+3. Run the file with `--base main`.
 4. Collect the cases of one hunt in one branch and hand them on in one pull request. A branch that only adds cases changes no output of the gem.
 
 ## Traps
