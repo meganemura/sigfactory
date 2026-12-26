@@ -18,6 +18,7 @@ For crashes, preserve the failing command and require normal completion on both 
 - Markup detection: repeat that check with `<<NOTE`, `<<-NOTE` and `<<~NOTE` as the first printed token. All three can open Ruby heredocs. Keep a plain HTML page as a control.
 - Generated files: load a file from the current directory when a model has the same basename. Try both a bare name and an explicit relative path, then rename the generated file as a control.
 - Native writers: use a non-ASCII class name and load a compatible extension after lookup. Put a harmless sibling in the current Ruby directory, then compare the inferred reader with the actual value before and after the write.
+- Factory results: shadow an unqualified target constant inside the factory class with `Array`. Compare the returned class with the signature and verify that the contract is withdrawn even when the original constructor is unchanged.
 - Guard advice: use a zero-argument method that returns a string once and an integer next. Count evaluations and repeat with a local definition of `raise` that returns nil.
 - Multiline repairs: apply the suggested guard to both literal and interpolated heredocs passed to `JSON.parse`. Parse and run the edited method to catch missing terminators and guards swallowed by the string.
 - Dispatch advice: compare `public_send` with the suggested direct call after overriding it via `alias`, multiline `alias_method`, `send(:alias_method, ...)` or `define_method`. Also try a `BasicObject` receiver whose `method_missing` returns 42 while the target returns a string.
