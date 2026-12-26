@@ -105,6 +105,11 @@ module Sigfactory
 
     # @rbs owner: String
     # @rbs member: untyped
+    # : (untyped, String, String, String) -> Claim
+    def self.relation: (untyped, String, String, String) -> Claim
+
+    # @rbs owner: String
+    # @rbs member: untyped
     # @rbs singleton: bool
     # @rbs path: String
     # : (String, untyped, bool, String) -> Array[Claim?]

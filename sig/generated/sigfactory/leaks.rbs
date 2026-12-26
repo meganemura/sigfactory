@@ -243,6 +243,12 @@ module Sigfactory
       # : (HandLines::Claim, String, Integer) -> Array[[String?, String]]
       def of: (HandLines::Claim, String, Integer) -> Array[[ String?, String ]]
 
+      # A block can also be forwarded, captured or called in another
+      # method. Direct yields supply concrete places to check, without
+      # certifying that those are all the calls of the block.
+      # : (HandLines::Claim) -> Array[[String, String?, String]]
+      def yields: (HandLines::Claim) -> Array[[ String, String?, String ]]
+
       # The argument must be the first thing evaluated after the guard.
       # Another call, a splat, or another write may change which value
       # reaches this parameter. A line with two calls is ambiguous.
