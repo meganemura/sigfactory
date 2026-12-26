@@ -2,6 +2,7 @@
 
 Context for agents that work in this repository.
 
+Before accessing an external app, check the [approved apps and isolation requirements](verification/targets/APPROVED_APPS.md).
 ## Skills
 
 A procedure that recurs is a skill in `.agents/skills/<name>/SKILL.md`, which Codex, Grok Build, and Claude Code (through the link `.claude/skills`) read. [The skills' README](.agents/skills/README.md) says why they live there.
