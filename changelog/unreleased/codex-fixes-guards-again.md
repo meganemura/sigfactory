@@ -1,3 +1,4 @@
 - Leave the result untyped when a nil receiver skips both exits of a conditional or a rescued raise and the method reads the receiver again.
 - Keep a later read of a local untyped when a nil receiver can skip the rest of a chain of three terms joined by `and`.
 - Follow the receiver through local copies, implicit hash values and reader calls when a safe call can skip an exit, including exits in every branch of a case.
+- Leave a case result untyped when the bare class name in a `when` can name a different class through a constant assignment.
