@@ -188,6 +188,10 @@ class DefinitionsTest < Minitest::Test
     assert_match changed, "extra.const_set(name, Fake)"
     assert_match changed, "extra.autoload(name, path)"
     assert_match changed, "stub_const(name, Fake)"
+    assert_match changed, 'stub_const("Shelf::Capybara", Fake)'
+    assert_match changed, "stub_const(Shelf, :Capybara, Fake)"
+    refute_match changed, 'stub_const("Shelf::LIMIT", 3)'
+    refute_match changed, "stub_const(Shelf, :LIMIT, 3)"
     assert_match changed, "Capybara::DSL.include Extra"
     assert_match changed, "Capybara::DSL.prepend Extra"
     assert_match changed, "module ExtraShelf::Capybara; end"
