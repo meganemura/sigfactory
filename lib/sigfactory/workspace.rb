@@ -4531,7 +4531,7 @@ module Sigfactory
       # that no check reads may name one of a library.
       selves = [false, true].flat_map { |typed| Signatures.module_selves(facts, declared, own, @contracts, typed:).values }
       selves += Signatures.mixed_helpers(facts, declared, own, @contracts).first.flat_map(&:holders)
-      _known, self_of, instance_of = Signatures.known(facts, declared, own, @contracts)
+      _known, self_of, instance_of = Signatures.known(facts, declared, own, @contracts, written: -> { files[Signatures::ROUTE_PARAMETERS_PATH] })
       selves += facts.namespaces.select { _1.kind == "module" }.map(&:name).uniq.flat_map { [self_of.call(_1), instance_of.call(_1)] }.compact
       hooks = facts.load_hooks.map(&:name)
       ran = checked.select { _1.end_with?(".rb") }.flat_map { File.binread(File.join(@root, _1)).scan(/\bon_load\W+(\w+)/).flatten }.to_set
@@ -8975,6 +8975,14 @@ module Sigfactory
     def forget_decisions
       path = File.join(@root, RESULTS)
       File.delete(path) if File.file?(path)
+    end
+
+    # The file of the route parameters as the last write left it, for the notes
+    # that name what it declares.
+    #: () -> String?
+    def route_parameters_text
+      path = File.join(@root, SIGNATURES, Signatures::ROUTE_PARAMETERS_PATH)
+      File.read(path) if File.file?(path)
     end
 
     private

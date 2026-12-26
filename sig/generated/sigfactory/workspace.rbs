@@ -3372,6 +3372,11 @@ module Sigfactory
     # : () -> void
     def forget_decisions: () -> void
 
+    # The file of the route parameters as the last write left it, for the notes
+    # that name what it declares.
+    # : () -> String?
+    def route_parameters_text: () -> String?
+
     private
 
     # @rbs key: String
