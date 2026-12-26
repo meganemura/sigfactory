@@ -396,6 +396,28 @@ class LeaksTest < Minitest::Test
     assert_equal Set["save", "other"], held.named
   end
 
+  def test_an_unreached_parameter_points_to_the_matching_definition
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        private
+        def paint_card(item) = item
+      end
+      class Other
+        def paint_card(item) = item
+      end
+    RUBY
+      class Desk
+        private
+        def paint_card: (String item) -> String
+      end
+    RBS
+    assert_equal 0, status, err
+    rows = found.select { _1.first == "item of Desk#paint_card" }
+    assert rows.any? { _1.last == Sigfactory::Parameters::UNREACHED }
+    assert_equal ["lib/desk.rb:3"], rows.select { _1[1] == "unread" }.map { _1[2] }
+    assert rows.any? { _1.last.include?("check `item` at entry") }
+  end
+
   def test_a_known_return_can_disagree_behind_an_untyped_exit
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       require "json"
@@ -775,6 +797,20 @@ class LeaksBehindTest < Minitest::Test
       reason ||= "a file that the check does not read names it" if unread && asks_unread
       [Row.new("name", reason)]
     end
+  end
+
+  def test_mentions_of_a_name_are_candidates_and_keep_the_original_reason
+    names = Sigfactory::Parameters.names_in("desk.rb", "send(:paint_card, 1)\nsend(:other, 2)\n")
+    method = Data.define(:open, :name).new(nil, "paint_card")
+    reason = "a text calls paint_card on it by its name, so sigfactory leaves its parameters untyped"
+    rows = Sigfactory::Leaks.behind(method, names, []) do |_, remaining|
+      assert_equal names, remaining
+      [Row.new("item", reason)]
+    end.fetch("item")
+    assert_includes rows, reason
+    assert_includes rows, Sigfactory::Leaks::HIDDEN
+    assert_equal 1, rows.count { _1.include?("desk.rb:1") }
+    refute rows.any? { _1.include?("desk.rb:2") }
   end
 
   def test_replaying_a_call_does_not_turn_it_into_an_unread_site
