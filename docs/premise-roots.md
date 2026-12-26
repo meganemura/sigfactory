@@ -21,6 +21,12 @@ and put a guard there before relying on the types downstream.
   Several entries can support the same type. Do not add the counts together.
 
 Use `sigfactory assumed --roots --json` for one JSON object per line.
+Each entry lists the handwritten claims behind it in `declarations`. Each
+claim includes its signature file (`path`), line, column, type and subject.
+Overloads of the same method can have different declarations even when the
+subject counts only once. If the report has no column and multiple claims
+match the line, type and subject, it lists every matching column.
+
 Inspect `subjects` for all the affected names. The tool does not infer
 transitive dependencies between differently worded conditions. An agent
 can investigate these separately. A diagnostic may describe an unreachable
