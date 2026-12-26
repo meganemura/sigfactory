@@ -1,0 +1,5 @@
+- Read the actual parent and hidden methods of a class even when it overrides `superclass` or `is_a?`.
+- Omit the list of implementing classes when code can bind a module method to an object outside that list.
+- Keep an application override of `NilClass#==` from making an unknown comparison look boolean or stopping the reader on a call it does not recognize.
+- Leave a parameter untyped when a class check relies on negation and application code can replace `!`.
+- Account for pages rendered outside an action through a renderer kept by a service when checking template variables.
