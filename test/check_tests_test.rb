@@ -142,6 +142,23 @@ class CheckTestsTest < Minitest::Test
       # Change only the load path, keeping the same literal requires.
       # The previous reflection must not survive this edit.
       helper = File.join(dir, "test/test_helper.rb")
+      # With ruby -Itest the test directory already precedes the gems.
+      shadow = File.join(dir, "test/active_record/testing/query_assertions.rb")
+      FileUtils.mkdir_p(File.dirname(shadow))
+      File.write(shadow, "module ActiveRecord::Assertions; module QueryAssertions; end; end\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5 10 14 17 18 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+
+      File.rename(shadow, File.join(dir, "unused.rb"))
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5 10 14 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+
+      preamble = File.read(helper)
+      File.write(helper, preamble + "\nclass ActiveSupport::TestCase; undef_method :assert_no_queries; end\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5 10 14 17 18 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+      File.write(helper, preamble)
+
       fake = File.join(dir, "fake/active_record/testing")
       FileUtils.mkdir_p(fake)
       File.write(File.join(fake, "query_assertions.rb"), "module ActiveRecord::Assertions; module QueryAssertions; end; end\n")

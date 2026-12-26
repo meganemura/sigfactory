@@ -59,6 +59,35 @@ class ReflectTest < Minitest::Test
     end
   end
 
+  def test_test_runner_search_paths_and_changes_after_the_helper
+    Dir.mktmpdir do |root|
+      Dir.mkdir(File.join(root, "test"))
+      helper = File.join(root, "test/test_helper.rb")
+      preamble = "require 'rails/test_help'\n"
+      File.write(helper, preamble)
+      direct = -> { Sigfactory::Inputs.direct_test_loads?(root) }
+      %w[rails/test_help active_record/testing/query_assertions].each do |feature|
+        path = File.join(root, "test", "#{feature}.rb")
+        FileUtils.mkdir_p(File.dirname(path))
+        File.write(path, "require 'active_support/test_case'")
+        refute direct.call, feature
+        File.rename(path, File.join(root, "saved.rb"))
+        assert direct.call
+      end
+      ["undef_method :assert_no_queries", "undef assert_queries_count", "remove_method(:assert_queries_match)",
+       "def assert_no_queries_match = nil", "private :assert_no_queries"].each do |change|
+        File.write(helper, preamble + "class ActiveSupport::TestCase; #{change}; end\n")
+        refute direct.call, change
+      end
+      File.write(helper, preamble)
+      test = File.join(root, "test/queries_test.rb")
+      File.write(test, "require 'test_helper'\nclass QueryTest < ActiveSupport::TestCase; undef_method :assert_no_queries; end")
+      refute direct.call
+      File.write(test, "require 'test_helper'\nassert_no_queries { 1 }")
+      assert direct.call
+    end
+  end
+
   def test_query_assertions_require_a_known_helper_preamble
     preamble = "ENV[\"RAILS_ENV\"] ||= \"test\"\nrequire_relative \"../config/environment\"\n"
     helper = "require \"rails/test_help\"\n"
