@@ -86,6 +86,10 @@ module Sigfactory
     # : (Array[Leak], ?by_file: bool) -> Array[Array[Integer]]
     def self.groups: (Array[Leak], ?by_file: bool) -> Array[Array[Integer]]
 
+    # A check to make in the application, never evidence that it passed.
+    # : (String) -> String?
+    def self.inspection: (String) -> String?
+
     # : (Array[Leak], Array[Integer], ?location: String?) -> String
     def self.describe: (Array[Leak], Array[Integer], ?location: String?) -> String
 
