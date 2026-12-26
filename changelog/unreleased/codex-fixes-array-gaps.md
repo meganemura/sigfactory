@@ -1,0 +1,1 @@
+- Leave an array result untyped when insert or fill can pad the gap before a write with nil.

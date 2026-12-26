@@ -16,6 +16,20 @@ class RubySignaturesTest < Minitest::Test
     Sigfactory::RubySignatures.wrong([call], hierarchy, coerces:).first&.last
   end
 
+  def test_writing_past_the_end_of_an_array_can_leave_nil_in_the_gap
+    index = ["int", "::Integer"]
+    value = ["str", "::String"]
+    span = ["irange", "::Range[::Integer]"]
+    [["insert", [index, value]], ["insert", [index, value, value]], ["fill", [value, index, index]],
+     ["fill", [span]], ["fill", [value, span]], ["fill", [index, index]]].each do |name, args|
+      assert_match(/padded with nil/, reason(name, "::Array##{name}", arguments: args))
+      assert_nil reason(name, "::Box##{name}", arguments: args)
+      assert_nil reason(name, "::Array##{name}", arguments: args, kind: "untyped")
+    end
+    assert_nil reason("fill", "::Array#fill", arguments: [value])
+    assert_nil reason("insert", "::Array#insert", arguments: [index])
+  end
+
   def test_a_fold_with_no_start_may_give_nil
     assert_equal "`inject` on line 2 gives nil where there is nothing to fold, which Ruby's signature does not say", reason("inject", "::Enumerable#inject", type: "::Array[::Integer]")
     assert_nil reason("inject", "::Enumerable#inject", type: "::Array[::Integer]", arguments: [["int", "::Integer"]])
