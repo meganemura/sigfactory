@@ -66,8 +66,9 @@ class ReflectTest < Minitest::Test
       preamble = "require 'rails/test_help'\n"
       File.write(helper, preamble)
       direct = -> { Sigfactory::Inputs.direct_test_loads?(root) }
-      %w[rails/test_help active_record/testing/query_assertions].each do |feature|
-        path = File.join(root, "test", "#{feature}.rb")
+      %w[lib/test_helper spec/test_helper test/support/test_helper lib/application_system_test_case
+         test/rails/test_help test/active_record/testing/query_assertions support/rails/test_help].each do |feature|
+        path = File.join(root, "#{feature}.rb")
         FileUtils.mkdir_p(File.dirname(path))
         File.write(path, "require 'active_support/test_case'")
         refute direct.call, feature
@@ -85,6 +86,36 @@ class ReflectTest < Minitest::Test
       refute direct.call
       File.write(test, "require 'test_helper'\nassert_no_queries { 1 }")
       assert direct.call
+    end
+  end
+
+  def test_query_assertions_require_an_unambiguous_chain_of_features
+    features = %w[test_helper rails/test_help active_record/testing/query_assertions]
+    # -Itest, -Ilib:test, -Itest:lib, or a directory put first in Ruby.
+    paths = %w[test lib:test test:lib helper caller]
+    paths.product(features, [false, true]).each do |path, feature, collision|
+      Dir.mktmpdir do |root|
+        Dir.mkdir(File.join(root, "test"))
+        add = '$LOAD_PATH.unshift(File.expand_path("../extra", __dir__))' + "\n"
+        helper = File.join(root, "test/test_helper.rb")
+        boot = "require_relative '../config/environment'\nrequire 'rails/test_help'\n"
+        File.write(helper, (path == "helper" ? add : "") + boot)
+        File.write(File.join(root, "test/query_test.rb"), (path == "caller" ? add : "") + "require 'test_helper'\n")
+        if collision
+          first = case path
+                  when "test" then "test"
+                  when "lib:test" then "lib"
+                  when "test:lib" then feature == "test_helper" ? "lib" : "test"
+                  else "extra"
+                  end
+          other = File.join(root, first, "#{feature}.rb")
+          FileUtils.mkdir_p(File.dirname(other))
+          File.write(other, "require 'active_support/test_case'\n")
+        end
+
+        direct = Sigfactory::Inputs.direct_test_loads?(root) && Sigfactory::Reflect.query_helper?(File.read(helper))
+        assert_equal !collision && !%w[helper caller].include?(path), direct, [path, feature, collision].inspect
+      end
     end
   end
 
