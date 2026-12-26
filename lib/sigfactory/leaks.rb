@@ -86,6 +86,18 @@ module Sigfactory
       groups.values.sort_by { |lines| [-lines.size, lines.first] }
     end
 
+    #: (Array[Leak], Array[Integer], ?location: String?) -> String
+    def self.describe(rows, lines, location: nil)
+      row = rows.fetch(lines.fetch(0) - 1)
+      reason = row.what == HIDDEN ? "further reasons behind this refusal were not checked" : row.what
+      location ||= "#{row.path}:#{row.line}"
+      example = "#{location}: #{row.kind} to #{row.subject}: #{reason}#{" (#{row.at})" if row.at}"
+      places = lines.filter_map { rows.fetch(_1 - 1).at }.uniq.size
+      across = places > 1 ? " at #{places} places" : ""
+      reference = "[--leaks --json lines #{ranges(lines)}]"
+      (lines.one? ? "#{example} #{reference}" : "#{lines.size} leaks#{across}, for example #{example} #{reference}").gsub(/[\r\n]+/, " ")
+    end
+
     # These are one-based line numbers in the ungrouped JSON stream.
     #: (Array[Integer]) -> String
     def self.ranges(lines)
