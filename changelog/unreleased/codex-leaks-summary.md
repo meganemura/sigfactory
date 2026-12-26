@@ -1,3 +1,4 @@
 - `assumed --roots` and `assumed --leaks` share a human summary of leaks, with line references to the original JSON reports. Review IDs and declarations stay separate.
 - The human summary suggests what to inspect for unchecked writes, delegated results and indirect calls.
 - Leak examples include the written type and explain where to check rest arguments and calls without a known source.
+- Leak reports retain caller obligations even when a method checks its input. A checked constructor that writes its only argument directly can rule out an early read. Result examples show class checks that do not rely on the value answering honestly.
