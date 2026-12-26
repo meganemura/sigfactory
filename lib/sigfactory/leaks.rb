@@ -983,7 +983,9 @@ module Sigfactory
         when Prism::ArrayNode then node.elements.flat_map { follow(_1, path, body, on) }
         when Prism::HashNode, Prism::KeywordHashNode then node.elements.flat_map { |one| one.is_a?(Prism::AssocNode) ? follow(one.value, path, body, on) : leaf(at, "a splat in `#{short(node)}` has no type") }
         when Prism::SplatNode then follow(node.expression, path, body, on)
-        when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::ImplicitNode then follow(node.value, path, body, on)
+        when Prism::LocalVariableOrWriteNode, Prism::InstanceVariableOrWriteNode
+          leaf(at, "check the previous value of `#{node.name}` when truthy and the fallback `#{short(node.value)}` otherwise") + follow(node.value, path, body, on)
+        when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode, Prism::ImplicitNode then follow(node.value, path, body, on)
         when Prism::IfNode, Prism::UnlessNode, Prism::CaseNode, Prism::CaseMatchNode, Prism::BeginNode, Prism::ParenthesesNode, Prism::StatementsNode, Prism::AndNode, Prism::OrNode
           ends(node).flat_map { follow(_1, path, body, on) }
         when Prism::SelfNode, Prism::RangeNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedRegularExpressionNode, Prism::XStringNode then []

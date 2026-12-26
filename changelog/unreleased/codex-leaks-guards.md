@@ -19,3 +19,4 @@
 - Follow results of definitions in blocks, multiple assignments and cached entries in leak reports.
 - Include class tests in case branches and multiline argument expressions when checking shadowed constants.
 - Group repeated leak reasons, with an example and line numbers into the full `--json` output.
+- Show both the previous value and the fallback when a memoized result has no type.

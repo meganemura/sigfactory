@@ -641,6 +641,14 @@ class LeaksRecordTest < Minitest::Test
     assert_includes rows.first.last, "value 2 assigned to @b"
   end
 
+  def test_a_memoized_value_can_come_from_an_earlier_call
+    roots = Sigfactory::Leaks::Roots.new([], [], Set.new, Set.new) { "def read; @item ||= fallback; end" }
+    rows = roots.of(Claim.new("result", "read", "String"), "desk.rb", 1)
+    assert_includes rows.first.last, "previous value of `@item`"
+    assert_includes rows.first.last, "fallback `fallback`"
+    assert rows.any? { _1.last.include?("the checker says nothing of the call") }
+  end
+
   def test_a_cached_entry_keeps_both_possible_sources
     roots = Sigfactory::Leaks::Roots.new([], [], Set.new, Set.new) { "def read; @cache[key] ||= source; end" }
     rows = roots.of(Claim.new("result", "read", "String"), "desk.rb", 1)
