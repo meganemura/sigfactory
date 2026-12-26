@@ -268,7 +268,7 @@ module Dashboard
     <<~HTML
       <section class="overview" id="generate">
         <h2>Start with the Rails app you have</h2>
-        <p>Use Ruby 4.0+ and Steep 2.2. Add the gem to your Gemfile. The init command boots Rails and runs the first check.</p>
+        <p>Use Ruby 4.0+ and Steep 2.2. Add the gem to your Gemfile, then run the commands from the app root. The first check boots Rails.</p>
         <div class="snippets">
           <article><h3>Gemfile</h3><pre>group :development do
         gem "sigfactory", require: false
@@ -295,8 +295,14 @@ module Dashboard
         <a href="#{REPOSITORY}/tree/main/test/fixture/shop">Explore Shop</a>
         </details>
         <h2>What if an agent writes the type?</h2>
-        <p>An agent says a gift message is a string. What if a caller sends the number 42? Our goal is to narrow the assumptions behind the types to a list you can review.</p>
+        <p>An agent gives a gift message the type <code>String</code>. A caller can still pass the number <code>42</code>. Check the value where it enters the app so you no longer have to trust every caller.</p>
         <a href="./learn/a-promise.html">Find the call and check the value →</a>
+        <details class="topic"><summary>Check a batch of types with a coding agent</summary>
+        <p>Save the generated signatures. From the app root, run the matching sigfactory checkout’s <code>bin/check-hand</code> before editing. Have the agent draft related types in <code>sig/hand/</code>. Compare diagnostics using the same saved signatures.</p>
+        <p>A clean comparison can miss mistakes. Regenerate with <code>rbs</code> after the batch, run <code>check</code> and inspect <code>assumed --leaks</code>. Fix unsupported types and rerun the checks and tests.</p>
+        <p>Allow time for full regeneration on large apps. The official measurements do not time <code>rbs</code> separately. The time for <code>init</code> includes the first check.</p>
+        <a href="#{REPOSITORY}/blob/main/docs/typing-a-rails-app.md">Follow the agent guide</a>
+        </details>
         <p><a href="./learn/">Learn it in short chats</a> (<a href="./learn/ja/" lang="ja" hreflang="ja">日本語</a>)</p>
       </section>
       <section class="overview" id="generation">
