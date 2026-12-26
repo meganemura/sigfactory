@@ -40,3 +40,31 @@ ruby "$study/diff.rb" baseline.json experiment.json
 
 The difference lists changed slots for review. An overload change, weakening
 or new interface does not by itself demonstrate a more precise type.
+
+## Reproduce the synthetic project
+
+With the baseline bundle active, set BUNDLE_GEMFILE to its absolute Gemfile
+path, and use absolute paths for the study, base and experiment directories.
+Use a fresh output directory for the sample. Run the generated Ruby only in
+that sample directory.
+
+```sh
+ruby "$study/sample.rb" "$sample" <before.tsv
+cd "$sample"
+bundle exec ruby -I"$base/lib" "$base/exe/sigfactory" init
+echo 'Sigfactory.infer_types = true' >config/sigfactory.rb
+for side in base experiment; do
+  root=$base
+  if [ "$side" = experiment ]; then root=$experiment; fi
+  bundle exec ruby -I"$root/lib" "$root/exe/sigfactory" rbs
+  bundle exec ruby "$study/slots.rb" >"$side.json"
+done
+ruby "$study/diff.rb" base.json experiment.json
+bundle exec ruby "$study/sample_check.rb" base.json experiment.json
+```
+
+Run bin/probe on neighbor_cases.rb with a separate cache per side. To
+compare the default reader on static source, run inventory.rb at the project
+root with each version of lib on the load path. Save the JSON locally and
+compare the two files with inventory_diff.rb. This measures the direct rule
+only. Its count cannot be used as a change in the final signatures.
