@@ -53,11 +53,14 @@ The forms rest on different things:
 So `User === user` is the check to write, and its premise can be asked of one class:
 
 ~~~ruby
-User.method(:===).unbind == Module.instance_method(:===) && Module.instance_method(:===).source_location.nil?
+ruby = Module.instance_method(:===)
+Kernel.instance_method(:method).bind_call(User, :===).unbind == ruby && ruby.source_location.nil?
 ~~~
 
-This is false for a `===` on the class, on a class above it, or in a module that `User` extends.
+`Kernel`'s own `method` is asked, since a class can have a `method` of its own.
+The answer is false for a `===` on the class, on a class above it, or in a module that `User` extends.
 It says what the process holds now. A `def`, an `alias`, or a stub of `===` that runs later, and a refinement of it in the file, have to be found in the texts. A refinement changes `case` and `in` too.
+So does another value of the constant: `User === user` asks what `User` holds when the line runs, and after `remove_const` and `User = Guest`, or a stub of the constant, a Guest passes while the class that was asked before still answers as Ruby does.
 
 In real libraries both occur. This is what Active Support 8.1.4.1 gave on Ruby 3.4.10:
 
@@ -94,6 +97,9 @@ A translator has to keep to these forms, since the proof cannot see where it doe
 | A name that the class lacks, where it has a `method_missing` | A row for the name with the def of `method_missing`, whose own calls are then listed (`another_name_is_listed`) |
 | `public_send(:notify, x)`, `method(:notify).call(x)`, `instance_method(:notify).bind_call(desk, x)` | A call of `notify` by name, or by any name where the text does not show it. For `bind_call`, a name of its own that gives that very def, as for `super`. A method object that goes elsewhere is an `unread` at the place that takes it |
 | `define_method`, `class_eval`, `prepend`, a `def` that runs later, in code that was read | A row for each def that may ever answer the name, beside the first, from the start. Each such def has the line of the name, so its result can leak. Where the name or the class is not shown, `unread` |
+| `include`, `extend`, or `prepend` of a module, also one that runs later or on one object | A row in `above` for each class whose object may ever get the module, from the start, and rows in `answers` for the methods it brings. `Guest.new.extend(Loud)` puts Loud above Guest. Where the object or the module is not shown, `unread` |
+| A def on one object: `def guest.quiet`, `define_singleton_method` | A row for the class of the object, beside the def that the class has |
+| `return value if test` | A `branch`: the value in one arm, all that follows in the other, so both are ends of the def. A def with a `return` that has no such form, as one in a loop or in an argument, runs as `unread` |
 | A check | `check` with the object that is asked. The table then needs each `is_a?` and `===` that any class has, those of the libraries too. A `===` that asks the value again, as `other.is_a?(self)` does, is a check that asks the value |
 | `raise` on an object that has a `raise` of its own | A plain call, so what follows still runs |
 | A method in the table with no text, as one written in C | Nothing to do: it runs as `unread` |
