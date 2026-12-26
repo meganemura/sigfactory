@@ -18,8 +18,13 @@ indirect.concat(%w[items @items].product([".method(:size).call", ".public_method
 %w[items @items].product(["itself", "tap {}", "method(:itself).call", "public_method(:itself).()", "method(:to_a).to_proc.call"]).each do |name, via|
   ['.push("x")', ' << "x"', ".size"].each { |op| indirect << [name, ".#{via}#{op}", "assert_no_difference"] }
 end
-CASES = (direct + indirect).map do |name, operation, assertion|
-  expression = "#{name}#{operation}"
+%w[items @items].each do |name|
+  ["true ? #{name} : []", "false ? [] : #{name}", "#{name} || []", "true && #{name}", "if true; #{name}; end"].each do |choice|
+    ['.push("x")', '.size'].each { |op| indirect << [name, op, "assert_no_difference", "(#{choice})"] }
+  end
+end
+CASES = (direct + indirect).map do |name, operation, assertion, receiver|
+  expression = "#{receiver || name}#{operation}"
   name = name.delete("()")
   source = <<~RUBY
     require "active_support"

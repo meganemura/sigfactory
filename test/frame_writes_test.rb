@@ -31,6 +31,12 @@ class FrameWritesTest < Minitest::Test
       assert_equal [1], scan.call("assert_no_difference('#{name}.#{via}.push(1); 0') {}", name)
       assert_empty scan.call("assert_no_difference('#{name}.#{via}.size; 0') {}", name)
     end
+    %w[items @items].each do |name|
+      ["true ? #{name} : []", "false ? [] : #{name}", "#{name} || []", "true && #{name}", "if true; #{name}; end"].each do |choice|
+        assert_equal [1], scan.call("assert_no_difference('(#{choice}).push(1); 0') {}", name)
+        assert_empty scan.call("assert_no_difference('(#{choice}).size; 0') {}", name)
+      end
+    end
     assert_equal [1], scan.call("assert_no_difference('@items = [1]; 0') {}", "@items")
   end
 
