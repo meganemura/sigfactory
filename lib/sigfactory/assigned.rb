@@ -117,9 +117,10 @@ module Sigfactory
     # @rbs templates: Array[Facts::Template]
     # @rbs library: Library
     # @rbs sends: Hash[String, Hash[Integer, Array[String]]]
-    #: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> Array[Variable]
-    def self.variables(files, controllers, plain: false, models: [], templates: [], library: UNREAD, sends: {})
+    #: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library, ?sends: Hash[String, Hash[Integer, Array[String]]], ?openings: Hash[String, String]?) -> Array[Variable]
+    def self.variables(files, controllers, plain: false, models: [], templates: [], library: UNREAD, sends: {}, openings: nil)
       code = Code.new(files, templates, library:, sends:)
+      openings&.merge!(code.openings)
       code.classes.keys.sort.flat_map do |owner|
         code.written(owner).sort.map { |name| Verdict.new(code, controllers, owner, name).variable(plain, models.to_set) }
       end
@@ -286,6 +287,10 @@ module Sigfactory
       AFTERWARDS = %i[after_action append_after_action prepend_after_action skip_before_action skip_after_action skip_around_action
                       helper_method].to_set.freeze #: Set[Symbol]
 
+      # Calls through an unknown name can reach allocate. Keep their
+      # locations for a caller asking why a constructor was insufficient.
+      attr_reader :openings #: Hash[String, String]
+
       attr_reader :classes #: Hash[String, Body]
       attr_reader :modules #: Hash[String, Body]
       attr_reader :module_reads #: Set[Symbol]
@@ -343,6 +348,7 @@ module Sigfactory
         @fetches_any = false
         @action_calls = Set.new
         @any_action = false
+        @openings = {}
         @loud = false
         asked = Set.new #: Set[Prism::Node]
         @asked = asked.compare_by_identity
@@ -919,6 +925,7 @@ module Sigfactory
             end
           end
         elsif !(object?(node.receiver, at) && (bare?(node, through, args) || Code.affixed?(first))) && !Code.affixed?(first, REACHES) && !(bare?(node, through, args) && duration?(node))
+          @openings["#{@at}:#{node.location.start_line}"] = "a call by a computed name may reach allocate and skip initialize"
           @loud = true
         end
       end
@@ -1016,12 +1023,16 @@ module Sigfactory
             code = Trees.parse(arg.unescaped)
             code.success? && !Code.allocates?(code.value) ? opens(code.value, NOWHERE) : @loud = true
           elsif %i[instance_eval class_eval module_eval].include?(name) && arg.equal?(args.first)
+            @openings["#{@at}:#{node.location.start_line}"] = "the code that `#{name}` runs can change how an object is built"
             @loud = true
           end
         end
         @loud = true if node.block.nil? && args.empty? && %i[instance_eval class_eval module_eval].include?(name)
         return if %i[instance_eval instance_exec].include?(name) || builds_nothing?(name, args) || answers?(node, name, args)
 
+        if node.receiver.nil? && !at.host && !at.mod
+          @openings["#{@at}:#{node.location.start_line}"] ||= "`#{name}` may change a class whose name is unknown"
+        end
         touch(node.receiver, at)
       end
 
@@ -1783,6 +1794,8 @@ module Sigfactory
     # The reads of one variable of one class and its subclasses, and
     # whether each is settled.
     class Verdict
+      CONSTRUCTION = "a loader or reflection in the program can build or fill the object without initialize" #: String
+
       # @rbs @code: Code
       # @rbs @controllers: Array[Facts::Controller]
       # @rbs @owner: String
@@ -1815,7 +1828,7 @@ module Sigfactory
         if constructor && Code.writes(constructor.node).include?(@name)
           return verdict(nil, nil, "allocate can bypass initialize") if @code.bypass?(@owner)
           return verdict(nil, nil, "a class it inherits from may build the object without initialize") if @code.foreign_base?(@owner)
-          return verdict(nil, nil, "a loader or reflection in the program can build or fill the object without initialize") unless @code.built_by_new?(@owner)
+          return verdict(nil, nil, CONSTRUCTION) unless @code.built_by_new?(@owner)
 
           return verdict(nil, nil, "a file lists the objects of a class, so it may read one that initialize has not filled") if @code.objects_listed?
           return verdict(nil, nil, "a subclass can skip the write in initialize") unless passed_down?(constructor)

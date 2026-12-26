@@ -107,15 +107,20 @@ module Sigfactory
     # The rule stops at a reason that nothing here can take away.
     HIDDEN = "what else the rule says behind the reason above was not asked" #: String
 
+    Early = Data.define(
+      :variables, #: Array[Assigned::Variable]
+      :openings #: Hash[String, String]
+    )
+
     # @rbs signatures: Hash[String, String]
     # @rbs judged: Judged
     # @rbs &text: (String) -> String?
-    #: (Hash[String, String], Judged) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
-    def self.of(signatures, judged, &text)
+    #: (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
+    def self.of(signatures, judged, early, &text)
       claims = HandLines.claims(signatures)
       roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, &text)
       seen = HandLines.of(signatures, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column], _1] }
-      rules = Rules.new(judged)
+      rules = Rules.new(judged, early)
       # HandLines goes by the method that a call reached. One that the checker
       # refused, or whose receiver has no type, reached none.
       unmatched = judged.seen[1].select { _1.reached.empty? }.group_by { _1.name == "new" ? "initialize" : _1.name }
@@ -136,7 +141,10 @@ module Sigfactory
         # Where the rule names the same call, its reason says the same twice.
         found.reject! { |kind, at, what| kind == "argument" && what.end_with?("passes `untyped`") && said.any? { |_, _, other| other.include?(at.to_s) } }
         found.concat(said)
-        found.uniq.map { |kind, at, what| Leak.new(path: claim.path, line: claim.line, type: claim.type, subject: claim.subject, kind:, at:, what:) }
+        found.uniq.map do |kind, at, what|
+          what = "#{what}. Check the argument at the call site" if kind == "argument"
+          Leak.new(path: claim.path, line: claim.line, type: claim.type, subject: claim.subject, kind:, at:, what:)
+        end
       end
       [claims, leaks]
     end
@@ -186,6 +194,7 @@ module Sigfactory
 
     # What the rules say of a written line.
     class Rules
+      # @rbs @early: Early
       # @rbs @judged: Judged
       # @rbs @methods: Hash[[String, String, bool], Results::Decision]
       # @rbs @variables: Hash[[String, String], Results::Variable]
@@ -197,8 +206,9 @@ module Sigfactory
       DEFAULTED = /\Athe call at \S+ leaves it to its default\z/ #: Regexp
 
       # @rbs judged: Judged
-      #: (Judged) -> void
-      def initialize(judged)
+      #: (Judged, Early) -> void
+      def initialize(judged, early)
+        @early = early
         @judged = judged
         @methods = judged.decisions.methods.to_h { [[_1.owner.delete_prefix("::"), _1.name, _1.singleton], _1] }
         @variables = judged.decisions.variables.to_h { [[_1.owner.delete_prefix("::"), _1.name], _1] }
@@ -262,7 +272,16 @@ module Sigfactory
         # rule tells of it.
         rows = open.any? { _1.include?("[") || _1.include?("{") } || (!open.empty? && (line.nil? || line.open.empty?)) ? held(claim, type) : [] #: Array[[String, String?, String]]
         return rows if extra.empty?
-        return rows << ["early", nil, "the rules give a nil too: a read may come before the first write, or no `initialize` ran for the object"] if extra == ["nil"] && claim.kind == "store"
+        if extra == ["nil"] && claim.kind == "store"
+          variable = @early.variables.find { _1.owner.delete_prefix("::") == claim.owner && _1.name == claim.name }
+          reason = variable&.reason
+          at = "#{variable.path}:#{variable.line}" if variable && variable.path && variable.line
+          if reason == Assigned::Verdict::CONSTRUCTION && !@early.openings.empty?
+            @early.openings.each { |place, why| rows << ["early", place, why] }
+            return rows
+          end
+          return rows << ["early", at, reason || "the rules give a nil too: a read may come before the first write, or no `initialize` ran for the object"]
+        end
 
         rows << ["other", nil, "the rules give `#{type}`"]
       end
@@ -415,7 +434,12 @@ module Sigfactory
         # records. A class check says nothing about any other interface.
         expected = type.delete_suffix("?")
         model = expected.split(" & ").first.to_s
-        expected = model if @records.include?(model) && expected == Signatures.unsaved(model.delete_prefix("::"))
+        if @records.include?("::#{model.delete_prefix("::")}")
+          # A bare model promises saved readers. Model.new passes === too.
+          return false unless expected == Signatures.unsaved(model.delete_prefix("::"))
+
+          expected = model
+        end
         name = expected.delete_prefix("::")
         tests.one? && tests.first.reached == ["::Module#==="] && tests.first.receiver_type == "singleton(::#{name})"
       end

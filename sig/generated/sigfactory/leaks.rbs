@@ -92,11 +92,24 @@ module Sigfactory
     # The rule stops at a reason that nothing here can take away.
     HIDDEN: String
 
+    class Early < Data
+      attr_reader variables(): Array[Assigned::Variable]
+
+      attr_reader openings(): Hash[String, String]
+
+      def self.new: (Array[Assigned::Variable] variables, Hash[String, String] openings) -> instance
+                  | (variables: Array[Assigned::Variable], openings: Hash[String, String]) -> instance
+
+      def self.members: () -> [ :variables, :openings ]
+
+      def members: () -> [ :variables, :openings ]
+    end
+
     # @rbs signatures: Hash[String, String]
     # @rbs judged: Judged
     # @rbs &text: (String) -> String?
-    # : (Hash[String, String], Judged) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
-    def self.of: (Hash[String, String], Judged) { (String) -> String? } -> [ Array[HandLines::Claim], Array[Leak] ]
+    # : (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
+    def self.of: (Hash[String, String], Judged, Early) { (String) -> String? } -> [ Array[HandLines::Claim], Array[Leak] ]
 
     UNSEEN: String
 
@@ -116,6 +129,8 @@ module Sigfactory
 
     # What the rules say of a written line.
     class Rules
+      @early: Early
+
       @judged: Judged
 
       @methods: Hash[[ String, String, bool ], Results::Decision]
@@ -130,8 +145,8 @@ module Sigfactory
       DEFAULTED: Regexp
 
       # @rbs judged: Judged
-      # : (Judged) -> void
-      def initialize: (Judged) -> void
+      # : (Judged, Early) -> void
+      def initialize: (Judged, Early) -> void
 
       # @rbs claim: HandLines::Claim
       # @rbs line: HandLines::Line?

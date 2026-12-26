@@ -27,10 +27,47 @@ class LeaksTest < Minitest::Test
         FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
         File.write(File.join(dir, path), text)
       end
+      yield dir if block_given?
       status, out, err = Shop.sigfactory(dir, "assumed", "--leaks", "--json")
-      written = Dir[File.join(dir, "sig/sigfactory/**/*.rbs")]
+      written = Dir[File.join(dir, "sig/sigfactory/**/*.rbs")].to_h { [_1, File.binread(_1)] }
       [status, out.lines.map { JSON.parse(_1).values_at("subject", "kind", "at", "what") }, err, written]
     end
+  end
+
+  def test_a_removed_namespace_keeps_its_old_signature_tree
+    source = "class Desk\n  def name = 'desk'\nend\n"
+    signature = "class Desk\n  def name: () -> String\nend\n"
+    before = {}
+    status, _, err, written = leaks(source, signature) do |dir|
+      path = File.join(dir, "lib/desk.rb")
+      File.write(path, source + "class Desk::Drawer; end\n")
+      code, _, message = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, code, message
+      before = Dir[File.join(dir, "sig/sigfactory/**/*.rbs")].to_h { [_1, File.binread(_1)] }
+      assert before.keys.any? { _1.end_with?("/desk/drawer.rbs") }
+      File.write(path, source)
+    end
+    assert_equal 0, status, err
+    assert_equal before, written
+  end
+
+  def test_a_computed_call_can_skip_initialize
+    source = <<~RUBY
+      class Desk
+        def initialize
+          @name = "desk"
+        end
+        def name = @name
+        def self.make(key) = Desk.send(key)
+      end
+    RUBY
+    signature = "class Desk\n  @name: String\nend\n"
+    status, found, err, = leaks(source, signature)
+    assert_equal 0, status, err
+    assert_includes found, ["@name of Desk", "early", "lib/desk.rb:6", "a call by a computed name may reach allocate and skip initialize"]
+    status, found, err, = leaks(source.sub("Desk.send(key)", "Desk.new"), signature)
+    assert_equal 0, status, err
+    assert_empty found
   end
 
   def test_a_case_must_cover_every_exit_and_use_the_named_classes
@@ -167,6 +204,7 @@ class LeaksTest < Minitest::Test
       end
     RBS
     assert_includes found.select { _1.first == "name of Desk#label" }.map { _1[2] }.uniq, "lib/desk.rb:7"
+    assert found.any? { |_, kind, at, what| kind == "argument" && at == "lib/desk.rb:7" && what.include?("at the call site") }, found.inspect
   end
 
   def test_what_no_rule_is_asked_about_is_named
@@ -266,6 +304,7 @@ class LeaksRecordTest < Minitest::Test
   def test_only_the_generated_interface_relaxes_the_readers
     type = Sigfactory::Signatures.unsaved("Item")
     assert_empty result(type, Set["::Item"])
+    refute_empty result("::Item", Set["::Item"])
     refute_empty result(type, Set.new)
     refute_empty result("::Item & ::Item::_Other", Set["::Item"])
   end

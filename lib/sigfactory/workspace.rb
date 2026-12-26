@@ -6595,8 +6595,6 @@ module Sigfactory
         project.locals_at(local_notes.notes)
         project.reread_signatures(write_wanted(read.call(reading.files_for(unwritten.call(decisions), hypotheses: @hypotheses))))
         asked = [project.results(typed), project.calls(typed) + project.template_calls, project.assignments(typed)] #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]
-        before.each { |path, text| File.write(File.join(@root, path), text) if text && held_text(path) != text }
-        (written_signatures - before.keys).each { File.delete(File.join(@root, _1)) }
         more = {} #: Hash[[String, String, String], Array[String]]
         said_names = names + page_names
         every_call = called + (seen ? seen[3] : [])
