@@ -309,6 +309,8 @@ module Sigfactory
               when "argument" then @parameters.fetch([claim.owner, method, claim.parameter.to_s], nil)
               when "relation"
                 why = case claim.parameter
+                      when "class alias", "module alias" then "check that #{claim.owner} and #{claim.type} name the same Ruby object"
+                      when "block self" then "check the receiver at calls that run the block with another self, including instance_exec and instance_eval"
                       when "superclass" then "check the superclass in the Ruby class declaration"
                       when "self type" then "check every object that can receive this module's methods"
                       when "interface member" then "check each implementation of this interface member"

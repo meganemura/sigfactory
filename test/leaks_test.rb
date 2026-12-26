@@ -51,6 +51,32 @@ class LeaksTest < Minitest::Test
     assert_equal before, written
   end
 
+  def test_block_self_and_constant_aliases_have_their_own_rows
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def draw(&fn) = 31.instance_exec(&fn)
+      end
+      class Origin; end
+      module Rack; end
+      Copy = Desk
+      View = Enumerable
+    RUBY
+      class Desk
+        def draw: () { () [self: String] -> void } -> void
+      end
+      class Origin
+      end
+      module Rack
+      end
+      class Copy = Origin
+      module View = Rack
+    RBS
+    assert_equal 0, status, err
+    assert_equal ["self in the block of Desk#draw", "class alias Copy", "module alias View"], found.map(&:first)
+    assert_equal %w[2 8 9], found.map { _1[2].split(":").last }
+    assert found.all? { _1[1] == "unread" }
+  end
+
   def test_a_yield_does_not_account_for_other_uses_of_the_block
     ["fn.call(43)", "[43].each(&fn)", "other = fn; other.call(43)"].each do |use|
       status, found, err, = leaks(<<~RUBY, <<~RBS)

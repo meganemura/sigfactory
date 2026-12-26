@@ -91,6 +91,16 @@ module Sigfactory
     # @rbs path: String
     #: (untyped, String, String) -> Array[Claim?]
     def self.claimed(decl, around, path)
+      if decl.is_a?(RBS::AST::Declarations::ClassAlias) || decl.is_a?(RBS::AST::Declarations::ModuleAlias)
+        role = decl.is_a?(RBS::AST::Declarations::ClassAlias) ? "class alias" : "module alias"
+        target = decl.new_name.to_s
+        owner = target.start_with?("::") ? target.delete_prefix("::") : [around, target].reject(&:empty?).join("::")
+        at = decl.location
+        return [Claim.new(path:, line: at&.start_line || 1, column: at&.start_column || 0,
+                          type: decl.old_name.to_s, subject: "#{role} #{owner}", kind: "relation",
+                          owner:, name: target, singleton: false, parameter: role, number: nil)]
+      end
+
       if decl.is_a?(RBS::AST::Declarations::Interface)
         interface = [around, decl.name.to_s.delete_prefix("::")].reject(&:empty?).join("::")
         return decl.members.map { relation(_1, interface, "interface member", path) }
@@ -157,10 +167,13 @@ module Sigfactory
       several = member.overloads.size != 1
       member.overloads.flat_map do |overload|
         type = overload.method_type
-        function = type.type
-        next [claim(function.return_type, "the result of #{whose}", path, "other", owner, name, singleton)] unless function.is_a?(RBS::Types::Function)
-
         found = [] #: Array[Claim?]
+        if (receiver = type.block&.self_type)
+          found << claim(receiver, "self in the block of #{whose}", path, "relation", owner, name, singleton, "block self")
+        end
+        function = type.type
+        next found + [claim(function.return_type, "the result of #{whose}", path, "other", owner, name, singleton)] unless function.is_a?(RBS::Types::Function)
+
         found << claim(function.return_type, "the result of #{whose}", path, several ? "other" : "result", owner, name, singleton) unless name == "initialize" || function.return_type.to_s == "void"
         (function.required_positionals + function.optional_positionals).each_with_index do |param, number|
           found << claim(param.type, "#{param.name || "parameter #{number + 1}"} of #{whose}", path, several ? "other" : "argument", owner, name, singleton, param.name&.to_s, number)
