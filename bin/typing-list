@@ -121,6 +121,36 @@ module TypingList
               "Estimates from untyped --lines are upper bounds. No types were checked." }
   end
 
+  # Only match positions the saved inventory and HandLines both identify.
+  def position(claim)
+    method = claim.owner + (claim.singleton ? "." : "#") + claim.name
+    case claim.kind
+    when "argument"
+      [method, claim.number ? ["place", claim.number] : ["key", claim.parameter]]
+    when "result"
+      [method, ["result"]]
+    when "store"
+      ["#{claim.owner} #{claim.name}", ["ivar", claim.name]] unless claim.singleton
+    end
+  end
+
+  def review(saved, hand)
+    reasons = {}
+    saved.fetch("files").each_value do |rows|
+      rows.each do |row|
+        row.fetch("missing").each do |gap|
+          reasons[[row.fetch("subject"), gap.fetch("slot")]] = gap.fetch("reason")
+        end
+      end
+    end
+    claims = Sigfactory::HandLines.claims(hand).map do |claim|
+      { path: claim.path, line: claim.line, column: claim.column, subject: claim.subject,
+        type: claim.type, prior_reason: reasons[position(claim)] }
+    end
+    { claims:, limits: "Saved reasons may be stale. Null means no matching gap, not proof. " \
+                       "No bodies, callers or leaks checked. Recheck every claim after regeneration." }
+  end
+
   def run(root, lines)
     project = Sigfactory::Project.open(root)
     facts = JSON.parse(File.read(".sigfactory/facts.json"))
@@ -141,6 +171,12 @@ module TypingList
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "usage: bin/typing-list [saved-untyped-lines.jsonl]" if ARGV.size > 1
-  puts JSON.pretty_generate(TypingList.run(Dir.pwd, ARGV.first))
+  if ARGV.first == "--review"
+    abort "usage: bin/typing-list --review list.json" unless ARGV.size == 2
+    hand = Sigfactory::Declarations.app_files(Dir.pwd).to_h { [_1, Sigfactory::Inputs.text(_1)] }
+    puts JSON.pretty_generate(TypingList.review(JSON.parse(File.read(ARGV.last)), hand))
+  else
+    abort "usage: bin/typing-list [saved-untyped-lines.jsonl]" if ARGV.size > 1
+    puts JSON.pretty_generate(TypingList.run(Dir.pwd, ARGV.first))
+  end
 end
