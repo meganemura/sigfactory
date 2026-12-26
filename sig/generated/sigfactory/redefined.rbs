@@ -1362,43 +1362,45 @@ module Sigfactory
       # The calls whose block runs on a class or a module.
       CLASS_BLOCKS: Array[Symbol]
 
-      @path: String
-
-      @tables: Hash[Symbol, Prism::ArrayNode]
-
-      @found: Array[Definition]
-
-      @at: Prism::Node?
-
-      @objects: Hash[Symbol, Array[Prism::Location]]
-
-      @hierarchy: Hierarchy
-
-      @forwarding: [ Symbol, Symbol?, Symbol? ]?
-
-      @guard: Guard
-
-      @guards: Hash[Symbol, Guard]
-
-      @module_function: bool
-
-      @aliases: Hash[Symbol | Regexp, Symbol]
-
-      @looked_up: Hash[Symbol, [ Symbol?, bool ]]
-
-      @pairs: Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]]
-
-      @call: Prism::CallNode?
+      @pathed: Integer
 
       @prepends: Array[[ Definition, Array[String]? ]]
 
-      @pathed: Integer
+      @call: Prism::CallNode?
+
+      @pairs: Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]]
+
+      @looked_up: Hash[Symbol, [ Symbol?, bool ]]
+
+      @aliases: Hash[Symbol | Regexp, Symbol]
+
+      @module_function: bool
+
+      @guards: Hash[Symbol, Guard]
+
+      @guard: Guard
+
+      @forwarding: [ Symbol, Symbol?, Symbol? ]?
+
+      @hierarchy: Hierarchy
+
+      @objects: Hash[Symbol, Array[Prism::Location]]
+
+      @at: Prism::Node?
+
+      @found: Array[Definition]
+
+      @tables: Hash[Symbol, Prism::ArrayNode]
+
+      @path: String
 
       @scopes: Integer
 
       @body: bool
 
       @class_blocks: Hash[Prism::Node, bool]
+
+      @new_scopes: Hash[Prism::Node?, Scope]
 
       @runs_on_class: bool
 
@@ -1670,6 +1672,20 @@ module Sigfactory
       # @rbs table: Prism::ArrayNode
       # : (Prism::BlockNode, Prism::ArrayNode) -> Hash[Symbol, Array[String]]
       def bind: (Prism::BlockNode, Prism::ArrayNode) -> Hash[Symbol, Array[String]]
+
+      # Whether a node makes a module with a block: `Module.new { ... }`.
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def new_module?: (Prism::CallNode) -> bool
+
+      # The scope of the block of a new module that a mixer is given: its
+      # defs count as the ones of what it is mixed into. `extend` puts them in
+      # the singleton class of its receiver.
+      # @rbs name: Symbol
+      # @rbs receiver: Prism::Node?
+      # @rbs scope: Scope
+      # : (Symbol, Prism::Node?, Scope) -> Scope
+      def mixed_scope: (Symbol, Prism::Node?, Scope) -> Scope
 
       # The nesting entry of the class that a call makes with a block, or nil
       # where it makes none.
