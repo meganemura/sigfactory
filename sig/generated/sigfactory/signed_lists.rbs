@@ -19,7 +19,7 @@ module Sigfactory
   # It is pure: texts and what the checker said in, the defs and lines out.
   # It knows Prism, and nothing of files or Rails.
   class SignedLists
-    @computed: String?
+    @computed: Array[String]
 
     @made: Set[Symbol]
 
@@ -107,6 +107,12 @@ module Sigfactory
     # @rbs stores: Set[[String, Integer, String]] -- the calls whose every store the checker accepted
     # : (Array[Parameters::Call], Set[[String, Integer, String]]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
     def affected: (Array[Parameters::Call], Set[[ String, Integer, String ]]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
+
+    # Report computed sends and the places where this collection can
+    # escape. Following every other name from there would blame unrelated
+    # uses of common names such as all, build and fetch.
+    # : (Array[Parameters::Call], Set[[String, Integer, String]], Array[String]) -> Hash[String, Array[String]]
+    def changes: (Array[Parameters::Call], Set[[ String, Integer, String ]], Array[String]) -> Hash[String, Array[String]]
 
     private
 

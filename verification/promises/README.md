@@ -29,8 +29,38 @@ It lists, from the text alone, the places where a promise can break, and proves 
 | The end of a method that is said to write a variable | It writes it on some ways only |
 | `new` | `initialize` may leave out a variable that each finished object is said to have |
 | Code that nobody read | It may define or replace methods, or take a variable away (`remove_instance_variable`) |
+| A push through any alias of a list | The incoming class may lie outside the element type (`fills_complete`, `needs_fill`) |
+| A hash assignment | Its key or value can break a separate promise (`hash_complete`, `needs_hash_key`, `needs_hash_value`) |
+| An argument at any position | That position may receive a different class (`arguments_complete`, `needs_second_argument`) |
+| A yield or the block's return | The offending value can travel in either direction (`block_complete`, `needs_yield`, `needs_block_result`) |
+| A tested field read | A truthy value can still have the wrong class (`tested_read_complete`, `needs_tested_read`) |
+| A write to a class variable | A later write can break the type of the shared slot (`class_variable_complete`, `needs_class_variable`) |
 
 For each of these kinds, the file has a program and a run that breaks a promise there first (`needs_...`). So a list without one of them would be wrong.
+
+## What happens after a collection is handed on
+
+A caller can keep a second name for a list and push another value later.
+`Flow.later` first pushes a value of class 2 on list 8. It gives local 9
+the same list and pushes an outside value through 9. With class 3 as that
+input, `shared_items` proves the contents of 8 are now `[2, 3]`, even
+after rebinding 9 and writing through it again. The only leak is the
+second push. Dropping that place leaves an empty list of leaks and an
+actual violation.
+
+`Flow.run` records transfers in order. `Flow.leaks` sees the operations
+and initial identities but never the outside input values. `Flow.complete`
+covers every bad transfer. `first_break_in_combined` combines this result
+with the original theorem for any interleaving whose two projections are
+valid runs. The translation must supply the object identities, class
+variable owner, argument positions and block boundaries. It must also
+expand subtypes into the sets of allowed classes. The proof does not
+derive those facts from Ruby.
+
+`Flow.ifRead` tests the very value being passed. Nil and false are classes
+0 and 1. A later read after a possible write needs a fresh source. The
+model records hash writes and the values crossing a block boundary. It
+does not execute arbitrary block bodies or prove that keys remain stable.
 
 ## A line with no leak of its own is not yet true
 
@@ -150,7 +180,7 @@ The proof does not assume that the list is complete: the runs are defined with n
 
 - **The translation.** That a Ruby text is the `Program` of the model is trusted, and so is the table of which class answers which name with which method. No translator writes this form today, and nothing in `lib/` reads this file.
 - **The types.** `typeOf` is a small checker of the model and not Steep or scarp. A type that those give, and that this one would not, is a premise.
-- **What the model leaves out.** A method has one parameter, and a local is written once. There are no blocks and no threads. A type says the class of a value and nothing about what a list holds. A test of a variable (`if @user`) says nothing of the next read.
+- **Limits of the original expression language.** A method has one parameter, and a local is written once. There are no blocks and no threads. A type says the class of a value and nothing about what a list holds. A test of a variable (`if @user`) says nothing of the next read.
 
 A translator has to keep to these forms, since the proof cannot see where it does not:
 
@@ -171,7 +201,7 @@ A translator has to keep to these forms, since the proof cannot see where it doe
 | A def where a local can change out of sight: code that gets its Binding (`eval`, `binding.local_variable_set`), a write in the body, the `rescue`, or the `ensure` of a `begin`, a loop, a second write | Each read of the local is an `outer` value with no type. `unread` does not write a local |
 | A method that a refinement gives, where the file has `using` | A row for its def beside the first, as for `define_method` |
 | `box.user = value` | A call of `user=`, and then the value itself: Ruby gives `value` and not what the def gives |
-| `instance_eval`, `instance_exec`, `class_exec` | The block runs on another self. There are no blocks here, so `unread` |
+| `instance_eval`, `instance_exec`, `class_exec` | The block runs on another self. Model the change of self with `unread` |
 | `User.new(x)` | `new`, where `new` is Ruby's own for that class. Else a call of the `new` that the class has. A constant that some text gives another value, a stub of it in a test included, may name another class: a `branch` for each, and `unread` where they are not shown |
 | `new(x)` in `def self.build`, `page.class.new(x)` | A `branch` with one `new` for each class it may be, those below included, since each may have an `initialize` of its own. Where they are not shown, `unread` |
 | An argument that the call leaves out | The default as the argument of that call, or an `outer` value with no type where it reads the object |
@@ -195,4 +225,4 @@ A translator has to keep to these forms, since the proof cannot see where it doe
 | `Marshal.load`, `YAML.load` | `unread`: such an object never ran `initialize`, and its variables hold anything |
 | `super` | A call by a name of its own. For each class of the object, the table has a row for each def that may come next in the ancestors of some object of that class, its singleton class included, now or later. After `guest.extend(Loud)` the `super` of Loud runs the def of Guest, though Loud is not in `Guest.ancestors`, and a module that comes later changes which def is next for the classes below too. `above` says nothing of that order. With `prepend M` in `Sub`, both `M` and what `Sub` inherits from are above `Sub`, and yet the `super` of `M` runs the def of `Sub` |
 
-Next come blocks, and a test of a variable that types the next read.
+A future translation must connect block execution and repeated field reads to the transfer history.
