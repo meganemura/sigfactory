@@ -34,6 +34,16 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_an_escaped_quote_does_not_introduce_a_union
+    rules = Sigfactory::Leaks::Rules
+    %w[String Integer Symbol nil].each do |name|
+      literal = %Q{"a\\" | #{name} | z"}
+      assert_equal [name], rules.outside(name, literal)
+      assert_empty rules.outside(name, "#{literal} | #{name}")
+      assert_empty rules.outside("nil", "#{literal}?")
+    end
+  end
+
   def test_an_unresolved_call_is_a_candidate_not_a_comparison
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       class Desk

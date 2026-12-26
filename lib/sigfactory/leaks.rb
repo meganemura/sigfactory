@@ -474,6 +474,20 @@ module Sigfactory
       #: (String) -> Array[String]
       def self.arms(type)
         text = type.strip
+        # An escaped quote can hide a bar inside a literal. Let the RBS
+        # parser find the alternatives before comparing their spellings.
+        if text.include?("\\")
+          begin
+            parsed = RBS::Parser.parse_type(text)
+            case parsed
+            when RBS::Types::Union then return parsed.types.flat_map { arms(_1.to_s) }
+            when RBS::Types::Optional then return arms(parsed.type.to_s) + ["nil"]
+            else return [text]
+            end
+          rescue RBS::ParsingError
+            return [text]
+          end
+        end
         text = "#{text.delete_suffix("?").delete_prefix("(").delete_suffix(")")} | nil" if text.end_with?("?")
         Results.arms(text).flat_map do |arm|
           next ["nil"] if arm == "::NilClass"
