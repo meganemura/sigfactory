@@ -310,6 +310,13 @@ module Sigfactory
     # : (Hash[String, String]) -> Array[String?]
     def self.extending: (Hash[String, String]) -> Array[String?]
 
+    # An unbound method of a module can run on an object that does not
+    # include it. The lookup and the binding can be in different files.
+    # Only the receiver lists on the interfaces need this question.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def self.rebound: (Hash[String, String]) -> Set[String]
+
     # The key of variables_written that says which modules code run after the
     # boot mixes in (mixed_later): their last names, or ANY_MODULE.
     MIXED: String

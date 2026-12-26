@@ -1,0 +1,1 @@
+- Omit the list of implementing classes when code can bind a module method to an object outside that list.

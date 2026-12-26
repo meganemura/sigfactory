@@ -344,6 +344,17 @@ class SignaturesTest < Minitest::Test
     assert_includes written.fetch("customer.rbs"), "  include ::Labelled\n  extend ::Labelled::ClassMethods\n"
   end
 
+  def test_a_method_run_on_another_object_leaves_the_record_interface_open
+    given = Sigfactory::ClosedWorld.rebound("a.rb" => "Order::Printable.instance_method(:heading).bind_call(self)")
+    rbs = written_with({}, written: { Sigfactory::ClosedWorld::MIXED => given.to_a.join(" ") })
+    label = "%a{implemented_by: ::Order}\ninterface ::Order::_Record"
+    assert_includes order, label
+    refute_includes rbs.fetch("order.rbs"), label
+    assert_includes rbs.fetch("order.rbs"), "interface ::Order::_Record"
+    assert_includes rbs.fetch("order.rbs"), "%a{implemented_by: ::Order}\ninterface ::Order::_Unsaved"
+    assert_includes rbs.fetch("labelled.rbs"), "%a{implemented_by: ::Coupon, ::Customer}"
+  end
+
   def test_a_superclass_generic_in_rbs_takes_untyped_parameters
     assert_includes written.fetch("payments/declined.rbs"), "class ::Payments::Declined < ::KeyError[untyped, untyped]\n"
     assert_includes written.fetch("dimensions.rbs"), "class ::Dimensions < ::Struct[untyped]\n"
