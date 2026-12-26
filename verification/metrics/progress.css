@@ -1,6 +1,7 @@
 .intro nav,.aims,.scores,.steps,.gaps {display:flex;gap:20px;flex-wrap:wrap}
 .intro nav {align-items:center; font-size:.9rem; border-bottom:1px solid var(--grid); padding-bottom:14px}
-.intro nav strong {display:flex;align-items:center;gap:9px;margin-right:auto; font-size:1.3rem; letter-spacing:-.05em}
+.intro nav strong {margin-right:auto; font-size:1.3rem; letter-spacing:-.05em}
+.intro nav strong a {display:flex;align-items:center;gap:9px;color:inherit}
 .intro nav a {text-decoration:none}
 .language {display:flex;align-items:center;gap:6px;padding-left:20px;border-left:1px solid var(--grid);font:600 .8rem/1 ui-monospace,monospace;color:var(--text-secondary)}
 .intro .language a {padding:7px 5px;margin:-7px 0;color:var(--text-secondary)}

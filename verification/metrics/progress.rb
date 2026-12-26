@@ -79,7 +79,7 @@ module Dashboard
     list = gaps.sort_by { |_, count| -count }.map { |name, count| "<li>#{name} <strong>#{count}</strong></li>" }.join
     <<~HTML
       <header class="intro">
-        <nav><strong><img src="./sigfactory.svg" alt="" width="36" height="36">sigfactory</strong><a href="#generate">Generate</a><a href="#research">Verify</a><a href="#review">Change</a><a href="#roadmap">Roadmap</a><a href="./learn/">Learn</a><a href="#{REPOSITORY}">GitHub</a>#{switch("en")}</nav>
+        <nav><strong><a href="./"><img src="./sigfactory.svg" alt="" width="36" height="36">sigfactory</a></strong><a href="#generate">Generate</a><a href="#research">Verify</a><a href="#review">Change</a><a href="#roadmap">Roadmap</a><a href="./learn/">Learn</a><a href="#{REPOSITORY}">GitHub</a>#{switch("en")}</nav>
         <img class="hero-mark" src="./sigfactory.svg" alt="" width="256" height="256">
         <p class="eyebrow">Verified Ruby Development</p>
         <h1>More types. <span>Fewer assumptions.</span></h1>
