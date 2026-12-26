@@ -1926,7 +1926,7 @@ module Sigfactory
         # record. This stands for a file that the check leaves out.
         bare = !(others.key?(path) && %w[spec test].include?(path.split("/").first))
         Outline.calls(text, writers - on_objects, bare_outside: bare).each { found[_1] ||= path }
-        Outline.calls(text, on_objects.uniq, bare_outside: bare, classes:, needing:, spec: path.start_with?("spec/")).each { found[_1] ||= path }
+        Outline.calls(text, on_objects.uniq, bare_outside: bare, classes:, needing:).each { found[_1] ||= path }
       end
       uncompiled.each { |path, text| Outline.template_calls(text, writers + readers.keys).each { found[_1] ||= path } }
       found

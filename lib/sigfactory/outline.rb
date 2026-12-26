@@ -490,29 +490,6 @@ module Sigfactory
     end
     private_class_method :environment?
 
-    # A bare call directly in an example runs on the example, not on
-    # a library object. Do not descend into a helper's block: the helper
-    # may run it with instance_exec on the object that owns the writer.
-    #: (Prism::ProgramNode) -> Set[Prism::Node]
-    def self.example_calls(program)
-      calls = Set.new #: Set[Prism::Node]
-      program.statements.body.each do |group|
-        next unless group.is_a?(Prism::CallNode) && group.receiver && group.name == :describe && Specs.group?(group)
-        next unless (block = group.block).is_a?(Prism::BlockNode) && (body = block.body).is_a?(Prism::StatementsNode)
-
-        body.body.each do |example|
-          next unless example.is_a?(Prism::CallNode) && example.receiver.nil? && example.name == :it
-          next unless (run = example.block).is_a?(Prism::BlockNode) && (steps = run.body).is_a?(Prism::StatementsNode)
-
-          steps.body.each do |step|
-            call = step.is_a?(Prism::LocalVariableWriteNode) ? step.value : step
-            calls << call if call.is_a?(Prism::CallNode) && call.receiver.nil?
-          end
-        end
-      end
-      calls
-    end
-
     # Which of the methods named the text calls, on any receiver: by name,
     # or through `send`, `public_send`, `__send__`, or `method` with the
     # name as a literal. A call with a computed name is not seen. An
@@ -534,8 +511,8 @@ module Sigfactory
     # needing holds the names whose method cannot run without an argument:
     # Ruby raises on a call written with none, so it runs nothing.
     # @rbs needing: Set[String]
-    #: (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]], ?needing: Set[String], ?spec: bool) -> Array[String]
-    def self.calls(text, names, bare_outside: true, classes: {}, needing: Set.new, spec: false)
+    #: (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]], ?needing: Set[String]) -> Array[String]
+    def self.calls(text, names, bare_outside: true, classes: {}, needing: Set.new)
       # A name can be written with escapes (:"reque\x73t=") or in parts
       # ("req" "uest="), which only the parser reads.
       wanted = text.include?("\\") || text.match?(SPLIT_LITERAL) || text.match?(WITH) || text.match?(CALLED) ? names : names.select { text.include?(_1.delete_suffix("=")) }
@@ -544,7 +521,6 @@ module Sigfactory
       result = Trees.of(text)
       return [] unless result.success?
 
-      examples = example_calls(result.value) if spec && bare_outside
       found = [] #: Array[String]
       queue = [[result.value, false, false]] #: Array[[Prism::Node, bool, bool]]
       while (entry = queue.pop)
@@ -553,7 +529,7 @@ module Sigfactory
           # bare_outside false leaves out a call with no receiver written
           # outside every class and module body, whose self is not an
           # object of a library's class where a test runs it.
-          runs = !examples&.include?(node) && (node.arguments || !needing.include?(node.name.to_s))
+          runs = node.arguments || !needing.include?(node.name.to_s)
           found << node.name.to_s if runs && (bare_outside || inside || node.receiver) && !on_class?(node.receiver, classes[node.name.to_s])
           first = node.arguments&.arguments&.first
           if %i[send public_send __send__ method].include?(node.name) && (name = spelled(first))

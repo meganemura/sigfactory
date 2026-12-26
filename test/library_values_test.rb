@@ -44,20 +44,19 @@ class LibraryValuesTest < Minitest::Test
 
   MAIL = "ActionMailer::Base#mail"
 
-  def test_checking_a_mailbox_example_does_not_change_the_mailer
-    path = "spec/mailboxes/inbox_spec.rb"
-    example = ->(call) { "RSpec.describe InboxMailbox, type: :mailbox do\n  it { #{call} }\nend" }
-    [[], [path]].each do |checked|
-      places = found({ path => example.call("mail = process(letter)") }, checked:)
-      refute places.key?("process"), checked.inspect
-      ["mailer.process(:receipt)", "mailer.instance_exec { process(:receipt) }", "send(:process, :receipt)"].each do |call|
-        assert_equal path, found({ path => example.call(call) }, checked:)["process"], call
-      end
-      body = "class Outbox < ActionMailer::Base; def again = process(:receipt); end"
-      assert_equal path, found({ path => body }, checked:)["process"]
-    end
-    [example.call("mailing { process(:receipt) }"), "process(:receipt)", "Other.describe { it { process(:receipt) } }"].each do |code|
-      assert_equal path, found({ path => code }, checked: [path])["process"], code
+  def test_a_checked_mailbox_example_can_run_on_a_mailer
+    path = "spec/mailers/quiet_spec.rb"
+    ["process(:quiet)", "mail = process(:quiet)"].each do |call|
+      source = <<~SPEC
+        RSpec.describe QuietMailer do
+          def self.it(&body) = QuietMailer.new.instance_exec(&body)
+          it do
+            #{call}
+            message
+          end
+        end
+      SPEC
+      assert_equal path, found({ path => source }, checked: [path])["process"], call
     end
   end
 
