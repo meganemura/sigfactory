@@ -113,9 +113,11 @@ Every counterexample becomes a case in `test/probes/`, also one that main still 
 
 Tell the author of the rule, with each hole: the case name and file, the source, the type sigfactory wrote, and the value the run gave. A hole found after a change merged is fixed forward on main by the author of that change, and the case in `test/probes/` shows when it is gone.
 
-## Traps
+## Shared tuples
 
-- When a guard tracks changes to a tuple inside an array, repeat the probe with parallel assignment. Slice the outer array and shift the inner tuple through the slice. Compare with a direct shift, a single assignment and a read-only slice. Use distinct element classes so the change is visible in the result.
+When a guard tracks changes to a tuple inside an array, repeat the probe with parallel assignment. Slice the outer array and shift the inner tuple through the slice. Compare with a direct shift, a single assignment and a read-only slice. Use distinct element classes so the change is visible in the result.
+
+## Traps
 
 - A single assignment to a SQL string does not fix the column names of an `exec_query` result. Try appending a column suffix through an alias, a helper and a container. Compare direct mutation and an unchanged query. Test both `Box.new(row)` and bare `new(row)` inside a class method. The bare call can leave the writer untyped and hide a mismatch in the explicit call.
 
