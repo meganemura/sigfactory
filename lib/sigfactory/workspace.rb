@@ -6783,7 +6783,14 @@ module Sigfactory
         fillings = keyed_writers&.fillings(generated, seen ? seen[1] + seen[3] : [], around) || {}
         accessors = definitions.select { _1.label.match?(/\A[cm]attr_(accessor|reader)\z/) }
         inputs = seen && Leaks::Inputs.new(mutations:, fillings:, accessors:, methods:, results: seen[0], writes: seen[2], settled:)
-        @judged = Leaks::Judged.new(inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
+        # A gem's tests and scripts can reopen a class even though left_out
+        # limits inference to the checked directories.
+        sources = plain? ? other_texts(whole.keys).merge(whole) : whole
+        inventory = Redefined.definitions(sources)
+        parents, nested, unmixed = Leaks.entry_classes(hierarchy.parents, sources.values, nested)
+        class_tests = ClassTests.new(sources, facts.stand_ins, Interfaces.replaced(inventory, sources, held_names))
+        other_each = Interfaces.replaced_on_lists(inventory, sources, facts.namespaces).call(:each)
+        @judged = Leaks::Judged.new(parents:, nested:, unmixed:, inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
         return Settled.new(decisions:, rounds:, touched: [], bounded:)
       end
       project.locals_at({})

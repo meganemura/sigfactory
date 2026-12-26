@@ -30,9 +30,82 @@ module Sigfactory
   # It is pure: texts and answers in. It knows Prism, RBS, and nothing of the
   # checker, Rails, or files.
   module Leaks
+    # A missing superclass in an outline can mean either Object or an
+    # expression the outline cannot name. Keep the distinction for dispatch.
+    # A class opened without a parent may also have been assigned earlier.
+    #: (Hash[String, String?], Array[String], Set[String]) -> [Hash[String, String?], Set[String], Set[String]?]
+    def self.entry_classes(parents, texts, nested)
+      nested = nested.dup
+      names = parents.keys.flat_map { _1.split("::") }.uniq
+      uncertain = Set.new #: Set[String]
+      mixed = Set.new #: Set[String]
+      texts.each do |text|
+        root = Trees.of(text).value
+        top = root.statements.body
+        direct = {} #: Hash[Prism::Node, String]
+        top.each do |space|
+          next unless space.is_a?(Prism::ClassNode) || space.is_a?(Prism::ModuleNode)
+          next unless space.body.is_a?(Prism::StatementsNode)
+
+          space.body.body.each { direct[_1] = space.name.to_s }
+        end
+        nodes = [root] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          # A string can create a class before a parentless reopening.
+          # Read the decoded text, including heredocs and quoted escapes.
+          if node.is_a?(Prism::StringNode)
+            node.unescaped.scrub.scan(/[[:upper:]][[:alnum:]_]*/) { |word| uncertain << word.to_s }
+          end
+          if node.is_a?(Prism::CallNode) && %i[include prepend].include?(node.name)
+            receiver = node.receiver
+            receiver = receiver.receiver if receiver.is_a?(Prism::CallNode) && receiver.name == :singleton_class
+            target = receiver ? Outline.written(receiver) : direct[node]
+            mixed << (target&.split("::")&.last || Redefined::ANY)
+          elsif (node.is_a?(Prism::StringNode) || node.is_a?(Prism::SymbolNode)) && %w[include prepend].include?(node.unescaped)
+            # send, a method object or a name passed through a variable.
+            mixed << Redefined::ANY
+          end
+          next unless node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+
+          name = node.name.to_s
+          nested << name unless top.include?(node) && node.constant_path.is_a?(Prism::ConstantReadNode)
+          next unless node.is_a?(Prism::ClassNode) && (parent = node.superclass)
+
+          # A qualified or computed expression can select another class
+          # through an alias, even when its final component looks familiar.
+          uncertain << name unless parent.is_a?(Prism::ConstantReadNode) && top.include?(node) && parents[name] == parent.name.to_s
+        end
+      end
+      uncertain.merge(ClosedWorld.constants_given(texts, names | mixed.to_a, beside: true))
+      known = parents.reject { |name, _| name.split("::").any? { uncertain.include?(_1) } }
+      # Library modules can supply constants absent from the source trees.
+      # Only a top-level class with a complete, unaffected ancestry can
+      # still rely on a short guard name. Absolute names skip that lookup.
+      unmixed = nil #: Set[String]?
+      unless mixed.empty?
+        unmixed = Set.new
+        if mixed.disjoint?(uncertain) && !mixed.include?(Redefined::ANY) && (Receivers::ROOTS & mixed.to_a).empty?
+          known.each_key do |name|
+            next if name.include?("::") || nested.include?(name)
+
+            above, complete = Receivers.ancestry(known, name)
+            unmixed << name if complete && above.none? { mixed.include?(_1) }
+          end
+        end
+      end
+      [known, nested, unmixed]
+    end
+
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
     Judged = Data.define(
+      :parents, #: Hash[String, String?]
+      :nested, #: Set[String]
+      :unmixed, #: Set[String]?
+      :inventory, #: Array[Redefined::Definition]
+      :named, #: Hash[[String, Integer], String]
+      :other_each, #: bool
       :inputs, #: Inputs?
       :decisions, #: Results::Decisions
       :more, #: Hash[[String, String, String], Array[String]]
@@ -84,6 +157,67 @@ module Sigfactory
         (groups[[row.kind, reason, site]] ||= []) << index + 1
       end
       groups.values.sort_by { |lines| [-lines.size, lines.first] }
+    end
+
+    # A check to make in the application, never evidence that it passed.
+    #: (String) -> String?
+    def self.inspection(reason)
+      case reason
+      when /\Ano call the checker read reaches it/
+        "Check each caller before it passes the argument, including callers outside the checked code."
+      when /\Athe value passed at .* is untyped/
+        "Check the value once at the call site and pass that same checked value."
+      when /\Aprepend of .* may replace it/
+        "Inspect the prepended method and each path that returns without calling super."
+      when /instance_variable_set at /
+        "Identify the receiver and the variable name at runtime before relying on this write."
+      when /\Ait is Ruby's attribute reader of /
+        "Compare every write to the backing variable with the result type and check for a read before initialization."
+      when /\Ait calls .* on .*sigfactory decides no type/
+        "Check the delegated method's return values on every possible target, including nil."
+      when /\Athe value written at .* is untyped/
+        "Inspect the right-hand side on every path to this write and compare its values with the declared type."
+      when /\ARails may run .* for a link/
+        "Check the route helpers and the arguments Rails supplies when building links to records."
+      when /\A[:"].* at .* names it,/
+        "Follow the literal to its use and check which arguments the dispatcher passes."
+      when /\Athe block around the call of /
+        "Check which object runs the block and which method receives its arguments."
+      when /\Aa text calls .* by its name/
+        "The name alone cannot identify the receiver or arguments of an indirect call."
+      when /\ARuby itself may call /
+        "Application calls alone cannot establish what arguments Ruby supplies."
+      end
+    end
+
+    #: (Array[Leak], Array[Integer], ?location: String?) -> String
+    def self.describe(rows, lines, location: nil)
+      row = rows.fetch(lines.fetch(0) - 1)
+      reason = row.what == HIDDEN ? "further reasons behind this refusal were not checked" : row.what
+      hint = inspection(reason) if row.kind == "rule"
+      if row.kind == "unread" && row.subject.start_with?("*")
+        hint = "Check every extra positional argument or keyword value, including values supplied through splats."
+      elsif row.kind == "result" && reason.include?("for a reason not found")
+        hint = "Compare each return path with the written type, including implicit nil."
+      end
+      # A class test does not establish the elements of a collection,
+      # an interface or the persistence of a record.
+      name = row.type.delete_prefix("::")
+      if %w[Integer String Symbol Float].include?(name)
+        if row.kind == "result" || (reason == "the receiver can override its class check" && row.subject.start_with?("the result of "))
+          hint = "Store the result once in x, then use `raise unless #{name} === x` immediately before returning x. The value can override is_a?."
+        elsif row.kind == "argument" || (row.kind == "rule" && reason.start_with?("the value passed at "))
+          hint = "At the caller, store the argument once in x and use `raise unless #{name} === x` immediately before passing x."
+        end
+      end
+      location ||= "#{row.path}:#{row.line}"
+      label = row.kind == "unread" ? "not verified" : "possible leak"
+      example = "#{location}: #{label} (#{row.kind}) for #{row.subject} (written `#{row.type}`): #{reason}#{" (#{row.at})" if row.at}"
+      example += "#{example.end_with?(".") ? "" : "."} #{hint}" if hint
+      places = lines.filter_map { rows.fetch(_1 - 1).at }.uniq.size
+      across = places > 1 ? " at #{places} places" : ""
+      reference = "[--leaks --json lines #{ranges(lines)}]"
+      (lines.one? ? "#{example} #{reference}" : "#{lines.size} leaks#{across}, for example #{example} #{reference}").gsub(/[\r\n]+/, " ")
     end
 
     # These are one-based line numbers in the ungrouped JSON stream.
@@ -266,16 +400,17 @@ module Sigfactory
     # @rbs signatures: Hash[String, String]
     # @rbs judged: Judged
     # @rbs &text: (String) -> String?
-    #: (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
+    #: (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
     def self.of(signatures, judged, early, &text)
       claims = HandLines.claims(signatures, true)
-      roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, judged.class_tests, &text)
+      roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, judged.class_tests, judged.nested, judged.unmixed, &text)
       seen = HandLines.of(signatures, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column], _1] }
       guards = roots.guarded_sites(judged.seen[1])
       rules = Rules.new(judged, early)
       # HandLines goes by the method that a call reached. One that the checker
       # refused, or whose receiver has no type, reached none.
       unmatched = judged.seen[1].select { _1.reached.empty? }.group_by { _1.name == "new" ? "initialize" : _1.name }
+      entries = [] #: Array[[HandLines::Claim, String]]
       leaks = claims.flat_map do |claim|
         if claim.kind == "result" && judged.writers.include?(["::#{claim.owner}", claim.name, claim.singleton])
           inputs = claims.select { |other| other.kind == "argument" && other.owner == claim.owner && other.name == claim.name && other.singleton == claim.singleton && other.number == 0 }
@@ -289,9 +424,14 @@ module Sigfactory
         claim = claim.with(kind: role == "reader" ? "result" : "argument") if accessor
         found = [] #: Array[[String, String?, String]]
         found.concat(values(claim, line, roots)) if line
-        found << ["unread", nil, UNSEEN] if (line.nil? || (line.agree.zero? && line.open.empty?)) && !%w[other relation yield].include?(claim.kind)
+        found << ["unread", nil, UNSEEN] if (line.nil? || (line.agree.zero? && line.open.empty?)) && !%w[other rest relation yield].include?(claim.kind)
         found.concat(unmatched.fetch(claim.name, []).filter_map { |call| missed(claim, call) }) if claim.kind == "argument"
         said = claim.kind == "yield" ? roots.yields(claim) : rules.of(claim, line)
+        if claim.kind == "store" && !claim.singleton && said.any? { _1.first == "early" } && roots.guarded_write?(claim, judged.inputs)
+          # A constructor refusal about allocation, inheritance or another
+          # path is independent of the guard and must survive.
+          said.reject! { |kind, _, reason| kind == "early" && reason.start_with?("::#{claim.owner}#") && reason.end_with?(" reads it before a write") }
+        end
         # The rule names why no value was seen, where it says anything.
         found.reject! { |kind, _, what| kind == "unread" && what == UNSEEN } if (accessor && !said.empty?) || found.size > 1 || said.any? { |kind, _, what| %w[rule other].include?(kind) && (claim.kind != "argument" || what.match?(/no call the checker read|passe[sd]|leaves it to its default/)) }
         # Where the rule names the same call, its reason says the same twice.
@@ -306,8 +446,8 @@ module Sigfactory
             roots.checked_argument?(claim, file, number.to_i)
           end
         end
-        # Even a compatible value at an unresolved call is only a candidate.
-        # Give the reader its location without treating it as a reached call.
+        # An unresolved receiver may dispatch elsewhere. If the slot
+        # is supplied and fits either way, keep only independent reasons.
         unreachable = said.any? { |kind, _, why| kind == "rule" && why == Parameters::UNREACHED }
         if claim.kind == "argument" && (unreachable || found.any? { _1.last == UNSEEN })
           candidates = unmatched.fetch(claim.name, []).select do |call|
@@ -316,6 +456,11 @@ module Sigfactory
           unless candidates.empty?
             found.reject! { _1.last == UNSEEN }
             candidates.each do |call|
+              if said.empty? && compatible_slot?(claim, call)
+                roots.checked_argument?(claim, call.path, call.line)
+                next
+              end
+
               place = "#{call.path}:#{call.line}".sub(TEMPLATE, "\\1")
               found << ["unread", place, "check whether this call of `#{call.name}` reaches the declared method and supplies this parameter"]
             end
@@ -332,8 +477,14 @@ module Sigfactory
         end
         found.concat(said)
         key = claim.name == "initialize" ? "::#{claim.owner}.new" : "::#{claim.owner}#{claim.singleton ? "." : "#"}#{claim.name}"
-        guards.fetch([claim.kind, key], []).each do |at|
-          found << ["unread", at, "check which constant Ruby finds for this class test before relying on the narrowed type"]
+        guards.fetch([claim.kind, key], []).each do |at, why|
+          found << ["unread", at, why]
+        end
+        if !found.empty? && %w[argument rest].include?(role) && (entry = roots.entry(claim, judged))
+          site, writes = entry
+          entries << [claim, site]
+          found.clear
+          writes.each { |at| found << ["unread", at, "check this write or possible change to `#{claim.parameter}` after its entry check"] }
         end
         found.uniq.map do |kind, at, what|
           if kind == "rule" && what.start_with?("the value written at ", "the value passed at ") && what.include?("is untyped")
@@ -347,11 +498,20 @@ module Sigfactory
           Leak.new(path: claim.path, line: claim.line, type: claim.type, subject: claim.subject, kind:, at:, what:)
         end
       end
-      [claims.reject { %w[reader writer].include?(_1.kind) }, leaks]
+      [claims.reject { %w[reader writer].include?(_1.kind) }, leaks, entries, roots.caller_checks]
     end
 
     NO_WRITE = "no write of it was read, so a read of it may give nil" #: String
     UNSEEN = "no value was compared with it" #: String
+
+    #: (HandLines::Claim, Parameters::Call) -> bool
+    def self.compatible_slot?(claim, call)
+      return false if call.spread || call.placed
+      given = claim.number ? call.arguments[claim.number]&.last : call.keywords[claim.parameter.to_s]
+      return false unless given && !given.empty? && !given.match?(/\b(?:untyped|bot)\b/)
+
+      Rules.outside(given, claim.type).empty?
+    end
 
     # What a call that reached no method may still bring to a parameter: nil
     # where it passes nothing there, or only what the line says.
@@ -491,7 +651,12 @@ module Sigfactory
           ["rule", at, reason.sub(/, so sigfactory leaves (?:it|its result|its parameters) untyped\z/, "")]
         end #: Array[[String, String?, String]]
         definitions&.each do |body|
-          rows << ["unread", "#{body.path}:#{body.line}", "check `#{claim.parameter}` at entry to `#{claim.name}`: a caller the checker cannot follow may supply it"]
+          advice = if @judged.records.include?("::#{claim.type.delete_prefix("::").delete_suffix("?")}")
+                     "check that `#{claim.parameter}` is a saved record before passing it. A class check at entry also accepts unsaved records"
+                   else
+                     "check `#{claim.parameter}` at entry to `#{claim.name}` with a raising class check, or check each value before passing it"
+                   end
+          rows << ["unread", "#{body.path}:#{body.line}", advice]
         end
         # Such calls all bring one value, the default's, so one row says it.
         left, rows = rows.partition { _1.last.match?(DEFAULTED) }
@@ -615,13 +780,20 @@ module Sigfactory
       # @rbs @class_tests: ClassTests?
       # @rbs @records: Set[String]
       # @rbs @classes: Set[String]
+      # @rbs @nested: Set[String]
+      # @rbs @unmixed: Set[String]?
       # @rbs @text: ^(String) -> String?
+
+      attr_reader :caller_checks #: Set[[HandLines::Claim, String]]
 
       # @rbs calls: Array[Parameters::Call]
       # @rbs results: Array[Results::Result]
       # @rbs &text: (String) -> String?
-      #: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?) { (String) -> String? } -> void
-      def initialize(calls, results, classes, records, class_tests = nil, &text)
+      #: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?, ?Set[String], ?Set[String]?) { (String) -> String? } -> void
+      def initialize(calls, results, classes, records, class_tests = nil, nested = Set.new, unmixed = nil, &text)
+        @unmixed = unmixed
+        @nested = nested
+        @caller_checks = Set.new
         @class_tests = class_tests
         @records = records
         @classes = classes
@@ -736,9 +908,9 @@ module Sigfactory
       # A checker may have narrowed a local already. Its apparent agreement
       # with a handwritten result or parameter then rests on the constant
       # in the test naming the expected class at run time.
-      #: (Array[Parameters::Call]) -> Hash[[String, String], Array[String]]
+      #: (Array[Parameters::Call]) -> Hash[[String, String], Array[[String, String]]]
       def guarded_sites(calls)
-        sites = {} #: Hash[[String, String], Array[String]]
+        sites = {} #: Hash[[String, String], Array[[String, String]]]
         paths = calls.group_by(&:path)
         (paths.keys | @results.keys.map(&:first)).each do |path|
           text = @text.call(path) || ""
@@ -747,7 +919,13 @@ module Sigfactory
           rows = paths.fetch(path, [])
           tree = Trees.of(text).value
           walk(tree, tree) do |node, body|
+            # A type checker can narrow even an untyped receiver of
+            # is_a?. The object itself can supply a different answer.
+            predicate = node.predicate if node.is_a?(Prism::UnlessNode)
+            receiver_guard = predicate.is_a?(Prism::CallNode) && %i[is_a? kind_of?].include?(predicate.name) &&
+              node.is_a?(Prism::UnlessNode) && raises?(node.statements, path)
             tests = case node
+                    when Prism::UnlessNode then [nil]
                     when Prism::WhenNode then node.conditions
                     when Prism::InNode then [node.pattern]
                     when Prism::CallNode
@@ -757,10 +935,11 @@ module Sigfactory
                       end
                     else next
                     end
-            next unless tests.any? { |test| (test.is_a?(Prism::ConstantReadNode) || test.is_a?(Prism::ConstantPathNode)) && @class_tests&.shadowed?(test) }
+            next unless receiver_guard || tests.any? { |test| (test.is_a?(Prism::ConstantReadNode) || test.is_a?(Prism::ConstantPathNode)) && @class_tests&.shadowed?(test) }
 
             line = node.location.start_line
-            place = "#{path}:#{line}"
+            why = receiver_guard ? "the receiver can override its class check" : "check which constant Ruby finds for this class test before relying on the narrowed type"
+            place = ["#{path}:#{line}", why] #: [String, String]
             result = @results[[path, body.location.start_line]]
             if result
               key = "#{result.owner}#{result.singleton ? "." : "#"}#{result.name}"
@@ -768,6 +947,7 @@ module Sigfactory
             end
             rows.each do |call|
               # A multiline call can begin before the guard in its argument.
+              next if receiver_guard && call.line < line
               next unless call.line.between?(body.location.start_line, body.location.end_line)
 
               call.reached.each { |key| (sites[["argument", key]] ||= []) << place }
@@ -775,6 +955,131 @@ module Sigfactory
           end
         end
         sites
+      end
+
+      # A single required input, a non-returning guard and the write.
+      # No earlier call on self, default, rescue or alternate exit can
+      # publish an uninitialized object. Keep later or unknown writes.
+      #: (HandLines::Claim, Inputs?) -> bool
+      def guarded_write?(claim, inputs)
+        return false unless inputs
+
+        owner = "::#{claim.owner}"
+        writes = inputs.writes.select { _1.owner == owner && _1.name == claim.name }
+        write = writes.first
+        return false unless writes.one? && write && !write.singleton && write.within == "initialize" && Rules.outside(write.type, claim.type).empty?
+
+        defs = inputs.results.select { _1.owner == owner && _1.name == "initialize" && !_1.singleton }
+        result = defs.first
+        return false unless defs.one? && result && result.path == write.path
+
+        tree = Trees.of(@text.call(write.path) || "").value
+        found = false
+        walk(tree, tree) do |node, _|
+          next unless node.is_a?(Prism::DefNode) && node.name == :initialize && node.location.start_line == result.line
+          next unless node.body.is_a?(Prism::StatementsNode) && node.body.body.size == 2
+
+          guard, store = node.body.body
+          next unless store.is_a?(Prism::InstanceVariableWriteNode) && store.name.to_s == claim.name && store.location.start_line == write.line
+          value = store.value
+          next unless value.is_a?(Prism::LocalVariableReadNode) && node.parameters&.slice == value.name.to_s
+          next unless guard.is_a?(Prism::UnlessNode) && !guard.else_clause && raises?(guard.statements, write.path)
+          next unless simple_raise?(guard.statements, value.name) && guard.predicate.is_a?(Prism::CallNode)
+          next unless guard.predicate.receiver.is_a?(Prism::ConstantReadNode)
+
+          found = accepts?(guard.predicate, value.name, write.path, claim.type, initialization: true, owner: claim.owner)
+        end
+        found
+      end
+
+      # Only this definition's body benefits. The call itself still happened.
+      #: (HandLines::Claim, Judged) -> [String, Array[String]]?
+      def entry(claim, judged)
+        inputs = judged.inputs
+        return unless inputs && claim.parameter
+        owner = "::#{claim.owner}"
+        defs = inputs.results.select { _1.owner == owner && _1.name == claim.name && _1.singleton == claim.singleton }
+        result = defs.first
+        return unless defs.one? && result
+
+        return if judged.named.key?([result.path, result.line])
+
+        return unless only_body?(claim, judged, inputs, result)
+
+        tree = Trees.of(@text.call(result.path) || "").value
+        nodes = [] #: Array[Prism::DefNode]
+        walk(tree, tree) do |node, _|
+          nodes << node if node.is_a?(Prism::DefNode) && node.name.to_s == claim.name && node.location.start_line == result.line
+        end
+        node = nodes.first
+        return unless nodes.one? && node && node.body.is_a?(Prism::StatementsNode)
+        params = node.parameters
+        return unless params && params.optionals.empty? && params.posts.empty?
+        return unless params.keywords.all? { _1.is_a?(Prism::RequiredKeywordParameterNode) || (_1.is_a?(Prism::OptionalKeywordParameterNode) && (_1.value.is_a?(Prism::FalseNode) || _1.value.is_a?(Prism::NilNode))) }
+
+        local = claim.parameter.to_sym
+        first = node.body.body.first
+        return unless params.requireds.all? { _1.is_a?(Prism::RequiredParameterNode) }
+        if claim.kind == "rest"
+          return unless params.rest.is_a?(Prism::RestParameterNode) && params.rest.name == local && params.requireds.size == claim.number
+          return unless first.is_a?(Prism::CallNode) && first.name == :each && !first.arguments && first.receiver.is_a?(Prism::LocalVariableReadNode) && first.receiver.name == local
+          return if judged.other_each
+          each = @calls.fetch([result.path, first.location.start_line, "each"], [])
+          return unless each.one? && each.first.reached == ["::Array#each"]
+          block = first.block
+          return unless block.is_a?(Prism::BlockNode) && block.parameters.is_a?(Prism::BlockParametersNode)
+          item = block.parameters.parameters&.requireds&.first
+          return unless item.is_a?(Prism::RequiredParameterNode) && block.parameters.slice == "|#{item.name}|"
+          return unless block.body.is_a?(Prism::StatementsNode) && block.body.body.one?
+
+          guard = block.body.body.first
+          checked = item.name
+        else
+          param = claim.number ? params.requireds[claim.number] : params.keywords.find { _1.is_a?(Prism::RequiredKeywordParameterNode) && _1.name == local }
+          return unless (param.is_a?(Prism::RequiredParameterNode) || param.is_a?(Prism::RequiredKeywordParameterNode)) && param.name == local
+
+          # Only skip a check of another required parameter. Its success
+          # path reads just that parameter and runs the built-in class test.
+          guard = node.body.body.find do |statement|
+            next true unless statement.is_a?(Prism::UnlessNode) && !statement.else_clause
+            test = statement.predicate
+            next true unless test.is_a?(Prism::CallNode) && test.receiver.is_a?(Prism::ConstantReadNode)
+            other = test.arguments&.arguments&.first
+            next true unless other.is_a?(Prism::LocalVariableReadNode) && other.name != local
+            next true unless params.requireds.any? { _1.is_a?(Prism::RequiredParameterNode) && _1.name == other.name } ||
+              params.keywords.any? { _1.is_a?(Prism::RequiredKeywordParameterNode) && _1.name == other.name }
+
+            !raises?(statement.statements, result.path) || !simple_raise?(statement.statements, other.name) ||
+              !accepts?(test, other.name, result.path, test.receiver.slice, initialization: true, owner: claim.owner)
+          end
+          checked = local
+        end
+        return unless guard.is_a?(Prism::UnlessNode) && !guard.else_clause && raises?(guard.statements, result.path) && simple_raise?(guard.statements, checked)
+        return unless accepts?(guard.predicate, checked, result.path, claim.type, owner: claim.owner)
+
+        writes = [] #: Array[String]
+        reads = Set.new #: Set[Integer]
+        walk(node.body, node) do |part, _|
+          return if part.is_a?(Prism::SuperNode) || part.is_a?(Prism::ForwardingSuperNode)
+          return if part.is_a?(Prism::CallNode) && %i[binding eval local_variable_set].include?(part.name)
+          if claim.kind == "rest"
+            # A direct, non-mutating read of the fresh rest array is safe.
+            # An alias, an indexed write or passing it on needs inspection.
+            if part.is_a?(Prism::CallNode) && part.receiver.is_a?(Prism::LocalVariableReadNode) &&
+                (part == first || (%i[sum length size empty?].include?(part.name) && !part.arguments && !part.block))
+              reads << part.receiver.location.start_offset if part.receiver
+            end
+            if part.is_a?(Prism::LocalVariableReadNode) && part.name == local && !reads.include?(part.location.start_offset)
+              writes << "#{result.path}:#{part.location.start_line}"
+            end
+          end
+          next unless part.is_a?(Prism::LocalVariableWriteNode) || part.is_a?(Prism::LocalVariableTargetNode) ||
+            part.is_a?(Prism::LocalVariableAndWriteNode) || part.is_a?(Prism::LocalVariableOrWriteNode) || part.is_a?(Prism::LocalVariableOperatorWriteNode)
+          next unless part.name == local
+
+          writes << "#{result.path}:#{part.location.start_line}"
+        end
+        ["#{result.path}:#{guard.location.start_line}", writes.uniq]
       end
 
       # The argument must be the first thing evaluated after the guard.
@@ -822,18 +1127,99 @@ module Sigfactory
             found = true if accepts?(guard.predicate, value.name, path, claim.type)
           end
         end
-        found && count == 1
+        return false unless found && count == 1
+
+        @caller_checks << [claim, "#{path}:#{line}"]
+        true
       end
 
       private
 
-      #: (Prism::Node, Symbol, String, String) -> bool
-      def accepts?(predicate, local, path, type)
+      # A guard protects only its own body. Include all possible receivers
+      # even for constructors, which have no result method with a family.
+      # A module may be prepended indirectly or extend a single receiver.
+      #: (HandLines::Claim, Judged, Inputs, Results::Result) -> bool
+      def only_body?(claim, judged, inputs, result)
+        methods = inputs.methods.select { _1.owner == result.owner && _1.name == claim.name && _1.singleton == claim.singleton }
+        return false if methods.empty? && claim.name != "initialize"
+        return false if methods.any? { _1.overloaded || _1.replaced || _1.over || !_1.family.empty? || !_1.ahead.empty? }
+
+        parents = judged.parents
+        candidates = judged.inventory.select do |definition|
+          # As in ClosedWorld, a prepend contributes its module's own
+          # definitions and a computed load contributes the loaded texts.
+          if definition.names
+            next false unless ClosedWorld.gives?(definition, claim.name)
+          else
+            next false if definition.label.start_with?("prepend", Redefined::COMPUTED_LOAD)
+          end
+
+          owners = definition.owners
+          next true unless owners
+
+          owners.any? do |owner|
+            name = owner.delete_prefix("::")
+            # A module may supply an instance method to a class or its
+            # singleton class. A guarded module has no fixed set of hosts.
+            next true unless parents.key?(claim.owner)
+            next true if !definition.singleton && !parents.key?(name)
+            next false unless definition.singleton.nil? || definition.singleton == claim.singleton
+
+            above, complete = Receivers.ancestry(parents, name)
+            !complete || above.include?(claim.owner) || Receivers::ROOTS.include?(claim.owner)
+          end
+        end
+        only = candidates.first
+        candidates.one? && !only.nil? && only.def && only.path == result.path && only.line == result.line
+      end
+
+      # Evaluating a message must not publish self or exit before the write.
+      #: (Prism::StatementsNode?, Symbol) -> bool
+      def simple_raise?(statements, local)
+        call = statements&.body&.first
+        return false unless call.is_a?(Prism::CallNode)
+
+        args = call.arguments&.arguments || []
+        return true if args.empty?
+        return true if args.one? && message?(args.first, local)
+
+        exception, message = args
+        !exception.nil? && args.size <= 2 && %w[TypeError ArgumentError RuntimeError StandardError].include?(exception.slice.delete_prefix("::")) &&
+          (message.nil? || message?(message, local))
+      end
+
+      # Interpolation runs only on the failing branch. Permit a read of
+      # the rejected argument, never an assignment or an arbitrary send.
+      #: (Prism::Node, Symbol) -> bool
+      def message?(message, local)
+        return true if message.is_a?(Prism::StringNode)
+        return false unless message.is_a?(Prism::InterpolatedStringNode) && @class_tests&.inspect_replaced? == false
+
+        message.parts.all? do |part|
+          next true if part.is_a?(Prism::StringNode)
+          next false unless part.is_a?(Prism::EmbeddedStatementsNode) && part.statements&.body&.one?
+
+          read = part.statements&.body&.first
+          read.is_a?(Prism::CallNode) && read.name == :inspect && !read.arguments && !read.block &&
+            read.receiver.is_a?(Prism::LocalVariableReadNode) && read.receiver.name == local
+        end
+      end
+
+      #: (Prism::Node, Symbol, String, String, ?initialization: bool, ?owner: String?) -> bool
+      def accepts?(predicate, local, path, type, initialization: false, owner: nil)
         checks = predicate.is_a?(Prism::OrNode) ? [predicate.left, predicate.right] : [predicate]
         return false unless checks.all? do |test|
           next false unless test.is_a?(Prism::CallNode) && test.name == :=== && !test.block
           next false unless test.receiver.is_a?(Prism::ConstantReadNode) || test.receiver.is_a?(Prism::ConstantPathNode)
 
+          # A namespace opened through a constant alias may hide the
+          # top-level guard class even if the checker reports that class.
+          if test.receiver.is_a?(Prism::ConstantReadNode)
+            next false if @nested.include?(test.receiver.name.to_s)
+            next false if (unmixed = @unmixed) && (!owner || !unmixed.include?(owner))
+          else
+            next false if test.receiver.parent
+          end
           next false if @class_tests&.other_answer?(test.receiver)
 
           args = test.arguments&.arguments
@@ -847,7 +1233,7 @@ module Sigfactory
           rows = @calls.fetch([path, line, "==="], [])
           rows.size == count && rows.all? do |row|
             name = row.receiver_type.to_s[/\Asingleton\(::([\w:]+)\)\z/, 1]
-            next false unless name && row.reached == ["::Module#==="] && !@records.include?("::#{name}")
+            next false unless name && row.reached == ["::Module#==="] && (initialization || !@records.include?("::#{name}"))
 
             arms.any? { |arm| arm.delete_prefix("::") == name || (arm == "nil" && name == "NilClass") }
           end

@@ -8,11 +8,11 @@ require_relative "examples"
 require "tmpdir"
 require "json"
 
-def exercise(example)
+def exercise(example, subject = nil)
   Dir.mktmpdir do |dir|
     {
       "desk.gemspec" => 'Gem::Specification.new { |s| s.name = "desk"; s.version = "1.0"; s.summary = "Desk"; s.authors = ["Nobody"]; s.files = ["lib/desk.rb"] }',
-      "lib/desk.rb" => example.ruby,
+      **(example.ruby.is_a?(Hash) ? example.ruby : { "lib/desk.rb" => example.ruby }),
       "sig/hand/desk.rbs" => example.signature,
       "Steepfile" => "target :lib do\n  check \"lib\"\n  signature \"sig\"\nend\n",
       "config/sigfactory.rb" => "Sigfactory.infer_types = true\n"
@@ -23,14 +23,23 @@ def exercise(example)
     end
     RBS::Parser.parse_signature(example.signature)
     code = "require 'desk'; exit((#{example.broken}) ? 0 : 1)"
-    raise example.name unless system(RbConfig.ruby, "-I#{dir}/lib", "-e", code)
+    raise example.name unless system(RbConfig.ruby, "-I#{dir}/lib", "-e", code, chdir: dir)
 
     status, out, err = Shop.sigfactory(dir, "assumed", "--leaks", "--json")
     raise "#{example.name}: #{err}" unless status == 0
 
     rows = out.lines.map { JSON.parse(_1) }
-    rows.any? { _1["path"] == "sig/hand/desk.rbs" && _1["line"] == example.line }
+    rows.any? { _1["path"] == "sig/hand/desk.rbs" && _1["line"] == example.line && (!subject || _1["subject"] == subject) }
   end
+end
+
+if ARGV == ["--entry"]
+  require_relative "entry"
+  cases = Entry.cases
+  failures = cases.reject { |example, subject, expected, _| exercise(example, subject) == expected }
+  failures.each { |example, _, expected, _| puts "#{expected ? 'Missing' : 'Unexpected'} #{example.name}" }
+  puts "#{cases.size} definitions, #{cases.sum(&:last)} calls, #{failures.size} mismatches"
+  exit(failures.empty? ? 0 : 1)
 end
 
 cases = Examples.all

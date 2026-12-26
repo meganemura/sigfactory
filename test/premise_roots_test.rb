@@ -84,6 +84,35 @@ class PremiseRootsTest < Minitest::Test
     end
   end
 
+  def test_shared_summary_maps_each_leak_to_its_original_root
+    Dir.mktmpdir do |root|
+      reader = Sigfactory::PremiseRoots.new(root)
+      reader.add("method" => "Cart#save", "assumed" => "one caller")
+      sites = %w[cart.rb:2 cart.rb:3 cart.rb:2]
+      sites.each_with_index do |site, index|
+        reader.add("path" => "cart.rbs", "line" => index + 1, "column" => 7,
+                   "subject" => "item of Cart#save", "kind" => "rule", "type" => "String",
+                   "at" => site, "what" => "the value passed at #{site} is untyped")
+      end
+      json = reader.lines(json: true)
+      lines = reader.lines(json: false)
+      assert_equal 2, lines.size
+      assert_includes lines.first, "one caller"
+      assert_includes lines.last, "3 leaks at 2 places"
+      assert_includes lines.last, "[--leaks --json lines 1-3]"
+      original = json.map { JSON.parse(_1) }
+      refs = original.each_index.select { original[_1]["kind"] == "rule" }.map { _1 + 1 }
+      assert_includes lines.last, "[--roots --json lines #{Sigfactory::Leaks.ranges(refs)}]"
+      assert_equal 2, refs.size
+      assert_equal 2, refs.map { original[_1 - 1]["id"] }.uniq.size
+      sites.each_with_index do |site, i|
+        item = original.find { _1["site"] == site }
+        assert_includes item["declarations"].map { _1.values_at("path", "line", "column") }, ["cart.rbs", i + 1, 7]
+      end
+      assert_equal json, reader.lines(json: true)
+    end
+  end
+
   def test_an_unlocated_overload_keeps_both_columns_and_counts_the_name_once
     Dir.mktmpdir do |root|
       text = "class Cart\n  def tax: () -> String | (untyped) -> String\nend\n"
