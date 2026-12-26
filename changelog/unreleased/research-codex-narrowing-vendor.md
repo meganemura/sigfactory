@@ -1,0 +1,1 @@
+- Keep activated gems in Bundler's local cache with the libraries when looking for calls in the app. Files the app loads directly still count, as do possible targets of a dynamic load.

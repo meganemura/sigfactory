@@ -1,0 +1,123 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class LocalGemsTest < Minitest::Test
+  CACHE = "vendor/cache/kit/lib/price.rb"
+  OTHER = "vendor/cache/kit/lib/tax.rb"
+  PATH = "vendor/packages/box/lib/box.rb"
+  MANUAL = "vendor/manual/lib/manual.rb"
+  LOCK = "PATH\n  remote: vendor/packages/box\n  specs:\n    box (1.0)\n"
+
+  def apart(code, extra = {})
+    files = { "app/item.rb" => code, CACHE => "class Price; end", OTHER => "class Tax; end",
+              MANUAL => "class Manual; end", PATH => "class Box; end",
+              "vendor/cache/kit-extra/lib/note.rb" => "class Note; end" }
+    Dir.mktmpdir do |dir|
+      files.merge(extra).merge("Gemfile.lock" => LOCK).each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      app = Sigfactory::Workspace.new(dir)
+      def app.local_gems = ["vendor/cache/kit/"]
+      files.keys.reject { app.other_texts([]).key?(_1) }.sort
+    end
+  end
+
+  def test_only_the_library_roots_count
+    assert_equal [CACHE, OTHER, PATH], apart("load '#{MANUAL}'")
+    assert_equal [OTHER, PATH], apart("load '#{CACHE}'")
+    assert_equal [CACHE, OTHER], apart("require_relative '../vendor/packages/box/lib/box'")
+    assert_equal [OTHER, PATH], apart("autoload :Price, 'price'")
+    assert_equal [PATH], apart("load '#{MANUAL}'", MANUAL => "load '#{CACHE}'", CACHE => "require_relative 'tax'")
+  end
+
+  def test_an_unknown_path_keeps_library_code
+    ["load ARGV.first", "Kernel.load(file)", "send(:load, name)", "require_relative target",
+     "eval(File.read(path))", "Dir['lib/*']; load ENV.fetch('FILE')", "autoload :Price, file",
+     "Dir['**/*.rb'].each { |name| load name }"].each do |text|
+      assert_empty apart(text), text
+    end
+    assert_empty apart("require 'box'", PATH => "load file")
+  end
+
+  def test_installed_gems_and_their_direct_loads
+    path = "vendor/bundle/ruby/4.0.0/gems/kit-1.0/lib/price.rb"
+    files = [path]
+    loaded = ->(code) { Sigfactory::ToolFiles.loaded_gems(files, { "app/item.rb" => code }, Sigfactory::Workspace::INSTALLED_GEMS) }
+    assert_empty loaded.("require 'price'")
+    assert_equal files, loaded.("load '#{path}'")
+    assert_equal files, loaded.("require_relative '../#{path}'")
+    assert_equal files, loaded.("load ARGV.first")
+  end
+
+  def test_only_a_known_binstub_or_directory_leaves_the_other_gems_apart
+    all = [CACHE, OTHER, PATH]
+    assert_equal all, apart('load Gem.bin_path("clip", "clip")')
+    assert_empty apart('load Gem.bin_path(name, "clip")')
+    assert_empty apart('module Gem; def self.bin_path(*) = "price.rb"; end; load Gem.bin_path("clip", "clip")')
+    assert_equal all, apart('require "support/#{File.basename(path)}"')
+    assert_equal [PATH], apart('require "kit/lib/#{File.basename(path)}"')
+    assert_empty apart('require "support/#{path}"')
+    assert_equal all, apart('require_relative "price"')
+    assert_empty apart("true", "app/show.erb" => "<% load name %>")
+    assert_equal all, apart("true", "app/show.erb" => "<%# load name %>")
+  end
+
+  def test_the_path_alone_is_no_evidence
+    Dir.mktmpdir do |dir|
+      [CACHE, MANUAL, PATH].each do |path|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), "class Box; def price = 1; end")
+      end
+      assert_equal [CACHE, MANUAL, PATH], Sigfactory::Workspace.new(dir).other_texts([]).keys.sort
+    end
+  end
+
+  # Bundler changes the active specs and load path for the whole process.
+  def test_bundler_selects_the_cached_copy_as_a_library
+    Dir.mktmpdir do |dir|
+      %w[parts/kit vendor/cache/kit].each do |folder|
+        root = File.join(dir, folder)
+        FileUtils.mkdir_p(File.join(root, "lib"))
+        File.write(File.join(root, "kit.gemspec"), <<~GEM)
+          Gem::Specification.new do |s|
+            s.name = "kit"
+            s.version = "1.0"
+            s.authors = ["A"]
+            s.summary = "Kit"
+            s.files = ["lib/price.rb"]
+          end
+        GEM
+        File.write(File.join(root, "lib/price.rb"), "class Price; def amount = 1; end")
+      end
+      FileUtils.touch(File.join(dir, "vendor/cache/kit/.bundlecache"))
+      File.write(File.join(dir, "Gemfile"), 'gem "kit", path: "parts/kit", require: false')
+      script = <<~'CODE'
+        require "sigfactory"
+        require "sigfactory/reflect"
+        require "bundler"
+        Bundler.with_unbundled_env do
+          Bundler.reset!
+          ENV["BUNDLE_GEMFILE"] = File.expand_path("Gemfile")
+          ENV["BUNDLE_FROZEN"] = "false"
+          Bundler.setup
+          root = File.realpath(".")
+          gem = Gem.loaded_specs.fetch("kit").full_gem_path
+          abort "not a library" unless Sigfactory::Reflect.library_folders(root).include?(gem)
+          cached = "vendor/cache/kit/lib/price.rb"
+          abort "wrong copy" unless gem == File.join(root, "vendor/cache/kit")
+          abort "foreign bundle" unless Sigfactory::Workspace.new("parts").local_gems.empty?
+          ["", "load '#{cached}'", "load ARGV.first"].each do |source|
+            File.write("app.rb", source)
+            files = Sigfactory::Workspace.new(root).other_texts([])
+            abort "lost checkout" unless files.key?("parts/kit/lib/price.rb")
+            abort "wrong files for #{source}" unless files.key?(cached) == !source.empty?
+          end
+        end
+      CODE
+      out, status = Open3.capture2e(RbConfig.ruby, "-I#{Shop::LIB}", "-e", script, chdir: dir)
+      assert status.success?, out
+    end
+  end
+end

@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "../trees"
+require_relative "loaded_files"
 
 module Sigfactory
   # Pure: a Ruby text in, the patterns of the files it may run out, as
@@ -81,7 +82,96 @@ module Sigfactory
       found.uniq.reject { _1.start_with?("gem:") }
     end
 
+    # For gems keep every file on an unresolved load, even beside a
+    # listing that might not be its source. A template may carry Ruby.
+    # @rbs path: String
+    # @rbs text: String
+    #: (String, String) -> Array[String]
+    def self.for_gems(path, text)
+      # A binstub only identifies an executable where the app gives
+      # Gem.bin_path no other meaning.
+      return [EVERY] if text.include?("bin_path") && text.gsub(/\bload\b[ (]*Gem\.bin_path\(/, "").match?(/\bbin_path\b/)
+      return [] unless text.match?(LoadedFiles::WORDS)
+
+      text = text.gsub(/<%#.*?%>/m, "") if path.end_with?(".erb")
+      return [] unless text.match?(LoadedFiles::WORDS)
+
+      parsed = Trees.of(text)
+      return [EVERY] unless parsed.success?
+
+      new(parsed.value).gem_patterns(path)
+    end
+
+    # @rbs path: String
+    #: (String) -> Array[String]
+    def gem_patterns(path)
+      found = [] #: Array[String]
+      @nodes.each do |node|
+        case node
+        when Prism::StringNode, Prism::SymbolNode
+          next if node.is_a?(Prism::SymbolNode) && node.slice.end_with?(":")
+
+          return [EVERY] if LoadedFiles::RUN_NAMES.include?(node.unescaped)
+        when Prism::CallNode
+          next unless LoadedFiles::RUNS.include?(node.name) || LoadedFiles::TAKES.include?(node.name)
+          next if LoadedFiles::PRIVATE.include?(node.name) && !own?(node.receiver)
+
+          arg = node.arguments&.arguments&.at(node.name == :autoload ? 1 : 0)
+          if EVALS.include?(node.name)
+            next if !arg && node.block.is_a?(Prism::BlockNode)
+            next if (arg.is_a?(Prism::StringNode) || arg.is_a?(Prism::InterpolatedStringNode)) && !arg.slice.match?(LoadedFiles::WORDS) && !arg.slice.match?(/\b(?:read|binread|open)\b/)
+          end
+          return [EVERY] unless arg
+          if node.name == :parse_file
+            found.concat(run(arg))
+          elsif LoadedFiles::TAKES.include?(node.name) || EVALS.include?(node.name)
+            return [EVERY]
+          elsif arg.is_a?(Prism::CallNode) && arg.name == :expand_path && (first = arg.arguments&.arguments&.first).is_a?(Prism::StringNode)
+            found << first.unescaped
+            found << File.basename(first.unescaped)
+          elsif arg.is_a?(Prism::StringNode)
+            name = arg.unescaped
+            # A relative require starts beside the caller. A bare
+            # require can start anywhere on the load path.
+            if name.start_with?("/") || name.match?(/[\[\]{}*?\\]/)
+              return [EVERY]
+            elsif node.name == :require_relative
+              found << File.expand_path(name, "/#{File.dirname(path)}").delete_prefix("/")
+            elsif name.split("/").include?("..")
+              found << File.basename(name)
+            else
+              found << name
+            end
+          elsif arg.is_a?(Prism::InterpolatedStringNode) && basename_tail?(arg)
+            found << shape(arg)
+          elsif arg.is_a?(Prism::CallNode) && Redefined.gem_bin?(arg)
+            executable = arg.arguments&.arguments&.last
+            return [EVERY] unless executable.is_a?(Prism::StringNode)
+
+            found << executable.unescaped
+          else
+            return [EVERY]
+          end
+        end
+      end
+      found
+    end
+
     private
+
+    # A single File.basename after a fixed directory cannot add another
+    # path component. An arbitrary interpolation may introduce "..".
+    # @rbs node: Prism::InterpolatedStringNode
+    #: (Prism::InterpolatedStringNode) -> bool
+    def basename_tail?(node)
+      prefix, tail = node.parts
+      return false unless node.parts.size == 2 && prefix.is_a?(Prism::StringNode) && prefix.unescaped.end_with?("/")
+      return false unless tail.is_a?(Prism::EmbeddedStatementsNode)
+
+      body = tail.statements&.body || []
+      call = body.first
+      body.size == 1 && call.is_a?(Prism::CallNode) && call.name == :basename && call.receiver&.slice.to_s.delete_prefix("::") == "File"
+    end
 
     # @rbs names: Set[Symbol]
     #: (Set[Symbol]) -> Array[Prism::CallNode]

@@ -55,12 +55,38 @@ module Sigfactory
     # text may name a folder to run.
     COMMANDS = %r{\A(?:bin|script|config)/(?!locales/)|\A(?:Procfile[\w.]*|Makefile)\z} #: Regexp
 
+    # @rbs lock: String?
+    #: (String?) -> Array[String]
+    def self.locked(lock)
+      lock.to_s.scan(%r{^PATH\n  remote: (?:\./)?vendor/\S+$}).map { "#{_1.to_s.split(" ").last.to_s.delete_prefix("./")}/" }
+    end
+
+    # The files of libraries the app may run directly. A normal require
+    # on the installed load path stays a library reference. A path into
+    # the installation itself, or a load with no known target, counts.
+    # @rbs paths: Array[String]
+    # @rbs texts: Hash[String, String]
+    # @rbs installed: Regexp
+    #: (Array[String], Hash[String, String], Regexp) -> Array[String]
+    def self.loaded_gems(paths, texts, installed)
+      return [] if paths.empty?
+
+      runs = texts.flat_map { |path, text| RunPatterns.for_gems(path, text) }.uniq
+      return paths if runs.include?(RunPatterns::EVERY)
+
+      direct = runs.grep(installed)
+      paths.select do |path|
+        patterns = path.match?(installed) ? direct : runs
+        !patterns.empty? && run?(path, patterns)
+      end
+    end
+
     # @rbs texts: Hash[String, String]
     # @rbs lock: String? -- the text of the lock beside the Gemfile
     # @rbs commands: Array[String] -- the texts of COMMANDS that are no Ruby
     #: (Hash[String, String], ?lock: String?, ?commands: Array[String]) -> Set[String]
     def self.of(texts, lock: nil, commands: [])
-      gems = lock.to_s.scan(%r{^PATH\n  remote: (?:\./)?vendor/\S+$}).map { "#{_1.to_s.split(" ").last.to_s.delete_prefix("./")}/" }
+      gems = locked(lock)
       found = texts.keys.select { |path| gems.any? { path.start_with?(_1) } || settings?(path, texts.fetch(path)) || (path.match?(GEMFILE) && !leaves?(texts.fetch(path))) }.to_set
       placed = texts.keys.select { |path| !found.include?(path) && (path.match?(PLACES) || (!path.include?("/") && !path.match?(GEMFILE) && !path.match?(LOOKED_FOR) && !texts.fetch(path).start_with?("#!"))) }
       return found if placed.empty?
