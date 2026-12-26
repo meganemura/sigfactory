@@ -226,3 +226,31 @@ A translator has to keep to these forms, since the proof cannot see where it doe
 | `super` | A call by a name of its own. For each class of the object, the table has a row for each def that may come next in the ancestors of some object of that class, its singleton class included, now or later. After `guest.extend(Loud)` the `super` of Loud runs the def of Guest, though Loud is not in `Guest.ancestors`, and a module that comes later changes which def is next for the classes below too. `above` says nothing of that order. With `prepend M` in `Sub`, both `M` and what `Sub` inherits from are above `Sub`, and yet the `super` of `M` runs the def of `Sub` |
 
 A future translation must connect block execution and repeated field reads to the transfer history.
+
+## Can a test discharge a premise?
+
+[PairedEvidence.lean](PairedEvidence.lean) separates four questions.
+
+* **Which calls count?** For every type to transfer, the source observations must
+  cover the target observations (`transfer_iff`). Removing test calls is safe for
+  production only if the remaining analysis still covers production. Check for
+  redefinitions and shared state. An unread entry point stays open.
+* **Which inputs are possible?** An example supplies a lower bound. Even if it
+  is a genuine production input, it cannot narrow the upper bound by itself
+  (`between`).
+* **Which branch passed?** Suppose one branch returns nil and a setting selects
+  the class returned by the other. A passing assertion that excludes nil can
+  constrain the second branch (`branch`). This requires honest dispatch and
+  preservation of membership across the two settings. A conditional finding
+  supplies no unconditional signature.
+* **Which failures would a test expose?** For each possible first violation at
+  a listed place, either keep the premise or show that some test must fail
+  (`monitored`). The test may differ across violations. There is no obligation
+  after an earlier violation. Keeping every premise recovers the original
+  guarantee (`allListed`).
+
+The branch structure and the location of a call can be read from source.
+Whether an assertion runs, uses the intended implementation and propagates a
+failure needs separate evidence. A mutation detected by a test establishes
+one case. A finite suite can miss an arbitrary violation on an unbounded
+domain (`missed`). A separate argument covering the possible cases is essential.
