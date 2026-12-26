@@ -51,11 +51,12 @@ module Sigfactory
     )
 
     # @rbs text: String
-    #: (String) -> Array[Found]
-    def self.scan(text)
+    # @rbs inherited: Hash[Symbol, Set[Symbol]]
+    #: (String, ?Hash[Symbol, Set[Symbol]]) -> Array[Found]
+    def self.scan(text, inherited = {})
       return [] unless text.include?("render")
 
-      walk(Trees.parse(text).value, text)
+      walk(Trees.parse(text).value, text, inherited)
     end
 
     # Whether the text hands a controller's class, or what that class gives,
@@ -141,6 +142,40 @@ module Sigfactory
       reads == asked
     end
 
+    # A class can inherit its initializer from another file. Reopenings
+    # and qualified names share the last component of the class name.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Hash[Symbol, Set[Symbol]]
+    def self.stored_in(texts)
+      stored = {} #: Hash[Symbol, Set[Symbol]]
+      children = {} #: Hash[Symbol, Set[Symbol]]
+      texts.each do |text|
+        next unless text.include?("initialize") || text.include?("<")
+
+        Trees.nodes(Trees.of(text).value).each do |node|
+          next unless node.is_a?(Prism::ClassNode)
+
+          own = kept(node)
+          (stored[node.name] ||= Set.new).merge(own) unless own.empty?
+          parent = node.superclass
+          next unless parent.is_a?(Prism::ConstantReadNode) || parent.is_a?(Prism::ConstantPathNode)
+
+          name = parent.name or next
+          (children[name] ||= Set.new) << node.name
+        end
+      end
+      pending = stored.keys
+      pending.each do |name|
+        children[name]&.each do |child|
+          slots = stored[child] ||= Set.new
+          before = slots.size
+          slots.merge(stored.fetch(name))
+          pending << child if slots.size > before
+        end
+      end
+      stored
+    end
+
     # A caller can hand a service ApplicationController.renderer without
     # the controller's name appearing anywhere in the service's file.
     # @rbs scope: Prism::Node
@@ -176,11 +211,14 @@ module Sigfactory
     # @rbs node: Prism::Node
     # @rbs around: String -- the def that holds the node, or the whole text
     # @rbs stored: Set[Symbol]
-    #: (Prism::Node, String, ?Set[Symbol]) -> Array[Found]
-    def self.walk(node, around, stored = Set.new)
-      stored = kept(node) if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+    # @rbs inherited: Hash[Symbol, Set[Symbol]]
+    #: (Prism::Node, String, Hash[Symbol, Set[Symbol]], ?Set[Symbol]) -> Array[Found]
+    def self.walk(node, around, inherited, stored = Set.new)
+      if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+        stored = inherited[node.name] || kept(node)
+      end
       around = node.slice if node.is_a?(Prism::DefNode)
-      found = node.compact_child_nodes.flat_map { walk(_1, around, stored) }
+      found = node.compact_child_nodes.flat_map { walk(_1, around, inherited, stored) }
       case node
       when Prism::AliasMethodNode
         # No call stands there, and the new name runs on self alone.

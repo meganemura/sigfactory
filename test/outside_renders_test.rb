@@ -40,6 +40,16 @@ class OutsideRendersTest < Minitest::Test
     end
   end
 
+  def test_a_parent_in_another_file_can_store_the_renderer
+    ["Holder", "::Holder", "Outer::Holder", "Middle"].product(["renderer", "self.renderer", "@engine", "(@engine)", "@engine.itself"]).each do |parent, receiver|
+      text = "class Maker < #{parent}; def renderer = @engine; def go = #{receiver}.render(name); end"
+      base = "class Holder; def initialize(page) = @engine = page; end"
+      files = [text, "class Middle < Holder; end", base]
+      assert_equal [true], OUTSIDE.scan(text, OUTSIDE.stored_in(files)).map(&:named), text
+      assert_equal [false], OUTSIDE.scan(text, OUTSIDE.stored_in(files.map { _1.sub('= page;', '= Markdown.new;') })).map(&:named), text
+    end
+  end
+
   def test_a_receiver_that_the_words_around_call_a_controller
     {
       "HeldController.render(:show)" => [false, true],
