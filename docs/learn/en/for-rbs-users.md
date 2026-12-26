@@ -3,7 +3,7 @@ title: "sigfactory for people who use RBS"
 description: "For readers who know rbs, Steep, rbs_rails, or TypeProf: the ideas behind it, what it does today, and what it cannot do yet."
 ---
 
-December 24, 2026
+Updated December 26, 2026
 
 sigfactory boots a Rails app once and writes RBS for that app.
 Steep checks the app against it. When the bundle includes a working scarp binary, `sigfactory check` uses scarp by default. Set `SIGFACTORY_CHECKER=steep` to use Steep.

@@ -3,7 +3,7 @@ title: "RBS を使っている人に向けた sigfactory の紹介"
 description: "rbs、Steep、rbs_rails、TypeProf などを知っている人へ。考え方と、今できること、まだできないこと。"
 ---
 
-2026 年 12 月 24 日
+2026 年 12 月 26 日更新
 
 sigfactory は、Rails アプリを一度起動して、そのアプリ用の RBS を生成するツールです。
 その RBS を使って、Steep がアプリのコードを検査します。
