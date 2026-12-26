@@ -202,9 +202,6 @@ module Sigfactory
     # those of them that a method of the class around them calls on self
     @homes: Set[Prism::Node]
 
-    # a place that hands on the name of a call of FILLS
-    @handed: String?
-
     # what the keys that a call joins from parts look like, where it has no other unspelled key
     @shaped: Hash[place, Array[Regexp]]
 
@@ -252,6 +249,10 @@ module Sigfactory
     @modules: Set[String]
 
     @around: String?
+
+    @sent_builders: Hash[place, Set[String]]
+
+    @builders: Hash[String, Set[String]]
 
     @nesting: Array[String]
 
@@ -342,6 +343,9 @@ module Sigfactory
 
     # a call of Object#with whose keys no text spells
     @swaps: String?
+
+    # a place that hands on the name of a call of FILLS
+    @handed: String?
 
     # mixed names each module that the booted app mixes into something. A
     # module that is not one of them may still be put into any class. answers
@@ -452,6 +456,14 @@ module Sigfactory
     # @rbs calls: Hash[place, Array[Parameters::Call]]
     # : (place, String?, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
     def merges?: (place, String?, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+
+    # With send the checker names the dispatcher and the class of the
+    # parent. The generated builder writes a record on the other side.
+    # @rbs place: place
+    # @rbs call: Parameters::Call
+    # @rbs family: Array[String]
+    # : (place, Parameters::Call, Array[String]) -> bool
+    def sent_builder?: (place, Parameters::Call, Array[String]) -> bool
 
     # Whether the call may make a record of the family for an association, as
     # `build_box` does: what it is called on is of another class.
