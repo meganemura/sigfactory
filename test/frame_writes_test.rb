@@ -23,6 +23,10 @@ class FrameWritesTest < Minitest::Test
       assert_equal expected, scan.call("assert_no_difference('((#{name})).#{dispatch}(#{args}); 0') {}", name).sort
       assert_empty scan.call("assert_no_difference('(#{name}).#{dispatch}(:size); 0') {}", name)
     end
+    %w[items @items].product(%w[method public_method], [".call(1)", ".(1)", "[1]", ".to_proc.call(1)", ".to_proc.yield(1)"]).each do |name, take, invoke|
+      assert_equal [1], scan.call("assert_no_difference('#{name}.#{take}(:push)#{invoke}; 0') {}", name)
+      assert_empty scan.call("assert_no_difference('#{name}.#{take}(:size).call; 0') {}", name)
+    end
     assert_equal [1], scan.call("assert_no_difference('@items = [1]; 0') {}", "@items")
   end
 

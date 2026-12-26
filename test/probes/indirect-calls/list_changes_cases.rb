@@ -11,6 +11,10 @@ indirect = ["items", "@items", "(items)", "((@items))"].product(
   %w[assert_no_difference]
 )
 indirect.concat(["(items)", "((@items))"].product([' << "x"', '.push("x")', '.size'], %w[assert_no_difference]))
+%w[items @items].product(%w[method public_method], ['.call("x")', '.("x")', '["x"]', '.to_proc.call("x")', '.to_proc.yield("x")']).each do |name, take, invoke|
+  indirect << [name, ".#{take}(:push)#{invoke}", "assert_no_difference"]
+end
+indirect.concat(%w[items @items].product([".method(:size).call", ".public_method(:size).call"], %w[assert_no_difference]))
 CASES = (direct + indirect).map do |name, operation, assertion|
   expression = "#{name}#{operation}"
   name = name.delete("()")
