@@ -267,6 +267,9 @@ module Sigfactory
     # : () -> Integer
     def init: () -> Integer
 
+    # : (InitProgress) -> Integer
+    def prepare_project: (InitProgress) -> Integer
+
     # What the text of a plain project does not settle, by the class or
     # module it is written in, or by its file at the top: no booted app
     # says what such code defines, as it does for an app's own code.
