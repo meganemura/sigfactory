@@ -14,3 +14,4 @@
 - Unresolved calls now give candidate locations for parameters with no matched calls.
 - Escaped quotes inside literal types no longer turn text into extra union alternatives.
 - Keep guard diagnostics when a replacement for `raise` may return.
+- Keep guards open when a constant may have been assigned through a module or `const_set`.

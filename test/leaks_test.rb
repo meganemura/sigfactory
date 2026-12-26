@@ -34,6 +34,33 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_a_guard_constant_can_be_supplied_by_an_ancestor
+    ["prepend Paint", "const_set(:String, Integer)", "self.const_set('String', Integer)"].each do |replacement|
+      status, found, err, = leaks(<<~RUBY, <<~RBS)
+        require "json"
+        module Paint
+          #{replacement == "prepend Paint" ? "String = Integer" : ""}
+        end
+        class Desk
+          #{replacement}
+          def run(text)
+            value = JSON.parse(text)
+            raise TypeError unless String === value
+            store(value)
+          end
+          private def store(value) = @saved = value
+        end
+      RUBY
+        class Desk
+          def run: (::String text) -> void
+          private def store: (::String value) -> void
+        end
+      RBS
+      assert_equal 0, status, err
+      assert_includes found.map(&:first), "value of Desk#store", replacement
+    end
+  end
+
   def test_an_individual_receiver_can_replace_raise
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       require "json"

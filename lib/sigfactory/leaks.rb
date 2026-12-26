@@ -193,6 +193,7 @@ module Sigfactory
       claims = HandLines.claims(signatures, true)
       roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, judged.class_tests, &text)
       seen = HandLines.of(signatures, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column], _1] }
+      guards = roots.guarded_sites(judged.seen[1])
       rules = Rules.new(judged, early)
       # HandLines goes by the method that a call reached. One that the checker
       # refused, or whose receiver has no type, reached none.
@@ -242,6 +243,10 @@ module Sigfactory
           end
         end
         found.concat(said)
+        key = claim.name == "initialize" ? "::#{claim.owner}.new" : "::#{claim.owner}#{claim.singleton ? "." : "#"}#{claim.name}"
+        guards.fetch([claim.kind, key], []).each do |at|
+          found << ["unread", at, "check which constant Ruby finds for this class test before relying on the narrowed type"]
+        end
         found.uniq.map do |kind, at, what|
           if kind == "rule" && what.start_with?("the value written at ", "the value passed at ") && what.include?("is untyped")
             model = claim.type.split(" & ").first.to_s.delete_prefix("::")
@@ -600,6 +605,38 @@ module Sigfactory
         end
         found << ["unread", nil, "check the arguments of the block, including calls through a forwarded block"] if found.empty?
         found
+      end
+
+      # A checker may have narrowed a local already. Its apparent agreement
+      # with a handwritten result or parameter then rests on the constant
+      # in the test naming the expected class at run time.
+      #: (Array[Parameters::Call]) -> Hash[[String, String], Array[String]]
+      def guarded_sites(calls)
+        sites = {} #: Hash[[String, String], Array[String]]
+        calls.group_by(&:path).each do |path, rows|
+          next unless rows.any? { _1.name == "===" }
+
+          tree = Trees.of(@text.call(path) || "").value
+          walk(tree, tree) do |node, body|
+            next unless node.is_a?(Prism::CallNode) && node.name == :===
+            next unless node.receiver.is_a?(Prism::ConstantReadNode) || node.receiver.is_a?(Prism::ConstantPathNode)
+            next unless @class_tests&.shadowed?(node.receiver)
+
+            line = node.location.start_line
+            place = "#{path}:#{line}"
+            result = @results[[path, body.location.start_line]]
+            if result
+              key = "#{result.owner}#{result.singleton ? "." : "#"}#{result.name}"
+              (sites[["result", key]] ||= []) << place
+            end
+            rows.each do |call|
+              next unless call.line.between?(line, body.location.end_line)
+
+              call.reached.each { |key| (sites[["argument", key]] ||= []) << place }
+            end
+          end
+        end
+        sites
       end
 
       # The argument must be the first thing evaluated after the guard.
