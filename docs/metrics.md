@@ -13,7 +13,7 @@ Each run of [the Targets workflow](../.github/workflows/targets.yml) writes them
 
 ## A. Rename (`rename`)
 
-The share of the application's methods that tydy renames with sigfactory's signatures alone ([the yardstick](goals.md#the-yardstick), number 1).
+The share of the application's methods that tydy renames with sigfactory's signatures alone ([safe renames](goals.md#safe-renames)).
 
 | Key | Meaning |
 | --- | --- |
@@ -54,7 +54,7 @@ The ledger keys them as it keys the app's, and `numbers.rb` says how long that c
 
 ### Everything on (`everything_on`)
 
-Goal 2 and goal 1 with everything on that the run turns on at once: `infer_types`, `check_templates`, and `check_tests`, with the rename stage reading the tests and the compiled templates of that check.
+The renames and the check lines with everything on that the run turns on at once: `infer_types`, `check_templates`, and `check_tests`, with the rename stage reading the tests and the compiled templates of that check.
 The daily run already makes these numbers: after the check of the tests, it renames again on the files and signatures of that check (`renamable_tests` in the run's document).
 So this group adds no pass of its own.
 
@@ -261,7 +261,7 @@ The page draws at most ten charts, chosen to say what sigfactory gives an app, w
 - Truth of the check: the false findings and the share of places with a verdict, on the app and its tests together (`everything_on`).
 - Reach: the share of Ruby files the checker reads (`read`).
 - Evidence: the shipped contracts and the Lean theorems (`trust`), which are the same for every target, each with the latest count split by gem or by part.
-- Rename (goal 2): the two renamable shares of free names, folded under the charts.
+- Safe renames: the two renamable shares of free names, folded under the charts.
 
 Above them, "How much of my app gets typed?" shows the samples that [the samples workflow](../.github/workflows/samples.yml) takes on main when the code changes, for each app with `infer_types` off and on: a table each for the newest, and two charts per app over time, for the places with a type and for the typed calls.
 `verification/metrics/keep_samples.rb` keeps each sample of main in `generation.jsonl` on the `targets` branch, one line for an app at a sigfactory commit, and a new sample of the same commit takes the place of the old one.

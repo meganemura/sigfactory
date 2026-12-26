@@ -666,8 +666,8 @@ False findings
 A dash means no measurement. Pending reviews and recent failures appear in the detailed KPIs.
 横線は計測がないという意味です。レビュー待ちと最近の失敗は「くわしい KPI」にあります。
 
-Verified Ruby Development starts with a measurable goal for RBS. Type every application method without hand-written app signatures, justify every generated signature and aim for zero false findings. These are targets, not current results.
-検証された Ruby 開発は、計れる RBS の目標から始めます。アプリのシグネチャを手で書かずにすべてのメソッドに型をつけ、生成したすべてのシグネチャに根拠を示し、間違った指摘を 0 にすることです。これは目標で、今の結果ではありません。
+Verified Ruby Development starts with a measurable goal for RBS. Give every place in an app a type with the help of a coding agent, show what those types take on trust as a short list and aim for zero false findings. These are targets, not current results.
+検証された Ruby 開発は、計れる RBS の目標から始めます。コーディングエージェントと一緒にアプリのすべての場所に型をつけ、その型が何を信じているかを短い一覧で示し、間違った指摘を 0 にすることです。これは目標で、今の結果ではありません。
 
 The phases below track the type foundation. <a1>Behavioral Diff and Verified Merge</a> also need evidence about execution and effects.
 下の段階は、型の土台についてのものです。<a1>Behavioral Diff と Verified Merge</a> には、実行と影響についての根拠も必要です。
@@ -1017,8 +1017,8 @@ A name as a number, so a certificate's checker compares two names at once instea
 How a check over a list of rows gives back the evidence for each row.
 行の一覧に対する確認から、1 行ずつの根拠をどう取り出すか。
 
-Rename (goal 2)
-リネーム(目標 2)
+Safe renames
+安全なリネーム
 
 The share of names not fixed from outside that tydy renames with sigfactory's signatures alone.
 外から決められていない名前のうち、tydy が sigfactory のシグネチャだけでリネームできるものの割合です。

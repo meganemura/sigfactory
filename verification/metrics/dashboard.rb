@@ -200,9 +200,9 @@ module Dashboard
     ]]
   ].freeze
 
-  # The rename goal (goal 2 of docs/goals.md). Its numbers stay on the page,
+  # The safe renames of docs/goals.md. Their numbers stay on the page,
   # folded under the charts above.
-  KEPT = ["Rename (goal 2)", "The share of names not fixed from outside that tydy renames with sigfactory's signatures alone.", [
+  KEPT = ["Safe renames", "The share of names not fixed from outside that tydy renames with sigfactory's signatures alone.", [
     chart("goal-rename", "Renamable share of free names", "With the app's code only.",
           format: :share, goal: 0.9, value: at("rename", "share_of_free")),
     chart("goal-rename-all-on", "Renamable share of free names, everything on", "With types from bodies, templates, and tests.",

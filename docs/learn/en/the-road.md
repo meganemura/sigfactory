@@ -40,7 +40,7 @@ What if the first one is wrong?
 
 **Sora**: Then the next one is wrong, and the one after that.
 
-**Haru**: Exactly. For the other three, the first two goals decide. We take what makes many more names safe to rename, or removes many false findings.
+**Haru**: Exactly. For the other three, the first goal decides. We take what makes many more names safe to rename, or removes many false findings.
 
 **Sora**: Where will the new types come from, for example?
 

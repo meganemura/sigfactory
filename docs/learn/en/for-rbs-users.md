@@ -171,7 +171,9 @@ Lean runs only while sigfactory is developed, and it does not check the RBS of y
 
 This section is about goals, not about what works today.
 
-The goal is not a type in every place. It is to **write what the code tells us, as narrowly as the code tells it**.
+The goal is a type in every place, and a short list of what those types take on trust.
+sigfactory's part is to **write what the code tells us, as narrowly as the code tells it**.
+A coding agent writes the rest as promises, and the two are always shown apart.
 Ruby code often knows what a value must be able to do before it knows the class of the value.
 RBS has `interface` for saying that.
 So we think of types in three levels.
