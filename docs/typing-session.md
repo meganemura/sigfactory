@@ -152,6 +152,27 @@ ran both checks. On versions without `--with-inputs`, run
 `bundle exec sigfactory assumed --leaks --json` instead. A separate
 roots run repeats both checks.
 
+If you have `review.json`, start with the assumptions shared by several
+declarations. From the combined report, make a private reading list
+without running inference again.
+
+```sh
+ruby -rjson -e '
+  rows = JSON.parse(File.read(ARGV.fetch(0))).fetch("roots")
+  groups = rows.select { |row| row.fetch("declarations").any? }
+  groups.sort_by { |row| -row.fetch("declarations").uniq.size }.each do |row|
+    puts JSON.generate(row.slice("kind", "site", "premise", "declarations"))
+  end
+' "$work/review.json" > "$work/groups.jsonl"
+```
+
+For each group, trace the common input once, then check each declaration
+against every remaining path. Record the evidence or withdraw the
+unsupported part. A declaration may occur in multiple groups. Do not sum
+the group sizes or treat a missing group as proof. Check raw leaks and
+groups without matched declarations separately. Batch the repairs before
+the next full run. Leave enough time to verify the repaired version.
+
 Even when the writer-alone count is zero, inspect leaks, including unread
 rows. Record which input would break each claim and where it is checked.
 Use [premise roots](premise-roots.md) to find shared assumptions. Check
