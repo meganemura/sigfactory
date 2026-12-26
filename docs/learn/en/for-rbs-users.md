@@ -6,7 +6,7 @@ description: "For readers who know rbs, Steep, rbs_rails, or TypeProf: the ideas
 December 24, 2026
 
 sigfactory boots a Rails app once and writes RBS for that app.
-Steep then checks the app against it.
+Steep checks the app against it. When the bundle includes a working scarp binary, `sigfactory check` uses scarp by default. Set `SIGFACTORY_CHECKER=steep` to use Steep.
 It stands on rbs, on Steep, and on what the RBS community has built.
 
 This page explains the ideas behind sigfactory and how far it is today.
@@ -37,7 +37,7 @@ This is how it connects to the other tools.
 | Tool | What it gives you | How sigfactory connects to it |
 | --- | --- | --- |
 | [rbs](https://github.com/ruby/rbs) | The language for types, and the types of Ruby's core and standard library | It is the ground sigfactory stands on. The types of Ruby itself come from rbs as they are |
-| [Steep](https://github.com/soutaro/steep) | A check of the code against the declared types | Steep does the checking. sigfactory also asks Steep when it looks for types in the app's code |
+| [Steep](https://github.com/soutaro/steep) | A check of the code against the declared types | Steep can check the app and supply types for inference. |
 | [gem_rbs_collection](https://github.com/ruby/gem_rbs_collection) | RBS for gems, cared for by the community | Where an app has it installed, sigfactory uses its declarations |
 | [rbs_rails](https://github.com/pocke/rbs_rails) | RBS for models and path helpers, made from a booted Rails app | It has done this since 2020, long before sigfactory. Both read a booted app |
 | [TypeProf](https://github.com/ruby/typeprof) | Types inferred for code that declares none, shown in the editor | Both infer types from code |

@@ -141,7 +141,7 @@ module Dashboard
       <p class="note">Contract types with no proof rest on a comparison with real runs of the library. The shares of typed places do not yet say which kind of evidence each type has. <a href="#{REPOSITORY}/tree/main/test/probes">See the counterexamples</a></p></section>
       <section class="overview"><p class="eyebrow">03 / Change · Verified Ruby Development</p>
       <h2>Review behavior, not code.</h2>
-      <p>Fold edits that preserve behavior. Keep the intended change and every unresolved question in view.</p></section>
+      <p>This simulation lets you hide edits marked as preserving behavior. It does not verify your pull request.</p></section>
       #{DEMO}
       <section class="overview" id="vision">
         <p class="eyebrow">Future work · No automated merge decisions today</p>

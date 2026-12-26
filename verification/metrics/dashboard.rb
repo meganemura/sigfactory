@@ -401,7 +401,7 @@ module Dashboard
     ["tydy", "https://github.com/meganemura/tydy",
      "Refactors Ruby code and RBS signatures together, where the types prove that the change is safe. The rename goal measures what it can rename with sigfactory's signatures."],
     ["scarp", "https://github.com/meganemura/scarp",
-     "A Ruby type checker in Rust that reports what Steep 2.1.0 reports. sigfactory uses it in place of Steep where it is installed."],
+     "A Ruby type checker written in Rust. By default, sigfactory check uses scarp when the bundled gem has a binary for the platform. Otherwise it uses Steep."],
     ["sigtap", "https://github.com/meganemura/sigtap",
      "Checks real calls against a project's RBS signatures while the code runs. It runs the target apps' tests against the types sigfactory derives."],
     ["typegap", "https://github.com/meganemura/typegap",

@@ -7,6 +7,8 @@ description: "rbs、Steep、rbs_rails、TypeProf などを知っている人へ�
 
 sigfactory は、Rails アプリを一度起動して、そのアプリ用の RBS を生成するツールです。
 その RBS を使って、Steep がアプリのコードを検査します。
+利用できる scarp のバイナリが bundle にある場合、初期設定の `sigfactory check` は scarp を使います。
+Steep を使うには `SIGFACTORY_CHECKER=steep` を指定します。
 rbs と Steep、そして RBS コミュニティが築いてきたエコシステムの上で動いています。
 
 この文章では、sigfactory がどんな考えで作られていて、今どこまでできるかを紹介します。
@@ -37,7 +39,7 @@ sigfactory が生成するのは、標準的な RBS です。
 | ツール | してくれること | sigfactory とのつながり |
 | --- | --- | --- |
 | [rbs](https://github.com/ruby/rbs) | 型を書く言語。Ruby 本体と標準ライブラリの型 | 土台です。Ruby 本体の型は、rbs に入っているものをそのまま使います |
-| [Steep](https://github.com/soutaro/steep) | 宣言された型とコードの照合 | 検査を任せています。アプリのコードの型を推論するときも Steep を使います |
+| [Steep](https://github.com/soutaro/steep) | 宣言された型とコードの照合 | アプリのコードの検査や型の推論に Steep を使えます |
 | [gem_rbs_collection](https://github.com/ruby/gem_rbs_collection) | コミュニティが手入れする gem の RBS | アプリに入っていれば、その宣言を優先して使います |
 | [rbs_rails](https://github.com/pocke/rbs_rails) | 起動した Rails アプリから、モデルとパスヘルパーの RBS を生成する | 2020 年から続く先行ツールです。アプリを起動して読み取る点が共通しています |
 | [TypeProf](https://github.com/ruby/typeprof) | 型を書いていないコードの型を推論し、エディタで見せる | コードから型を推論する部分が重なります |

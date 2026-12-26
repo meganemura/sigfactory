@@ -513,8 +513,8 @@ Contract types with no proof rest on a comparison with real runs of the library.
 Review behavior, not code.
 コードではなく、動きをレビューする。
 
-Fold edits that preserve behavior. Keep the intended change and every unresolved question in view.
-動きが変わらない変更は折りたたみ、意図した変更と、まだ答えの出ていない問いだけを見えるところに残します。
+This simulation lets you hide edits marked as preserving behavior. It does not verify your pull request.
+このデモでは、動きが変わらないとした変更を折りたためます。実際のプルリクエストを検証する機能はありません。
 
 Behavioral Diff · Interactive concept
 Behavioral Diff · 触れる構想
@@ -954,8 +954,8 @@ Related projects
 <a1>tydy</a>: Refactors Ruby code and RBS signatures together, where the types prove that the change is safe. The rename goal measures what it can rename with sigfactory's signatures.
 <a1>tydy</a>: 型から安全だと証明できる場合に、Ruby のコードと RBS をまとめてリファクタリングします。リネームの目標は、sigfactory のシグネチャで tydy がリネームできる割合です。
 
-<a1>scarp</a>: A Ruby type checker in Rust that reports what Steep 2.1.0 reports. sigfactory uses it in place of Steep where it is installed.
-<a1>scarp</a>: Steep 2.1.0 と同じ指摘をする、Rust で書いた Ruby の型チェッカーです。インストールされていれば、sigfactory は Steep の代わりに使います。
+<a1>scarp</a>: A Ruby type checker written in Rust. By default, sigfactory check uses scarp when the bundled gem has a binary for the platform. Otherwise it uses Steep.
+<a1>scarp</a>: Rust で書かれた Ruby の型チェッカーです。初期設定では、アプリの bundle に入った gem に実行環境用のバイナリがあれば、sigfactory check は scarp を使います。それ以外は Steep を使います。
 
 <a1>sigtap</a>: Checks real calls against a project's RBS signatures while the code runs. It runs the target apps' tests against the types sigfactory derives.
 <a1>sigtap</a>: コードの実行中に、実際の呼び出しをプロジェクトの RBS と照らして確かめます。sigfactory が導いた型を、対象のアプリのテストで確かめるのに使っています。
