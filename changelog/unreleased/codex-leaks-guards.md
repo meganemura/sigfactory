@@ -6,3 +6,4 @@
 - `sigfactory assumed --leaks` lists computed collection calls, escapes, attribute macros and calls that can supply unknown attribute keys.
 - `sigfactory assumed --leaks` includes superclass, mixin, interface and module self type promises and points to direct yields for block parameters.
 - `sigfactory assumed --leaks` keeps a result when a subclass can override a writer and an argument when a class test can be replaced.
+- `sigfactory assumed --leaks` reports captured and forwarded block uses even when the method also yields directly.

@@ -535,9 +535,13 @@ module Sigfactory
               next if child.is_a?(Prism::DefNode) || child.is_a?(Prism::ClassNode) || child.is_a?(Prism::ModuleNode)
 
               pending.concat(child.compact_child_nodes)
-              next unless child.is_a?(Prism::YieldNode)
-
-              found << ["unread", "#{result.path}:#{child.location.start_line}", "check the values passed to the block by `#{short(child)}` against `#{claim.type}`"]
+              if child.is_a?(Prism::YieldNode)
+                found << ["unread", "#{result.path}:#{child.location.start_line}", "check the values passed to the block by `#{short(child)}` against `#{claim.type}`"]
+              elsif (child.is_a?(Prism::LocalVariableReadNode) && child.name == node.parameters&.block&.name) ||
+                    child.is_a?(Prism::ForwardingArgumentsNode) || child.is_a?(Prism::ForwardingSuperNode) ||
+                    child.is_a?(Prism::SuperNode) || (child.is_a?(Prism::BlockArgumentNode) && !child.expression)
+                found << ["unread", "#{result.path}:#{child.location.start_line}", "check calls through the captured or forwarded block here, including later calls through another name"]
+              end
             end
           end
         end

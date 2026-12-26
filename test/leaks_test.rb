@@ -51,6 +51,26 @@ class LeaksTest < Minitest::Test
     assert_equal before, written
   end
 
+  def test_a_yield_does_not_account_for_other_uses_of_the_block
+    ["fn.call(43)", "[43].each(&fn)", "other = fn; other.call(43)"].each do |use|
+      status, found, err, = leaks(<<~RUBY, <<~RBS)
+        class Desk
+          def visit(&fn)
+            yield "safe"
+            #{use}
+          end
+        end
+      RUBY
+        class Desk
+          def visit: () { (String) -> void } -> void
+        end
+      RBS
+      assert_equal 0, status, err
+      assert_equal %w[lib/desk.rb:3 lib/desk.rb:4], found.map { _1[2] }.uniq, use
+      assert_includes found.last.last, "forwarded block"
+    end
+  end
+
   def test_an_override_can_return_something_other_than_the_written_value
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       require "json"
