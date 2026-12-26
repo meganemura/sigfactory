@@ -72,11 +72,11 @@ Verified Ruby Development
 sigfactory · Verified Ruby Development
 sigfactory · 検証された Ruby 開発
 
-Write Ruby.
-Ruby を書けば、
+More types.
+もっと多くの型を、
 
-Get types.
-型がつく。
+Fewer assumptions.
+もっと確かなものに。
 
 Get type checks in your existing Rails app. <br>No handwritten RBS or RBS collection required.
 今ある Rails アプリを、そのまま型チェックできます。<br>RBS を手で書く必要も、RBS collection を入れる必要もありません。
