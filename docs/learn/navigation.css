@@ -1,0 +1,12 @@
+.site-header {
+  --ink:#201d21; --text-secondary:#605b60; --mint:#a51248; --grid:#34204d22;
+  color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+  --glow:#ffccd0; --paper:#fafafa;
+  background:radial-gradient(ellipse 55% 560px at 90% 100px,var(--glow),transparent),var(--paper);
+  padding:calc(24px + env(safe-area-inset-top)) clamp(16px,4vw,52px) 0;
+}
+.site-header .site-nav {max-width:1040px;margin:auto}
+@media(prefers-color-scheme:dark) {
+  .site-header {--glow:#531220; --paper:#151516; --ink:#faf4ff; --text-secondary:#c7bed5; --mint:#ff96b8; --grid:#eee4ff30}
+}
+.present .site-header {display:none}

@@ -1,12 +1,4 @@
-.intro nav,.aims,.scores,.steps,.gaps {display:flex;gap:20px;flex-wrap:wrap}
-.intro nav {align-items:center; font-size:.9rem; border-bottom:1px solid var(--grid); padding-bottom:14px}
-.intro nav strong {margin-right:auto; font-size:1.3rem; letter-spacing:-.05em}
-.intro nav strong a {display:flex;align-items:center;gap:9px;color:inherit}
-.intro nav a {text-decoration:none}
-.language {display:flex;align-items:center;gap:6px;padding-left:20px;border-left:1px solid var(--grid);font:600 .8rem/1 ui-monospace,monospace;color:var(--text-secondary)}
-.intro .language a {padding:7px 5px;margin:-7px 0;color:var(--text-secondary)}
-.intro .language a[aria-current] {color:var(--ink);box-shadow:inset 0 -2px var(--mint);pointer-events:none}
-.intro nav a:hover {text-decoration:underline}
+.aims,.scores,.steps,.gaps {display:flex;gap:20px;flex-wrap:wrap}
 .intro {padding-bottom:32px}
 .intro h1 {line-height:1.04; letter-spacing:-.065em; color:var(--ink)}
 .eyebrow,.steps small {font:600 .75rem/1.4 ui-monospace,monospace;  color:var(--mint)}
@@ -35,10 +27,6 @@
 .trend summary {font-weight:600;color:var(--mint)}
 #roadmap,#kpis {margin-top:48px;border-top:1px solid var(--grid);padding-top:28px}
 @media(max-width:700px){
- .intro nav {gap:12px}
- .intro nav strong {flex:1 0 calc(100% - 100px)}
- .intro nav .language {order:1;padding-left:0;border:0}
- .intro nav>a {order:2}
  .aims,.scores {gap:14px}
  .steps {display:block}
 }
@@ -218,11 +206,31 @@ svg .dot:not(.early) {filter:drop-shadow(0 0 3px currentColor)}
 .actions {display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin-top:20px}
 .actions a:first-child {background:#ac123c;color:white;border-radius:8px;padding:12px 18px;text-decoration:none;font-weight:650}
 .actions a:first-child:hover {text-decoration:underline}
-.topic {margin-top:18px;border-top:1px solid var(--grid)}
-.topic>summary {cursor:pointer;font-weight:650;padding-top:16px;color:var(--mint)}
 .explore,#generate>details+h2 {margin-top:40px}
 @media(max-width:700px){
   .example,.intro .mission {max-width:none}
   .intro .hero-mark {top:96px}
   .intro h1 {margin:32px 0}
 }
+
+/* Keep the full row clickable even when a question wraps on a phone. */
+.topic {border:0;margin-top:10px}
+.viz-root details>summary {
+  display:block;position:relative;list-style:none;box-sizing:border-box;
+  min-height:48px;padding:14px 52px 14px 16px;line-height:1.45;
+  background:var(--wash);border:1px solid var(--grid);border-radius:12px;
+  cursor:pointer;color:var(--ink);font-weight:600;
+}
+.viz-root details>summary::-webkit-details-marker {display:none}
+.viz-root details>summary::after {
+  content:"";position:absolute;right:20px;top:50%;width:8px;height:8px;
+  border:solid var(--mint);border-width:0 2px 2px 0;
+  transform:translateY(-70%) rotate(45deg)
+}
+.viz-root details[open]>summary::after {transform:translateY(-25%) rotate(225deg)}
+.viz-root details[open]>summary,
+.viz-root details>summary:hover {
+  color:var(--mint);background:color-mix(in srgb,var(--mint) 6%,var(--paper));
+  border-color:color-mix(in srgb,var(--mint) 35%,transparent)
+}
+summary:focus-visible {outline:3px solid var(--mint);outline-offset:3px}
