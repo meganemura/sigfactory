@@ -107,9 +107,7 @@ jobs:
           persist-credentials: false
       - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
         with:
-          # The base has to run too, and a base before Ruby 4.1 was supported
-          # never ends there. 4.1 once such bases are gone.
-          ruby-version: "4.0"
+          ruby-version: "4.1"
           bundler-cache: true
       - name: Install the fixture's bundle
         uses: ./.github/actions/shop-bundle

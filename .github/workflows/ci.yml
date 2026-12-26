@@ -226,9 +226,7 @@ jobs:
           persist-credentials: false
       - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
         with:
-          # The base has to run too, and a base before Ruby 4.1 was supported
-          # never ends there. 4.1 once such bases are gone.
-          ruby-version: "4.0"
+          ruby-version: "4.1"
           bundler-cache: true
       # A shop case boots a copy of the fixture, as the fixture tests do.
       - name: Install the fixture's bundle
@@ -397,7 +395,8 @@ jobs:
           SCARP_RBS_DIR="$(bundle info rbs --path)"
           SCARP_GEM_PATH="$(bundle exec ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
           export SCARP_RBS_DIR SCARP_GEM_PATH
-          scarp="$(bundle exec ruby -rscarp -e 'print Scarp.executable')"
+          # Ruby 4.1 loads what -r names before the bundle, unless it is told first.
+          scarp="$(bundle exec ruby -rbundler/setup -rscarp -e 'print Scarp.executable')"
           lines="$RUNNER_TEMP/safe.jsonl"
           status=0
           bundle exec ruby -I../tydy/lib ../tydy/exe/tydy safe "$BASE" "$HEAD" --root ../change --checker "$scarp" > "$lines" || status=$?
