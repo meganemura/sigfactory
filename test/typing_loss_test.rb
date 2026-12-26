@@ -21,6 +21,20 @@ class TypingLossTest < Minitest::Test
     end
   RBS
 
+  def test_retry_keeps_nested_reopenings_that_prevent_restoration
+    files = { "lib/item.rb" => "module Shop; class Item; def price(n) = n; end; end" }
+    before = { "sigfactory/item.rbs" => "class Shop::Item\n  def price: (Integer) -> Integer\nend\n" }
+    after = {
+      "sigfactory/other.rbs" => "class Other\nend\n",
+      "hand/item.rbs" => "class Shop::Item\n  def price: (untyped) -> Integer\nend\n"
+    }
+    rows = TypingLoss.report(files, before, after)[:newly_untyped]
+    assert_equal 2, rows.fetch(0).fetch(:restoring_line).fetch(:line)
+    after["sigfactory/again.rbs"] = "module Shop\n  class Item\n    def price: (untyped) -> Integer\n  end\nend\n"
+    rows = TypingLoss.report(files, before, after)[:newly_untyped]
+    assert_nil rows.fetch(0).fetch(:restoring_line)
+  end
+
   def test_isolates_a_loss_despite_net_gain
     after = { "hand/item.rbs" => <<~RBS }
       # coût
