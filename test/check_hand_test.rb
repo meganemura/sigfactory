@@ -30,6 +30,48 @@ class CheckHandTest < Minitest::Test
     RBS::Parser.parse_signature(copy)
   end
 
+  def test_shared_draft_replaces_both_generated_methods
+    names = CheckHand.draft_names("hand.rbs" => "class A\n  def self?.f: () -> untyped\nend\n")
+    generated = "class A\n  def f: () -> Integer\n  def self.f: () -> Integer\n  def keep: () -> String\nend\n"
+    copy = CheckHand.overlay("a.rbs", generated, names)
+    refute_includes copy, "Integer"
+    assert_includes copy, "def keep"
+  end
+
+  def test_standard_library_from_saved_facts
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory .sigfactory])
+        File.write("Steepfile", "target :app do\n  check \"lib\"\n  signature \"sig\"\nend\n")
+        File.write("lib/item.rb", "class Item\n  def label = 1\nend\n")
+        File.write("sig/sigfactory/item.rbs", "class Item\n  include MonitorMixin\nend\n")
+        File.write("sig/item.rbs", "class Item\n  def label: () -> String\nend\n")
+        File.write(".sigfactory/facts.json", JSON.generate(libraries: { loaded: ["monitor"] }))
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new)
+        assert_includes out.string, "lib/item.rb:"
+        refute_includes out.string, "MonitorMixin"
+        refute_includes out.string, "none of it is checked"
+      end
+    end
+  end
+
+  def test_one_location_for_two_methods
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("lib/item.rb", "class Item\n  def label = 'ok'\nend\n")
+        File.write("sig/sigfactory/item.rbs", "class Item\nend\n")
+        File.write("sig/hand/item.rbs", "class Item\n  def self?.label: () -> String\nend\n")
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        assert_includes out.string, "no evidence collected for the result of Item.label"
+        refute_includes out.string, "Item#label"
+      end
+    end
+  end
+
   def test_draft
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
@@ -50,6 +92,13 @@ class CheckHandTest < Minitest::Test
         assert_includes err.string, "Untyped and unseen calls"
         File.write(hand, "class Item\n  def label: (Integer) -> String\nend\n")
         assert_equal 0, CheckHand.run(root, StringIO.new, err)
+        File.write("lib/item.rb", "class Item\n  def label(n) = n.to_s\n  alias_method :title, :label\nend\n")
+        File.write(hand, "class Item\n  def label: (Integer) -> String\n  def title: (Integer) -> String\nend\n")
+        out = StringIO.new
+        err = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, err)
+        assert_includes out.string, "no evidence collected for the result of Item#title"
+        assert_includes err.string, "2 of 4"
         File.write(hand, "class Item\n  def label: (\n")
         assert_equal 2, CheckHand.run(root, StringIO.new, err)
         assert_equal saved, File.read(path)

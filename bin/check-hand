@@ -45,9 +45,23 @@ module CheckHand
     copy
   end
 
-  def mirror(root, dir, hand)
+  def draft_names(hand)
     names = Set.new
-    hand.each { |path, text| declarations(path, text) { |key, _| names << key } }
+    hand.each do |path, text|
+      declarations(path, text) do |key, _|
+        owner, kind, name = key
+        names << key
+        next unless kind == :singleton_instance
+
+        names << [owner, :instance, name]
+        names << [owner, :singleton, name]
+      end
+    end
+    names
+  end
+
+  def mirror(root, dir, hand)
+    names = draft_names(hand)
     (Dir.children(root) - %w[sig .git .sigfactory]).each do |name|
       File.symlink(File.join(root, name), File.join(dir, name))
     end
@@ -71,6 +85,13 @@ module CheckHand
     Dir.mktmpdir("check-hand") do |dir|
       mirror(root, dir, hand)
       project = Sigfactory::Project.open(dir)
+      # A short Steepfile can omit standard libraries the app loaded.
+      # Read the last boot's list as check does, without booting again.
+      facts = File.join(root, Sigfactory::Workspace::FACTS)
+      if File.file?(facts)
+        loaded = JSON.parse(Sigfactory::Inputs.text(facts)).dig("libraries", "loaded") || []
+        project.reading(loaded & Sigfactory::Signatures::STANDARD_LIBRARIES.to_a)
+      end
       files = project.checked_files.select { Sigfactory::Project.ruby?(_1) }
       ignored = hand.keys.reject { project.reads?(_1) }
       unless ignored.empty? && !files.empty? && project.reads?("sig/sigfactory/example.rbs")
@@ -84,12 +105,21 @@ module CheckHand
         Sigfactory::Inputs.text(File.join(root, path)) if files.include?(path)
       end
       lines.select(&:alone?).each { |line| out.puts "#{line.path}:#{line.line}: #{line.message}" }
+      # HandLines.of needs a body to follow. Claims also sees declarations
+      # for aliases, overloads and methods outside the checked source.
+      # A self?. declaration uses one location for two different methods.
+      seen = lines.to_set { [_1.path, _1.line, _1.column, _1.subject] }
+      unseen = Sigfactory::HandLines.claims(hand).reject { seen.include?([_1.path, _1.line, _1.column, _1.subject]) }
+      unseen.each { |claim| out.puts "#{claim.path}:#{claim.line}: no evidence collected for #{claim.subject} (#{claim.type})" }
+      incomplete = lines.count(&:alone?) + unseen.size
       err.puts "#{files.size} Ruby files, #{diagnostics.size} diagnostics including existing ones. " \
-               "#{lines.count(&:alone?)} of #{lines.size} handwritten types lack evidence at some or all sites. " \
-               "Only values the checker followed are counted."
-      diagnostics.empty? ? 0 : 1
+               "#{incomplete} of #{lines.size + unseen.size} handwritten types lack evidence at some or all sites. " \
+               "No evidence collected for #{unseen.size}."
+      return 1 unless diagnostics.empty?
+
+      incomplete.zero? ? 0 : 3
     end
-  rescue RBS::ParsingError, Sigfactory::ScarpProject::Failed => e
+  rescue JSON::ParserError, RBS::ParsingError, Sigfactory::ScarpProject::Failed => e
     err.puts e.message
     2
   end

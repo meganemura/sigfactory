@@ -87,9 +87,17 @@ diff -u "$work/before" "$work/after"
 ```
 
 Read the summary on stderr for each run. Exit 1 means diagnostics were
-found, including existing ones. If a run fails to load the project or
+found, including existing ones. Exit 3 means no diagnostics but incomplete
+evidence. Review each untracked declaration, including aliases and overloads.
+A `self?.` declaration covers both the class and instance method. Check
+that the report has evidence for each side.
+If a run fails to load the project or
 parse RBS, fix that before comparing the reports. A plain
 `sigfactory check --frozen` can recompute the rounds when the draft changes.
+
+The tool reads standard library names saved by the last boot. Check that
+the Steepfile covers all intended source folders. A file outside the
+target supplies no caller evidence.
 
 The tool uses scarp when available, otherwise Steep. It copies signatures
 into a temporary directory and removes generated definitions of the same
