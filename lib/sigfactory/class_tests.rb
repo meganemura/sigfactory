@@ -195,7 +195,13 @@ module Sigfactory
           among?(node.receiver, EQUALS, @equal) && untyped?(node, rows) { _1.arguments.last&.last }
         else false
         end
-      when Prism::CaseNode then node.conditions.any? { |each| each.is_a?(Prism::WhenNode) && each.conditions.any? { among?(_1, EQUALS, @equal) } }
+      when Prism::CaseNode
+        node.conditions.any? do |each|
+          each.conditions.any? do |test|
+            # A bare name can come from a prepended module.
+            (test.is_a?(Prism::ConstantReadNode) && shadowed?(test)) || among?(test, EQUALS, @equal)
+          end
+        end
       when Prism::CaseMatchNode then node.conditions.any? { |each| each.is_a?(Prism::InNode) && pattern?(each.pattern) }
       when Prism::MatchPredicateNode, Prism::MatchRequiredNode then pattern?(node.pattern)
       else false
