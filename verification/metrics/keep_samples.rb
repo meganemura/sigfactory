@@ -26,10 +26,17 @@ module KeepSamples
   VERSIONS = %w[ruby rails rbs scarp steep].freeze
   SETTINGS = { "off" => "default", "on" => "body", "interfaces" => "interfaces", "forms" => "forms" }.freeze
 
-  def self.keep(folder, samples)
+  # A retry can download artifacts from an earlier attempt. Only the first
+  # attempt identifies one measurement unambiguously. Never trust the app
+  # artifact to supply this identifier.
+  def self.keep(folder, samples, run_id: ENV["GITHUB_RUN_ID"], attempt: ENV["GITHUB_RUN_ATTEMPT"])
     added = APPS.filter_map do |app|
       file = File.join(samples, "#{app}.json")
-      line(app, JSON.parse(File.read(file))) if File.file?(file)
+      next unless File.file?(file)
+
+      row = line(app, JSON.parse(File.read(file)))
+      row["sample_run"] = run_id if attempt == "1" && run_id&.match?(/\A[1-9]\d*\z/)
+      row
     end
     path = File.join(folder, HISTORY)
     kept = File.file?(path) ? File.readlines(path).map { JSON.parse(_1) } : []

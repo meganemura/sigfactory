@@ -8,17 +8,18 @@ require_relative "keep_samples"
 
 class CoverageHistoryTest < Minitest::Test
   PIN = "e" * 40
+
   def test_only_a_complete_reviewed_test_run_replaces_the_first_measurement
     calls = { "typed" => 6, "interface" => 1, "untyped" => 2, "error" => 1, "total" => 10, "files" => 3,
               "unread" => 0, "check_tests" => true, "infer_types" => false, "check_templates" => true }
-    targets = Dashboard::APPS.to_h { [_1, { "test_calls" => calls }] }
+    targets = Dashboard::APPS.to_h { [_1, { "sample_run" => "123", "test_calls" => calls }] }
     run = Dashboard::Run.new(name: "sample", at: Time.utc(2026, 12, 27), sigfactory: "a" * 40, targets:)
     assert_nil Dashboard.reviewed_tests([run.with(targets: targets.except("lobsters"))])
     assert_nil Dashboard.reviewed_tests([run.with(pending: 1)])
     assert_nil Dashboard.reviewed_tests([run.with(targets: { "lobsters" => {} })])
     [{ "unread" => 1 }, { "total" => 0 }, { "typed" => -1 }, { "typed" => 7 }, { "infer_types" => true },
      { "check_tests" => false }, { "check_templates" => false }, { "files" => 0 }].each do |bad|
-      changed = run.with(targets: targets.merge("campfire" => { "test_calls" => calls.merge(bad) }))
+      changed = run.with(targets: targets.merge("campfire" => targets.fetch("campfire").merge("test_calls" => calls.merge(bad))))
       assert_equal run, Dashboard.reviewed_tests([run, changed])
     end
     html = Dashboard.app_and_tests({}, test_run: Dashboard.reviewed_tests([run]))
@@ -30,6 +31,36 @@ class CoverageHistoryTest < Minitest::Test
     japanese, missing = Japanese.page(html)
     assert_empty missing
     assert_includes japanese, "レビューが済んだ最新の計測"
+  end
+
+  def test_only_the_first_workflow_attempt_can_stamp_new_samples
+    Dir.mktmpdir do |dir|
+      input = sample("a", "2026-12-20T01:00:00Z").merge("sample_run" => "999")
+      File.write(File.join(dir, "lobsters.json"), JSON.generate(input))
+      kept = ->(try) { KeepSamples.keep(dir, dir, run_id: "123", attempt: try).first }
+      assert_equal "123", kept.call("1")["sample_run"]
+      refute kept.call("2").key?("sample_run")
+      refute kept.call(nil).key?("sample_run")
+    end
+  end
+
+  def test_same_commit_does_not_join_test_counts_from_different_workflow_runs
+    calls = { "interface" => 0, "untyped" => 10, "error" => 0, "files" => 3, "unread" => 0,
+              "check_tests" => true, "infer_types" => false, "check_templates" => true }
+    rows = Dashboard::APPS.map.with_index do |app, i|
+      n = i == 3 ? 26 : 1
+      { "target" => app, "at" => format("2026-12-%02dT00:00:00Z", n), "sha" => "b" * 40,
+        "test_calls" => calls.merge("typed" => n, "total" => n + 10) }
+    end
+    select_run = -> { Dashboard.reviewed_tests(Dashboard.coverage_runs(rows.map { JSON.generate(_1) }.join("\n"))) }
+    assert_nil select_run.call
+    rows.each { _1["sample_run"] = "101" }
+    rows.last["sample_run"] = "102"
+    assert_nil select_run.call
+    rows.last["at"] = "2026-12-01T00:01:00Z"
+    assert_nil select_run.call
+    rows.last["sample_run"] = "101"
+    assert_includes Dashboard.app_and_tests({}, test_run: select_run.call), "29 / 69"
   end
 
   def test_reviewed_places_skip_pending_and_partial_samples_even_without_forms
@@ -48,7 +79,6 @@ class CoverageHistoryTest < Minitest::Test
     assert_empty Dashboard.reviewed_places(runs.last(2))
     assert_equal 4, Dashboard.reviewed_places([runs.last.with(pending: 0)]).dig("lobsters", "body", "total", "typed")
   end
-
 
   def test_calls_in_tests_are_separate_from_app_places
     apps = Dashboard::APPS.to_h { |app| [app, { "body" => counts(5, 10) }] }

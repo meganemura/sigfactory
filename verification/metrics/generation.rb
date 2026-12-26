@@ -136,7 +136,12 @@ module Dashboard
 
   def self.reviewed_tests(history)
     history.reverse_each.find do |run|
-      run.official? && APPS.all? { |app| complete_test_calls?(run.targets.dig(app, "test_calls")) }
+      next unless run.official?
+
+      ids = APPS.map { |app| run.targets.dig(app, "sample_run") }.uniq
+      next unless ids.size == 1 && ids.first.is_a?(String) && ids.first.match?(/\A[1-9]\d*\z/)
+
+      APPS.all? { |app| complete_test_calls?(run.targets.dig(app, "test_calls")) }
     end
   end
 
