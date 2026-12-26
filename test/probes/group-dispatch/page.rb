@@ -3,7 +3,7 @@
 # On a disposable, bootable copy of the shop with Capybara 3.40.0,
 # run this file with the case name, then run the spec and sigfactory rbs
 # in that copy. Compare the printed class with the return of shown.
-# Start with a fresh copy for each case. Only plain should keep Session.
+# Start with a fresh copy for each case. Only plain returns a session. None should promise one.
 cases = {
   "plain" => ["", "let(:title) { 'basket' }"],
   "let" => ["", "let(:page) { 1 }"],
