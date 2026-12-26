@@ -28,6 +28,7 @@ require_relative "refusals/open_splats"
 require_relative "helper_self"
 require_relative "test_helper_self"
 require_relative "init"
+require_relative "init_progress"
 require_relative "refusals/joined_tables"
 require_relative "class_checks"
 require_relative "literal_constants"
@@ -791,6 +792,12 @@ module Sigfactory
         return 1
       end
 
+      progress = InitProgress.new(@err, @workspace)
+      progress.watch { prepare_project(progress) }
+    end
+
+    #: (InitProgress) -> Integer
+    def prepare_project(progress)
       root = @workspace.root
       checked = Init::CHECKED.select { File.directory?(File.join(root, _1)) }
       wrote_steepfile = write_once(Init::STEEPFILE) { Init.steepfile(checked) }
@@ -810,9 +817,13 @@ module Sigfactory
       missing = project.missing_collection
       @err.puts "sigfactory: #{missing}; run bundle exec rbs collection install, then sigfactory baseline" if missing
 
+      @out.flush
+      progress.stage = "reading declarations"
       before = @workspace.facts
       read_as(project, before)
       declared = declarations(project)
+      @out.flush
+      progress.stage = "reading app facts"
       facts = fresh_facts(project, declared)
       # The config is an input of the facts, and so are the standard
       # libraries they were read with. The facts are read again below, once
@@ -824,6 +835,8 @@ module Sigfactory
       # plain Steep reads what sigfactory reads. One the app had stays as it
       # is: sigfactory reads the libraries the app can call all the same,
       # and sigfactory untyped names the ones a collection leaves out.
+      @out.flush
+      progress.stage = "checking libraries"
       read_as(project, facts)
       libraries = missing.nil? ? (project.added_libraries | Signatures.standard_libraries(facts, declared)).sort : [] #: Array[String]
       # So are the directories it autoloads from beside app/ and lib/. One
@@ -843,8 +856,12 @@ module Sigfactory
         @out.puts "the app autoloads from #{unread.join(", ")}, which #{Init::STEEPFILE} does not check, so the methods there stay untyped. " \
                   "To read them, add this line to the target that checks app/: check #{unread.map(&:inspect).join(", ")}"
       end
+      @out.flush
+      progress.stage = "refreshing declarations and app facts"
       declared, facts = declared_facts(project)
       @out.puts(@workspace.facts == before ? "#{Workspace::FACTS} is up to date" : "wrote #{Workspace::FACTS} (#{count(facts.models.size, "model")})")
+      @out.flush
+      progress.stage = "generating signatures"
       sources = outlines(project, facts)
       touched, _, said = write_signatures(project, facts, declared, sources)
       said.each { @out.puts _1 }
@@ -862,6 +879,8 @@ module Sigfactory
         end
       )
 
+      @out.flush
+      progress.stage = "checking the baseline"
       blocked = missing || (reads ? nil : "the Steepfile reads no signature in #{Workspace::SIGNATURES}")
       if blocked
         @out.puts "skipped #{Workspace::BASELINE}: #{blocked}; once that is fixed, run sigfactory baseline"

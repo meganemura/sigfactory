@@ -2413,6 +2413,8 @@ module Sigfactory
     # : (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[String, Integer, String]], Set[String]) -> Array[Results::Assignment]
     def on_tests: (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[ String, Integer, String ]], Set[String]) -> Array[Results::Assignment]
 
+    attr_reader inference_round: Integer?
+
     # What the rules said of the written lines in a settle with judged.
     attr_reader judged: Leaks::Judged?
 
