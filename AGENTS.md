@@ -394,10 +394,10 @@ Check `verification/targets/APPROVED_APPS.md` and the scope of authorization bef
 
 ## What to run where
 
-The whole suite takes about 40 minutes on 4 cores, and CI on a pull request about 25 (an estimate). A pull request runs the tests on the newest Ruby and every probe; the older Ruby and the tests with an RBS collection run on the push to `main`, every night, and in a release. On a draft the CI workflow runs only the failing `CI passed` gate. Marking the pull request ready starts the checks even without a new commit. Separate workflows such as Reporting CI have their own triggers.
+Pull requests run the impact checks in `test/ci_impact.rb` on the newest Ruby. Changes to shared inputs and core type rules run in full. Changes confined to CI wiring run one probe shard to exercise the command. Changes confined to the reporting tools listed in ci.yml and their tests run those tests in the changes job. Main runs every test on the newest Ruby, including the collection job. Reviews compares every probe for changes to the generator or its cases. Nightly, manual and release runs include the older Ruby. On a draft the CI workflow runs only the failing `CI passed` gate. Marking the pull request ready starts the checks even without a new commit. Separate workflows such as Reporting CI have their own triggers.
 
 - While you edit `lib/`: `bundle exec scarp check --severity-level=hint` reads the same types as Steep in about 4 seconds, where `steep check` takes about 40. Run `steep check` once, before you hand the change on.
-- Before a push: `bundle exec bin/test --changed` runs the test files a change writes and the tests named after the code it writes, committed or not. It takes a minute or two for one rule. CI still runs every test, and a round that a test ends is run again in full.
+- Before a push: `bundle exec bin/test --changed` runs the test files a change writes and the tests named after the code it writes, committed or not. It takes a minute or two for one rule. Keep regression examples with the change so the pull request runs their entire topics.
 - Here: any other test file and the probe topics a change touches (`bundle exec bin/test test/x_test.rb`, `bundle exec bin/probe --checker scarp test/probes/TOPIC`), `rbs-inline`, and `steep check`. Then push, and CI runs the rest.
 - Commit before `bin/probe`: it keeps a row only where `lib/`, `exe/`, and the lock hold no uncommitted change, and a kept row costs nothing.
 - One heavy run at a time: four at once on 4 cores each take about twice as long.

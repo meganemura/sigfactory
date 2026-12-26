@@ -26,3 +26,4 @@ Read `docs/goals.md`, `verification/PLAN.md` and `verification/README.md`. Run `
 - Cached oleans can hide a broken import. Rebuild both revisions separately.
 - A result projection can survive a missing overload. Check shape and keys independently.
 - CI checks only part of the proof tree. Include downstream files locally.
+- Measure gains after regeneration. The draft checker reads saved signatures, so its diagnostics cannot establish a new coverage count.

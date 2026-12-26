@@ -21,6 +21,7 @@ Read the project Steepfile, `config/sigfactory.rb` and `sig/`. Start with `bundl
 
 ## Traps
 
+- A draft can collide with generated RBS. [Check a temporary copy](../../../docs/typing-a-rails-app.md#check-a-draft-without-regenerating) before the full checks. A clean diff gives no evidence about unseen callers.
 - A leak assumes other declarations hold. Inspect circular support and later container writes.
 - A one-line assertion must fail for the bad value. Test the boundary and its valid neighbor.
 - Empty output without loaded signatures proves nothing. Report verified coverage separately.
