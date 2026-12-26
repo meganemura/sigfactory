@@ -160,6 +160,16 @@ class ResultsTest < Minitest::Test
                         in_blocks: ["app/models/parcel.rb:9"])
   end
 
+  def test_another_owner_cannot_supply_an_attribute_type
+    other = R::Variable.new(owner: "::Other", name: "@label", type: "::Integer", reason: nil)
+    own = other.with(owner: OWNER, type: nil, reason: "unknown write")
+    readers = { [OWNER, "label"] => "@label" }
+    [[], [own]].each do |variables|
+      row = R.decide([method_of("label")], [], readers: readers, variables: [other, *variables]).first
+      assert_nil row.type
+    end
+  end
+
   def test_an_attribute_reader_gets_the_type_of_its_variable
     untyped = "the value written at app/models/parcel.rb:5 is untyped, so sigfactory leaves it untyped"
     variables = [R::Variable.new(owner: OWNER, name: "@label", type: "::String", reason: nil),

@@ -5,6 +5,14 @@ require_relative "test_helper"
 class PlacedArgumentsTest < Minitest::Test
   def placed(text, name) = Sigfactory::PlacedArguments.of(text).fetch([1, name]).to_h.values
 
+  def test_an_empty_hash_splat_cannot_overwrite_a_keyword
+    assert_equal [0, ["k"], false], placed("pack(k: 1, **{})", "pack")
+    assert_equal [0, ["k"], false], placed("pack(**opts, k: 1, **{})", "pack")
+    assert_equal [0, [], false], placed("pack(k: 1, **{}, **opts)", "pack")
+    assert_equal [0, [], false], placed("pack(k: 1, **{k: value})", "pack")
+    assert_equal [0, [], false], placed("pack(k: 1, **{}); pack(k: 1, **opts)", "pack")
+  end
+
   def test_what_stands_in_front_of_a_splat_and_behind_a_keyword_splat_keeps_its_place
     assert_equal [1, ["label"], true], placed("pack(size, *rest, 2, first: 1, **options, label: name)\n", "pack")
     assert_equal [2, [], false], placed("pack(1, 2, a: 1, **options)\n", "pack")

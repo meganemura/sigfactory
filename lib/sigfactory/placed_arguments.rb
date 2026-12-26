@@ -45,6 +45,10 @@ module Sigfactory
       forwards = plain.any?(Prism::ForwardingArgumentsNode)
       last = list.last
       pairs = last.is_a?(Prism::KeywordHashNode) && !forwards ? last.elements : [] #: Array[Prism::Node]
+      # An empty hash literal cannot replace an earlier keyword.
+      pairs = pairs.reject do |pair|
+        pair.is_a?(Prism::AssocSplatNode) && (value = pair.value).is_a?(Prism::HashNode) && value.elements.empty?
+      end
       # A key that is no plain symbol may be any name, as a splat's may.
       behind = pairs.reverse.map { |pair| pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) ? key.unescaped : nil }.take_while { !_1.nil? }
       Placed.new(count: ahead.size, keywords: behind.compact.reverse, moving: ahead.size < plain.size)
