@@ -67,6 +67,37 @@ class PremiseRootsTest < Minitest::Test
       items = rows.flat_map { _1.fetch("declarations", []) }.uniq
       assert_equal [[2, "String"], [3, "Integer"]], items.map { _1.values_at("line", "type") }.sort
       assert items.all? { _1["column"].is_a?(Integer) }
+
+      status, out, err = Shop.sigfactory(dir, "assumed", "--roots", "--json", "--with-inputs")
+      assert_equal 0, status, err
+      combined = JSON.parse(out)
+      assert_equal rows, combined.fetch("roots")
+      { "assumed" => [], "leaks" => ["--leaks"] }.each do |key, args|
+        status, raw, err = Shop.sigfactory(dir, "assumed", "--json", *args)
+        assert_equal 0, status, err
+        assert_equal raw.lines.map { JSON.parse(_1) }, combined.fetch(key)
+      end
+      refute_empty combined.fetch("leaks")
+
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = false\n")
+      status, out, = Shop.sigfactory(dir, "assumed", "--roots", "--json", "--with-inputs")
+      assert_equal 2, status
+      assert_empty out
+
+      File.rename(File.join(dir, "sig/hand/cart.rbs"), File.join(dir, "cart.rbs"))
+      status, out, err = Shop.sigfactory(dir, "assumed", "--roots", "--json", "--with-inputs")
+      assert_equal 0, status, err
+      assert_empty JSON.parse(out).fetch("leaks")
+    end
+  end
+
+  def test_inputs_require_a_whole_project_json_report
+    Dir.mktmpdir do |dir|
+      [[], ["--json"], ["--roots"], %w[--leaks --json], %w[--roots --json sig/hand]].each do |args|
+        status, out, = Shop.sigfactory(dir, "assumed", "--with-inputs", *args)
+        refute_equal 0, status
+        assert_empty out
+      end
     end
   end
 
