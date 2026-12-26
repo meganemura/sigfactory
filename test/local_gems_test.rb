@@ -181,6 +181,24 @@ class LocalGemsTest < Minitest::Test
           cached = "vendor/cache/kit/lib/price.rb"
           abort "wrong copy" unless gem == File.join(root, "vendor/cache/kit")
           abort "foreign bundle" unless Sigfactory::Workspace.new("parts").local_gems.empty?
+          pieces = %w[vendor cache kit lib price.rb]
+          expressions = pieces.each_index.flat_map do |first|
+            (first...pieces.size).map do |last|
+              nested = pieces.dup
+              nested[first..last] = [pieces[first..last]]
+              "File.join(#{nested.map(&:inspect).join(',')})"
+            end
+          end
+          expressions.concat(['File.join(%w[vendor cache kit lib price.rb])',
+                              'File.join(*%w[vendor cache kit lib price.rb])',
+                              'File.join("vendor", ["cache", ["kit", "lib"]], "price.rb")',
+                              '%w[vendor cache kit lib price.rb].join("/")',
+                              '"vendor/cache/kit/" "lib/price.rb"', '"vendor/cache/kit/lib/price.rb"'])
+          missing = expressions.product(%w[load require_relative]).reject do |expr, method|
+            File.write("app.rb", "#{method} #{expr}")
+            Sigfactory::Workspace.new(root).other_texts([]).key?(cached)
+          end
+          abort "missed #{missing.size} paths: #{missing.first}" unless missing.empty?
           File.symlink("lib", "vendor/cache/kit/linked")
           ["", "load 'vendor/cache/kit/linked/price.rb'", "require_relative 'vendor/cache/kit/linked/price'", "loader = Kernel; loader.load 'vendor/cache/kit/lib/price.rb'", "load 'vendor//cache/kit/lib/price.rb'", "load '#{cached}'", "load ARGV.first"].each do |source|
             File.write("app.rb", source)

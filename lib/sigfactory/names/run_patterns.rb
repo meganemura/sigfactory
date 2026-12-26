@@ -95,6 +95,13 @@ module Sigfactory
         return written_path(body.body.fetch(0), directory) if body.is_a?(Prism::StatementsNode) && body.body.size == 1
 
         return nil
+      when Prism::ArrayNode
+        # File.join flattens nested arrays of components.
+        parts = node.elements
+        separator = "/"
+      when Prism::SplatNode
+        expression = node.expression
+        return expression && written_path(expression, directory)
       when Prism::InterpolatedStringNode
         parts = node.parts
         separator = ""
@@ -104,8 +111,21 @@ module Sigfactory
 
         args = node.arguments&.arguments || []
         receiver = node.receiver
+        if node.name == :join && receiver.is_a?(Prism::ArrayNode)
+          delimiter = args.first
+          return nil if delimiter && !delimiter.is_a?(Prism::StringNode)
+
+          components = receiver.elements.filter_map { written_path(_1, directory) }
+          return components.join(delimiter.is_a?(Prism::StringNode) ? delimiter.unescaped : "") if components.size == receiver.elements.size
+
+          return nil
+        end
         if node.name == :join && receiver&.slice.to_s.delete_prefix("::") == "File"
           parts = args
+        elsif receiver && %i[freeze to_s to_path itself].include?(node.name)
+          return written_path(receiver, directory)
+        elsif node.name == :new && receiver&.slice.to_s.delete_prefix("::") == "Pathname" && args.size == 1
+          return written_path(args.fetch(0), directory)
         elsif receiver && %i[+ / join].include?(node.name)
           parts = [receiver, *args]
         else
