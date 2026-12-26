@@ -575,6 +575,7 @@ module Sigfactory
       found = Set.new #: Set[String]
       return found unless texts.each_value.any? { _1.match?(/\bbind(?:_call)?\b/) }
 
+      looked_up = Set.new #: Set[String]
       texts.each do |path, text|
         next unless text.include?("instance_method")
 
@@ -586,8 +587,19 @@ module Sigfactory
           end
           next unless %w[instance_method public_instance_method].include?(name)
 
+          # A local or another constant can hold the module. A literal
+          # method name still identifies the definitions it can supply.
+          argument = node.arguments&.arguments&.at(SENDS.include?(node.name) ? 1 : 0)
+          looked_up << argument.unescaped if argument.is_a?(Prism::SymbolNode) || argument.is_a?(Prism::StringNode)
           on = node.receiver
           found << on.name.to_s if on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode)
+        end
+      end
+      unless looked_up.empty?
+        Redefined.definitions(texts).each do |place|
+          next unless looked_up.any? { gives?(place, _1) }
+
+          place.owners&.each { |owner| found << owner.split("::").last.to_s }
         end
       end
       found
