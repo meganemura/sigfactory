@@ -86,6 +86,9 @@ module Sigfactory
     # : (Array[Leak], ?by_file: bool) -> Array[Array[Integer]]
     def self.groups: (Array[Leak], ?by_file: bool) -> Array[Array[Integer]]
 
+    # : (Array[Leak], Array[Integer], ?location: String?) -> String
+    def self.describe: (Array[Leak], Array[Integer], ?location: String?) -> String
+
     # These are one-based line numbers in the ungrouped JSON stream.
     # : (Array[Integer]) -> String
     def self.ranges: (Array[Integer]) -> String
