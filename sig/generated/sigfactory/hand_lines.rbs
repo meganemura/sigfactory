@@ -57,6 +57,71 @@ module Sigfactory
       def message: () -> String
     end
 
+    # One written type as it stands, whether the code shows anything of it or
+    # not. kind is what a value does to come to it ("result", "argument",
+    # "store"), "other" for a form that nothing here reads. number is the place
+    # of a positional parameter.
+    class Claim < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader column(): Integer
+
+      attr_reader type(): String
+
+      attr_reader subject(): String
+
+      attr_reader kind(): String
+
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader parameter(): String?
+
+      attr_reader number(): Integer?
+
+      def self.new: (String path, Integer line, Integer column, String type, String subject, String kind, String owner, String name, bool singleton, String? parameter, Integer? number) -> instance
+                  | (path: String, line: Integer, column: Integer, type: String, subject: String, kind: String, owner: String, name: String, singleton: bool, parameter: String?, number: Integer?) -> instance
+
+      def self.members: () -> [ :path, :line, :column, :type, :subject, :kind, :owner, :name, :singleton, :parameter, :number ]
+
+      def members: () -> [ :path, :line, :column, :type, :subject, :kind, :owner, :name, :singleton, :parameter, :number ]
+    end
+
+    # Every written type of the files but untyped and top, which claim nothing.
+    # @rbs signatures: Hash[String, String]
+    # : (Hash[String, String]) -> Array[Claim]
+    def self.claims: (Hash[String, String]) -> Array[Claim]
+
+    # @rbs decl: untyped
+    # @rbs around: String
+    # @rbs path: String
+    # : (untyped, String, String) -> Array[Claim?]
+    def self.claimed: (untyped, String, String) -> Array[Claim?]
+
+    # @rbs owner: String
+    # @rbs member: untyped
+    # @rbs singleton: bool
+    # @rbs path: String
+    # : (String, untyped, bool, String) -> Array[Claim?]
+    def self.method_claims: (String, untyped, bool, String) -> Array[Claim?]
+
+    # @rbs type: untyped
+    # @rbs subject: String
+    # @rbs path: String
+    # @rbs kind: String
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs singleton: bool
+    # @rbs parameter: String?
+    # @rbs number: Integer?
+    # : (untyped, String, String, String, String, String, bool, ?String?, ?Integer?) -> Claim?
+    def self.claim: (untyped, String, String, String, String, String, bool, ?String?, ?Integer?) -> Claim?
+
     # @rbs signatures: Hash[String, String]
     # @rbs results: Array[Results::Result]
     # @rbs assignments: Array[Results::Assignment]

@@ -1,0 +1,546 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "rbs"
+require_relative "hand_lines"
+require_relative "parameters"
+require_relative "results"
+require_relative "trees"
+
+module Sigfactory
+  # The places where a type that a person or an agent wrote under
+  # sig/ may be broken, though every other written type holds:
+  #
+  #     app/models/user.rb:12  argument  `params[:name]` has no type
+  #
+  # Each written line is asked twice. HandLines says which values the checker
+  # saw come to it and at which of them it knows no type. The rules that would
+  # have written the type (Results, Parameters) say what else may bring one: a
+  # call that nobody followed, a write by a computed name, a read before the
+  # first write. They answer for the written lines as if those were not there,
+  # while the checker reads them (Judged).
+  #
+  # A list or a hash that is changed later brings its new elements to no line,
+  # so there the rules alone speak, and each has a leak of the kind `fill`.
+  #
+  # What neither can read is a leak with a name too (`unread`), so a line with
+  # no row has been asked in full by both.
+  #
+  # It is pure: texts and answers in. It knows Prism, RBS, and nothing of the
+  # checker, Rails, or files.
+  module Leaks
+    # What the rules said of the written lines. more holds, by the owner, the
+    # method, and the parameter, the reasons behind the first one.
+    Judged = Data.define(
+      :decisions, #: Results::Decisions
+      :more, #: Hash[[String, String, String], Array[String]]
+      :seen, #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]
+      :rounds #: Integer
+    )
+
+    # One way a wrong value may come to a written line. at is the place in the
+    # code, nil where the reason names none, and what the value or the reason.
+    Leak = Data.define(
+      :path, #: String
+      :line, #: Integer
+      :type, #: String
+      :subject, #: String
+      :kind, #: String
+      :at, #: String?
+      :what #: String
+    )
+
+    PLACE = /(?<![\w\/.])([\w\/.\-]+\.\w+):(\d+)/ #: Regexp
+
+    # Every reason that keeps a method's parameters untyped, one after the
+    # other: what the first one names is taken away and the rule is asked
+    # again. The rule gives its first reason alone, and closing that one would
+    # only show the next. A reason with no place is about code outside the
+    # checked files, a library's or an unread file's, which are taken away as a
+    # whole. Where nothing more can be taken away, that is said too.
+    # @rbs method: Parameters::Method
+    # @rbs names: Array[Parameters::Name]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs &decide: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool unread) -> Array[Parameters::Decision]
+    #: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
+    def self.behind(method, names, calls, limit: 40)
+      found = Hash.new { |all, key| all[key] = [] } #: Hash[String, Array[String]]
+      gone = Set.new #: Set[[String, Integer]]
+      unread = true
+      limit.times do
+        rows = yield(method, names.reject { gone.include?([_1.path, _1.line]) }, calls.reject { gone.include?([_1.path, _1.line]) }, unread)
+        fresh = Set.new #: Set[[String, Integer]]
+        left = rows.filter_map do |row|
+          reason = row.reason or next
+          # With every caller taken away, none is left, which says nothing.
+          next if !gone.empty? && (reason.include?(Parameters::UNREACHED) || reason.start_with?("no call the checker read reaches it"))
+
+          found[row.parameter] |= [reason]
+          reason.scan(PLACE) { |path, line| fresh << [path.to_s, line.to_i] }
+          row.parameter
+        end
+        return found if left.empty?
+
+        fresh -= gone
+        # A place in a library is in no list of the app's calls.
+        if method.open
+          method = method.with(open: nil)
+        elsif !fresh.empty?
+          gone.merge(fresh)
+        elsif unread
+          unread = false
+        else
+          left.each { found[_1] |= [HIDDEN] }
+          return found
+        end
+      end
+      found.each_value { _1 << "more than #{limit} reasons, and the rest were not asked for" }
+      found
+    end
+
+    TEMPLATE = /(\.\w+\.\w+)\.rb(?=:\d+\z)/ #: Regexp
+
+    # The rule stops at a reason that nothing here can take away.
+    HIDDEN = "what else the rule says behind the reason above was not asked" #: String
+
+    # @rbs signatures: Hash[String, String]
+    # @rbs judged: Judged
+    # @rbs &text: (String) -> String?
+    #: (Hash[String, String], Judged) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
+    def self.of(signatures, judged, &text)
+      claims = HandLines.claims(signatures)
+      roots = Roots.new(judged.seen[1], judged.seen[0], &text)
+      seen = HandLines.of(signatures, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column], _1] }
+      rules = Rules.new(judged)
+      # HandLines goes by the method that a call reached. One that the checker
+      # refused, or whose receiver has no type, reached none.
+      unmatched = judged.seen[1].select { _1.reached.empty? }.group_by { _1.name == "new" ? "initialize" : _1.name }
+      leaks = claims.flat_map do |claim|
+        line = seen[[claim.path, claim.line, claim.column]]
+        found = [] #: Array[[String, String?, String]]
+        found.concat(values(claim, line, roots)) if line
+        found << ["unread", nil, UNSEEN] if (line.nil? || (line.agree.zero? && line.open.empty?)) && claim.kind != "other"
+        found.concat(unmatched.fetch(claim.name, []).filter_map { |call| missed(claim, call) }) if claim.kind == "argument"
+        said = rules.of(claim, line)
+        # The rule names why no value was seen, where it says anything.
+        found.reject! { |kind, _, what| kind == "unread" && what == UNSEEN } if found.size > 1 || said.any? { |kind, _, what| %w[rule other].include?(kind) && (claim.kind != "argument" || what.match?(/no call the checker read|passe[sd]|leaves it to its default/)) }
+        # Where the rule names the same call, its reason says the same twice.
+        found.reject! { |kind, at, what| kind == "argument" && what.end_with?("passes `untyped`") && said.any? { |_, _, other| other.include?(at.to_s) } }
+        found.concat(said)
+        found.uniq.map { |kind, at, what| Leak.new(path: claim.path, line: claim.line, type: claim.type, subject: claim.subject, kind:, at:, what:) }
+      end
+      [claims, leaks]
+    end
+
+    UNSEEN = "no value was compared with it" #: String
+
+    # What a call that reached no method may still bring to a parameter: nil
+    # where it passes nothing there, or only what the line says.
+    # @rbs claim: HandLines::Claim
+    # @rbs call: Parameters::Call
+    #: (HandLines::Claim, Parameters::Call) -> [String, String?, String]?
+    def self.missed(claim, call)
+      receiver = call.receiver_type.to_s
+      return if claim.name == "initialize" && receiver != "singleton(::#{claim.owner})"
+
+      given = claim.parameter && call.keywords[claim.parameter]
+      given ||= call.arguments[claim.number || 0]&.last if claim.number
+      if given.nil?
+        return if call.spread.nil?
+
+        given = "untyped"
+      end
+      return if (Rules.arms(given) - Rules.arms(claim.type)).empty?
+
+      at = "#{call.path}:#{call.line}".sub(TEMPLATE, "\\1")
+      why = ["", "untyped"].include?(receiver) ? "a call of `#{call.name}` that the checker follows to no method" : "the checker refuses the call of `#{call.name}` on `#{receiver}`, which"
+      ["argument", at, "#{why} passes `#{given}`"]
+    end
+
+    # The values with no type that come to a line, each by what it stands on.
+    # @rbs claim: HandLines::Claim
+    # @rbs line: HandLines::Line
+    # @rbs roots: Roots
+    #: (HandLines::Claim, HandLines::Line, Roots) -> Array[[String, String?, String]]
+    def self.values(claim, line, roots)
+      line.open.flat_map do |place|
+        path, _, number = place.rpartition(":")
+        # What the checker reads of a template lies at its path with .rb.
+        if place.match?(TEMPLATE)
+          passed = [claim.kind, place.sub(TEMPLATE, "\\1"), "what the template passes there has no type"] #: [String, String?, String]
+          next [passed]
+        end
+
+        roots.of(claim, path, number.to_i).map { |at, what| [claim.kind, at, what] } #: Array[[String, String?, String]]
+      end
+    end
+
+    # What the rules say of a written line.
+    class Rules
+      # @rbs @judged: Judged
+      # @rbs @methods: Hash[[String, String, bool], Results::Decision]
+      # @rbs @variables: Hash[[String, String], Results::Variable]
+      # @rbs @parameters: Hash[[String, String, String], Parameters::Decision]
+
+      # A reason that says again what HandLines shows by its place.
+      SAID = /\A(?:the value its body ends with|a value it returns)\b.* (?:is|has) untyped\b|passes? (?:an )?untyped|\bis untyped\b/ #: Regexp
+
+      DEFAULTED = /\Athe call at \S+ leaves it to its default\z/ #: Regexp
+
+      # @rbs judged: Judged
+      #: (Judged) -> void
+      def initialize(judged)
+        @judged = judged
+        @methods = judged.decisions.methods.to_h { [[_1.owner.delete_prefix("::"), _1.name, _1.singleton], _1] }
+        @variables = judged.decisions.variables.to_h { [[_1.owner.delete_prefix("::"), _1.name], _1] }
+        @parameters = judged.decisions.parameters.to_h { [[_1.owner.delete_prefix("::"), _1.method, _1.parameter], _1] }
+      end
+
+      # @rbs claim: HandLines::Claim
+      # @rbs line: HandLines::Line?
+      #: (HandLines::Claim, HandLines::Line?) -> Array[[String, String?, String]]
+      def of(claim, line)
+        method = claim.singleton ? "self.#{claim.name}" : claim.name.to_s
+        row = case claim.kind
+              when "result" then @methods.fetch([claim.owner, claim.name, claim.singleton], nil)
+              when "store" then @variables.fetch([claim.owner, claim.singleton ? "self.#{claim.name}" : claim.name], nil)
+              when "argument" then @parameters.fetch([claim.owner, method, claim.parameter.to_s], nil)
+              else return [["unread", nil, "a line of this form is not asked about"]]
+              end
+        return [["unread", nil, unasked(claim)]] unless row
+        return wider(claim, row.type, line) if row.type
+
+        reasons = claim.kind == "argument" ? @judged.more.fetch([claim.owner, method, claim.parameter.to_s], []) : [] #: Array[String]
+        reasons = [row.reason.to_s] if reasons.empty?
+        told = (line&.open || []).to_set { _1.sub(TEMPLATE, "\\1") }
+        rows = reasons.filter_map do |reason|
+          next ["unread", nil, HIDDEN] if reason == HIDDEN
+
+          at = reason[PLACE]
+          next if reason.match?(SAID) && (at ? told.include?(at) : !told.empty?)
+
+          ["rule", at, reason.sub(/, so sigfactory leaves (?:it|its result|its parameters) untyped\z/, "")]
+        end #: Array[[String, String?, String]]
+        # Such calls all bring one value, the default's, so one row says it.
+        left, rows = rows.partition { _1.last.match?(DEFAULTED) }
+        rows.concat(left.first(1).map { |kind, at, what| [kind, at, left.size > 1 ? "#{what}, as #{left.size - 1} more do" : what] })
+        # Results gives its first reason alone.
+        rows << ["unread", nil, HIDDEN] if claim.kind != "argument" && !rows.empty?
+        rows
+      end
+
+      # @rbs claim: HandLines::Claim
+      #: (HandLines::Claim) -> String
+      def unasked(claim)
+        case claim.kind
+        when "store" then "no write of it was read, so a read of it may give nil"
+        when "argument" then "no rule follows the callers of this parameter"
+        else "no rule was asked about it"
+        end
+      end
+
+      # A type the rules give that has an arm the written one lacks.
+      # @rbs claim: HandLines::Claim
+      # @rbs type: String
+      # @rbs line: HandLines::Line?
+      #: (HandLines::Claim, String, HandLines::Line?) -> Array[[String, String?, String]]
+      def wider(claim, type, line)
+        return [] if type == "void"
+
+        open, extra = (self.class.arms(type) - self.class.arms(claim.type)).partition { _1.match?(/\buntyped\b/) }
+        # A value with no type is asked for where it comes to the line. What
+        # is put into a list or a hash later comes to no line, and only the
+        # rule tells of it.
+        rows = open.any? { _1.include?("[") || _1.include?("{") } || (!open.empty? && (line.nil? || line.open.empty?)) ? held(claim, type) : [] #: Array[[String, String?, String]]
+        return rows if extra.empty?
+        return rows << ["early", nil, "the rules give a nil too: a read may come before the first write, or no `initialize` ran for the object"] if extra == ["nil"] && claim.kind == "store"
+
+        rows << ["other", nil, "the rules give `#{type}`"]
+      end
+
+      # The methods that put a value into what they are called on.
+      FILLS = %w[<< push append unshift prepend insert concat replace fill []= store add merge! update merge add? default=].to_set.freeze #: Set[String]
+
+      # What a list or a hash of the line may come to hold. The calls are found
+      # by the type of their receiver, since the line may be reached under
+      # any name. A list that goes by a local with no type, or a send, is not
+      # found so, and the rule's own word stands behind the calls for these.
+      # @rbs claim: HandLines::Claim
+      # @rbs type: String
+      #: (HandLines::Claim, String) -> Array[[String, String?, String]]
+      def held(claim, type)
+        written = self.class.arms(claim.type)
+        fills = @judged.seen[1].select do |call|
+          FILLS.include?(call.name) && call.receiver_type && (call.spread || (call.arguments.filter_map(&:last) + call.keywords.values).any? { _1.to_s.match?(/\buntyped\b/) }) &&
+            self.class.arms(call.receiver_type.to_s).any? { _1.include?("[") && written.include?(_1) }
+        end
+        rows = fills.map { ["fill", "#{_1.path}:#{_1.line}".sub(TEMPLATE, "\\1"), "`#{_1.name}` puts a value with no type into a `#{_1.receiver_type}`"] } #: Array[[String, String?, String]]
+        rows << ["fill", nil, "the rules give `#{type}`: code may change what it holds in a way that is not followed"]
+      end
+
+      # @rbs type: String
+      #: (String) -> Array[String]
+      def self.arms(type)
+        text = type.strip
+        text = "#{text.delete_suffix("?").delete_prefix("(").delete_suffix(")")} | nil" if text.end_with?("?")
+        Results.arms(text).flat_map do |arm|
+          next %w[true false] if arm.delete_prefix("(").delete_suffix(")") == "bool"
+          next arms(arm.delete_suffix("?")) + ["nil"] if arm.end_with?("?")
+          next ["String"] if arm.start_with?("\"")
+          next ["Symbol"] if arm.start_with?(":") && !arm.start_with?("::")
+          next ["Integer"] if arm.match?(/\A-?\d+\z/)
+
+          # What sigfactory adds to a class with & makes it narrower. One checker
+          # writes a union in a list with parentheses and a person without.
+          [arm.split(" & ").reject { _1.include?("::_") || _1.include?("Sigfactory") }.first.to_s.gsub(/(?<![\w:])::/, "").delete("()")]
+        end
+      end
+    end
+
+    # What a value with no type stands on: the call whose result nothing
+    # types, followed through the receiver, the arguments that choose the
+    # result, the locals, and the branches of the def around it.
+    class Roots
+      # @rbs @calls: Hash[[String, Integer, String], Array[Parameters::Call]]
+      # @rbs @results: Hash[[String, Integer], Results::Result]
+      # @rbs @text: ^(String) -> String?
+
+      # @rbs calls: Array[Parameters::Call]
+      # @rbs results: Array[Results::Result]
+      # @rbs &text: (String) -> String?
+      #: (Array[Parameters::Call], Array[Results::Result]) { (String) -> String? } -> void
+      def initialize(calls, results, &text)
+        @calls = calls.group_by { [_1.path, _1.line, _1.name] }
+        @results = results.to_h { [[_1.path, _1.line], _1] }
+        @text = text
+      end
+
+      # @rbs claim: HandLines::Claim
+      # @rbs path: String
+      # @rbs line: Integer
+      #: (HandLines::Claim, String, Integer) -> Array[[String?, String]]
+      def of(claim, path, line)
+        tree = Trees.of(@text.call(path) || "").value
+        nodes, body = starts(claim, tree, line)
+        return [["#{path}:#{line}", "the value there has no type, and its expression was not found"]] if nodes.empty?
+
+        # A way that raises gives no value.
+        given = nodes.reject { _1.is_a?(Prism::CallNode) && _1.receiver.nil? && %i[raise fail].include?(_1.name) }
+        return [] if given.empty?
+
+        found = given.flat_map { follow(_1, path, body, []) }.uniq
+        found.empty? ? [["#{path}:#{line}", "`#{short(given.first)}` has no type, for a reason not found"]] : found
+      end
+
+      private
+
+      # The expressions of the claim at the line, with the def around them.
+      # @rbs claim: HandLines::Claim
+      # @rbs tree: Prism::Node
+      # @rbs line: Integer
+      #: (HandLines::Claim, Prism::Node, Integer) -> [Array[Prism::Node], Prism::Node]
+      def starts(claim, tree, line)
+        around = tree #: Prism::Node
+        found = [] #: Array[Prism::Node]
+        walk(tree, tree) do |node, body|
+          case claim.kind
+          when "result"
+            next unless node.is_a?(Prism::DefNode) && node.location.start_line == line && node.name.to_s == claim.name
+
+            around = node
+            found.concat(ends(node.body)) if node.body
+            walk(node, node) { |each, _| found.concat([each.arguments&.arguments&.first].compact) if each.is_a?(Prism::ReturnNode) }
+          when "store"
+            next unless node.location.start_line <= line && node.respond_to?(:name) && node.name.to_s == claim.name && node.class.name.to_s.match?(/InstanceVariable\w*WriteNode/) && node.respond_to?(:value) && node.name_loc.start_line == line
+
+            around = body
+            found << node.value
+          when "argument"
+            if node.is_a?(Prism::CallNode) && node.name.to_s == (claim.name == "initialize" ? "new" : claim.name) && (node.message_loc || node.location).start_line == line
+              around = body
+              found.concat([argument(node, claim)].compact)
+            elsif node.is_a?(Prism::DefNode) && node.name.to_s == claim.name && node.location.start_line <= line && node.location.end_line >= line
+              given = (node.parameters&.optionals.to_a + node.parameters&.keywords.to_a).find { _1.name.to_s == claim.parameter.to_s && _1.respond_to?(:value) } #: untyped
+              if given && given.value.location.start_line == line
+                around = node
+                found << given.value
+              end
+            end
+          end
+        end
+        [found, around]
+      end
+
+      # @rbs node: Prism::CallNode
+      # @rbs claim: HandLines::Claim
+      #: (Prism::CallNode, HandLines::Claim) -> Prism::Node?
+      def argument(node, claim)
+        given = node.arguments&.arguments || []
+        if claim.number
+          one = given[claim.number || 0]
+          return one unless one.is_a?(Prism::KeywordHashNode)
+        end
+        hash = given.grep(Prism::KeywordHashNode).first #: untyped
+        return if hash.nil?
+        elements = hash.elements #: Array[untyped]
+
+        pair = elements.find { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && _1.key.unescaped == claim.parameter.to_s }
+        value = pair&.value || elements.find { _1.is_a?(Prism::AssocSplatNode) }
+        value.is_a?(Prism::ImplicitNode) ? value.value : value
+      end
+
+      # The nodes a body may end with.
+      # @rbs node: untyped
+      #: (untyped) -> Array[Prism::Node]
+      def ends(node)
+        case node
+        when nil then []
+        when Prism::StatementsNode then ends(node.body.last)
+        when Prism::ParenthesesNode then ends(node.body)
+        when Prism::ElseNode, Prism::WhenNode, Prism::InNode then ends(node.statements)
+        when Prism::IfNode, Prism::UnlessNode
+          [node.statements, node.is_a?(Prism::IfNode) ? node.subsequent : node.else_clause].flat_map { ends(_1) }
+        when Prism::CaseNode, Prism::CaseMatchNode then node.conditions.flat_map { ends(_1.statements) } + ends(node.else_clause&.statements)
+        when Prism::BeginNode
+          rescues = [] #: Array[Prism::Node]
+          clause = node.rescue_clause #: untyped
+          while clause
+            rescues.concat(ends(clause.statements))
+            clause = clause.subsequent
+          end
+          (node.else_clause ? ends(node.else_clause.statements) : ends(node.statements)) + rescues
+        when Prism::ReturnNode then []
+        when Prism::AndNode, Prism::OrNode then ends(node.left) + ends(node.right)
+        else [node]
+        end
+      end
+
+      # @rbs node: untyped
+      # @rbs path: String
+      # @rbs body: Prism::Node
+      # @rbs on: Array[String]
+      #: (untyped, String, Prism::Node, Array[String]) -> Array[[String?, String]]
+      def follow(node, path, body, on)
+        return [] if node.nil?
+
+        at = "#{path}:#{node.location.start_line}"
+        case node
+        when Prism::CallNode then call(node, path, body, on)
+        when Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode then local(node, path, body, on)
+        when Prism::InstanceVariableReadNode then leaf(at, "`#{node.name}` has no type")
+        when Prism::ConstantReadNode, Prism::ConstantPathNode then leaf(at, "the constant `#{node.slice}` has no type")
+        when Prism::SuperNode, Prism::ForwardingSuperNode then leaf(at, "what `super` gives has no type")
+        when Prism::YieldNode then leaf(at, "what the block gives has no type")
+        when Prism::ArrayNode then node.elements.flat_map { follow(_1, path, body, on) }
+        when Prism::HashNode, Prism::KeywordHashNode then node.elements.flat_map { |one| one.is_a?(Prism::AssocNode) ? follow(one.value, path, body, on) : leaf(at, "a splat in `#{short(node)}` has no type") }
+        when Prism::SplatNode then follow(node.expression, path, body, on)
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::ImplicitNode then follow(node.value, path, body, on)
+        when Prism::IfNode, Prism::UnlessNode, Prism::CaseNode, Prism::CaseMatchNode, Prism::BeginNode, Prism::ParenthesesNode, Prism::StatementsNode, Prism::AndNode, Prism::OrNode
+          ends(node).flat_map { follow(_1, path, body, on) }
+        when Prism::SelfNode, Prism::RangeNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedRegularExpressionNode, Prism::XStringNode then []
+        when ->(one) { HandLines::Seen::PLAIN.any? { |kind| kind === one } } then []
+        else leaf(at, "`#{short(node)}` (#{node.class.name.to_s.split("::").last}) is not followed")
+        end
+      end
+
+      # @rbs node: Prism::CallNode
+      # @rbs path: String
+      # @rbs body: Prism::Node
+      # @rbs on: Array[String]
+      #: (Prism::CallNode, String, Prism::Node, Array[String]) -> Array[[String?, String]]
+      def call(node, path, body, on)
+        return [] if node.receiver.nil? && %i[raise fail].include?(node.name)
+
+        line = (node.message_loc || node.location).start_line
+        at = "#{path}:#{line}"
+        # A checker may name a call over several lines by its first one.
+        rows = [line, node.location.start_line, node.location.end_line].uniq.map { @calls.fetch([path, _1, node.name.to_s], []) }.find(&:any?) || [] #: Array[Parameters::Call]
+        return leaf(at, "the checker says nothing of the call `#{short(node)}`") if rows.empty?
+
+        open = rows.select { _1.gives.nil? || _1.gives.to_s.match?(/\buntyped\b/) }
+        return [] if open.empty?
+
+        open.flat_map do |row|
+          if row.reached.empty?
+            behind = node.receiver ? follow(node.receiver, path, body, on) : [] #: Array[[String?, String]]
+            next behind unless behind.empty?
+
+            next leaf(at, "`#{short(node)}`: the checker settles no method for #{row.receiver_type ? "`#{row.name}` on `#{row.receiver_type}`" : "`#{row.name}`"}")
+          end
+          leaf(at, "`#{short(node)}`: #{row.reached.first(2).join(" or ")} gives `#{row.gives || "one of several types"}`")
+        end.uniq
+      end
+
+      # @rbs node: untyped
+      # @rbs path: String
+      # @rbs body: Prism::Node
+      # @rbs on: Array[String]
+      #: (untyped, String, Prism::Node, Array[String]) -> Array[[String?, String]]
+      def local(node, path, body, on)
+        name = node.respond_to?(:name) ? node.name.to_s : "it"
+        at = "#{path}:#{node.location.start_line}"
+        return [] if on.include?(name)
+
+        found = [] #: Array[[String?, String]]
+        written = false
+        walk(body, body) do |each, _|
+          if each.class.name.to_s.match?(/LocalVariable\w*WriteNode/) && each.name.to_s == name
+            written = true
+            found.concat(follow(each.value, path, body, on + [name]))
+          elsif each.is_a?(Prism::LocalVariableTargetNode) && each.name.to_s == name
+            written = true
+            found << [at, "`#{name}` is written by a multiple write or a pattern"]
+          elsif each.is_a?(Prism::BlockNode) && each.locals.map(&:to_s).include?(name) && block_parameter?(each, name)
+            written = true
+            found << ["#{path}:#{each.location.start_line}", "the block's parameter `#{name}` has no type"]
+          end
+        end
+        if body.is_a?(Prism::DefNode) && body.locals.map(&:to_s).include?(name) && body.parameters && parameter?(body.parameters, name)
+          found << ["#{path}:#{body.location.start_line}", "the parameter `#{name}` of `#{body.name}` has no type"]
+        elsif !written
+          found << [at, "the local `#{name}` has no type"]
+        end
+        found
+      end
+
+      # @rbs at: String
+      # @rbs what: String
+      #: (String, String) -> Array[[String?, String]]
+      def leaf(at, what) = [[at, what]]
+
+      # @rbs block: Prism::BlockNode
+      # @rbs name: String
+      #: (Prism::BlockNode, String) -> bool
+      def block_parameter?(block, name) = block.parameters.nil? ? false : !block.parameters.is_a?(Prism::BlockParametersNode) || parameter?(block.parameters, name)
+
+      # @rbs node: Prism::Node
+      # @rbs name: String
+      #: (Prism::Node, String) -> bool
+      def parameter?(node, name)
+        nodes = [node] #: Array[untyped]
+        nodes.any? do |each|
+          nodes.concat(each.compact_child_nodes)
+          each.class.name.to_s.include?("Parameter") && each.respond_to?(:name) && each.name.to_s == name
+        end
+      end
+
+      # Each node with the nearest def around it.
+      # @rbs node: Prism::Node
+      # @rbs body: Prism::Node
+      # @rbs &found: (untyped, Prism::Node) -> void
+      #: (Prism::Node, Prism::Node) { (untyped, Prism::Node) -> void } -> void
+      def walk(node, body, &found)
+        found.call(node, body)
+        node.compact_child_nodes.each { walk(_1, node.is_a?(Prism::DefNode) ? node : body, &found) }
+      end
+
+      # @rbs node: untyped
+      #: (untyped) -> String
+      def short(node)
+        text = node.slice.scrub.gsub(/\s+/, " ")
+        text.size > 70 ? "#{text[0, 67]}..." : text
+      end
+    end
+  end
+end

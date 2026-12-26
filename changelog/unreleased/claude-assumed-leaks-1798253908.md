@@ -1,0 +1,1 @@
+- `sigfactory assumed --leaks` lists, for each type written by hand under `sig/`, every place that could still make it wrong: the call that gives a value with no type, what may be put into a list or a hash later, or the reason why sigfactory's rules would not give that type. What it cannot follow is named too.

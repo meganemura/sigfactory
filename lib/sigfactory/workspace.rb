@@ -26,6 +26,7 @@ require_relative "interfaces"
 require_relative "rails/apart_calls"
 require_relative "rails/late_changes"
 require_relative "rails/record_mails"
+require_relative "leaks"
 require_relative "ledger"
 require_relative "names/let_names"
 require_relative "names/listed_loads"
@@ -5386,10 +5387,10 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain), with its hints too (hints)
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
-    def settle(project, facts, declared, outlines, settled: [], guards: nil, &check)
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?, ?judged: Declarations?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    def settle(project, facts, declared, outlines, settled: [], guards: nil, judged: nil, &check)
       writing_out(project, facts) do
-        knowing(project.checked_files, facts, declared) { rounds(project, facts, declared, outlines, settled:, guards:, &check) }
+        knowing(project.checked_files, facts, declared) { rounds(project, facts, declared, outlines, settled:, guards:, judged:, &check) }
       end
     end
 
@@ -5410,6 +5411,17 @@ module Sigfactory
         write = writes.fetch(row.path, nil)&.fetch(row.line, nil)
         row.within.nil? && write && ran.key?([row.path, write.call, write.name]) && !(changed.include?(row.name) && row.type.match?(/[\[{]/)) ? row.with(within: write.name, singleton: false) : row
       end
+    end
+
+    # What the rules said of the written lines in a settle with judged.
+    attr_reader :judged #: Leaks::Judged?
+
+    # The methods that a person's signature gives a parameter, as the rules
+    # name them.
+    #: () -> Set[[String, String]]
+    def judged_lines
+      texts = Declarations.app_files(@root).to_h { [_1, Inputs.text(File.join(@root, _1))] }
+      HandLines.claims(texts).to_set { |one| [one.owner, one.singleton ? "self.#{one.name}" : one.name] }
     end
 
     # The methods whose type gives a collection that the code may change with
@@ -5492,8 +5504,12 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic]
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
-    def rounds(project, facts, declared, outlines, settled:, guards: nil, &check)
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?, ?judged: Declarations?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    def rounds(project, facts, declared, outlines, settled:, guards: nil, judged: nil, &check)
+      # The rules answer for the written lines too, which only the checker and
+      # the files it reads take from sig/ then (Leaks).
+      read_by_checker = declared
+      declared = judged if judged
       # A plain project's type comments are its author's claims, which the
       # checker takes as given: the rounds read the text without them
       # (Asserted), so a body gives only the type its code gives.
@@ -5504,7 +5520,7 @@ module Sigfactory
       key = decisions_key(project, facts)
       writes = written_variables(project.checked_files - project.only_read.to_a, facts, declared)
       calls = module_calls(project.checked_files)
-      if (kept = decisions(key))
+      if judged.nil? && (kept = decisions(key))
         return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes, calls:, project:), bounded: false)
       end
 
@@ -5705,7 +5721,17 @@ module Sigfactory
       held_unseen = ->(name) { elsewhere.held_unseen?(name, declared.library_module?(name)) } #: ^(String) -> bool
       project.held_elsewhere(held_unseen)
       bare = facts.namespaces.map { _1.self_type && held_unseen.call(_1.name) ? _1.with(self_type: nil) : _1 }
-      reading = bare == facts.namespaces ? writer : Signatures::Writer.new(facts.with(namespaces: bare), declared, outlines, @contracts, written: writes, calls:)
+      reading = bare == facts.namespaces && judged.nil? ? writer : Signatures::Writer.new(facts.with(namespaces: bare), read_by_checker, outlines, @contracts, written: writes, calls:)
+      # What the rules say of a written line is for no file: it is there.
+      unwritten = lambda do |tried|
+        next tried unless judged
+
+        tried.with(
+          methods: tried.methods.reject { read_by_checker.member?(_1.owner.delete_prefix("::"), _1.singleton ? :singleton : :instance, _1.name) },
+          variables: tried.variables.reject { reading.declares_variable?(_1.owner.delete_prefix("::"), _1.name) },
+          parameters: tried.parameters.reject { |row| own = row.method.start_with?("self."); read_by_checker.member?(row.owner.delete_prefix("::"), own ? :singleton : :instance, row.method.delete_prefix("self.")) }
+        )
+      end #: ^(Results::Decisions) -> Results::Decisions
       shared = SharedCollections.new(texts, apart)
       listed, owners = listed_readers(facts)
       signed = SignedLists.new(texts, apart, listed, owners, shared: Declarations.listing(library_signatures(project).map(&:last)))
@@ -6079,7 +6105,7 @@ module Sigfactory
         # rounds a column that can be nil can be nil at each read.
         project.widened_at(Widened.beside(widened.lines, local_notes.notes))
         moved_views = project.view_locals(ViewVariables.nilable(rounds.zero? ? [] : decisions.variables), guarded)
-        project.reread_signatures(write_wanted(read.call(rounds.zero? && decisions.library.empty? ? reading.files : reading.files_for(decisions, hypotheses: @hypotheses))))
+        project.reread_signatures(write_wanted(read.call(rounds.zero? && decisions.library.empty? ? reading.files : reading.files_for(unwritten.call(decisions), hypotheses: @hypotheses))))
         project.reread if moved_views
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits, replaced: displaced) : project.results(typed)
@@ -6415,7 +6441,7 @@ module Sigfactory
               keys = hashes.fetch(asker, nil)
               keys ? row.with(type: RecordEnds.asked(keys), reason: nil) : row
             end)
-            project.reread_signatures(write_wanted(read.call(reading.files_for(questions, hypotheses: @hypotheses))))
+            project.reread_signatures(write_wanted(read.call(reading.files_for(unwritten.call(questions), hypotheses: @hypotheses))))
             answers = with_known_keys(project, project.results(typed), sure)
             given = tuples_given(answers, wanted)
             tuples.merge!(wanted.slice(*given.keys))
@@ -6462,7 +6488,7 @@ module Sigfactory
           if guards && guard_asks < GUARD_ASKS
             guard_asks += 1
             lines = local_notes.notes.merge(widened.lines) { |_, one, other| one.merge(other) }.transform_values { _1.keys.to_set }
-            told_now = guards.call(decisions, lines)
+            told_now = guards.call(unwritten.call(decisions), lines)
             told_now = told_now.clear if guard_asks == GUARD_ASKS && told_now != guarded
             if told_now != guarded
               without = unguarded || decisions
@@ -6561,6 +6587,34 @@ module Sigfactory
         earlier = decisions
         decisions = found
         project.locals_at(local_notes.notes)
+      end
+      if judged
+        # The files stay as the run that settled left them.
+        # What the checker says before that is what the leaks are read from,
+        # with the signatures of a round: the guards have written others.
+        project.locals_at(local_notes.notes)
+        project.reread_signatures(write_wanted(read.call(reading.files_for(unwritten.call(decisions), hypotheses: @hypotheses))))
+        asked = [project.results(typed), project.calls(typed) + project.template_calls, project.assignments(typed)] #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]
+        before.each { |path, text| File.write(File.join(@root, path), text) if text && held_text(path) != text }
+        (written_signatures - before.keys).each { File.delete(File.join(@root, _1)) }
+        more = {} #: Hash[[String, String, String], Array[String]]
+        said_names = names + page_names
+        every_call = called + (seen ? seen[3] : [])
+        lines = judged_lines
+        asking_rules = [[takers, true], [open_writers.(publics, every_call), false]] #: Array[[Array[Parameters::Method], bool]]
+        asking_rules.each do |asked_methods, own|
+          asked_methods.each do |method|
+            next unless lines.include?([method.owner.delete_prefix("::"), method.name])
+
+            Leaks.behind(method, said_names, every_call) do |one, some_names, some_calls, unread|
+              if own then Parameters.decide([one], some_calls, some_names, elsewhere: (unread_calls if unread), fitted:, defaults: literals, kept: unshared)
+              else Parameters.decide_public([one], some_calls, some_names, unread ? unread_words : {}, defaults: literals, kept: unshared)
+              end
+            end.each { |parameter, why| more[[method.owner.delete_prefix("::"), method.name, parameter]] = why }
+          end
+        end
+        @judged = Leaks::Judged.new(decisions:, more:, seen: asked, rounds:)
+        return Settled.new(decisions:, rounds:, touched: [], bounded:)
       end
       project.locals_at({})
       decisions = decisions.with(
