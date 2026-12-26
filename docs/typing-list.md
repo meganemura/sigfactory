@@ -32,6 +32,19 @@ or keyword, or by instance variable. A null reason means no matching gap.
 Already typed places, overloads and unsupported forms can have no match.
 This reads saved evidence only. Check bodies, callers and leaks separately.
 
+When you have a copy of the original `sig/` tree, include it as the
+last argument to compare the old declaration with each claim.
+
+```sh
+bundle exec ruby /path/to/sigfactory/bin/typing-list --review "$work/list.json" "$work/before" > "$work/claims.json"
+```
+
+Read `previous` even for claims without a saved reason. Check all
+overloads and any operations that a replaced interface used to provide.
+These are whole declarations matched by owner and member. An empty array
+can mean a new member or a form the tool cannot match. Neither a match
+nor its absence establishes correctness.
+
 If you already saved `sigfactory untyped --lines --json`, pass the file as
 the last argument. The list puts methods with the largest estimated number
 of affected calls first, then those with the most same-name calls. The
