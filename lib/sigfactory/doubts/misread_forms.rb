@@ -197,7 +197,19 @@ module Sigfactory
         nodes = [[scope, false]] #: Array[[Prism::Node, bool]]
         nodes.each do |node, again|
           again ||= [Prism::BlockNode, Prism::LambdaNode, Prism::WhileNode, Prism::UntilNode, Prism::ForNode].any? { node.is_a?(_1) }
-          ands << [node, again] if node.is_a?(Prism::AndNode) && leaves?(node.right)
+          if node.is_a?(Prism::AndNode) && leaves?(node.right)
+            ands << [node, again]
+          elsif node.is_a?(Prism::OrNode) && leaves?(node.right)
+            # !(a&.m and b) or return leaves on the same path.
+            left = node.left
+            if left.is_a?(Prism::CallNode) && left.name == :!
+              inner = left.receiver
+              while inner.is_a?(Prism::ParenthesesNode) || inner.is_a?(Prism::StatementsNode)
+                inner = inner.is_a?(Prism::ParenthesesNode) ? inner.body : inner.body.last
+              end
+              ands << [inner, again] if inner.is_a?(Prism::AndNode)
+            end
+          end
           node.compact_child_nodes.each { |child| NextValues::SCOPES.any? { child.is_a?(_1) } ? scopes << child : nodes << [child, again] }
         end
         ands.each do |one, again|
@@ -238,6 +250,7 @@ module Sigfactory
     def self.leaves?(node)
       case node
       when Prism::AndNode, Prism::OrNode then leaves?(node.right)
+      when Prism::BeginNode then leaves?(node.statements)
       when Prism::ParenthesesNode then leaves?(node.body)
       when Prism::StatementsNode then leaves?(node.body.last)
       when Prism::CallNode then STOPS.include?(node.name)

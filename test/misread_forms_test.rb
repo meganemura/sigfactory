@@ -46,6 +46,7 @@ class MisreadFormsTest < Minitest::Test
   def test_an_exit_after_a_safe_call_with_the_receiver_read_after
     defs = ->(lines) { Sigfactory::MisreadForms.scan("def got(top)\n  #{lines.join("\n  ")}\nend\n").defs.keys }
     ["top&.succ and return 0", "top&.succ && (return 0)", "(top&.succ&.succ) and raise 'a'", "a = top&.succ and return 0", "top&.succ.zero? and return a",
+     "top&.succ and begin return 0 end", "not((top&.size and x = 1)) or return 0", "!((top&.size and x = 1)) || (return 0)",
      "top&.succ and @b = 1 and return", "(top)&.succ and (false or return)", "top&.succ(\n) and return"].each do |line|
       assert_equal [1], defs.([line, "top"]), line
       assert_empty defs.([line, "7"]), line
