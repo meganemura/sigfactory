@@ -6,6 +6,7 @@ require "set"
 require_relative "../next_values"
 require_relative "../parameters"
 require_relative "../trees"
+require_relative "collection_flow"
 
 module Sigfactory
   # Pure: a Ruby text and the calls the checker found in it in, the defs that hold a form which the checkers read
@@ -227,11 +228,19 @@ module Sigfactory
     # @rbs finish: Integer
     #: (Array[String], Array[[Prism::Node, bool]], Integer) -> void
     def self.copy_names(on, nodes, finish)
-      pairs = nodes.filter_map do |node, _|
-        next unless node.is_a?(Prism::LocalVariableWriteNode) && node.location.end_offset <= finish
+      pairs = [] #: Array[[String, String]]
+      nodes.each do |node, _|
+        next if node.location.end_offset > finish
 
-        [node.name.to_s, read_name(node.value)]
-      end #: Array[[String, String]]
+        case node
+        when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode
+          pairs << [node.name.to_s, read_name(node.value)]
+        when Prism::MultiWriteNode
+          CollectionFlow.written_targets(node).each do |target, value|
+            pairs << [target.name.to_s, read_name(value)] if value
+          end
+        end
+      end
       loop do
         before = on.size
         pairs.each { |pair| on.replace(on | pair) if on.intersect?(pair) }
@@ -244,7 +253,14 @@ module Sigfactory
     # @rbs node: Prism::Node
     #: (Prism::Node) -> String
     def self.read_name(node)
-      return node.name.to_s if node.is_a?(Prism::LocalVariableReadNode)
+      case node
+      when Prism::ParenthesesNode
+        return read_name(node.body) if node.body
+      when Prism::StatementsNode
+        return read_name(node.body.last) unless node.body.empty?
+      when Prism::LocalVariableReadNode, Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode
+        return node.name.to_s
+      end
       return "@#{node.name}" if node.is_a?(Prism::CallNode) && node.arguments.nil? && !node.block && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
 
       node.slice
