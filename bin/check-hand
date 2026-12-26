@@ -93,8 +93,9 @@ module CheckHand
       lines.select(&:alone?).each { |line| out.puts "#{line.path}:#{line.line}: #{line.message}" }
       # HandLines.of needs a body to follow. Claims also sees declarations
       # for aliases, overloads and methods outside the checked source.
-      seen = lines.to_set { [_1.path, _1.line, _1.column] }
-      unseen = Sigfactory::HandLines.claims(hand).reject { seen.include?([_1.path, _1.line, _1.column]) }
+      # A self?. declaration uses one location for two different methods.
+      seen = lines.to_set { [_1.path, _1.line, _1.column, _1.subject] }
+      unseen = Sigfactory::HandLines.claims(hand).reject { seen.include?([_1.path, _1.line, _1.column, _1.subject]) }
       unseen.each { |claim| out.puts "#{claim.path}:#{claim.line}: no evidence collected for #{claim.subject} (#{claim.type})" }
       incomplete = lines.count(&:alone?) + unseen.size
       err.puts "#{files.size} Ruby files, #{diagnostics.size} diagnostics including existing ones. " \
