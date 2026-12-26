@@ -10,13 +10,22 @@ on:
       - "**.md"
       - "docs/**"
       - "verification/**"
+      # The changes job tests these standalone reports on the PR. Keep
+      # every nightly and release run. Filter before concurrency so a
+      # report-only push cannot replace a pending push of the generator.
+      - "bin/check-hand"
+      - "bin/typing-list"
+      - "bin/typing-loss"
+      - "test/check_hand_test.rb"
+      - "test/typing_list_test.rb"
+      - "test/typing_loss_test.rb"
   # No paths-ignore here: main requires a check of this workflow, and a pull
   # request that skips the workflow would wait for it forever. The changes
   # job selects checks when ready. On a draft only the failing gate runs.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   # Test every supported Ruby nightly, on demand and in releases.
-  # Pushes run the whole suite on the primary Ruby. Pull requests
+  # Pushes that trigger CI run the whole suite on the primary Ruby. PRs
   # select checks by impact on that same Ruby.
   schedule:
     - cron: "47 17 * * *"
