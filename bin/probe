@@ -16,8 +16,8 @@
 #   bin/probe --base HEAD^1 --shard 0/12 --new-holes test/probes   a twelfth of the known cases, as CI runs them
 #
 # Each row is kept in ~/.cache/sigfactory/probe ($SIGFACTORY_PROBE_CACHE), by
-# the trees of lib/, exe/, and the lock, the case, the checker, and the
-# switches, when those hold no uncommitted change, so a base is run once for every gate that compares with it.
+# the trees of lib/, exe/, and the lock, the case, the checker, the switches,
+# and the Ruby that runs it, when those hold no uncommitted change, so a base is run once for every gate that compares with it.
 #
 # A case is [name, source, expression], [name, source, expression, target],
 # or [name, source, expression, owner, method].
@@ -125,7 +125,11 @@ module ProbeTool
     dirty.empty? ? trees.join(":") : nil
   end
 
-  # A row is kept by that code, the case, the checker, and the switches,
+  # The Ruby that runs the cases gives the values and decides which
+  # signatures apply, so a row that another Ruby wrote is never read.
+  RUBY = RUBY_DESCRIPTION
+
+  # A row is kept by that code, the case, the checker, the switches, and the Ruby,
   # so a base such as main is run once and every later gate reads it.
   # Base and head often share that code, so two threads of one run reach
   # the same key: one runs it while the other waits, and the file is
@@ -141,7 +145,7 @@ module ProbeTool
       return kept_only ? nil : run(kase, checker, sigfactory: sigfactory, config: config, env: env)
     end
 
-    key = Digest::SHA256.hexdigest(JSON.generate([VERDICTS, commit, shop, kase.source, kase.expression, kase.target, checker, config, env.sort, SWITCHES]))
+    key = Digest::SHA256.hexdigest(JSON.generate([VERDICTS, RUBY, commit, shop, kase.source, kase.expression, kase.target, checker, config, env.sort, SWITCHES]))
     path = File.join(CACHE, "#{key}.json")
     KEYS_LOCK.synchronize { KEYS[key] }.synchronize do
       if File.exist?(path)
