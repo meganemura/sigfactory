@@ -25,10 +25,25 @@ class IntegrationSessionShopTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+      Probe.write(dir, "app/controllers/streams_controller.rb", <<~APP)
+        class StreamsController < ActionController::Base
+          include ActionController::Live
+
+          def stream = head(:ok)
+        end
+      APP
       TESTS.each { |path, text| Probe.write(dir, path, text) }
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", *TESTS.keys)
       wrong = TESTS.flat_map { |path, text| text.lines.each_index.select { text.lines[_1].include?("# wrong") }.map { "#{path}:#{_1 + 1}" } }
       assert_equal wrong, out.scan(/^(test\S+:\d+):\d+: \[error\]/).flatten.uniq, out + err
+      # The helper makes the session available to the tests, but its
+      # public substitutes for the private streaming methods must never
+      # count as controller actions of the app.
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
+      actions = facts.controllers.find { _1.name == "::StreamsController" }.actions
+      assert_includes actions, "stream"
+      refute_includes actions, "new_controller_thread"
+      refute_includes actions, "clean_up_thread_locals"
     end
   end
 end

@@ -462,7 +462,8 @@ module Sigfactory
         sent = brief ? [] : sent_by_parameter #: Array[String]
         # What an earlier boot answered says nothing of this one.
         FileUtils.rm_f(lookup)
-        File.write(request, JSON.generate({ brief: brief, answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
+        deferred = test_references(checked, referenced) if referenced && helpers.any? { |feature, _| feature == "rails/test_help" }
+        File.write(request, JSON.generate({ brief: brief, answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), test_references: deferred, libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             named_classes: Contracts.named_classes(@contracts),
                                             expansions: (expanded unless expanded.empty?),
@@ -1363,6 +1364,26 @@ module Sigfactory
       grouped = sources.any? { |text| Specs::GROUPS.any? { text.include?(_1) } && Outline.of(text, path: "spec").any? { _1.name.start_with?("#{Specs::NAMESPACE}::") } }
       groups = grouped && !declared.declared?(Specs::EXAMPLE_GROUP) ? [Facts::Reference.new(path: "::#{Specs::EXAMPLE_GROUP}", nesting: none)] : [] #: Array[Facts::Reference]
       (written + named + opened + typed + groups + loaded).uniq.sort_by { [_1.path, _1.nesting] }
+    end
+
+    # Resolving an integration test class can load action_controller/test_case,
+    # which installs test methods on real controllers. Leave names written
+    # only in tests until after reading the application's controllers.
+    #: (Array[String], Array[Facts::Reference]) -> Array[String]
+    def test_references(checked, referenced)
+      names = referenced.map { _1.path.delete_prefix("::") }.uniq.grep(/\A(?:ActionDispatch::(?:Integration(?:Test)?|SystemTestCase|TestProcess|TestRequest)|Action(?:View|Controller|Mailer)::TestCase)(?:::|\z)/)
+      return [] if names.empty?
+
+      tests, app = checked.select { Project.ruby?(_1) }.partition { _1.start_with?("test/", "spec/") }
+      written = lambda do |files|
+        files.flat_map do |path|
+          text = Inputs.text(File.join(@root, path))
+          next [] unless text.match?(/Action(?:Dispatch|View|Controller|Mailer)/)
+
+          Outline.references(text).map { _1.path.delete_prefix("::") }
+        end
+      end #: ^(Array[String]) -> Array[String]
+      (names & written.call(tests)) - written.call(app)
     end
 
     # The calls whose block Rails runs once the framework it names loads,
