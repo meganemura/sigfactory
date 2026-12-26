@@ -8204,7 +8204,14 @@ module Sigfactory
       # A literal has its own class, even if other classes answer this
       # name with a block. Look for additions both at boot and in the code
       # that can run later, including the test helper.
+      changed_examples = nil #: bool?
       literal_may = lambda do |arm, name|
+        if changed_examples.nil?
+          changed_examples = ClosedWorld.constants_given(whole.values, ["RSpec"]).any? ||
+                             ClosedWorld.defined_names(definitions, whole, %w[test it specify describe context]).any?
+        end
+        next true if changed_examples
+
         answers = facts.literal_answers&.[](arm)
         next true unless answers && !answers.include?("method_missing") && !answers.include?(name)
         next true if Interfaces.wanted?(name) || name.start_with?("::")

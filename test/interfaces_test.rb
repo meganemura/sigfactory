@@ -317,7 +317,8 @@ class InterfacesTest < Minitest::Test
      "test 'one' do; assert_raises { m(7) }; end", "it { expect { m(7) }.to raise_error }",
      "it { m(7) if ready }", "it { n(m(7)) }", "test('x') { -> { m(7) } }",
      "it do; m(7); rescue; nil; end", "def test_m; m(7); rescue; nil; end",
-     "it { pending; m(7) }", "it(:skip) { m(7) }", "RSpec.describe Q, :pending do; it { m(7) }; end", "other.test { m(7) }", "it { m(7.to_s) }"].each { |text| refute example.call(text), text }
+     "it { pending; m(7) }", "it(:skip) { m(7) }", "RSpec.describe Q, :pending do; it { m(7) }; end", "other.test { m(7) }", "it { m(7.to_s) }",
+     "-> { it { m(7) } }", "begin; it { m(7) }; rescue; end", "def test_one; it { m(7) }; end"].each { |text| refute example.call(text), text }
   end
 
   def test_any_other_line_takes_the_interface_away

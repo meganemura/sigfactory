@@ -1332,6 +1332,7 @@ module Sigfactory
       attr_reader :guarded #: bool
 
       # @rbs @value: Prism::node?
+      # @rbs @wrapped: bool
       # @rbs @scope: Prism::node
       # @rbs @place: [Integer, Integer]
       # @rbs @calls: Array[Prism::CallNode]
@@ -1353,6 +1354,7 @@ module Sigfactory
       def initialize(tree, line, column, &plain)
         @starts = [] #: Array[Integer]
         @guarded = false
+        @wrapped = false
         @scope = tree
         @value = nil
         @place = [line, column] #: [Integer, Integer]
@@ -1367,10 +1369,10 @@ module Sigfactory
             @starts << location.start_line
             @calls << node
             @guarded ||= !node.block.nil? && within?(node.block.location) && !plain.call(node)
-          when Prism::LambdaNode then @guarded = true
+          when Prism::LambdaNode, Prism::RescueModifierNode then @guarded = @wrapped = true
           when Prism::SuperNode, Prism::ForwardingSuperNode then @starts << location.start_line
-          when Prism::BeginNode then @guarded ||= !node.rescue_clause.nil? || Needs.escapes?(node.ensure_clause)
-          when Prism::RescueModifierNode then @guarded = true
+          when Prism::BeginNode
+            @guarded = @wrapped = true if node.rescue_clause || Needs.escapes?(node.ensure_clause)
           when Prism::DefNode then @scope = node
           when Prism::ArgumentsNode then @value ||= argument(node, @place)
           end
@@ -1399,6 +1401,8 @@ module Sigfactory
       # caller may be testing the exception itself.
       #: () -> bool
       def example_literal?
+        return false if @wrapped
+
         value = @value
         return false unless value.is_a?(Prism::IntegerNode) || value.is_a?(Prism::StringNode) || value.is_a?(Prism::SymbolNode) || value.is_a?(Prism::FloatNode)
 

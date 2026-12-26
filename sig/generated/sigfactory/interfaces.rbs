@@ -830,6 +830,8 @@ module Sigfactory
 
       @scope: Prism::node
 
+      @wrapped: bool
+
       @value: Prism::node?
 
       # The checker counts a column in characters. The block says whether a
