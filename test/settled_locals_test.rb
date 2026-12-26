@@ -15,6 +15,29 @@ class SettledLocalsTest < Minitest::Test
     Sigfactory::SettledLocals.new(->(name, owner) { name == "total=" && owner != "Bill" }) { plain }.settled?(row)
   end
 
+  def test_nil_class_in_a_tested_string_argument
+    message = "Cannot pass a value of type `(::NilClass | ::String)` as an argument of type `::String`"
+    prefix = "def parse(raw)\n  raise TypeError unless NilClass === raw || String === raw\n"
+    ["JSON.parse(«raw») if raw", "if raw; accept(«raw»); end"].each do |body|
+      [message, message.sub("type `::String`", "type `::string`"), message.sub("::NilClass | ::String", "::String | ::NilClass")].each do |reported|
+        assert settled?("#{prefix}#{body}\nend", reported)
+      end
+    end
+    ["@update = -> { raw = nil }; Reader.parse(«raw») if raw",
+     "save { raw, other = pair }; Reader.parse(«raw») if raw",
+     "save(binding); Reader.parse(«raw») if raw",
+     "accept(«raw»)", "accept(«raw») unless raw", "accept(«raw») if other",
+     "if raw; raw = nil; accept(«raw»); end", "accept(raw = nil, «raw») if raw",
+     "(raw = nil).accept(«raw») if raw", "run { accept(«raw») } if raw",
+     "if raw; before; accept(«raw»); end", "if !raw; accept(«raw»); end",
+     "if raw; accept(other, «raw»); end", "accept(«raw») if raw.nil?",
+     "if raw; lambda { |raw| accept(«raw») }; end", "unless raw; accept(«raw»); end",
+     "if raw; 1; else; accept(«raw»); end"].each do |body|
+      refute settled?("#{prefix}#{body}\nend", message), body
+    end
+    refute settled?("#{prefix}accept(«raw») if raw\nend", message.sub("type `::String`", "type `::Integer`"))
+  end
+
   def test_a_line_above_settles_the_local
     ["tags = nil\nnames.each do |name|\n  tags ||= Tag.none\n  tags.«or!»(name)\nend\n",
      "tip = nil\ntry do\n  tip = pick\n  look(«tip»)\nend\n",
