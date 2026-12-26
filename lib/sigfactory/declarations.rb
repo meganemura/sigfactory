@@ -96,9 +96,9 @@ module Sigfactory
     # @rbs libraries: Array[RBS::EnvironmentLoader]
     # @rbs cache: String?
     #: (String, Array[RBS::EnvironmentLoader], ?cache: String?) -> Declarations
-    def self.read(root, libraries, cache: nil)
+    def self.read(root, libraries, cache: nil, own: true)
       declarations = new
-      app_files(root).each do |path|
+      (own ? app_files(root) : []).each do |path|
         buffer = RBS::Buffer.new(name: Pathname(path), content: Inputs.text(File.join(root, path)))
         directives, decls = parse(buffer)
         declarations.add(decls, app: true, directives: !directives.empty?)

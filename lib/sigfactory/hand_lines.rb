@@ -56,6 +56,112 @@ module Sigfactory
       end
     end
 
+    # One written type as it stands, whether the code shows anything of it or
+    # not. kind is what a value does to come to it ("result", "argument",
+    # "store"), "other" for a form that nothing here reads. number is the place
+    # of a positional parameter.
+    Claim = Data.define(
+      :path, #: String
+      :line, #: Integer
+      :column, #: Integer
+      :type, #: String
+      :subject, #: String
+      :kind, #: String
+      :owner, #: String
+      :name, #: String
+      :singleton, #: bool
+      :parameter, #: String?
+      :number #: Integer?
+    )
+
+    # Every written type of the files but untyped and top, which claim nothing.
+    # @rbs signatures: Hash[String, String]
+    #: (Hash[String, String]) -> Array[Claim]
+    def self.claims(signatures)
+      signatures.flat_map do |path, text|
+        _, _, decls = RBS::Parser.parse_signature(RBS::Buffer.new(name: Pathname(path), content: text))
+        decls.flat_map { claimed(_1, "", path) }.compact
+      rescue RBS::ParsingError => e
+        [Claim.new(path:, line: e.location&.start_line || 1, column: 0, type: "", subject: "a file that does not parse", kind: "other", owner: "", name: "", singleton: false, parameter: nil, number: nil)]
+      end
+    end
+
+    # @rbs decl: untyped
+    # @rbs around: String
+    # @rbs path: String
+    #: (untyped, String, String) -> Array[Claim?]
+    def self.claimed(decl, around, path)
+      unless decl.is_a?(RBS::AST::Declarations::Class) || decl.is_a?(RBS::AST::Declarations::Module)
+        type = decl.respond_to?(:type) ? decl.type : nil
+        return [type && claim(type, "#{decl.name}", path, "other", around, decl.name.to_s, false)]
+      end
+
+      owner = [around, decl.name.to_s.delete_prefix("::")].reject(&:empty?).join("::")
+      decl.members.flat_map do |member|
+        case member
+        when RBS::AST::Members::InstanceVariable, RBS::AST::Members::ClassInstanceVariable
+          own = member.is_a?(RBS::AST::Members::ClassInstanceVariable)
+          [claim(member.type, "#{member.name} of #{owner}#{" itself" if own}", path, "store", owner, member.name.to_s, own)]
+        when RBS::AST::Members::ClassVariable then [claim(member.type, "#{member.name} of #{owner}", path, "other", owner, member.name.to_s, true)]
+        when RBS::AST::Members::AttrReader, RBS::AST::Members::AttrWriter, RBS::AST::Members::AttrAccessor
+          name = member.ivar_name == false ? nil : (member.ivar_name || "@#{member.name}").to_s
+          [claim(member.type, "#{name || member.name} of #{owner}", path, name ? "store" : "other", owner, name || member.name.to_s, member.kind == :singleton)]
+        when RBS::AST::Members::MethodDefinition
+          (member.kind == :singleton_instance ? [true, false] : [member.kind == :singleton]).flat_map { |singleton| method_claims(owner, member, singleton, path) }
+        when RBS::AST::Members::Base then []
+        else claimed(member, owner, path)
+        end
+      end
+    end
+
+    # @rbs owner: String
+    # @rbs member: untyped
+    # @rbs singleton: bool
+    # @rbs path: String
+    #: (String, untyped, bool, String) -> Array[Claim?]
+    def self.method_claims(owner, member, singleton, path)
+      name = member.name.to_s
+      whose = "#{owner}#{singleton ? "." : "#"}#{name}"
+      several = member.overloads.size != 1
+      member.overloads.flat_map do |overload|
+        type = overload.method_type
+        function = type.type
+        next [claim(function.return_type, "the result of #{whose}", path, "other", owner, name, singleton)] unless function.is_a?(RBS::Types::Function)
+
+        found = [] #: Array[Claim?]
+        found << claim(function.return_type, "the result of #{whose}", path, several ? "other" : "result", owner, name, singleton) unless name == "initialize" || function.return_type.to_s == "void"
+        (function.required_positionals + function.optional_positionals).each_with_index do |param, number|
+          found << claim(param.type, "#{param.name || "parameter #{number + 1}"} of #{whose}", path, several ? "other" : "argument", owner, name, singleton, param.name&.to_s, number)
+        end
+        function.required_keywords.merge(function.optional_keywords).each { |keyword, param| found << claim(param.type, "#{keyword} of #{whose}", path, several ? "other" : "argument", owner, name, singleton, keyword.to_s) }
+        rests = [function.rest_positionals, function.rest_keywords, *function.trailing_positionals].compact
+        rests.each { |param| found << claim(param.type, "*#{param.name} of #{whose}", path, "other", owner, name, singleton) }
+        block = type.block&.type
+        if block.is_a?(RBS::Types::Function)
+          (block.required_positionals + block.optional_positionals).each { |param| found << claim(param.type, "what #{whose} hands its block", path, "other", owner, name, singleton) }
+          found << claim(block.return_type, "what the block of #{whose} gives", path, "other", owner, name, singleton) unless block.return_type.to_s == "void"
+        end
+        found
+      end
+    end
+
+    # @rbs type: untyped
+    # @rbs subject: String
+    # @rbs path: String
+    # @rbs kind: String
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs singleton: bool
+    # @rbs parameter: String?
+    # @rbs number: Integer?
+    #: (untyped, String, String, String, String, String, bool, ?String?, ?Integer?) -> Claim?
+    def self.claim(type, subject, path, kind, owner, name, singleton, parameter = nil, number = nil)
+      text = type.to_s
+      return if %w[untyped top].include?(text)
+
+      Claim.new(path:, line: type.location&.start_line || 1, column: type.location&.start_column || 0, type: text, subject:, kind:, owner:, name:, singleton:, parameter:, number:)
+    end
+
     # @rbs signatures: Hash[String, String]
     # @rbs results: Array[Results::Result]
     # @rbs assignments: Array[Results::Assignment]

@@ -1,0 +1,229 @@
+# Generated from lib/sigfactory/leaks.rb with RBS::Inline
+
+module Sigfactory
+  # Prototype. The places where a type that a person or an agent wrote under
+  # sig/ may be broken, though every other written type holds:
+  #
+  #     app/models/user.rb:12  argument  `params[:name]` has no type
+  #
+  # Each written line is asked twice. HandLines says which values the checker
+  # saw come to it and at which of them it knows no type. The rules that would
+  # have written the type (Results, Parameters) say what else may bring one: a
+  # call that nobody followed, a write by a computed name, a read before the
+  # first write. They answer for the written lines as if those were not there,
+  # while the checker reads them (Judged).
+  #
+  # What neither can read is a leak with a name too (`unread`), so a line with
+  # no row has been asked in full by both.
+  #
+  # It is pure: texts and answers in. It knows Prism, RBS, and nothing of the
+  # checker, Rails, or files.
+  module Leaks
+    # What the rules said of the written lines. more holds, by the owner, the
+    # method, and the parameter, the reasons behind the first one.
+    class Judged < Data
+      attr_reader decisions(): Results::Decisions
+
+      attr_reader more(): Hash[[ String, String, String ], Array[String]]
+
+      attr_reader seen(): [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ]
+
+      attr_reader rounds(): Integer
+
+      def self.new: (Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Integer rounds) -> instance
+                  | (decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], rounds: Integer) -> instance
+
+      def self.members: () -> [ :decisions, :more, :seen, :rounds ]
+
+      def members: () -> [ :decisions, :more, :seen, :rounds ]
+    end
+
+    # One way a wrong value may come to a written line. at is the place in the
+    # code, nil where the reason names none, and what the value or the reason.
+    class Leak < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader type(): String
+
+      attr_reader subject(): String
+
+      attr_reader kind(): String
+
+      attr_reader at(): String?
+
+      attr_reader what(): String
+
+      def self.new: (String path, Integer line, String type, String subject, String kind, String? at, String what) -> instance
+                  | (path: String, line: Integer, type: String, subject: String, kind: String, at: String?, what: String) -> instance
+
+      def self.members: () -> [ :path, :line, :type, :subject, :kind, :at, :what ]
+
+      def members: () -> [ :path, :line, :type, :subject, :kind, :at, :what ]
+    end
+
+    PLACE: Regexp
+
+    # Every reason that keeps a method's parameters untyped, one after the
+    # other: what the first one names is taken away and the rule is asked
+    # again. The rule gives its first reason alone, and closing that one would
+    # only show the next. A reason with no place is about code outside the
+    # checked files, a library's or an unread file's, which are taken away as a
+    # whole. Where nothing more can be taken away, that is said too.
+    # @rbs method: Parameters::Method
+    # @rbs names: Array[Parameters::Name]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs &decide: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool unread) -> Array[Parameters::Decision]
+    # : (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
+    def self.behind: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
+
+    TEMPLATE: Regexp
+
+    # The rule stops at a reason that nothing here can take away.
+    HIDDEN: String
+
+    # @rbs signatures: Hash[String, String]
+    # @rbs judged: Judged
+    # @rbs &text: (String) -> String?
+    # : (Hash[String, String], Judged) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
+    def self.of: (Hash[String, String], Judged) { (String) -> String? } -> [ Array[HandLines::Claim], Array[Leak] ]
+
+    UNSEEN: String
+
+    # What a call that reached no method may still bring to a parameter: nil
+    # where it passes nothing there, or only what the line says.
+    # @rbs claim: HandLines::Claim
+    # @rbs call: Parameters::Call
+    # : (HandLines::Claim, Parameters::Call) -> [String, String?, String]?
+    def self.missed: (HandLines::Claim, Parameters::Call) -> [ String, String?, String ]?
+
+    # The values with no type that come to a line, each by what it stands on.
+    # @rbs claim: HandLines::Claim
+    # @rbs line: HandLines::Line
+    # @rbs roots: Roots
+    # : (HandLines::Claim, HandLines::Line, Roots) -> Array[[String, String?, String]]
+    def self.values: (HandLines::Claim, HandLines::Line, Roots) -> Array[[ String, String?, String ]]
+
+    # What the rules say of a written line.
+    class Rules
+      @judged: Judged
+
+      @methods: Hash[[ String, String, bool ], Results::Decision]
+
+      @variables: Hash[[ String, String ], Results::Variable]
+
+      @parameters: Hash[[ String, String, String ], Parameters::Decision]
+
+      # A reason that says again what HandLines shows by its place.
+      SAID: Regexp
+
+      # @rbs judged: Judged
+      # : (Judged) -> void
+      def initialize: (Judged) -> void
+
+      # @rbs claim: HandLines::Claim
+      # @rbs line: HandLines::Line?
+      # : (HandLines::Claim, HandLines::Line?) -> Array[[String, String?, String]]
+      def of: (HandLines::Claim, HandLines::Line?) -> Array[[ String, String?, String ]]
+
+      # @rbs claim: HandLines::Claim
+      # : (HandLines::Claim) -> String
+      def unasked: (HandLines::Claim) -> String
+
+      # A type the rules give that has an arm the written one lacks.
+      # @rbs claim: HandLines::Claim
+      # @rbs type: String
+      # : (HandLines::Claim, String) -> Array[[String, String?, String]]
+      def wider: (HandLines::Claim, String) -> Array[[ String, String?, String ]]
+
+      # @rbs type: String
+      # : (String) -> Array[String]
+      def self.arms: (String) -> Array[String]
+    end
+
+    # What a value with no type stands on: the call whose result nothing
+    # types, followed through the receiver, the arguments that choose the
+    # result, the locals, and the branches of the def around it.
+    class Roots
+      @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
+
+      @results: Hash[[ String, Integer ], Results::Result]
+
+      @text: ^(String) -> String?
+
+      # @rbs calls: Array[Parameters::Call]
+      # @rbs results: Array[Results::Result]
+      # @rbs &text: (String) -> String?
+      # : (Array[Parameters::Call], Array[Results::Result]) { (String) -> String? } -> void
+      def initialize: (Array[Parameters::Call], Array[Results::Result]) { (String) -> String? } -> void
+
+      # @rbs claim: HandLines::Claim
+      # @rbs path: String
+      # @rbs line: Integer
+      # : (HandLines::Claim, String, Integer) -> Array[[String?, String]]
+      def of: (HandLines::Claim, String, Integer) -> Array[[ String?, String ]]
+
+      private
+
+      # The expressions of the claim at the line, with the def around them.
+      # @rbs claim: HandLines::Claim
+      # @rbs tree: Prism::Node
+      # @rbs line: Integer
+      # : (HandLines::Claim, Prism::Node, Integer) -> [Array[Prism::Node], Prism::Node]
+      def starts: (HandLines::Claim, Prism::Node, Integer) -> [ Array[Prism::Node], Prism::Node ]
+
+      # @rbs node: Prism::CallNode
+      # @rbs claim: HandLines::Claim
+      # : (Prism::CallNode, HandLines::Claim) -> Prism::Node?
+      def argument: (Prism::CallNode, HandLines::Claim) -> Prism::Node?
+
+      # The nodes a body may end with.
+      # @rbs node: untyped
+      # : (untyped) -> Array[Prism::Node]
+      def ends: (untyped) -> Array[Prism::Node]
+
+      # @rbs node: untyped
+      # @rbs path: String
+      # @rbs body: Prism::Node
+      # @rbs on: Array[String]
+      # : (untyped, String, Prism::Node, Array[String]) -> Array[[String?, String]]
+      def follow: (untyped, String, Prism::Node, Array[String]) -> Array[[ String?, String ]]
+
+      # @rbs node: Prism::CallNode
+      # @rbs path: String
+      # @rbs body: Prism::Node
+      # @rbs on: Array[String]
+      # : (Prism::CallNode, String, Prism::Node, Array[String]) -> Array[[String?, String]]
+      def call: (Prism::CallNode, String, Prism::Node, Array[String]) -> Array[[ String?, String ]]
+
+      # @rbs node: untyped
+      # @rbs path: String
+      # @rbs body: Prism::Node
+      # @rbs on: Array[String]
+      # : (untyped, String, Prism::Node, Array[String]) -> Array[[String?, String]]
+      def local: (untyped, String, Prism::Node, Array[String]) -> Array[[ String?, String ]]
+
+      # @rbs block: Prism::BlockNode
+      # @rbs name: String
+      # : (Prism::BlockNode, String) -> bool
+      def block_parameter?: (Prism::BlockNode, String) -> bool
+
+      # @rbs node: Prism::Node
+      # @rbs name: String
+      # : (Prism::Node, String) -> bool
+      def parameter?: (Prism::Node, String) -> bool
+
+      # Each node with the nearest def around it.
+      # @rbs node: Prism::Node
+      # @rbs body: Prism::Node
+      # @rbs &found: (untyped, Prism::Node) -> void
+      # : (Prism::Node, Prism::Node) { (untyped, Prism::Node) -> void } -> void
+      def walk: (Prism::Node, Prism::Node) { (untyped, Prism::Node) -> void } -> void
+
+      # @rbs node: untyped
+      # : (untyped) -> String
+      def short: (untyped) -> String
+    end
+  end
+end

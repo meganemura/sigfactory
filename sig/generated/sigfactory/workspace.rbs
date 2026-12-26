@@ -2409,6 +2409,14 @@ module Sigfactory
     # : (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[String, Integer, String]], Set[String]) -> Array[Results::Assignment]
     def on_tests: (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[ String, Integer, String ]], Set[String]) -> Array[Results::Assignment]
 
+    # What the rules said of the written lines in a settle with judged.
+    attr_reader judged: Leaks::Judged?
+
+    # The methods that a person's signature gives a parameter, as the rules
+    # name them.
+    # : () -> Set[[String, String]]
+    def judged_lines: () -> Set[[ String, String ]]
+
     # The methods whose type gives a collection that the code may change with
     # no type of sigfactory's own in doubt: the ones a person's signature
     # types, and the readers of columns that hold a list.

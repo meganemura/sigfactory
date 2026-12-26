@@ -14,6 +14,7 @@ require_relative "refusals/given_paths"
 require_relative "guarded"
 require_relative "guards"
 require_relative "hand_lines"
+require_relative "leaks"
 require_relative "refusals/handed_nils"
 require_relative "refusals/module_self"
 require_relative "refusals/unnamed_class"
@@ -136,6 +137,7 @@ module Sigfactory
       parser.on("--json") { options[:json] = true } if %w[facts check unchecked untyped assumed stats].include?(command)
       parser.on("--all") { options[:all] = true } if command == "untyped"
       parser.on("--roots") { options[:roots] = true } if command == "untyped"
+      parser.on("--leaks") { options[:leaks] = true } if command == "assumed"
       parser.on("--lines") { options[:lines] = true } if command == "untyped"
       parser.on("--passed REPORT") { |value| passed = value } if command == "untyped"
       parser.on("--frozen") { options[:frozen] = true } if %w[check checked stats].include?(command)
@@ -158,7 +160,7 @@ module Sigfactory
         return lines(json: options.fetch(:json), passed:) if options[:lines]
 
         options[:roots] ? roots(json: options.fetch(:json)) : untyped(json: options.fetch(:json), all: options.fetch(:all))
-      when "assumed" then assumed(paths, json: options.fetch(:json))
+      when "assumed" then options[:leaks] ? leaks(json: options.fetch(:json)) : assumed(paths, json: options.fetch(:json))
       when "stats" then stats(paths, json: options.fetch(:json), frozen: options.fetch(:frozen), evidence: evidence)
       when "templates" then templates(paths.fetch(0), compiled: true)
       when "checked" then templates(paths.fetch(0), compiled: false, frozen: options.fetch(:frozen))
@@ -285,7 +287,7 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
     #: (Project, Facts, Declarations, Array[Outline::Namespace]) -> [Array[String], Results::Decisions, Array[String]]
-    def write_signatures(project, facts, declared, sources)
+    def write_signatures(project, facts, declared, sources, judged: nil)
       unless facts.infer_types
         @workspace.forget_decisions
         return [@workspace.write_signatures(facts, declared, sources, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files)), Results::NONE, []]
@@ -316,7 +318,7 @@ module Sigfactory
         notes, = guarding ||= guard_notes(project, facts, declared, sources, unsaved)
         held_lines(answering, facts, tried, taken_lines(unsaved, notes).merge(lines) { |_, one, other| one | other }, declared, sources, typing: true).first
       end #: ^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]]
-      done = @workspace.settle(answering, facts, declared, sources, settled: settled, guards:) do |tried, plain, hints|
+      done = @workspace.settle(answering, facts, declared, sources, settled: settled, guards:, judged:) do |tried, plain, hints|
         say = lambda do
           reader = plain_project ||= by_itself(facts)
           reader.reread
@@ -341,6 +343,8 @@ module Sigfactory
         project.reread
         project.diagnostics(hints: hints || false).map(&:first)
       end
+      return [[], done.decisions, []] if judged
+
       said = [] #: Array[String]
       unless done.rounds.zero?
         # `void` and `bot` name no class, so they are counted apart.
@@ -876,6 +880,26 @@ module Sigfactory
       @err.puts "#{count(hand.size, "type")} written by hand; #{hand.count(&:alone?)} of them stand on the writer alone at some place" unless hand.empty?
       @err.puts "#{count(taken.size, "read")} taken as #{taken.size == 1 ? "a read" : "reads"} of a saved record"
       @err.puts "#{count(@left_to_tests.size, "call")} that may be on nil left to the tests" unless @left_to_tests.empty?
+      0
+    end
+
+    # Prototype. The places where a type written by hand may be broken though
+    # all the others hold, each at its line (Leaks).
+    # @rbs json: bool
+    #: (json: bool) -> Integer
+    def leaks(json:)
+      prepared = prepare(frozen: false) or return 2
+      project, facts, _, _, declared, sources, = prepared
+      texts = signature_texts
+      return 0 if texts.empty?
+
+      judged = Declarations.read(@workspace.root, project.libraries(SIGNATURE), cache: File.join(@workspace.root, Workspace::CACHE), own: false)
+      write_signatures(open_project, facts, declared, sources, judged:)
+      answer = @workspace.judged or return 2
+      claims, found = Leaks.of(texts, answer) { text_of(_1) }
+      found.each { @out.puts(json ? JSON.generate(_1.to_h) : "#{_1.path}:#{_1.line}: #{_1.kind} to #{_1.subject}: #{_1.what}#{" (#{_1.at})" if _1.at}") }
+      open = found.map { [_1.path, _1.line, _1.subject] }.uniq.size
+      @err.puts "#{count(claims.size, "type")} written by hand; #{open} with a leak, #{count(found.size, "leak")} at #{count(found.filter_map(&:at).uniq.size, "place")}; #{count(answer.rounds, "round")}"
       0
     end
 

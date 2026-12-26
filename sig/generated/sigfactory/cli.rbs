@@ -293,6 +293,12 @@ module Sigfactory
     # : (Array[String], json: bool) -> Integer
     def assumed: (Array[String], json: bool) -> Integer
 
+    # Prototype. The places where a type written by hand may be broken though
+    # all the others hold, each at its line (Leaks).
+    # @rbs json: bool
+    # : (json: bool) -> Integer
+    def leaks: (json: bool) -> Integer
+
     # A written type belongs to no checked file, so only a run over the whole
     # project lists it.
     # @rbs project: Project
