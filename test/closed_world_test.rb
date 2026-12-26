@@ -42,6 +42,19 @@ class ClosedWorldTest < Minitest::Test
     end
   end
 
+  def test_another_file_can_supply_both_lookup_arguments
+    defs = "module Quoted; def quote = total; end; module Plain; def title = 1; end"
+    [":quote", "'quote'", "(:quote)", "%i[quote].first", "true ? :quote : :other"].product(
+      ["instance_method", "public_instance_method"], ["bind(self).call", "bind_call(self)"]
+    ).each do |key, take, invoke|
+      text = "source, key = Pair.values; source.#{take}(key).#{invoke}"
+      pair = "module Pair; def self.values = [Quoted, #{key}]; end"
+      owners = Sigfactory::ClosedWorld.rebound("a.rb" => text, "b.rb" => defs, "c.rb" => pair)
+      assert_includes owners, "Quoted", text
+      refute_includes owners, "Plain", text
+    end
+  end
+
   def test_a_def_another_definition_may_replace_is_named_with_its_reason
     texts = { "lib/box.rb" => "class Box\n  def x = 1\n  define_method(:x) { 2 }\n  def y = 3\nend\n" }
 
