@@ -470,3 +470,14 @@ class LeaksBehindTest < Minitest::Test
     assert_equal({ "name" => ["Ruby itself may call it", Sigfactory::Leaks::HIDDEN] }, behind([], always: "Ruby itself may call it"))
   end
 end
+
+class LeaksKeysTest < Minitest::Test
+  def test_each_call_that_can_pass_the_unknown_key
+    method = Struct.new(:owner, :name, :open).new("::Desk", "tag=", nil)
+    texts = { "desk.rb" => "o.create!(attrs)\no.create!(other)\no.create!(id: 1)" }
+    writers = Sigfactory::KeyedWriters.new(texts)
+    family = { [method.owner, method.name] => [["ActiveRecord::Base"], ["Desk"]] }
+    reasons = writers.fillings([method], [], family).fetch(["::Desk", "@tag"])
+    assert_equal %w[desk.rb:1 desk.rb:2], reasons.map { _1[/desk\.rb:\d+/] }
+  end
+end

@@ -97,6 +97,12 @@ module Sigfactory
     HIDDEN: String
 
     class Inputs < Data
+      attr_reader mutations(): Hash[String, Array[String]]
+
+      attr_reader fillings(): Hash[[ String, String ], Array[String]]
+
+      attr_reader accessors(): Array[Redefined::Definition]
+
       attr_reader methods(): Array[Results::Method]
 
       attr_reader results(): Array[Results::Result]
@@ -105,12 +111,12 @@ module Sigfactory
 
       attr_reader settled(): Array[[ String, String ]]
 
-      def self.new: (Array[Results::Method] methods, Array[Results::Result] results, Array[Results::Assignment] writes, Array[[ String, String ]] settled) -> instance
-                  | (methods: Array[Results::Method], results: Array[Results::Result], writes: Array[Results::Assignment], settled: Array[[ String, String ]]) -> instance
+      def self.new: (Hash[String, Array[String]] mutations, Hash[[ String, String ], Array[String]] fillings, Array[Redefined::Definition] accessors, Array[Results::Method] methods, Array[Results::Result] results, Array[Results::Assignment] writes, Array[[ String, String ]] settled) -> instance
+                  | (mutations: Hash[String, Array[String]], fillings: Hash[[ String, String ], Array[String]], accessors: Array[Redefined::Definition], methods: Array[Results::Method], results: Array[Results::Result], writes: Array[Results::Assignment], settled: Array[[ String, String ]]) -> instance
 
-      def self.members: () -> [ :methods, :results, :writes, :settled ]
+      def self.members: () -> [ :mutations, :fillings, :accessors, :methods, :results, :writes, :settled ]
 
-      def members: () -> [ :methods, :results, :writes, :settled ]
+      def members: () -> [ :mutations, :fillings, :accessors, :methods, :results, :writes, :settled ]
     end
 
     # Once the first refusal agrees with the rule, remove just that value

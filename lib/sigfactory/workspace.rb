@@ -5970,6 +5970,7 @@ module Sigfactory
       defined = RepeatedReads::Names.of(apart.merge(texts))
       decisions = Results::NONE
       # What the last round saw, which the ledger reads its deps from.
+      mutations = {} #: Hash[String, Array[String]]
       seen = nil #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment], Array[Parameters::Call]]?
       # The lines whose types the last round did not take from the checker.
       doubted = Set.new #: Set[[String, Integer]]
@@ -6253,6 +6254,7 @@ module Sigfactory
           other_lines.merge(on_lines)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
+        mutations = signed.changes(observed, grown.stores, reasons.values) if judged
         assignments = Replaced.applied(assigned, replaced).map do |write|
           place = [write.path, write.line] #: [String, Integer]
           keeps_type = !other_lines.include?(place) &&
@@ -6628,7 +6630,9 @@ module Sigfactory
         known_classes = simple - ClosedWorld.constants_given(every_text.values, simple, beside: true)
         # The checker sees the handwritten types again in asked. The
         # reasons, however, refer to the values of the last rule round.
-        inputs = seen && Leaks::Inputs.new(methods:, results: seen[0], writes: seen[2], settled:)
+        fillings = keyed_writers&.fillings(generated, seen ? seen[1] + seen[3] : [], around) || {}
+        accessors = definitions.select { _1.label.match?(/\A[cm]attr_(accessor|reader)\z/) }
+        inputs = seen && Leaks::Inputs.new(mutations:, fillings:, accessors:, methods:, results: seen[0], writes: seen[2], settled:)
         @judged = Leaks::Judged.new(inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
         return Settled.new(decisions:, rounds:, touched: [], bounded:)
       end
