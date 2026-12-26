@@ -25,3 +25,4 @@ Inspect `.github/workflows`, `bin/test` and `tmp/test-times.json` if available. 
 - Shared cores and duplicated caches can erase parallel gains.
 - Count cancelled draft runs as well as completed runs. Sum start-to-finish time only for jobs assigned a runner. A queued job can have a start timestamp without ever running.
 - A draft defers the CI workload until ready for review. Check both events on the same commit. The draft gate must fail even when its dependencies skip.
+- In Reviews, compare the end of changes with the start of each probe shard. In one run four matching base artifacts arrived in that gap. Count a late download separately from a cache hit. Only bin/probe knows whether a row matches the case, code, Ruby and switches.
