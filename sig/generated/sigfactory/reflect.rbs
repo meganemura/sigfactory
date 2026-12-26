@@ -440,8 +440,6 @@ module Sigfactory
     # : () -> void
     def self.refuse_databases: () -> void
 
-    QUERY_HELPER: String
-
     # The child never runs the helper. Only trust its search path for the
     # ordinary Rails preamble. Any other code, including a relative require,
     # could change how the helper or the assertions are loaded.
@@ -465,8 +463,8 @@ module Sigfactory
     # @rbs reader: Namespaces
     # @rbs declared: Set[String]
     # @rbs seen: Set[String]
-    # : (Namespaces, Set[String], Set[String], String) -> Array[Hash[Symbol, untyped]]
-    def self.fixture_tests: (Namespaces, Set[String], Set[String], String) -> Array[Hash[Symbol, untyped]]
+    # : (Namespaces, Set[String], Set[String], String?) -> Array[Hash[Symbol, untyped]]
+    def self.fixture_tests: (Namespaces, Set[String], Set[String], String?) -> Array[Hash[Symbol, untyped]]
 
     # What the child writes back: each asked file, required where it may
     # be, with the modules that answer from then on.

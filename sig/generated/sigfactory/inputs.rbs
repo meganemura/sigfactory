@@ -32,6 +32,14 @@ module Sigfactory
     # changed: the initializers and the environments need a pattern.
     FACTS: Array[String]
 
+    QUERY_HELPER: String
+
+    # The runner never executes tests. Only rely on the boot's load path
+    # when every test starts by loading the helper, with no intervening
+    # code. System tests may go through the usual base class.
+    # : (String) -> bool
+    def self.direct_test_loads?: (String) -> bool
+
     # The files the facts of a project with no Rails app depend on: its
     # gemspec, its lock, which says which libraries its bundle holds, and
     # the switches of config/sigfactory.rb. Its classes and modules are
