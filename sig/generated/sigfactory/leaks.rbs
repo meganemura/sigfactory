@@ -289,8 +289,14 @@ module Sigfactory
       # A checker may have narrowed a local already. Its apparent agreement
       # with a handwritten result or parameter then rests on the constant
       # in the test naming the expected class at run time.
-      # : (Array[Parameters::Call]) -> Hash[[String, String], Array[String]]
-      def guarded_sites: (Array[Parameters::Call]) -> Hash[[ String, String ], Array[String]]
+      # : (Array[Parameters::Call]) -> Hash[[String, String], Array[[String, String]]]
+      def guarded_sites: (Array[Parameters::Call]) -> Hash[[ String, String ], Array[[ String, String ]]]
+
+      # A single required input, a non-returning guard and the write.
+      # No earlier call on self, default, rescue or alternate exit can
+      # publish an uninitialized object. Keep later or unknown writes.
+      # : (HandLines::Claim, Inputs?) -> bool
+      def guarded_write?: (HandLines::Claim, Inputs?) -> bool
 
       # The argument must be the first thing evaluated after the guard.
       # Another call, a splat, or another write may change which value
@@ -300,8 +306,8 @@ module Sigfactory
 
       private
 
-      # : (Prism::Node, Symbol, String, String) -> bool
-      def accepts?: (Prism::Node, Symbol, String, String) -> bool
+      # : (Prism::Node, Symbol, String, String, ?initialization: bool) -> bool
+      def accepts?: (Prism::Node, Symbol, String, String, ?initialization: bool) -> bool
 
       # : (Prism::Node, String) -> bool
       def closed_case?: (Prism::Node, String) -> bool
