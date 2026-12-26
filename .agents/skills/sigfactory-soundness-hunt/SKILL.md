@@ -12,6 +12,17 @@ Trace one suspect type to a runtime witness. Preserve a regression, fix the narr
 `bundle exec bin/probe CASES.rb` should reproduce HOLE on base and pass after repair. Check adjacent spellings and a typed positive control. Run `bundle exec bin/test` and quantify lost precision with `bin/typediff BASE.json HEAD.json`. Report scope and untested paths. Give the author the case file, source, emitted type and runtime value for a forward fix.
 For crashes, preserve the failing command and require normal completion on both checkers. Check annotations as well as returns. For leak repairs compare subject and location against a valid control, add a regression and request independent judgment.
 
+## Checks to repeat after a repair
+
+- Template definitions: split a method name across an output tag (`:rai<%= 's' %>e`) after a conditional `raise` tag, generate signatures before rendering, then load the rendered Ruby and check whether a method typed `bot` returns.
+- Markup detection: repeat that check with `<<NOTE`, `<<-NOTE` and `<<~NOTE` as the first printed token. All three can open Ruby heredocs. Keep a plain HTML page as a control.
+- Generated files: load a file from the current directory when a model has the same basename. Try both a bare name and an explicit relative path, then rename the generated file as a control.
+- Native writers: use a non-ASCII class name and load a compatible extension after lookup. Put a harmless sibling in the current Ruby directory, then compare the inferred reader with the actual value before and after the write.
+- Rewrite advice: compare the original and suggested expressions for return value and call count. Try a bare zero-argument method in place of a local, then override public_send with alias, alias_method and define_method.
+- Boot recording: compare a same-process `exec` with a child started by `system` or `spawn`. The recorder must survive the first and leave a child's minimal model stub alone.
+- Runtime upgrades: run the same comparison on each supported Ruby with a cold cache. Try replacing `NilClass#==` before the scan and pass integers, flags and nil to an ioctl accepting those values.
+- Truth tests: let a missing constant trigger a callback before the first argument is read. Capture the frame with `binding`, `send(:binding)` and an external `TracePoint` on method entry, then reset the local to nil.
+
 ## Constraints
 
 Follow [application and disclosure rules](../../../AGENTS.md#visibility). Separate hunt-only findings from authorized corrections. Keep cases under `test/probes/`. Never suppress a mismatch or broaden inference to recover a count.
