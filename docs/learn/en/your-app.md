@@ -23,7 +23,7 @@ bundle install
 bundle exec sigfactory init
 ```
 
-**Haru**: You need Ruby 3.4 or later. sigfactory is not at 1.0 yet, so try it on your own machine first.
+**Haru**: You need Ruby 4.0 or later. sigfactory is not at 1.0 yet, so try it on your own machine first.
 
 **Sora**: Will I see the same results as in this chat?
 

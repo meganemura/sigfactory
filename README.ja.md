@@ -38,8 +38,12 @@ sigfactory は、起動した Rails アプリからモデル情報を読み取�
 
 ## 動作環境
 
-Ruby 3.4 以上と Steep 2.2 が必要です。
+Ruby 4.0 以上と Steep 2.2 が必要です。
+sigfactory は Ruby 4.1 で開発し、4.1 と 4.0 でテストしています。
 Rails 8.1.4.1 と SQLite で動作を確認しています。
+
+Ruby 3.4 にも gem はインストールできますが、テストはしておらず、動作は保証しません。
+今後のリリースで動かなくなることがあります。
 
 sigfactory はモデル情報を読み取るために `bin/rails runner` でアプリを起動します（`init`、`facts`、`rbs` と、facts が未生成または古いときの `check`）。
 テーブル定義は `db/schema.rb` または `db/structure.sql` から読み取るため、Rails 8.1 以上で SQLite または PostgreSQL を使うアプリでは、データベースが停止していても動作します。

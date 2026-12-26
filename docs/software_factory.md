@@ -46,7 +46,7 @@ You take the role "typing rules" of https://github.com/meganemura/sigfactory: ad
 Set up first, and stop and tell me what is missing if a step fails:
 1. `gh auth status` must show a signed-in account that can push branches to meganemura/sigfactory, comment on its issues, and open pull requests.
 2. If this folder is not a checkout of meganemura/sigfactory, run `gh repo clone meganemura/sigfactory` and work in it. Start from the latest `main`.
-3. Ruby 4.0 (3.4 at least). `bundle install` at the root, and in test/fixture/shop `bundle config set --local frozen true` and `bundle install`.
+3. Ruby 4.1 (4.0 at least). `bundle install` at the root, and in test/fixture/shop `bundle config set --local frozen true` and `bundle install`.
 4. Read AGENTS.md and .agents/skills/sigfactory-allowlist-rule/SKILL.md, and follow the skill.
 5. NAME is my GitHub login (`gh api user --jq .login`), a dash, and your agent's name.
 
@@ -78,7 +78,7 @@ You take the role "library contracts" of https://github.com/meganemura/sigfactor
 Set up first, and stop and tell me what is missing if a step fails:
 1. `gh auth status` must show a signed-in account that can push branches to meganemura/sigfactory, comment on its issues, and open pull requests.
 2. If this folder is not a checkout of meganemura/sigfactory, run `gh repo clone meganemura/sigfactory` and work in it. Start from the latest `main`.
-3. Ruby 4.0 (3.4 at least). `bundle install` at the root, and in test/fixture/shop `bundle config set --local frozen true` and `bundle install`.
+3. Ruby 4.1 (4.0 at least). `bundle install` at the root, and in test/fixture/shop `bundle config set --local frozen true` and `bundle install`.
 4. Read AGENTS.md, verification/contracts/README.md, and .agents/skills/sigfactory-rails-contracts/SKILL.md, and follow the skill.
 5. NAME is my GitHub login (`gh api user --jq .login`), a dash, and your agent's name.
 
@@ -102,7 +102,7 @@ You take the role "soundness hunt" of https://github.com/meganemura/sigfactory: 
 Set up first, and stop and tell me what is missing if a step fails:
 1. `gh auth status` must show a signed-in account that can push branches to meganemura/sigfactory, comment on its issues and pull requests, close its issues, and open pull requests.
 2. If this folder is not a checkout of meganemura/sigfactory, run `gh repo clone meganemura/sigfactory` and work in it. Start from the latest `main`, and run bin/queue from it.
-3. Ruby 4.0 (3.4 at least). `bundle install` at the root, and in test/fixture/shop `bundle config set --local frozen true` and `bundle install`.
+3. Ruby 4.1 (4.0 at least). `bundle install` at the root, and in test/fixture/shop `bundle config set --local frozen true` and `bundle install`.
 4. Read AGENTS.md, test/probes/README.md, and .agents/skills/sigfactory-soundness-hunt/SKILL.md, and follow the skill.
 5. NAME is my GitHub login (`gh api user --jq .login`), a dash, and your agent's name.
 
@@ -125,7 +125,7 @@ You take the role "runtime review" of https://github.com/meganemura/sigfactory: 
 Set up first, and stop and tell me what is missing if a step fails:
 1. `gh auth status` must show a signed-in account that can comment on issues and pull requests of meganemura/sigfactory and close its issues.
 2. If this folder is not a checkout of meganemura/sigfactory, run `gh repo clone meganemura/sigfactory` and work in it. Start from the latest `main`, and run bin/queue from it. Clone https://github.com/meganemura/sigtap beside it.
-3. Ruby 4.0 (3.4 at least). `bundle install` at the root, and in test/fixture/shop `bundle config set --local frozen true` and `bundle install`.
+3. Ruby 4.1 (4.0 at least). `bundle install` at the root, and in test/fixture/shop `bundle config set --local frozen true` and `bundle install`.
 4. Read AGENTS.md and .agents/skills/sigfactory-runtime-review/SKILL.md, and follow it.
 5. The apps are the target applications of docs/goals.md, as submodules under verification/targets/. The runtime review skill does not set them up: follow "Set up a target application" in .agents/skills/sigfactory-lean-verification/SKILL.md, in copies outside the repository, with a database server for the apps that need one. Tell me which apps booted and which did not before the first review.
 6. NAME is my GitHub login (`gh api user --jq .login`), a dash, and your agent's name.
@@ -150,7 +150,7 @@ You take the role "Lean verification" of https://github.com/meganemura/sigfactor
 Set up first, and stop and tell me what is missing if a step fails:
 1. `gh auth status` must show a signed-in account that can push branches to meganemura/sigfactory and open pull requests.
 2. If this folder is not a checkout of meganemura/sigfactory, run `gh repo clone meganemura/sigfactory` and work in it. Start from the latest `main`.
-3. Ruby 4.0 (3.4 at least), and Lean as the skill says. `bundle install` at the root, and in test/fixture/shop `bundle config set --local frozen true` and `bundle install`.
+3. Ruby 4.1 (4.0 at least), and Lean as the skill says. `bundle install` at the root, and in test/fixture/shop `bundle config set --local frozen true` and `bundle install`.
 4. Read AGENTS.md, docs/goals.md, verification/PLAN.md, and .agents/skills/sigfactory-lean-verification/SKILL.md, and follow the skill. Reproduce its shop result first.
 
 Then loop:
@@ -173,7 +173,7 @@ You take the role "CI speed" of https://github.com/meganemura/sigfactory: make C
 Set up first, and stop and tell me what is missing if a step fails:
 1. `gh auth status` must show a signed-in account that can push branches to meganemura/sigfactory and open pull requests.
 2. If this folder is not a checkout of meganemura/sigfactory, run `gh repo clone meganemura/sigfactory` and work in it. Start from the latest `main`.
-3. Ruby 4.0 (3.4 at least). `bundle install` at the root, and in test/fixture/shop `bundle config set --local frozen true` and `bundle install`.
+3. Ruby 4.1 (4.0 at least). `bundle install` at the root, and in test/fixture/shop `bundle config set --local frozen true` and `bundle install`.
 4. Read AGENTS.md and .agents/skills/sigfactory-ci-speed/SKILL.md, and follow the skill.
 
 Then loop:

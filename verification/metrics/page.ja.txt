@@ -90,8 +90,8 @@ Get type checks in your existing Rails app. <br>No handwritten RBS or RBS collec
 Start with the Rails app you have
 今ある Rails アプリで始める
 
-Use Ruby 3.4+ and a working development database. Add the gem, then let Rails boot for the first check.
-Ruby 3.4 以上と、動いている開発用データベースを使います。gem を足したら、最初のチェックのときに Rails を起動させます。
+Use Ruby 4.0+ and a working development database. Add the gem, then let Rails boot for the first check.
+Ruby 4.0 以上と、動いている開発用データベースを使います。gem を足したら、最初のチェックのときに Rails を起動させます。
 
 Terminal
 ターミナル

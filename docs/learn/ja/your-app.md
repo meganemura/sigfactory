@@ -23,7 +23,7 @@ bundle install
 bundle exec sigfactory init
 ```
 
-**ハル**: Ruby は 3.4 以上。sigfactory はまだ 1.0 の前だから、まず手元で試してみて。
+**ハル**: Ruby は 4.0 以上。sigfactory はまだ 1.0 の前だから、まず手元で試してみて。
 
 **ソラ**: ここに出てくるのと、同じ結果になる?
 

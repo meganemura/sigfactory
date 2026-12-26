@@ -9,7 +9,7 @@ Work from the sigfactory root. Read [the repository instructions](../../../AGENT
 
 ## Reproduce an existing result on the shop
 
-Run the commands from the repository root. Use Ruby 3.4, the Bundler versions from the two lockfiles, and Lean 4.36.0 on `PATH`. Install the verifier and fixture bundles separately. For a separate checkout, give the receiving agent the matching `verification/` sources, including any uncommitted experiments it needs to reproduce. Keep run output under `tmp/`.
+Run the commands from the repository root. Use Ruby 4.1, the Bundler versions from the two lockfiles, and Lean 4.36.0 on `PATH`. Install the verifier and fixture bundles separately. For a separate checkout, give the receiving agent the matching `verification/` sources, including any uncommitted experiments it needs to reproduce. Keep run output under `tmp/`.
 
 ~~~sh
 BUNDLE_FROZEN=true bundle install
@@ -70,7 +70,7 @@ git submodule update --init verification/targets/writebook
 cp -r verification/targets/writebook /tmp/oss/writebook-run
 rm /tmp/oss/writebook-run/.git
 cd /tmp/oss/writebook-run
-echo 3.4.10 > .ruby-version
+echo 4.0.10 > .ruby-version
 gem install bundler -v 2.5.18
 bundle _2.5.18_ config set --local path /tmp/oss/bundle
 BUNDLE_FROZEN=true bundle _2.5.18_ install

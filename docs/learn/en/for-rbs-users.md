@@ -163,7 +163,7 @@ Lean runs only while sigfactory is developed, and it does not check the RBS of y
 - **Outside Rails, few types are found yet.** sigfactory runs on gems and other plain Ruby projects, but what it can do there is limited.
 - **It has to boot the Rails app to write the RBS.** A tool that needs no boot is easier to start with.
 - **It supports Steep 2.2 only.** Other minor versions of Steep are not supported.
-  Ruby 3.4 or later is required.
+  Ruby 4.0 or later is required.
 - **It is before 1.0.** Settings and output can change.
   We checked this page with the version on GitHub that is still in development. The released 0.3.0 does not have all of it yet, such as the check of views and `untyped --lines`.
 
