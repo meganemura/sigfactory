@@ -6623,13 +6623,17 @@ module Sigfactory
           asked_methods.each do |method|
             next unless lines.include?([method.owner.delete_prefix("::"), method.name])
 
+            # After reporting a call by name, inspect ordinary calls too.
+            except = nil #: String?
             Leaks.behind(method, said_names, every_call) do |one, some_names, some_calls, unread, gone|
-              remaining = Leaks.remaining(unshared, one.owner, !own && one.name.start_with?("self."), gone)
-              if own then Parameters.decide([one], some_calls, some_names, elsewhere: (unread_calls if unread), fitted:, defaults: literals, kept: remaining)
-              else
-                sorted_calls = gone.empty? ? initial_calls : Parameters.sorted(some_calls)
-                Parameters.decide_public([one], some_calls, some_names, unread ? unread_words : {}, defaults: literals, kept: remaining, sorted: sorted_calls)
-              end
+              remaining = Leaks.remaining(unshared, one.owner, !own && one.name.start_with?("self."), gone, except:)
+              answers = if own then Parameters.decide([one], some_calls, some_names, elsewhere: (unread_calls if unread), fitted:, defaults: literals, kept: remaining)
+                        else
+                          sorted_calls = gone.empty? ? initial_calls : Parameters.sorted(some_calls)
+                          Parameters.decide_public([one], some_calls, some_names, unread ? unread_words : {}, defaults: literals, kept: remaining, sorted: sorted_calls)
+                        end
+              except = Parameters.called_as(one) if answers.any? { _1.reason&.start_with?("a text calls ") }
+              answers
             end.each { |parameter, why| more[[method.owner.delete_prefix("::"), method.name, parameter]] = why }
           end
         end
