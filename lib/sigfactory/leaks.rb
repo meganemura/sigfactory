@@ -86,12 +86,39 @@ module Sigfactory
       groups.values.sort_by { |lines| [-lines.size, lines.first] }
     end
 
+    # A check to make in the application, never evidence that it passed.
+    #: (String) -> String?
+    def self.inspection(reason)
+      case reason
+      when /instance_variable_set at /
+        "Identify the receiver and the variable name at runtime before relying on this write."
+      when /\Ait is Ruby's attribute reader of /
+        "Compare every write to the backing variable with the result type and check for a read before initialization."
+      when /\Ait calls .* on .*sigfactory decides no type/
+        "Check the delegated method's return values on every possible target, including nil."
+      when /\Athe value written at .* is untyped/
+        "Inspect the right-hand side on every path to this write and compare its values with the declared type."
+      when /\ARails may run .* for a link/
+        "Check the route helpers and the arguments Rails supplies when building links to records."
+      when /\A[:"].* at .* names it,/
+        "Follow the literal to its use and check which arguments the dispatcher passes."
+      when /\Athe block around the call of /
+        "Check which object runs the block and which method receives its arguments."
+      when /\Aa text calls .* by its name/
+        "The name alone cannot identify the receiver or arguments of an indirect call."
+      when /\ARuby itself may call /
+        "Application calls alone cannot establish what arguments Ruby supplies."
+      end
+    end
+
     #: (Array[Leak], Array[Integer], ?location: String?) -> String
     def self.describe(rows, lines, location: nil)
       row = rows.fetch(lines.fetch(0) - 1)
       reason = row.what == HIDDEN ? "further reasons behind this refusal were not checked" : row.what
+      hint = inspection(reason) if row.kind == "rule"
       location ||= "#{row.path}:#{row.line}"
       example = "#{location}: #{row.kind} to #{row.subject}: #{reason}#{" (#{row.at})" if row.at}"
+      example += ". #{hint}" if hint
       places = lines.filter_map { rows.fetch(_1 - 1).at }.uniq.size
       across = places > 1 ? " at #{places} places" : ""
       reference = "[--leaks --json lines #{ranges(lines)}]"
