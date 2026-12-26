@@ -280,14 +280,15 @@ module Sigfactory
       # @rbs text: String
       #: (String) -> bool
       def missing?(text)
-        return false unless text.valid_encoding? && text.match?(/\bconst_missing\b/)
+        # An escape can hide any letter of the name until Prism reads it.
+        return false unless text.valid_encoding? && (text.include?("\\") || text.match?(/\bconst_missing\b/))
 
         nodes = [Trees.parse(text).value] #: Array[Prism::Node]
         nodes.any? do |node|
           nodes.concat(node.compact_child_nodes)
           case node
           when Prism::DefNode then node.name == :const_missing
-          when Prism::SymbolNode, Prism::StringNode then node.unescaped.match?(/\bconst_missing\b/)
+          when Prism::SymbolNode, Prism::StringNode then node.unescaped.scrub.match?(/\bconst_missing\b/)
           end
         end
       end
