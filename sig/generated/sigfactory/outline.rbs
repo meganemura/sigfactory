@@ -243,12 +243,6 @@ module Sigfactory
     # : (Prism::Node?) -> bool
     def self.environment?: (Prism::Node?) -> bool
 
-    # A bare call directly in an example runs on the example, not on
-    # a library object. Do not descend into a helper's block: the helper
-    # may run it with instance_exec on the object that owns the writer.
-    # : (Prism::ProgramNode) -> Set[Prism::Node]
-    def self.example_calls: (Prism::ProgramNode) -> Set[Prism::Node]
-
     # Which of the methods named the text calls, on any receiver: by name,
     # or through `send`, `public_send`, `__send__`, or `method` with the
     # name as a literal. A call with a computed name is not seen. An
@@ -270,8 +264,8 @@ module Sigfactory
     # needing holds the names whose method cannot run without an argument:
     # Ruby raises on a call written with none, so it runs nothing.
     # @rbs needing: Set[String]
-    # : (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]], ?needing: Set[String], ?spec: bool) -> Array[String]
-    def self.calls: (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]], ?needing: Set[String], ?spec: bool) -> Array[String]
+    # : (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]], ?needing: Set[String]) -> Array[String]
+    def self.calls: (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]], ?needing: Set[String]) -> Array[String]
 
     # Whether the text defines a method of the name whose body calls super
     # in any form. A bare super hands on the parameters, and one of them may
