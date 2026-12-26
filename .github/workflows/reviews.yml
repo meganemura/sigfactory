@@ -8,8 +8,8 @@ name: Reviews
 # the risk, so none can forget it. A release waits while any such issue is
 # open (bin/review-pending).
 #
-# It runs on every push, with no concurrency group, since a group keeps one
-# pending run and drops the rest, and a dropped push would merge unreviewed.
+# Every push gets its own review. Only matching probe shards wait for
+# one another, with room in the queue for every push in their group.
 # It compares the push's own range (before..after), so a push of several
 # commits is read whole. It never runs code from a pull request: it runs on
 # main's push alone, after the merge.
@@ -30,6 +30,7 @@ jobs:
       actions: read
     outputs:
       types: ${{ steps.diff.outputs.types }}
+      batch: ${{ steps.diff.outputs.batch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,6 +40,7 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
         run: |
+          echo "batch=$((GITHUB_RUN_NUMBER / 64))" >> "$GITHUB_OUTPUT"
           if git diff --quiet "$BEFORE" HEAD -- lib exe Gemfile.lock bin/probe test/probes test/fixture/shop/sig/sigfactory; then
             echo "types=false" >> "$GITHUB_OUTPUT"
           else
@@ -87,6 +89,14 @@ jobs:
     needs: changes
     if: needs.changes.outputs.types == 'true'
     runs-on: ubuntu-latest
+    # The six-runner limit applies to each push separately. Let a shard
+    # publish its rows before another push starts that shard and looks for
+    # its base. Arrival order can vary, so a missing row still runs.
+    # The default queue replaces pending jobs. The longer queue holds 100.
+    # Each group spans at most 64 runs with one job per shard per run.
+    concurrency:
+      group: reviews-probes-${{ needs.changes.outputs.batch }}-${{ matrix.shard }}
+      queue: max
     permissions:
       contents: read
       actions: read
