@@ -1,0 +1,148 @@
+# Generated from lib/sigfactory/value_origins.rb with RBS::Inline
+
+module Sigfactory
+  # Where a value with no type comes from, in a few words: the expression
+  # that gives it and the line it stands on. It is pure: the app's texts and
+  # the decisions of the last run in, a sentence out, nil where it cannot
+  # say. It knows Prism and nothing of files or the checker.
+  #
+  # It starts from the reason sigfactory gave, which names one line, and goes
+  # on from name to name only where the text leaves one answer: a local with
+  # one write, a variable or a method of the same class that has no type
+  # itself. A wrong origin misleads whoever trusts it, so it stops at the
+  # last thing that is sure, and never picks between two.
+  class ValueOrigins
+    # How many names it follows. A longer way is no help to a reader.
+    STEPS: Integer
+
+    # How much of an expression is shown.
+    SHOWN: Integer
+
+    # A reason that names the line a value came in on.
+    PASSED: Regexp
+
+    WRITTEN: Regexp
+
+    ENDS: Regexp
+
+    READER: Regexp
+
+    @texts: Hash[String, String]
+
+    @parameters: Hash[[ String, String, String ], String]
+
+    @methods: Hash[[ String, String ], String]
+
+    @variables: Hash[[ String, String ], String]
+
+    @defs: Hash[[ String, String ], Prism::DefNode]?
+
+    @nodes: Hash[String, Hash[Integer, Array[[ Prism::Node, Prism::DefNode?, String ]]]]
+
+    # @rbs texts: Hash[String, String]
+    # @rbs decisions: Results::Decisions
+    # : (Hash[String, String], Results::Decisions) -> void
+    def initialize: (Hash[String, String], Results::Decisions) -> void
+
+    # @rbs owner: String
+    # @rbs method: String
+    # @rbs name: String
+    # : (String, String, String) -> String?
+    def parameter: (String, String, String) -> String?
+
+    # @rbs owner: String
+    # @rbs method: String
+    # : (String, String) -> String?
+    def result: (String, String) -> String?
+
+    private
+
+    type place = [ Symbol, String, String, String ]
+
+    # @rbs reason: String
+    # @rbs place: place
+    # @rbs seen: Array[place]
+    # : (String, place, Array[place]) -> String?
+    def said: (String, place, Array[place]) -> String?
+
+    # The value itself, or what the names in it lead to.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # @rbs seen: Array[place]
+    # : (String, Prism::Node, Array[place]) -> String
+    def from: (String, Prism::Node, Array[place]) -> String
+
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # @rbs seen: Array[place]
+    # : (String, Prism::Node, Array[place]) -> String?
+    def further: (String, Prism::Node, Array[place]) -> String?
+
+    # The argument that the one call on the line hands to the parameter.
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs place: place
+    # : (String, Integer, place) -> Prism::Node?
+    def passed: (String, Integer, place) -> Prism::Node?
+
+    # The names of the positional parameters, where each argument goes to the
+    # one at its place: a method with required ones behind optional ones
+    # fills them in another order.
+    # @rbs owner: String
+    # @rbs method: String
+    # : (String, String) -> Array[String]?
+    def positional: (String, String) -> Array[String]?
+
+    # : () -> Hash[[String, String], Prism::DefNode]
+    def defs: () -> Hash[[ String, String ], Prism::DefNode]
+
+    # The value of the one write of the variable that stands on the line. A
+    # reason names the line the value ends on.
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs name: String
+    # : (String, Integer, String) -> Prism::Node?
+    def written: (String, Integer, String) -> Prism::Node?
+
+    # What the body of the def on the line ends with.
+    # @rbs path: String
+    # @rbs line: Integer
+    # : (String, Integer) -> Prism::Node?
+    def ended: (String, Integer) -> Prism::Node?
+
+    # The expression that a reason about a body quotes, with the call on it.
+    # @rbs path: String
+    # @rbs quoted: String
+    # @rbs line: Integer
+    # : (String, String, Integer) -> Prism::Node?
+    def named_part: (String, String, Integer) -> Prism::Node?
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def bare?: (Prism::Node) -> bool
+
+    # @rbs scope: Prism::DefNode
+    # @rbs name: Symbol
+    # : (Prism::DefNode, Symbol) -> Array[Prism::Node]
+    def named: (Prism::DefNode, Symbol) -> Array[Prism::Node]
+
+    # @rbs scope: Prism::DefNode
+    # @rbs name: Symbol
+    # : (Prism::DefNode, Symbol) -> bool
+    def parameter?: (Prism::DefNode, Symbol) -> bool
+
+    # The nodes of a text by the line they start on, each with the def around
+    # it and the class or module of that.
+    # @rbs path: String
+    # : (String) -> Hash[Integer, Array[[Prism::Node, Prism::DefNode?, String]]]
+    def nodes: (String) -> Hash[Integer, Array[[ Prism::Node, Prism::DefNode?, String ]]]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String
+    def shown: (Prism::Node) -> String
+
+    # @rbs text: String
+    # : (String) -> String
+    def flat: (String) -> String
+  end
+end
