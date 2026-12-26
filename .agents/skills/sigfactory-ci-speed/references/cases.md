@@ -11,7 +11,7 @@ Start from a number, not from a guess.
     --jq '.jobs[] | [.name, .started_at, .completed_at] | @tsv'
   ~~~
 
-  `.github/workflows/ci.yml` has the jobs: `changes`, `test` (six shards for each Ruby), `collection`, `types`, `scarp`, `probes` (twenty shards), and `CI passed`, which waits for all of them. The longest job sets the wait.
+  `.github/workflows/ci.yml` has the jobs: `changes`, `test` (six shards for each Ruby), `collection`, `types`, `scarp`, `probes` (twenty shards), `verified`, and `CI passed`, which waits for all of them. The longest job sets the wait. On a pull request `changes` chooses the jobs from the changed files, the tests run on the newest Ruby alone, and `collection` does not run; a push to `main` runs what was left out. The rules name what is known not to matter, so a file they do not know runs the probes. When you let one more path skip them, follow what `bin/probe` loads first: it reads `test/test_helper.rb` and `test/shop_facts.rb`.
 - The test suite: `bundle exec bin/test` keeps each test's time in `tmp/test-times.json`. Sort it to see the slowest tests.
 
   ~~~sh
