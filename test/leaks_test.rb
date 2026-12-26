@@ -34,6 +34,173 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_a_class_object_write_is_not_an_absent_write
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def self.title
+          @title ||= "example"
+        end
+      end
+    RUBY
+      class Desk
+        self.@title: String?
+      end
+    RBS
+    assert_equal 0, status, err
+    assert found.any? { |_, kind, place, why| kind == "unread" && place == "lib/desk.rb:3" && why.include?("class object") }, found.inspect
+    refute found.any? { _1.last.include?("no write") }
+  end
+
+  def test_a_shadowed_constant_can_narrow_a_case_or_a_multiline_argument
+    ["Desk::String, rest = Integer, 2", "Desk.public_send(:const_set, :String, Integer)"].each do |replacement|
+      status, found, err, = leaks(<<~RUBY, <<~RBS)
+        require "json"
+        class Desk
+          def run(text)
+            value = JSON.parse(text)
+            store(
+              if String === value then value else "x" end
+            )
+            case value
+            when String then value
+            else "x"
+            end
+          end
+          private def store(value) = @saved = value
+        end
+        #{replacement}
+      RUBY
+        class Desk
+          def run: (::String text) -> ::String
+          private def store: (::String value) -> void
+        end
+      RBS
+      assert_equal 0, status, err
+      assert found.any? { _1.first == "value of Desk#store" && _1[2] == "lib/desk.rb:6" }, found.inspect
+      assert found.any? { _1.first == "the result of Desk#run" && _1[2] == "lib/desk.rb:9" }, found.inspect
+    end
+  end
+
+  def test_a_guard_constant_can_be_supplied_by_an_ancestor
+    ["prepend Paint", "const_set(:String, Integer)", "self.const_set('String', Integer)"].each do |replacement|
+      status, found, err, = leaks(<<~RUBY, <<~RBS)
+        require "json"
+        module Paint
+          #{replacement == "prepend Paint" ? "String = Integer" : ""}
+        end
+        class Desk
+          #{replacement}
+          def run(text)
+            value = JSON.parse(text)
+            raise TypeError unless String === value
+            store(value)
+          end
+          private def store(value) = @saved = value
+        end
+      RUBY
+        class Desk
+          def run: (::String text) -> void
+          private def store: (::String value) -> void
+        end
+      RBS
+      assert_equal 0, status, err
+      assert_includes found.map(&:first), "value of Desk#store", replacement
+    end
+  end
+
+  def test_an_individual_receiver_can_replace_raise
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      require "json"
+      class Desk
+        private def take(value) = @seen = value
+        def run(text)
+          value = JSON.parse(text)
+          raise TypeError unless String === value
+          take(value)
+        end
+      end
+      DESK = Desk.new
+      DESK.define_singleton_method(:raise) { |*| nil }
+      DESK.run("29")
+    RUBY
+      class Desk
+        private def take: (String value) -> void
+        def run: (String text) -> void
+      end
+    RBS
+    assert_equal 0, status, err
+    assert_includes found.map(&:first), "value of Desk#take"
+  end
+
+  def test_an_escaped_quote_does_not_introduce_a_union
+    rules = Sigfactory::Leaks::Rules
+    %w[String Integer Symbol nil].each do |name|
+      literal = %Q{"a\\" | #{name} | z"}
+      assert_equal [name], rules.outside(name, literal)
+      assert_empty rules.outside(name, "#{literal} | #{name}")
+      assert_empty rules.outside("nil", "#{literal}?")
+    end
+  end
+
+  def test_an_unresolved_call_is_a_candidate_not_a_comparison
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def draw(color) = nil
+        def use(target) = target.draw("blue")
+      end
+    RUBY
+      class Desk
+        def draw: (String color) -> void
+      end
+    RBS
+    assert_equal 0, status, err
+    assert found.any? { |_, kind, place, why| kind == "unread" && place == "lib/desk.rb:3" && why.include?("reaches the declared method") }, found.inspect
+  end
+
+  def test_distinct_literals_are_not_the_same_promise
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def color = "red"
+        def key = :red
+        def count = 17
+        def label = "red"
+      end
+    RUBY
+      class Desk
+        def color: () -> "blue"
+        def key: () -> :blue
+        def count: () -> 19
+        def label: () -> String
+      end
+    RBS
+    assert_equal 0, status, err
+    assert_equal %w[color count key], found.map { _1.first.split("#").last }.uniq.sort
+    assert_empty Sigfactory::Leaks::Rules.outside('"red" | :blue | 17', '"red" | Symbol | Integer')
+    assert_equal ["String"], Sigfactory::Leaks::Rules.outside("::String", '"blue"')
+  end
+
+  def test_an_attribute_promises_more_than_storage
+    source = <<~RUBY
+      class Desk
+        attr_reader :color
+        def initialize = @color = 'blue'
+        def color=(v)
+          @seen = v
+          @color = 'green'
+        end
+        def self.probe = new.color = 17
+      end
+      class Ticket < Desk
+        def color = 17
+      end
+    RUBY
+    status, rows, err, = leaks(source, "class Desk\n  attr_accessor color: String\nend\n")
+    assert_equal 0, status, err
+    assert_includes err, "1 type written by hand"
+    assert rows.any? { _1.last.start_with?("reader color:") }, rows.inspect
+    assert rows.any? { _1.last.start_with?("writer color=:") }, rows.inspect
+  end
+
   def test_a_removed_namespace_keeps_its_old_signature_tree
     source = "class Desk\n  def name = 'desk'\nend\n"
     signature = "class Desk\n  def name: () -> String\nend\n"
@@ -49,6 +216,70 @@ class LeaksTest < Minitest::Test
     end
     assert_equal 0, status, err
     assert_equal before, written
+  end
+
+  def test_block_self_and_constant_aliases_have_their_own_rows
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def draw(&fn) = 31.instance_exec(&fn)
+      end
+      class Origin; end
+      module Rack; end
+      Copy = Desk
+      View = Enumerable
+    RUBY
+      class Desk
+        def draw: () { () [self: String] -> void } -> void
+      end
+      class Origin
+      end
+      module Rack
+      end
+      class Copy = Origin
+      module View = Rack
+    RBS
+    assert_equal 0, status, err
+    assert_equal ["self in the block of Desk#draw", "class alias Copy", "module alias View"], found.map(&:first)
+    assert_equal %w[2 8 9], found.map { _1[2].split(":").last }
+    assert found.all? { _1[1] == "unread" }
+  end
+
+  def test_a_default_argument_can_yield_before_the_method_body
+    [["x = yield(43)", "?untyped x"], ["x: yield(43)", "?x: untyped"]].each do |parameter, type|
+      status, found, err, = leaks(<<~RUBY, <<~RBS)
+        class Desk
+          def visit(#{parameter})
+            yield "safe"
+          end
+        end
+      RUBY
+        class Desk
+          def visit: (#{type}) { (String) -> void } -> void
+        end
+      RBS
+      assert_equal 0, status, err
+      assert_equal %w[lib/desk.rb:2 lib/desk.rb:3], found.map { _1[2] }.uniq.sort
+    end
+  end
+
+  def test_a_yield_does_not_account_for_other_uses_of_the_block
+    ["fn.call(43)", "[43].each(&fn)", "other = fn; other.call(43)", "binding.local_variable_get(:fn).call(43)"].each do |use|
+      status, found, err, = leaks(<<~RUBY, <<~RBS)
+        class Desk
+          def visit(&fn)
+            yield "safe"
+            #{use}
+          end
+        end
+      RUBY
+        class Desk
+          def visit: () { (String) -> void } -> void
+        end
+      RBS
+      assert_equal 0, status, err
+      assert_equal %w[lib/desk.rb:3 lib/desk.rb:4], found.map { _1[2] }.uniq, use
+      assert_includes found.last.last, "forwarded block"
+    end
   end
 
   def test_an_override_can_return_something_other_than_the_written_value
@@ -100,6 +331,61 @@ class LeaksTest < Minitest::Test
       assert_equal 0, status, err
       assert_includes found.map(&:first), "value of Desk#take", replacement
     end
+  end
+
+  def test_a_keyword_promised_to_a_block_names_the_yield
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def show
+          yield(label: 1)
+        end
+      end
+    RUBY
+      class Desk
+        def show: () { (label: String) -> untyped } -> void
+      end
+    RBS
+    assert_equal 0, status, err
+    assert_equal ["keyword label that Desk#show hands its block", "unread", "lib/desk.rb:3"], found.first.take(3)
+  end
+
+  def test_the_relationship_and_the_interface_member_are_distinct_promises
+    signature = <<~RBS
+      interface _Tag
+        def tag: () -> String
+        alias label tag
+      end
+      class Desk < Object
+        include _Tag
+      end
+      module Stock : Desk
+        extend Stock
+        prepend Stock
+      end
+    RBS
+    claims = Sigfactory::HandLines.claims({ "desk.rbs" => signature })
+    assert_equal [2, 3, 5, 6, 8, 9, 10], claims.map(&:line)
+    assert_equal ["interface member", "interface member", "superclass", "include", "self type", "extend", "prepend"], claims.map(&:parameter)
+  end
+
+  def test_a_known_return_can_disagree_behind_an_untyped_exit
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      require "json"
+      class Desk
+        def read(text)
+          return 1 if text.empty?
+          JSON.parse(text)
+        end
+      end
+    RUBY
+      class Desk
+        def read: (String text) -> String
+      end
+    RBS
+    assert_equal 0, status, err
+    rows = found.select { _1.first == "the result of Desk#read" }
+    assert rows.any? { _1.last.include?("JSON.parse") }, rows.inspect
+    assert rows.any? { _1[1] == "other" && _1.last.include?("Integer") }, rows.inspect
   end
 
   def test_a_guard_closes_only_the_call_that_passes_the_checked_value
@@ -365,6 +651,28 @@ class LeaksRecordTest < Minitest::Test
   Call = Data.define(:path, :line, :name, :reached, :receiver_type, :gives)
   Claim = Data.define(:kind, :name, :type)
 
+  def test_stores_in_a_multiple_assignment_keep_their_positions
+    roots = Sigfactory::Leaks::Roots.new([], [], Set.new, Set.new) { "def save; @a, @b = pair; end" }
+    rows = roots.of(Claim.new("store", "@b", "String"), "desk.rb", 1)
+    assert_equal "desk.rb:1", rows.first.first
+    assert_includes rows.first.last, "value 2 assigned to @b"
+  end
+
+  def test_a_memoized_value_can_come_from_an_earlier_call
+    roots = Sigfactory::Leaks::Roots.new([], [], Set.new, Set.new) { "def read; @item ||= fallback; end" }
+    rows = roots.of(Claim.new("result", "read", "String"), "desk.rb", 1)
+    assert_includes rows.first.last, "previous value of `@item`"
+    assert_includes rows.first.last, "fallback `fallback`"
+    assert rows.any? { _1.last.include?("the checker says nothing of the call") }
+  end
+
+  def test_a_cached_entry_keeps_both_possible_sources
+    roots = Sigfactory::Leaks::Roots.new([], [], Set.new, Set.new) { "def read; @cache[key] ||= source; end" }
+    rows = roots.of(Claim.new("result", "read", "String"), "desk.rb", 1)
+    assert_includes rows.first.last, "previous entry"
+    assert_includes rows.first.last, "fallback `source`"
+  end
+
   def result(type, records)
     calls = [
       Call.new("desk.rb", 3, "===", ["::Module#==="], "singleton(::Item)", "bool"),
@@ -441,6 +749,25 @@ class LeaksBehindTest < Minitest::Test
     end
   end
 
+  def test_replaying_a_call_does_not_turn_it_into_an_unread_site
+    first = ["desk.rb", 3, "save"]
+    second = ["desk.rb", 8, "save"]
+    original = Sigfactory::UnsharedObjects::Kept.new(Set[first], Set.new, Set[first, second], Set.new, true, false)
+    key = ["::Desk", false]
+    rows = Sigfactory::Leaks.behind(Method.new(open: nil), [], [Call.new("desk.rb", 3)]) do |_, _, calls, _, gone|
+      held = Sigfactory::Leaks.remaining({ key => original }, *key, gone).fetch(key)
+      missing = (held.calls | held.maybe).find { |path, line, _| calls.none? { _1.path == path && _1.line == line } }
+      reason = if missing
+                 "unread at #{missing[0]}:#{missing[1]}"
+               elsif calls.any?
+                 "untyped at desk.rb:3"
+               end
+      [Row.new("item", reason)]
+    end
+    assert_equal ["unread at desk.rb:8", "untyped at desk.rb:3"], rows.fetch("item")
+    assert_equal Set[first, second], original.maybe
+  end
+
   def test_each_reason_is_named_in_its_turn
     calls = [Call.new("lib/a.rb", 1), Call.new("lib/b.rb", 2)]
     assert_equal({ "name" => ["the value passed at lib/a.rb:1 is untyped", "the value passed at lib/b.rb:2 is untyped", "a file that the check does not read names it"] }, behind(calls, unread: true))
@@ -448,5 +775,31 @@ class LeaksBehindTest < Minitest::Test
 
   def test_a_reason_that_stays_says_that_more_may_lie_behind_it
     assert_equal({ "name" => ["Ruby itself may call it", Sigfactory::Leaks::HIDDEN] }, behind([], always: "Ruby itself may call it"))
+  end
+end
+
+class LeaksKeysTest < Minitest::Test
+  def test_each_call_that_can_pass_the_unknown_key
+    method = Struct.new(:owner, :name, :open).new("::Desk", "tag=", nil)
+    texts = { "desk.rb" => "o.create!(attrs)\no.create!(other)\no.create!(id: 1)" }
+    writers = Sigfactory::KeyedWriters.new(texts)
+    family = { [method.owner, method.name] => [["ActiveRecord::Base"], ["Desk"]] }
+    reasons = writers.fillings([method], [], family).fetch(["::Desk", "@tag"])
+    assert_equal %w[desk.rb:1 desk.rb:2], reasons.map { _1[/desk\.rb:\d+/] }
+  end
+end
+
+class LeaksGroupsTest < Minitest::Test
+  def test_groups_retain_every_json_line_and_distinguish_unrelated_calls
+    rows = (1..7).map do |n|
+      at = "lib/example.rb:#{n}"
+      reason = [3, 5].include?(n) ? "the value passed at #{at} is untyped" : "a call of `draw` that the checker follows to no method passes `untyped`"
+      Sigfactory::Leaks::Leak.new("sig/hand/desk.rbs", n, "String", "item of Desk#draw", "argument", at, reason)
+    end
+    groups = Sigfactory::Leaks.groups(rows)
+    assert_equal [[1, 2, 4, 6, 7], [3], [5]], groups
+    assert_equal "1-2,4,6-7", Sigfactory::Leaks.ranges(groups.first)
+    assert_equal rows, groups.flatten.sort.map { rows.fetch(_1 - 1) }
+    assert_empty Sigfactory::Leaks.groups([])
   end
 end

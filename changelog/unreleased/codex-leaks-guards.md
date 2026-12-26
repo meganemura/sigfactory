@@ -2,4 +2,22 @@
 - `sigfactory assumed --leaks` points to calls that can bypass initialization and tells callers where to check an argument.
 - `sigfactory assumed --leaks` restores signatures for a namespace removed since the previous run, even if an inference round fails.
 - `sigfactory assumed --leaks` recognizes a checked local passed directly as the first positional or keyword argument.
+- `sigfactory assumed --leaks` follows remaining returns and writes after a rule reports an untyped value.
+- `sigfactory assumed --leaks` lists computed collection calls, escapes, attribute macros and calls that can supply unknown attribute keys.
+- `sigfactory assumed --leaks` includes superclass, mixin, interface and module self type promises and points to direct yields for block parameters.
 - `sigfactory assumed --leaks` keeps a result when a subclass can override a writer and an argument when a class test can be replaced.
+- `sigfactory assumed --leaks` reports captured and forwarded block uses even when the method also yields directly.
+- `sigfactory assumed --leaks` includes the self type of a block and class and module aliases.
+- Block diagnostics include default expressions and access through a binding.
+- `sigfactory assumed --leaks` checks attribute readers and writers independently of the stored value.
+- A literal promise no longer accepts every value of its class in `assumed --leaks`.
+- Unresolved calls now give candidate locations for parameters with no matched calls.
+- Escaped quotes inside literal types no longer turn text into extra union alternatives.
+- Keep guard diagnostics when a replacement for `raise` may return.
+- Keep guards open when a constant may have been assigned through a module or `const_set`.
+- When looking for further leaks, avoid reporting an already examined call as unread.
+- Follow results of definitions in blocks, multiple assignments and cached entries in leak reports.
+- Include class tests in case branches and multiline argument expressions when checking shadowed constants.
+- Group repeated leak reasons, with an example and line numbers into the full `--json` output.
+- Show both the previous value and the fallback when a memoized result has no type.
+- Locate writes to class instance variables even when no rule decides their type.

@@ -5970,6 +5970,7 @@ module Sigfactory
       defined = RepeatedReads::Names.of(apart.merge(texts))
       decisions = Results::NONE
       # What the last round saw, which the ledger reads its deps from.
+      mutations = {} #: Hash[String, Array[String]]
       seen = nil #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment], Array[Parameters::Call]]?
       # The lines whose types the last round did not take from the checker.
       doubted = Set.new #: Set[[String, Integer]]
@@ -6253,6 +6254,7 @@ module Sigfactory
           other_lines.merge(on_lines)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
+        mutations = signed.changes(observed, grown.stores, reasons.values) if judged
         assignments = Replaced.applied(assigned, replaced).map do |write|
           place = [write.path, write.line] #: [String, Integer]
           keeps_type = !other_lines.include?(place) &&
@@ -6599,14 +6601,19 @@ module Sigfactory
         said_names = names + page_names
         every_call = called + (seen ? seen[3] : [])
         lines = judged_lines
+        # The first query for each public method uses the same calls.
+        initial_calls = Parameters.sorted(every_call)
         asking_rules = [[takers, true], [open_writers.(publics, every_call), false]] #: Array[[Array[Parameters::Method], bool]]
         asking_rules.each do |asked_methods, own|
           asked_methods.each do |method|
             next unless lines.include?([method.owner.delete_prefix("::"), method.name])
 
-            Leaks.behind(method, said_names, every_call) do |one, some_names, some_calls, unread|
-              if own then Parameters.decide([one], some_calls, some_names, elsewhere: (unread_calls if unread), fitted:, defaults: literals, kept: unshared)
-              else Parameters.decide_public([one], some_calls, some_names, unread ? unread_words : {}, defaults: literals, kept: unshared)
+            Leaks.behind(method, said_names, every_call) do |one, some_names, some_calls, unread, gone|
+              remaining = Leaks.remaining(unshared, one.owner, !own && one.name.start_with?("self."), gone)
+              if own then Parameters.decide([one], some_calls, some_names, elsewhere: (unread_calls if unread), fitted:, defaults: literals, kept: remaining)
+              else
+                sorted_calls = gone.empty? ? initial_calls : Parameters.sorted(some_calls)
+                Parameters.decide_public([one], some_calls, some_names, unread ? unread_words : {}, defaults: literals, kept: remaining, sorted: sorted_calls)
               end
             end.each { |parameter, why| more[[method.owner.delete_prefix("::"), method.name, parameter]] = why }
           end
@@ -6626,7 +6633,12 @@ module Sigfactory
         nested = (outlines + facts.namespaces).map { _1.name.delete_prefix("::") }.grep(/::/).to_set { _1.split("::").last.to_s }
         simple = classes.reject { _1.include?("::") || nested.include?(_1) || facts.stand_ins.include?(_1) }.to_a
         known_classes = simple - ClosedWorld.constants_given(every_text.values, simple, beside: true)
-        @judged = Leaks::Judged.new(class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
+        # The checker sees the handwritten types again in asked. The
+        # reasons, however, refer to the values of the last rule round.
+        fillings = keyed_writers&.fillings(generated, seen ? seen[1] + seen[3] : [], around) || {}
+        accessors = definitions.select { _1.label.match?(/\A[cm]attr_(accessor|reader)\z/) }
+        inputs = seen && Leaks::Inputs.new(mutations:, fillings:, accessors:, methods:, results: seen[0], writes: seen[2], settled:)
+        @judged = Leaks::Judged.new(inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
         return Settled.new(decisions:, rounds:, touched: [], bounded:)
       end
       project.locals_at({})

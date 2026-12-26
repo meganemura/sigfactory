@@ -42,7 +42,7 @@ module Sigfactory
     # @rbs @defs: Hash[Symbol, Array[Read]]
     # @rbs @links: Array[[Symbol, Symbol]]
     # @rbs @made: Set[Symbol]
-    # @rbs @computed: String?
+    # @rbs @computed: Array[String]
 
     # One place that names a method or an instance variable, with the nodes
     # from it outward and whether the check reads its text.
@@ -106,7 +106,7 @@ module Sigfactory
       @defs = {}
       @links = []
       @made = Set.new
-      @computed = nil
+      @computed = []
       @held = nil
     end
 
@@ -141,6 +141,37 @@ module Sigfactory
       [reasons, lines]
     end
 
+    # Report computed sends and the places where this collection can
+    # escape. Following every other name from there would blame unrelated
+    # uses of common names such as all, build and fetch.
+    #: (Array[Parameters::Call], Set[[String, Integer, String]], Array[String]) -> Hash[String, Array[String]]
+    def changes(calls, stores, reasons)
+      rows = calls.group_by { [_1.path, _1.line, _1.name] } #: Hash[[String, Integer, String], Array[Parameters::Call]]
+      found = {} #: Hash[String, Array[String]]
+      reasons.uniq.each do |reason|
+        word = reason[/ may change the collection that `([^`]+)` gives\z/, 1]
+        next unless word && @nested.key?(word.to_sym)
+
+        places = @computed.dup
+        name = word.to_sym
+        @spelled.fetch(name, []).each { |site| places << "#{site.path}:#{site.line}" }
+        passed = [] #: Array[String]
+        @reads.fetch(name, []).each do |read|
+          next unless ours?(read, rows)
+
+          links = goes(read, read.node, stores, @nested.fetch(name), Set.new)
+          if links.nil?
+            places << "#{read.path}:#{read.line}"
+          elsif !links.empty?
+            passed << "#{read.path}:#{read.line} passes the collection that `#{word}` gives on to #{links.uniq.join(", ")}"
+          end
+        end
+        answers = places.uniq.map { |place| "#{place} may change the collection that `#{word}` gives" }
+        found[reason] = answers + passed.uniq if answers.include?(reason)
+      end
+      found
+    end
+
     private
 
     # Reads the texts once, and only where a method is asked about.
@@ -157,7 +188,7 @@ module Sigfactory
     # The place that may change what a method gives, nil where none may.
     #: (Symbol, Hash[[String, Integer, String], Array[Parameters::Call]], Set[[String, Integer, String]]) -> String?
     def change(name, rows, stores)
-      return @computed if @computed
+      return @computed.first unless @computed.empty?
 
       names = [name] #: Array[Symbol]
       nested = @nested.fetch(name)
@@ -316,14 +347,14 @@ module Sigfactory
           made = CollectionFlow.literal_name(node.new_name)
           from = CollectionFlow.literal_name(node.old_name)
           if made && from then @links << [made, from]
-          else @computed ||= "#{path}:#{read.line}"
+          else @computed << "#{path}:#{read.line}"
           end
           @made << made if made
         when Prism::CallNode
           (@reads[node.name] ||= []) << read
           first = CollectionFlow.literal_name(node.arguments&.arguments&.first)
           # A call may name any method where its text does not say which.
-          @computed ||= "#{path}:#{read.line}" if (CollectionFlow::SENDS + SharedCollections::METHODS).include?(node.name) && first.nil?
+          @computed << "#{path}:#{read.line}" if (CollectionFlow::SENDS + SharedCollections::METHODS).include?(node.name) && first.nil?
           if Assigned::Code::READERS.include?(node.name)
             (node.arguments&.arguments || []).each do |given|
               name = CollectionFlow.literal_name(given) or next
