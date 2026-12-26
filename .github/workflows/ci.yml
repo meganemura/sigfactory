@@ -15,8 +15,9 @@ on:
   # job selects checks when ready. On a draft only the failing gate runs.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  # Every night, on a push to main, and in a release, CI tests each Ruby that
-  # sigfactory supports. A pull request tests the primary Ruby alone.
+  # Test every supported Ruby nightly, on demand and in releases.
+  # Pushes run the whole suite on the primary Ruby. Pull requests
+  # select checks by impact on that same Ruby.
   schedule:
     - cron: "47 17 * * *"
   workflow_dispatch:
@@ -158,7 +159,7 @@ jobs:
       # matrix is a release with two Rubies, two checkers and six shards.
       max-parallel: ${{ github.workflow == 'CI' && github.event_name == 'schedule' && 3 || 24 }}
       matrix:
-        ruby: ${{ fromJSON(github.workflow == 'CI' && github.event_name == 'pull_request' && '["4.1"]' || '["4.1", "4.0"]') }}
+        ruby: ${{ fromJSON(github.workflow == 'CI' && (github.event_name == 'pull_request' || github.event_name == 'push') && '["4.1"]' || '["4.1", "4.0"]') }}
         # sigfactory checks with scarp where its gem is installed, as it is
         # in this bundle, and with Steep anywhere else. A push or a pull
         # request has no inputs, so it runs scarp alone.
