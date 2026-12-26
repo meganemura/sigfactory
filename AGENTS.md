@@ -394,7 +394,7 @@ Check `verification/targets/APPROVED_APPS.md` and the scope of authorization bef
 
 ## What to run where
 
-The whole suite takes about 40 minutes on 4 cores, and CI on a pull request about 25 (an estimate). A pull request runs the tests on the newest Ruby and every probe; the older Ruby and the tests with an RBS collection run on the push to `main`, every night, and in a release. A draft runs no probes and its `CI passed` fails, so mark it ready when it is finished.
+The whole suite takes about 40 minutes on 4 cores, and CI on a pull request about 25 (an estimate). A pull request runs the tests on the newest Ruby and every probe; the older Ruby and the tests with an RBS collection run on the push to `main`, every night, and in a release. On a draft the CI workflow runs only the failing `CI passed` gate. Marking the pull request ready starts the checks even without a new commit. Separate workflows such as Reporting CI have their own triggers.
 
 - While you edit `lib/`: `bundle exec scarp check --severity-level=hint` reads the same types as Steep in about 4 seconds, where `steep check` takes about 40. Run `steep check` once, before you hand the change on.
 - Before a push: `bundle exec bin/test --changed` runs the test files a change writes and the tests named after the code it writes, committed or not. It takes a minute or two for one rule. CI still runs every test, and a round that a test ends is run again in full.
