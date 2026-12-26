@@ -39,6 +39,39 @@
       end
     end
 
+    def test_repeated_rounds_match_the_source_signatures_and_steepfile
+      skip "scarp results unavailable" unless Sigfactory::ScarpProject.results_supported? && Sigfactory::ScarpProject.skipping_supported?
+      Dir.mktmpdir do |dir|
+        setup = "target :app do\n  signature \"sig\"\n  check \"app\"\nend\n"
+        source = "class Till\n  def count = price\nend\n"
+        signature = "class Till\n  def count: () -> untyped\n  def price: () -> Integer\nend\n"
+        Probe.write(dir, "Steepfile", setup)
+        Probe.write(dir, "app/till.rb", source)
+        Probe.write(dir, "sig/till.rbs", signature)
+        reports = {}
+        runs = []
+        read = lambda do
+          project = Sigfactory::ScarpProject.new(dir)
+          project.define_singleton_method(:in_checked_root) { |changed, &block| super(changed, &block).tap { runs << true } }
+          project.exact_joins(true)
+          project.round_checks = reports
+          project.results.map(&:body)
+        end
+        assert_equal ["::Integer"], read.call
+        Probe.write(dir, "sig/till.rbs", signature.sub("Integer", "String"))
+        assert_equal ["::String"], read.call
+        Probe.write(dir, "sig/till.rbs", signature)
+        assert_equal ["::Integer"], read.call
+        assert_equal 2, runs.size
+        Probe.write(dir, "app/till.rb", source.sub("= price", "= :one"))
+        assert_equal ["::Symbol"], read.call
+        assert_equal 3, runs.size
+        Probe.write(dir, "Steepfile", setup + "\n")
+        assert_equal ["::Symbol"], read.call
+        assert_equal 4, runs.size
+      end
+    end
+
     def test_one_rejected_call_keeps_the_hold_in_either_order
       Dir.mktmpdir do |dir|
         File.write(File.join(dir, "a.rb"), "def total; count; end\n")

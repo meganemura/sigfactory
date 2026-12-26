@@ -93,6 +93,7 @@ module Sigfactory
     # @rbs @err: IO
     # @rbs @workspace: Workspace
     # @rbs @project: Project?
+    # @rbs @round_checks: ScarpProject::reports?
     # @rbs @guards: Array[Guards::Guard]?
     # @rbs @queried: Set[String]?
     # @rbs @pure_results: Array[String]?
@@ -313,6 +314,7 @@ module Sigfactory
     #: (String) -> Integer
     def signatures_since(ref)
       change = Change.since(@workspace.root, ref)
+      @round_checks = {}
       project, declared, facts, sources = open_app || (return 2)
       _, decisions, = write_signatures(project, facts, declared, sources)
       # A test calls the app and is no part of it. A migration runs once.
@@ -344,6 +346,9 @@ module Sigfactory
     rescue Change::Unknown => e
       @err.puts "sigfactory: #{e.message}"
       2
+    ensure
+      @round_checks&.clear
+      @round_checks = nil
     end
 
     #: (Change, Facts, Hash[String, String]) -> Integer
@@ -524,6 +529,7 @@ module Sigfactory
     def open_project
       before = @project
       project = Project.open(@workspace.root, refusals: File.join(@workspace.root, Workspace::REFUSALS))
+      project.round_checks = @round_checks if project.is_a?(ScarpProject)
       @project = project
       project.picks(@workspace.picks)
       left = project.unshipped_libraries
