@@ -38,8 +38,8 @@ module Sigfactory
     # type. Active Record's batches return nil with a block, as the shipped
     # contract types them and as the method is untyped where it does not
     # stand. Rake runs a task's block and drops what it gives.
-    # A method an app defines under one of these names gets an
-    # untyped skeleton, whose block the checker does not solve either.
+    # A method of the app may have a signature that passes the block
+    # result through. Do not ignore exits that pack values into an Array.
     IGNORED = %i[each each_with_index each_with_object reverse_each each_pair each_key each_value each_char
                  select filter find_all reject find detect find_index any? all? none? one? count partition
                  take_while drop_while min_by max_by sort_by uniq select! filter! reject! delete_if keep_if
@@ -105,7 +105,11 @@ module Sigfactory
       case node
       when Prism::NextNode
         target = targets.last
-        counts = target && target != :loop && target != :ignored && !(target == :drops_nil && node.arguments.nil?)
+        # A signature supplied by the app can pass the result through even
+        # for these names. Ruby packs several values into a single Array.
+        values = node.arguments&.arguments || []
+        packed = values.size > 1 || values.any?(Prism::SplatNode)
+        counts = target && target != :loop && (target != :ignored || packed) && !(target == :drops_nil && node.arguments.nil?)
         exits[scope.object_id] ||= [scope, node.location.start_line] if counts
       when Prism::ReturnNode
         # A return in a lambda, or in a block inside one, leaves the

@@ -33,8 +33,8 @@ module Sigfactory
     # type. Active Record's batches return nil with a block, as the shipped
     # contract types them and as the method is untyped where it does not
     # stand. Rake runs a task's block and drops what it gives.
-    # A method an app defines under one of these names gets an
-    # untyped skeleton, whose block the checker does not solve either.
+    # A method of the app may have a signature that passes the block
+    # result through. Do not ignore exits that pack values into an Array.
     IGNORED: Set[Symbol]
 
     # The methods that drop the nil their block gives, as filter_map's

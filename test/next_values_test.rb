@@ -55,6 +55,16 @@ class NextValuesTest < Minitest::Test
     assert_empty scan("def a(c) = [1].select { |x| next true if c; x }\n").defs
   end
 
+  def test_multiple_values_can_escape_through_a_method_of_the_same_name
+    Sigfactory::NextValues::IGNORED.each do |name|
+      ["1, 2", "*[1, 2]"].each do |values|
+        assert_equal [1], scan("def get = #{name} { next #{values} unless false; 1 }").defs.keys, name.to_s
+      end
+      assert_empty scan("def get = #{name} { next [1, 2] unless false; 1 }").defs, name.to_s
+    end
+    assert_empty scan("def get = (while active?; next 1, 2; end)").defs
+  end
+
   def test_a_bare_next_in_filter_map_is_dropped_but_a_value_is_not
     assert_empty scan("def a(c) = [1].filter_map { |x| next unless c; x }\n").defs
     assert_equal [1], scan("def a(c) = [1].filter_map { |x| next 's' if c; x }\n").defs.keys
