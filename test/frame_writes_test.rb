@@ -37,6 +37,22 @@ class FrameWritesTest < Minitest::Test
         assert_empty scan.call("assert_no_difference('(#{choice}).size; 0') {}", name)
       end
     end
+    %w[items @items].product(["NAME.tap { |v| v.OP }", "NAME.then { _1.OP }", "[NAME].each { |v| v.OP }",
+                             "NAME.yield_self { it.OP }", "[NAME].each { |v| v.tap { |w| w.OP } }"]).each do |name, template|
+      route = template.sub("NAME", name)
+      ["push(1)", "public_send(:push, 1)", "method(:push).call(1)"].each do |op|
+        line = "assert_no_difference('#{route.sub("OP", op)}; 0') {}"
+        assert_equal [1], scan.call(line, name), line
+        assert_empty scan.call(line, "spare"), line
+      end
+      assert_empty scan.call("assert_no_difference('#{route.sub("OP", "size")}; 0') {}", name)
+    end
+    %w[items @items].product(%w[tap then], ["->(v) { v.OP }", "proc { |v| v.OP }", "lambda { |v| v.OP }",
+                                         "Proc.new { |v| v.OP }", "proc { _1.OP }"]).each do |name, call, via|
+      expression = "#{name}.#{call}(&#{via})"
+      assert_equal [1], scan.call("assert_no_difference('#{expression.sub("OP", "push(1)")}; 0') {}", name), expression
+      assert_empty scan.call("assert_no_difference('#{expression.sub("OP", "size")}; 0') {}", name), expression
+    end
     assert_equal [1], scan.call("assert_no_difference('@items = [1]; 0') {}", "@items")
   end
 
