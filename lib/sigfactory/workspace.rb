@@ -621,7 +621,18 @@ module Sigfactory
     #: () -> [Hash[String, String], Set[String]]
     def code_texts
       @code_texts ||= begin
-        files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.reject { %w[.git .sigfactory].include?(_1.split("/").first) || _1.match?(INSTALLED_GEMS) }
+        files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.reject { %w[.git .sigfactory].include?(_1.split("/").first) }
+        # As with gems outside the workspace, an unresolved load alone
+        # does not turn a bundle store into application source.
+        roots = local_gems
+        stored, files = files.partition { _1.start_with?(*roots) }
+        locked = ToolFiles.locked(bundled)
+        libraries, files = files.partition { _1.start_with?(*locked) }
+        files.reject! { _1.match?(INSTALLED_GEMS) }
+        if !libraries.empty? && (files + libraries).any? { File.symlink?(File.join(@root, _1)) }
+          files.concat(libraries)
+          libraries.clear
+        end
         written = files.select { File.basename(_1) == CALLS }.flat_map { copies(File.dirname(_1)) }.to_set
         gone = @replaced
         files = files.reject { written.include?(_1) || (gone && _1.start_with?(gone)) }
@@ -635,14 +646,143 @@ module Sigfactory
           listing = true if added.each_value.any? { LoadedFiles.unspelled?(_1) }
           paths |= listed(apart) if listing
           apart -= paths
+          unless stored.empty?
+            direct = stored_files(added, stored, roots) & stored
+            paths.concat(direct)
+            stored -= direct
+          end
+          loaded = ToolFiles.loaded_gems(libraries, added, INSTALLED_GEMS)
+          libraries -= loaded
+          paths.concat(loaded)
           added = paths.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
           found.merge!(added)
         end
         # The texts hold a shell script as the Ruby in it, or as Ruby where
         # it happens to parse, so ToolFiles gets it as it is written too.
         commands = files.select { _1.match?(ToolFiles::COMMANDS) && File.extname(_1) != ".rb" && File.file?(File.join(@root, _1)) }.map { File.binread(File.join(@root, _1)) }.grep_v(/\A#!.*ruby/)
-        [found, ToolFiles.of(found, lock: bundled, commands:)] #: [Hash[String, String], Set[String]]
+        [found, ToolFiles.of(found, commands:).merge(libraries).merge(stored)] #: [Hash[String, String], Set[String]]
       end
+    end
+
+    # Follow written paths from the caller and the project root. Use
+    # the real path so a directory link inside or outside a gem counts.
+    # @rbs texts: Hash[String, String]
+    # @rbs stored: Array[String]
+    # @rbs roots: Array[String]
+    #: (Hash[String, String], Array[String], Array[String]) -> Array[String]
+    def stored_files(texts, stored, roots)
+      root = File.realpath(@root)
+      found = [] #: Array[String]
+      endings = Set.new #: Set[String]
+      mentioned = Set.new #: Set[String]
+      texts.each do |file, text|
+        next unless text.include?("/") || text.match?(LoadedFiles::WORDS)
+
+        tree = Trees.of(text)
+        fragments = Set.new #: Set[String]
+        names = text.scan(/[^\s"'\x60(){}\[\],;]+/).grep(/\//).map(&:to_s)
+        if tree.success?
+          directory = File.dirname(File.join(root, file))
+          nodes = [tree.value] #: Array[Prism::Node]
+          nodes.each do |node|
+            nodes.concat(node.compact_child_nodes)
+            # Array operations and user helpers can put written path
+            # components together in many ways. Keep every matching
+            # basename when the call spells parts of a computed path.
+            if node.is_a?(Prism::CallNode) && %i[load require_relative require autoload].include?(node.name)
+              arg = node.arguments&.arguments&.at(node.name == :autoload ? 1 : 0)
+              if arg && !arg.is_a?(Prism::StringNode)
+                parts = [arg] #: Array[Prism::Node]
+                literals = [] #: Array[Prism::StringNode]
+                parts.each do |part|
+                  parts.concat(part.compact_child_nodes)
+                  literals << part if part.is_a?(Prism::StringNode)
+                  value = RunPatterns.written_path(part, directory)
+                  next unless value && !value.include?("\0")
+
+                  fragments << value
+                  endings << File.basename(value)
+                end
+                # File names can be computed by arbitrary helpers. When
+                # the argument spells a stored gem's location, keep that
+                # gem as a candidate, even if the leaf name is unknown.
+                unless literals.empty?
+                  words = literals.sort_by { _1.location.start_offset }.map(&:unescaped)
+                  components = words.flat_map { _1.split("/") }
+                  spelling = words.join.delete("/")
+                  roots.each do |prefix|
+                    if (prefix.split("/") - components).empty? || spelling.include?(prefix.delete("/"))
+                      mentioned << prefix
+                    end
+                  end
+                end
+              end
+            end
+            name = RunPatterns.written_path(node, directory)
+            names << name if name
+          end
+        end
+        names.uniq.each do |name|
+          next if name.empty? || name.start_with?("~") || name.include?("\0") || name.include?("\n")
+          [root, File.dirname(File.join(root, file))].each do |base|
+            full = File.expand_path(name, base)
+            next unless full.start_with?("#{root}/")
+
+            # A directory link can name a subdirectory of a stored gem.
+            if fragments.include?(name) && File.directory?(full)
+              prefix = "#{File.realpath(full).delete_prefix("#{root}/")}/"
+              mentioned << prefix if prefix.start_with?(*roots)
+            end
+            [full, "#{full}.rb"].each do |candidate|
+              next unless File.file?(candidate)
+
+              found << File.realpath(candidate).delete_prefix("#{root}/")
+            end
+          rescue SystemCallError, ArgumentError
+            next
+          end
+        end
+      end
+      prefixes = mentioned.to_a
+      found.concat(stored.select { _1.start_with?(*prefixes) }) unless prefixes.empty?
+      unless endings.empty?
+        found.concat(stored.select do |candidate|
+          !candidate.match?(INSTALLED_GEMS) &&
+            (endings.include?(File.basename(candidate)) || endings.include?(File.basename(candidate, ".rb")))
+        end)
+      end
+      found.uniq
+    end
+
+    # Reflect.library_folders reads each activated gem at its full path.
+    # Only count a copy in this bundle's store, never the store itself,
+    # an unrelated checkout, or a directory named vendor/cache alone.
+    #: () -> Array[String]
+    def local_gems
+      return [] unless defined?(Bundler) && Bundler.respond_to?(:app_cache)
+
+      root = File.realpath(@root)
+      return [] unless File.realpath(Bundler.root.to_s) == root
+
+      stores = [Bundler.app_cache, Bundler.bundle_path].map { File.expand_path(_1.to_s) }
+      stores.select! { |dir| dir.start_with?("#{root}/") && File.directory?(dir) && File.realpath(dir) == dir }
+      return [] if stores.empty?
+
+      lock = bundled
+      return [] unless lock
+
+      locked = Bundler::LockfileParser.new(lock).specs.map(&:full_name).to_set
+      Gem.loaded_specs.values.filter_map do |spec|
+        next unless locked.include?(spec.full_name)
+        path = File.expand_path(spec.full_gem_path)
+        next unless stores.any? { path.start_with?("#{_1}/") }
+        next unless File.directory?(path) && File.realpath(path) == path
+        next if path.start_with?("#{Bundler.app_cache}/") && !File.file?(File.join(path, ".bundlecache"))
+
+        "#{path.delete_prefix("#{root}/")}/"
+      end
+    rescue SystemCallError, ArgumentError, Bundler::BundlerError
+      []
     end
 
     # The text of the lock that Bundler reads in the app's folder.

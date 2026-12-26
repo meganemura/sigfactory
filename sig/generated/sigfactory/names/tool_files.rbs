@@ -49,6 +49,19 @@ module Sigfactory
     # text may name a folder to run.
     COMMANDS: Regexp
 
+    # @rbs lock: String?
+    # : (String?) -> Array[String]
+    def self.locked: (String?) -> Array[String]
+
+    # The files of libraries the app may run directly. A normal require
+    # on the installed load path stays a library reference. A path into
+    # the installation itself, or a load with no known target, counts.
+    # @rbs paths: Array[String]
+    # @rbs texts: Hash[String, String]
+    # @rbs installed: Regexp
+    # : (Array[String], Hash[String, String], Regexp) -> Array[String]
+    def self.loaded_gems: (Array[String], Hash[String, String], Regexp) -> Array[String]
+
     # @rbs texts: Hash[String, String]
     # @rbs lock: String? -- the text of the lock beside the Gemfile
     # @rbs commands: Array[String] -- the texts of COMMANDS that are no Ruby

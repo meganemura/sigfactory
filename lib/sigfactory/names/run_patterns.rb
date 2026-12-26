@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "../trees"
+require_relative "loaded_files"
 
 module Sigfactory
   # Pure: a Ruby text in, the patterns of the files it may run out, as
@@ -79,6 +80,120 @@ module Sigfactory
       found.concat(sent)
       found.concat(calls(READS).filter_map { |call| (first = call.arguments&.arguments&.first) && shape(first) }) unless calls(EVALS).empty?
       found.uniq.reject { _1.start_with?("gem:") }
+    end
+
+    # Adjacent strings are one literal even though Prism represents
+    # them with the same node as interpolation. Only join known parts.
+    # @rbs node: Prism::Node
+    # @rbs directory: String
+    # @rbs array_separator: String
+    #: (Prism::Node, String, ?String) -> String?
+    def self.written_path(node, directory, array_separator = "/")
+      case node
+      when Prism::StringNode then return node.unescaped
+      when Prism::EmbeddedStatementsNode, Prism::ParenthesesNode
+        body = node.is_a?(Prism::EmbeddedStatementsNode) ? node.statements : node.body
+        return written_path(body.body.fetch(0), directory, array_separator) if body.is_a?(Prism::StatementsNode) && body.body.size == 1
+
+        return nil
+      when Prism::ArrayNode
+        # Array#join uses its delimiter at every nesting level.
+        parts = node.elements
+        separator = array_separator
+      when Prism::SplatNode
+        expression = node.expression
+        return expression && written_path(expression, directory, array_separator)
+      when Prism::InterpolatedStringNode
+        parts = node.parts
+        separator = ""
+      when Prism::CallNode
+        return directory if node.name == :__dir__ && node.receiver.nil?
+        return "." if node.name == :root && node.receiver&.slice == "Rails"
+
+        args = node.arguments&.arguments || []
+        receiver = node.receiver
+        if node.name == :join && receiver.is_a?(Prism::ArrayNode)
+          delimiter = args.first
+          return nil if delimiter && !delimiter.is_a?(Prism::StringNode)
+
+          return written_path(receiver, directory, delimiter.is_a?(Prism::StringNode) ? delimiter.unescaped : "")
+        end
+        if node.name == :join && receiver&.slice.to_s.delete_prefix("::") == "File"
+          parts = args
+        elsif receiver && %i[freeze to_s to_path itself].include?(node.name)
+          return written_path(receiver, directory, array_separator)
+        elsif node.name == :new && receiver&.slice.to_s.delete_prefix("::") == "Pathname" && args.size == 1
+          return written_path(args.fetch(0), directory)
+        elsif receiver && %i[+ / join].include?(node.name)
+          parts = [receiver, *args]
+        else
+          return nil
+        end
+        separator = node.name == :+ && !receiver.is_a?(Prism::ArrayNode) ? "" : "/"
+      else return nil
+      end
+      strings = parts.filter_map { written_path(_1, directory, array_separator) }
+      strings.join(separator) if strings.size == parts.size
+    end
+
+    DISPATCH = /\b(?:send|__send__|public_send|method|public_method|instance_method|public_instance_method|alias_method|alias)\b(?!:)/ #: Regexp
+
+    # For gems keep every file on an unresolved load, even beside a
+    # listing that might not be its source. A template may carry Ruby.
+    # @rbs path: String
+    # @rbs text: String
+    #: (String, String) -> Array[String]
+    def self.for_gems(path, text)
+      return [] unless text.match?(LoadedFiles::WORDS) || text.match?(DISPATCH)
+
+      text = text.gsub(/<%#.*?%>/m, "").gsub(/<form\s[^<>%]*\bmethod\s*=/i, "") if path.end_with?(".erb")
+      return [EVERY] if text.match?(DISPATCH)
+      return [] unless text.match?(LoadedFiles::WORDS)
+
+      parsed = Trees.of(text)
+      return [EVERY] unless parsed.success?
+
+      new(parsed.value).gem_patterns(path)
+    end
+
+    # @rbs path: String
+    #: (String) -> Array[String]
+    def gem_patterns(path)
+      found = [] #: Array[String]
+      @nodes.each do |node|
+        case node
+        when Prism::StringNode, Prism::SymbolNode
+          next if node.is_a?(Prism::SymbolNode) && node.slice.end_with?(":")
+
+          return [EVERY] if LoadedFiles::RUN_NAMES.include?(node.unescaped)
+        when Prism::CallNode
+          return [EVERY] if LoadedFiles::TAKES.include?(node.name)
+          next unless LoadedFiles::RUNS.include?(node.name)
+
+          arg = node.arguments&.arguments&.at(node.name == :autoload ? 1 : 0)
+          # Only literal paths can reduce the set. A basename, join or
+          # expand_path call can have a different receiver or body.
+          if EVALS.include?(node.name)
+            return [EVERY]
+          elsif arg.is_a?(Prism::StringNode)
+            name = arg.unescaped.squeeze("/")
+            # A relative require starts beside the caller. A bare
+            # require can start anywhere on the load path.
+            if name.include?("\0") || name.start_with?("/") || name.match?(/[\[\]{}*?\\]/)
+              return [EVERY]
+            elsif node.name == :require_relative
+              found << File.expand_path(name, "/#{File.dirname(path)}").delete_prefix("/")
+            elsif name.split("/").include?("..")
+              found << File.basename(name)
+            else
+              found << File.expand_path(name, "/").delete_prefix("/")
+            end
+          else
+            return [EVERY]
+          end
+        end
+      end
+      found
     end
 
     private

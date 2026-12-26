@@ -293,6 +293,20 @@ module Sigfactory
     # : () -> [Hash[String, String], Set[String]]
     def code_texts: () -> [ Hash[String, String], Set[String] ]
 
+    # Follow written paths from the caller and the project root. Use
+    # the real path so a directory link inside or outside a gem counts.
+    # @rbs texts: Hash[String, String]
+    # @rbs stored: Array[String]
+    # @rbs roots: Array[String]
+    # : (Hash[String, String], Array[String], Array[String]) -> Array[String]
+    def stored_files: (Hash[String, String], Array[String], Array[String]) -> Array[String]
+
+    # Reflect.library_folders reads each activated gem at its full path.
+    # Only count a copy in this bundle's store, never the store itself,
+    # an unrelated checkout, or a directory named vendor/cache alone.
+    # : () -> Array[String]
+    def local_gems: () -> Array[String]
+
     # The text of the lock that Bundler reads in the app's folder.
     # : () -> String?
     def bundled: () -> String?
