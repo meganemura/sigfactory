@@ -5,6 +5,8 @@ require "digest"
 require "fileutils"
 require "json"
 require "optparse"
+require "tempfile"
+require_relative "premise_roots"
 require_relative "refusals/answering_classes"
 require_relative "asked_first"
 require_relative "assigned"
@@ -76,7 +78,7 @@ module Sigfactory
              sigfactory baseline
              sigfactory unchecked [--json] [PATH ...]
              sigfactory untyped [--json] [--all | --roots | --lines [--passed REPORT]]
-             sigfactory assumed [--json] [PATH ...]
+             sigfactory assumed [--roots | --leaks] [--json] [PATH ...]
              sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]
              sigfactory templates DIR
              sigfactory checked [--frozen] DIR
@@ -136,7 +138,7 @@ module Sigfactory
       parser.on("--format FORMAT", %w[json]) { options[:json] = true } if command == "check"
       parser.on("--json") { options[:json] = true } if %w[facts check unchecked untyped assumed stats].include?(command)
       parser.on("--all") { options[:all] = true } if command == "untyped"
-      parser.on("--roots") { options[:roots] = true } if command == "untyped"
+      parser.on("--roots") { options[:roots] = true } if %w[untyped assumed].include?(command)
       parser.on("--leaks") { options[:leaks] = true } if command == "assumed"
       parser.on("--lines") { options[:lines] = true } if command == "untyped"
       parser.on("--passed REPORT") { |value| passed = value } if command == "untyped"
@@ -160,7 +162,11 @@ module Sigfactory
         return lines(json: options.fetch(:json), passed:) if options[:lines]
 
         options[:roots] ? roots(json: options.fetch(:json)) : untyped(json: options.fetch(:json), all: options.fetch(:all))
-      when "assumed" then options[:leaks] ? leaks(paths, json: options.fetch(:json)) : assumed(paths, json: options.fetch(:json))
+      when "assumed"
+        return usage if options[:roots] && (options[:leaks] || !paths.empty?)
+        return premise_roots(json: options.fetch(:json)) if options[:roots]
+
+        options[:leaks] ? leaks(paths, json: options.fetch(:json)) : assumed(paths, json: options.fetch(:json))
       when "stats" then stats(paths, json: options.fetch(:json), frozen: options.fetch(:frozen), evidence: evidence)
       when "templates" then templates(paths.fetch(0), compiled: true)
       when "checked" then templates(paths.fetch(0), compiled: false, frozen: options.fetch(:frozen))
@@ -884,6 +890,28 @@ module Sigfactory
       @err.puts "#{count(taken.size, "read")} taken as #{taken.size == 1 ? "a read" : "reads"} of a saved record"
       @err.puts "#{count(@left_to_tests.size, "call")} that may be on nil left to the tests" unless @left_to_tests.empty?
       0
+    end
+
+    # @rbs json: bool
+    #: (json: bool) -> Integer
+    def premise_roots(json:)
+      report = PremiseRoots.new(@workspace.root)
+      Tempfile.create("sigfactory-assumed") do |file|
+        commands = [%w[assumed --json]]
+        commands << %w[assumed --leaks --json] unless signature_texts.empty?
+        commands.each do |args|
+          reader = CLI.new(stdout: file, stderr: @err, root: @workspace.root, contracts: @workspace.contracts)
+          status = reader.run(args)
+          return status unless status.zero?
+        end
+        file.rewind
+        file.each_line { |line| report.add(JSON.parse(line)) }
+      end
+      report.lines(json:).each { |line| @out.puts line }
+      0
+    rescue PremiseRoots::Invalid => e
+      @err.puts "sigfactory: #{e.message}"
+      2
     end
 
     # The places where a type written by hand may be broken though all the
