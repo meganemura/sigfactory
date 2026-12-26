@@ -74,7 +74,14 @@ module TypingLoss
 
         copy = after.fetch(path).dup
         copy[location.start_pos...location.end_pos] = previous.source
-        restored, = missing(inventory, after.merge(path => copy))
+        # The inventory collects members by their literal owner. Every
+        # reopening, including a nested one, spells at least its final
+        # constant. Keep all such files in order for the single-place
+        # retry. The two full inventories above still read every file.
+        key_owner = places.first.first.split(/[.#]/, 2).first
+        constant = key_owner.split("::").last
+        relevant = after.select { |file, text| file == path || text.include?(constant) }
+        restored, = missing(inventory, relevant.merge(path => copy))
         places.each do |key, slot|
           next if restored.include?([key, slot])
 
