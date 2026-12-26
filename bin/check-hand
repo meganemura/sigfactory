@@ -1,0 +1,98 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Check a draft against the last generated signatures, without booting the
+# app or asking for a new round. Only the temporary copy drops declarations.
+# Run from the app with bundle exec ruby /path/to/sigfactory/bin/check-hand.
+require "tmpdir"
+require "fileutils"
+require_relative "../lib/sigfactory"
+
+module CheckHand
+  module_function
+
+  # Match the whole member, including overloads. A name alone would drop the
+  # same method on other owners, or a class method for an instance method.
+  def members(nodes, outer = "", &block)
+    nodes.each do |node|
+      case node
+      when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module
+        name = node.name.to_s
+        members(node.members, name.start_with?("::") ? name : "#{outer}::#{name}", &block)
+      when RBS::AST::Members::MethodDefinition
+        next if node.overloading?
+        yield [outer, node.kind, node.name], node.location
+      when RBS::AST::Members::InstanceVariable
+        yield [outer, :ivar, node.name], node.location
+      end
+    end
+  end
+
+  def declarations(path, text, &block)
+    buffer = RBS::Buffer.new(name: path, content: text)
+    members(RBS::Parser.parse_signature(buffer).last, &block)
+  end
+
+  def overlay(path, text, names)
+    copy = text.dup
+    declarations(path, text) do |key, at|
+      next unless names.include?(key)
+
+      # RBS locations are character offsets. Preserve lines and columns for
+      # diagnostics on the declarations that stay in the file.
+      copy[at.start_pos...at.end_pos] = at.source.gsub(/[^\n]/, " ")
+    end
+    copy
+  end
+
+  def mirror(root, dir, hand)
+    names = Set.new
+    hand.each { |path, text| declarations(path, text) { |key, _| names << key } }
+    (Dir.children(root) - %w[sig .git .sigfactory]).each do |name|
+      File.symlink(File.join(root, name), File.join(dir, name))
+    end
+    Dir.glob("sig/**/*.rbs", base: root).each do |path|
+      target = File.join(dir, path)
+      FileUtils.mkdir_p(File.dirname(target))
+      text = hand.fetch(path) { overlay(path, Sigfactory::Inputs.text(File.join(root, path)), names) }
+      File.write(target, text)
+    end
+  end
+
+  def run(root, out, err)
+    err.puts "Draft only. No regeneration, boot checks, leak analysis or tests. " \
+             "Generated types may be stale. Untyped and unseen calls are not checked. " \
+             "Run sigfactory rbs, check and assumed --leaks before accepting changes."
+    unless File.file?(File.join(root, "Steepfile")) && Dir.glob("sig/sigfactory/**/*.rbs", base: root).any?
+      err.puts "Need a Steepfile and generated signatures. Run sigfactory rbs first."
+      return 2
+    end
+    hand = Sigfactory::Declarations.app_files(root).to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
+    Dir.mktmpdir("check-hand") do |dir|
+      mirror(root, dir, hand)
+      project = Sigfactory::Project.open(dir)
+      files = project.checked_files.select { Sigfactory::Project.ruby?(_1) }
+      ignored = hand.keys.reject { project.reads?(_1) }
+      unless ignored.empty? && !files.empty? && project.reads?("sig/sigfactory/example.rbs")
+        err.puts "Check the Steepfile reads generated signatures and Ruby sources. #{files.size} Ruby files, ignored signatures: #{ignored.join(", ")}"
+        return 2
+      end
+      project.exact_joins(true)
+      diagnostics = project.diagnostics
+      diagnostics.each { |diagnostic, _| out.puts diagnostic }
+      lines = Sigfactory::HandLines.of(hand, project.results(files), project.assignments(files), project.calls(files)) do |path|
+        Sigfactory::Inputs.text(File.join(root, path)) if files.include?(path)
+      end
+      lines.select(&:alone?).each { |line| out.puts "#{line.path}:#{line.line}: #{line.message}" }
+      err.puts "#{files.size} Ruby files, #{diagnostics.size} diagnostics including existing ones. " \
+               "#{lines.count(&:alone?)} of #{lines.size} handwritten types lack evidence at some or all sites. " \
+               "Only values the checker followed are counted."
+      diagnostics.empty? ? 0 : 1
+    end
+  rescue RBS::ParsingError, Sigfactory::ScarpProject::Failed => e
+    err.puts e.message
+    2
+  end
+end
+
+exit CheckHand.run(Dir.pwd, $stdout, $stderr) if $PROGRAM_NAME == __FILE__
