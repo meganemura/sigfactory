@@ -7,6 +7,36 @@ require "sigfactory/reflect"
 
 # What Reflect decides from where a class is defined, without a booted app.
 class ReflectTest < Minitest::Test
+  def test_a_name_in_a_reopened_test_class_waits_for_that_class
+    deferred = %w[ActionDispatch::IntegrationTest ActionMailer::TestHelper]
+    lookup = ->(path, *nesting) { Sigfactory::Reflect.test_reference?({ "path" => path, "nesting" => nesting }, deferred) }
+    assert lookup.call("::ActionMailer::TestHelper")
+    assert lookup.call("URI::Generic", "Inner", "::ActionDispatch::IntegrationTest")
+    refute lookup.call("URI::Generic", "ActionDispatch")
+    refute lookup.call("URI::Generic", "Other::ActionDispatch::IntegrationTest")
+    refute lookup.call("ActionDispatch::IntegrationTestHelper")
+  end
+
+  def test_late_test_helpers_keep_the_modules_prepended_to_them
+    reader = Class.new(Sigfactory::Reflect::Namespaces) do
+      def initialize
+        @dirs = []
+        @partial = Set.new
+      end
+
+      def app_module?(*) = false
+      def lookup(name) = name
+      def library(*) = nil
+      def defined_methods(*) = []
+      def namespace(name, outside:)
+        { name: name, prepends: { "Helper" => ["Assertions"], "Assertions" => ["Shared"] }.fetch(name, []) }
+      end
+    end.new
+    names = ->(declared) { reader.outside([], declared, ["Helper"], prepends: true).map { _1.dig(:namespace, :name) } }
+    assert_equal %w[Assertions Helper Shared], names.call(Set.new)
+    assert_equal %w[Helper], names.call(Set["Assertions"])
+  end
+
   class Product; end
   class Item < Class.new(Class.new(Product)); end
   class CustomType; end
