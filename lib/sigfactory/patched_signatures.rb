@@ -61,7 +61,7 @@ module Sigfactory
       new = defs(after)
       was = signed(signed_before)
       now = signed(signed_after)
-      overrides_send = new.keys.any? { |_, name| name == "public_send" }
+      overrides_send = new.keys.any? { |_, name| name == "public_send" } || after.values.any? { _1.match?(/\b(?:alias|alias_method|define_method)\b[^\n]*\bpublic_send\b/) }
       origins = ValueOrigins.new(after, decisions)
       (new.keys | old.keys).filter_map do |key|
         # A method that the change takes out stands where it stood.

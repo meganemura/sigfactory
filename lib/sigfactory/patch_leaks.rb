@@ -10,36 +10,41 @@ module Sigfactory
     Entry = Data.define(
       :leak, #: Leaks::Leak
       :source, #: String
-      :locals, #: Array[String]
+      :locals, #: Hash[String, Integer]
       :temporary #: String
     )
 
     #: (Array[Leaks::Leak]) { (String) -> String? } -> Array[Entry]
     def self.entries(leaks, &read)
       files = {} #: Hash[String, Array[String]]
-      reads = {} #: Hash[String, Hash[Integer, Array[String]]]
+      reads = {} #: Hash[String, Hash[Integer, Hash[String, Integer]]]
       temporary = {} #: Hash[String, String]
       leaks.map do |leak|
         path, _, number = leak.at.to_s.rpartition(":")
         lines = files[path] ||= (path.empty? ? "" : read.call(path).to_s).lines
         by_line = reads[path] ||= local_reads(lines.join)
         name = temporary[path] ||= unused(lines.join)
-        Entry.new(leak:, source: lines[number.to_i - 1].to_s.strip, locals: by_line.fetch(number.to_i, []), temporary: name)
+        empty = {} #: Hash[String, Integer]
+        Entry.new(leak:, source: lines[number.to_i - 1].to_s.strip, locals: by_line.fetch(number.to_i, empty), temporary: name)
       end
     end
 
     # Only the complete scope tells a local read from a bare method call.
-    #: (String) -> Hash[Integer, Array[String]]
+    #: (String) -> Hash[Integer, Hash[String, Integer]]
     def self.local_reads(text)
-      found = {} #: Hash[Integer, Array[String]]
-      nodes = [Trees.of(text).value] #: Array[Prism::Node]
-      nodes.each do |node|
-        nodes.concat(node.compact_child_nodes)
-        next unless node.is_a?(Prism::LocalVariableReadNode)
-
-        (found[node.location.start_line] ||= []) << node.name.to_s
-      end
+      found = {} #: Hash[Integer, Hash[String, Integer]]
+      collect_reads(Trees.of(text).value, [], found)
       found
+    end
+
+    #: (Prism::Node, Array[Symbol], Hash[Integer, Hash[String, Integer]]) -> void
+    def self.collect_reads(node, scope, found)
+      scope = node.locals if node.is_a?(Prism::DefNode)
+      if node.is_a?(Prism::LocalVariableReadNode)
+        # A rename keeps the slot. Switching between two arguments does not.
+        (found[node.location.start_line] ||= {})[node.name.to_s] = scope.index(node.name) || -1
+      end
+      node.compact_child_nodes.each { collect_reads(_1, scope, found) }
     end
 
     #: (String) -> String
@@ -84,7 +89,7 @@ module Sigfactory
       tokens.each_with_index.map do |token, index|
         local = token.type == :IDENTIFIER && entry.locals.include?(token.value) && !%i[DOT AMPERSAND_DOT COLON_COLON].include?(tokens[index - 1]&.type) &&
           tokens[index + 1]&.value != "("
-        local ? "_" : token.value
+        local ? "_#{entry.locals.fetch(token.value)}" : token.value
       end.join(" ")
     end
 
@@ -102,7 +107,7 @@ module Sigfactory
       klass = "::#{type.delete_prefix("::")}"
       temp = entry.temporary
       if leak.kind == "result" && source.match?(/\AJSON\.parse\([a-z_]\w*\)\z/)
-        return "#{at}: #{leak.subject} promises #{type}. Replace the final expression with\n#{temp} = #{source}\nraise(::TypeError) unless #{klass} === #{temp}\n#{temp}"
+        return "#{at}: #{leak.subject} promises #{type}. Replace the final expression with\n#{temp} = #{source}\n::Kernel.raise(::TypeError) unless #{klass} === #{temp}\n#{temp}"
       end
       local = source[/\A([a-z_]\w*)\z/, 1] || source[/\A(?:@[a-z_]\w*\s*=\s*)([a-z_]\w*)\z/, 1]
       name = leak.subject.split(/[.#]/).last
@@ -111,7 +116,7 @@ module Sigfactory
       end
       return unless local && entry.locals.include?(local)
 
-      "#{at}: #{leak.subject} promises #{type}, but #{leak.what}. Before this line, write `raise(::TypeError) unless #{klass} === #{local}`."
+      "#{at}: #{leak.subject} promises #{type}, but #{leak.what}. Before this line, write `::Kernel.raise(::TypeError) unless #{klass} === #{local}`."
     end
   end
 end

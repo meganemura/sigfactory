@@ -23,6 +23,7 @@ class PatchFormsTest < Minitest::Test
     RUBY
     assert_nil rewrite(body, added: Set[4], receiver: "untyped")
     assert_nil rewrite(body, added: Set[4], override: true)
+    assert_nil rewrite(body + "class Order\n  alias public_send dispatch\nend\n", added: Set[4])
     fix = rewrite(body, added: Set[4])
     assert_includes fix, 'when "paid" then order.mark_as_paid'
     assert_includes fix, 'when "due" then order.mark_as_due'

@@ -487,7 +487,9 @@ module Sigfactory
       def raises?(statements, path)
         stop = statements&.body
         call = stop&.first
-        return false unless stop&.one? && call.is_a?(Prism::CallNode) && call.receiver.nil? && call.name == :raise && !call.block
+        return false unless stop&.one? && call.is_a?(Prism::CallNode) && call.name == :raise && !call.block
+
+        return false if call.receiver && call.receiver.slice != "::Kernel"
 
         raises = @calls.fetch([path, call.location.start_line, "raise"], [])
         raises.one? && raises.first.reached == ["::Kernel#raise"] && raises.first.gives == "bot"
