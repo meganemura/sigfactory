@@ -1,0 +1,91 @@
+# Field notes
+
+## 2. Group the sites first
+
+- From the reasons in the `untyped.jsonl` of the `signatures-*` artifacts, or from `bin/typediff --reasons RESULTS`, list where the slots of the cause come from, grouped by shape: the code around the site, who calls it, and how. Post the grouping on the issue, as counts and shapes in invented names, before you write code. It often shows that one or two sites hold most of the slots.
+- The latest Targets documents live on the `targets` branch (`runs/<run>/<target>.json` holds `kpi.slots.causes`) and in the run's `signatures-*` / `numbers-*` artifacts. A cause that leaves one app at 0 typed slots is often one open definition, not hundreds of sites: run `Redefined.places` on that app's `app/` and `lib/` texts and count the reasons before grouping.
+## 3. Write the allowlist
+
+- Enumerate every way into the code the rule types. For a method, that is every call of its name anywhere in the checked texts, not only the calls in the defs of its own class. Each of these must either be on your list and proved, or keep the slot untyped with a reason:
+  - a block in the class body (`before_action { ... }`, `rescue_from X do ... end`), a lambda in a constant, a module the class includes, a superclass's or another class's def, a template;
+  - a call by a computed name: `send`, `public_send`, `__send__`, and a method object from `method`, `instance_method`, and the rest.
+- Read those lists from `lib/sigfactory/closed_world.rb` (`ClosedWorld::SENDS`, `METHOD_OBJECTS`, `BODIES`, `STRING_EVALS`) and literal values from `lib/sigfactory/literal.rb`. A rule with a list of its own disagrees with the others somewhere, and the place they disagree is a hole.
+- Refuse narrowly. A send by a computed name on an unrelated receiver, such as a model, does not reach a helper; refusing every helper for it frees nothing in the app the rule was for. Check each refusal against the grouping of the analysis.
+- Every slot the rule leaves untyped keeps a reason a reader can act on. `sigfactory untyped` prints it, and the cause table counts it.
+
+## 4. Put it behind a switch
+
+- Read the switch with `ENV["SIGFACTORY_<NAME>"] == "1"` and add the name to `Workspace::KEYED_SWITCHES`; `test/workspace_switches_test.rb` fails on a switch that is not there. Default off means the default output does not change, so the change is low risk.
+- Test each shape the rule types, and each way in from the analysis as a case that must stay untyped. A test of the pure module with invented code is faster than a fixture run.
+
+## 5. Attack it before you hand it on
+
+- Write the ways code elsewhere can replace the method or write the variable, and run them:
+
+  ~~~sh
+  bin/probe-variants --source SEED.rb --target 'Owner#name' > /tmp/variants_cases.rb
+  SIGFACTORY_<NAME>=1 bundle exec bin/probe /tmp/variants_cases.rb
+  ~~~
+
+  Compare the HOLEs with the switch on against main on a seed where the rule does not apply (`bin/probe --env SIGFACTORY_<NAME>=1 CASES.rb`, then the same seed with the rule's shape removed on main): a way that replaces the method is a HOLE on main too wherever the method is typed (`test/probes/variants/`), so the gate fails only on a HOLE that is new. `bin/probe-variants` replaces the method and writes the variable; it writes no call that hands the method a value. For a rule that types parameters, add those ways yourself, in another class with the name computed: a send with one value, a splat, a keyword splat, and a method object called with a value.
+  Keep each case that matters under `test/probes/` ([its README](../../../../test/probes/README.md)), and run the known ones against main: `bundle exec bin/probe --ref BRANCH --base main test/probes`. [sigfactory-soundness-hunt](../../sigfactory-soundness-hunt/SKILL.md) has the verdicts and the form.
+## Traps
+
+- A rule that only walks the defs of the class misses the callers that matter: class-body blocks, `rescue_from` blocks, included modules. Each was a real counterexample.
+- A freed slot falls to the next cause. All 147 slots one rule freed stopped at a helper's `render(*args)` with no literal template name, and the app gained nothing until a second rule settled that.
+- A helper that no Ruby or view calls by name is not a reason to refuse every page; a caller you cannot see is a reason only when something could call it by a computed name.
+- `probe.accepts ... as:` passes for `untyped`. Show a type by refusing it as a wrong class.
+- A cause is named after the rule that refused, not the shape of the code. The cause "instance_variable_set on an object the checker does not follow" held plain `@x = ...` writes in blocks, which every block counts on every class; read the sites before you plan from the name.
+- A rule that rests on what a library does at run time (that `respond_to` runs its blocks with `call`) needs a premise, not a guess: add a field to the contract that already stands on those bodies (`keeps_self`, like `renders` and `writes`), and let Workspace ask `Contracts.unkept` or its kin. Then `ruby verification/contracts/shipped.rb --cache DIR` writes `lib/sigfactory/contracts/`: fill DIR with `verification/dependencies/cache_shop.rb`, and where `reviewed_archives.rb` stops on a version RubyGems does not hold, `gem fetch` each archive the builder names as missing. Keep only your row in the diff, and run `bin/regen-fixture`, since the app is asked about the new premises.
+- Fixtures, tests, probes, and the issue use invented names. Write no real app's names, code, or schema.
+- An interpolated `class_eval` string is not a `Prism::StringNode`, so Redefined records any name on any owner and every def of the app looks replaceable. Read the template only when every interpolation, in a def name or in the body, is an identifier literal from the enclosing method's calls. A body interpolation of an unsettled value can write a `def` the placeholder parse never showed. A `send` of a computed name with no further argument cannot fill that parameter; one that passes an argument can. `instance_eval` and `eval` of an interpolated string stay any name on any owner.
+- `bin/queue claim` needs `issues: write`. A token that can `git push` can still fail the claim.
+- A Rails target that loads image libraries fails `run.sh` with `libvips or the ruby-vips gem is not available` until the C library is installed. `gem_app.sh` then needs the booted copy `run.sh --prepare-only` leaves, and the off/on measure is `sigfactory rbs` with types from bodies, not the portable check.
+- Targets measures every research switch off. Before writing a new allowlist, measure a switch already on main for that cause. A class-body `rescue_from` whose `respond_to` arms render no template is already read (`ViewVariables.no_template_respond?`). A rule can free the cause and still type nothing, because the freed slots stop at a helper `render(*args)`.
+- A send on a model, or on a helper's other receiver, cannot call a controller method. Counting every send in the app refuses every named render outside an action, and the slots of that shape stay on this cause. Count a send in a controller or a mailer, and a send whose receiver is a controller or mailer constant.
+- An attribute reader with no decided variable type has no `@name =` for the checker to report. A call of the writer `name=` is that store only when Ruby's writer still runs and every call is one the checker typed. The rounds type the writer method itself (`KeptArguments`), which does not decide the variable. The checker prints `self` as the receiver type of a call on self, so the class is the one the call is written in. A call whose receiver is untyped keeps the reader untyped. `bin/probe-variants` passes a block to `instance_eval`, and that block leaves the reader untyped before the variant runs: put the attack in the checked source and read the verdict of a plain `bin/probe` case. A write that is only in the probe expression is not a call the texts hold.
+- A class-attribute writer (`mattr_accessor`, `cattr_accessor`) has no def the checker reads: the macro runs the def from a string. The writer returns its argument, and the rounds type it so (`KeptArguments`). A probe whose target is the writer itself sees `Value`, which `bin/probe` takes to hold only the 1 the case hands it. A caller that assigns a String is typed from the right-hand side even when the writer is untyped, so that caller does not show the rule. Read the writer's own signature, and a def of the same name must leave that signature untyped.
+- The reason `a local it reads is written again` also counts a def that reads a local whose write the checker typed while a part of the value is untyped. Group those apart from a local written again. `Reassigned.followed` already stands on main, with no switch, and Targets already measures it. Most remaining defs of this cause already have an untyped body, so lifting the refusal alone leaves them at the body value. A def whose exits all stand apart from the unsettled local keeps its result (`ClearExits`), and a def it frees can still type nothing: the body then stops at a mutable array the checker widens, or at a call with no type. Measure off and on at one commit. An earlier results file from before a rebase is not the off side.
+- The cause `instance_variable_set on an object the checker does not follow` also counts a plain `@name =` inside a block. `Outline::CORE_ITERATORS` already names the core iterators followed on a literal, `BlockSelf` a block that a method of Ruby's own or an app method that only yields runs, and `Workspace#responders` a `respond_to` format block where the shipped contract says the library runs that block with `call`. Read [which objects a write can land on](../../../../docs/research/2026-12/23-variable-writes.md) before writing another rule.
+- A rule that changes what the checker reads, not what sigfactory decides, keeps every line and column: notes go at the ends of lines, words take the place of blanks (`GenericTails` writes `v=` into two spaces of indentation and `;v` after the statement's end). A comment note cannot sit inside a block that opens and closes on one line. The checker gives a write to `_` no type, and hands a write's expected type on to its value, so only a read of the local after it drops the expected type. A local the rewrite adds must not be a name the text spells anywhere in the statement: from the write on, Ruby reads a call of a method of that name, inside the block too, as the new local.
+- A def that a module holds is not in the superclass chain that `Assigned::Code#find` walks. A concern's `before_action`, and a model's def that replaces a column or association method Rails generates in `GeneratedAttributeMethods` or `GeneratedAssociationMethods`, both read as no write or no type for that reason alone, and the cause's name then describes a shape that has no site. Ask the booted app where the method is (`defined` of a controller fact, `supers` of a model fact) rather than walking the text. A Rails method defined lazily, such as a column's reader before the first record, has no `super_method` yet: decide from the column names, and never call `define_attribute_methods` in Reflect, which changes other facts. A name the model's record interface holds is read from the interface, which has no super.
+- A refusal that guards against an error of RBS or the checker should be as wide as that error, not as wide as one example of it. The module-variable switch accepted only a module with one host, against RBS refusing a variable that one class reaches along two paths, and every concern included by several controllers stayed untyped. Ask RBS itself in a property test: build random hierarchies as RBS text, run `RBS::DefinitionBuilder` on every class and module, and check that the rule says yes only where RBS builds them all (`test/module_paths_test.rb`).
+
+- For a bare name at the end of a def, read the Prism node at the exit. A keyword can match the same text pattern as a local, and a slot can keep the same untyped result while its reason changes from an untyped body to a multiple assignment. Compare by owner and subject across runs. A field edit can rebind its receiver inside the value (`box[:key] = (box = 1)`), so inspect the whole expression. Test a local switch with the direct-call switch off in the same fixture to catch either switch enabling the other.
+
+- For an initializer, join the write to its parameter by owner and name, then check the reader separately. Count a store only when the subject is the variable itself. The reader repeats the write reason. Probe a known call together with an unrelated call of incompatible arity and an indirect call from a third class. A literal `:new` is a public constructor selector even though `initialize` is private. Include a method object, a send through a send, allocation and revival. The argument count alone cannot exclude those paths.
+- Rails mixes every helper into every view (`helper :all`), so a helper method that writes a variable reads as a write on every view, even when one page calls it. Settle that the same way the helper renders settle their callers: list every call of the name in the code and the templates, and accept only calls on self in templates of other controllers or in helper defs that are themselves unreached (`ViewVariables#unreached?`). The freed view rows fall next to a `render` outside an action, which `ViewVariables#allowed_outside?` already covers.
+
+- A collection can escape through an attribute reader installed after boot. Probe a singleton reader, a call to `box.class.attr_reader(:items)` and an anonymous subclass that adds a reader. Mutate through each reader and probe an element read. A missing instance variable declaration is an error for a probe aimed at the variable, so check the variable decision in a unit test and target the element method at run time. A mutator as the last expression can hand out the collection even without a reader.
+
+### Fresh model writers
+
+- Check a booted model before treating a missing store as an untyped argument. A fresh record can have the intersection type `(::Parcel & ::Parcel::_Unsaved)`. Match the exact reached writer and every source location before interpreting that type. A plain probe cannot exercise the reflection flag. Pair it with a booted probe for the read before and after a write.
+- Check which variables Rails itself initializes before assuming an unset reader returns nil. A drop in the undecided-reader cause can also be a move to an untyped written value. Compare the original slots by owner and subject.
+
+### Block writes
+
+- Group a write that the reason calls `instance_variable_set` by its enclosing calls. One nested response format block can account for many more slots than an iterator. Check the receiver in the source before assuming a constant in an invented example needs a new rule.
+- Check the current default before dispatching. When a previously experimental switch now defaults on, compare explicit zero and one at the same commit. Add the second switch separately and follow the original slots by owner and subject through all three runs.
+
+### Helper writes on views
+
+- Count the views a helper reaches separately from the types of its stores. Follow the same slots after changing reachability. An earlier render outside an action can become the next refusal for many views at once.
+- For a positive Rails control, inspect the booted helper modules on the view and the corresponding controller's HelperMethods. Confirm a decided controller variable first. A computed mixin elsewhere can already withhold it. Read the variable on a real view before and after invoking the helper, and keep both values as probes.
+
+### Stores in compiled templates
+
+- Compare the source and compiled form before counting template writes. A compiler's output buffer is a different shape from a scalar set and printed on one page. A page setting a variable a layout reads needs a proof across renders.
+- The normal assignment pass excludes virtual template paths. Check a compiled source separately and require the path, view, method, line and type to agree. Keep a booted control for a read before a store and one for a conditional store.
+
+### When a previous refusal moved
+
+- Match the scheduled slots to both sides of the current comparison by owner and subject. Report those slots separately from ones that reached this cause after another rule changed its default. The typed gain may come entirely from the second group.
+- For a forwarding helper, count actual callers before studying the forwarded arguments. Check indirect calls and unread templates too. An uncalled helper that inspects an argument and one reached by a computed send need different controls.
+
+### Controller entry
+
+- A filter list establishes which callbacks a dispatched request runs. Check a direct Ruby call in another class as well, with the call in the checked source. Probe both the action result and its caller. Keep an unrelated action as a precision control.
+- A missing writer in the slot dependency table does not establish callback order. Trace the dependency back to its owner. A soundness correction from String to String | nil changes a signature while leaving the typed slot count unchanged.
+- When excluding a symbol occurrence, keep the selector and count every other use even on the same line. Match the reflected filter against the source. An unrelated opaque method generator can already prevent the positive control from firing. Check the inferred type in a minimal booted fixture, then put computed calls in a separate fixture.
+- For a page shared through inheritance, identify the controller that owns the directory and each receiver that can fall back to it. The reason about another action can name an ancestor. Check both the implicit end and an inherited explicit render, including a child override that returns early. Separate template output buffers from application stores.
