@@ -30,6 +30,14 @@ class CheckHandTest < Minitest::Test
     RBS::Parser.parse_signature(copy)
   end
 
+  def test_shared_draft_replaces_both_generated_methods
+    names = CheckHand.draft_names("hand.rbs" => "class A\n  def self?.f: () -> untyped\nend\n")
+    generated = "class A\n  def f: () -> Integer\n  def self.f: () -> Integer\n  def keep: () -> String\nend\n"
+    copy = CheckHand.overlay("a.rbs", generated, names)
+    refute_includes copy, "Integer"
+    assert_includes copy, "def keep"
+  end
+
   def test_standard_library_from_saved_facts
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
