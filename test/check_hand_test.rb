@@ -50,6 +50,13 @@ class CheckHandTest < Minitest::Test
         assert_includes err.string, "Untyped and unseen calls"
         File.write(hand, "class Item\n  def label: (Integer) -> String\nend\n")
         assert_equal 0, CheckHand.run(root, StringIO.new, err)
+        File.write("lib/item.rb", "class Item\n  def label(n) = n.to_s\n  alias_method :title, :label\nend\n")
+        File.write(hand, "class Item\n  def label: (Integer) -> String\n  def title: (Integer) -> String\nend\n")
+        out = StringIO.new
+        err = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, err)
+        assert_includes out.string, "no evidence collected for the result of Item#title"
+        assert_includes err.string, "2 of 4"
         File.write(hand, "class Item\n  def label: (\n")
         assert_equal 2, CheckHand.run(root, StringIO.new, err)
         assert_equal saved, File.read(path)

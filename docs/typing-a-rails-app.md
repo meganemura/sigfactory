@@ -86,7 +86,9 @@ diff -u "$work/before" "$work/after"
 ```
 
 Read the summary on stderr for each run. Exit 1 means diagnostics were
-found, including existing ones. If a run fails to load the project or
+found, including existing ones. Exit 3 means no diagnostics but incomplete
+evidence. Review each untracked declaration, including aliases and overloads.
+If a run fails to load the project or
 parse RBS, fix that before comparing the reports. A plain
 `sigfactory check --frozen` can recompute the rounds when the draft changes.
 

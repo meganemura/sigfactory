@@ -84,10 +84,18 @@ module CheckHand
         Sigfactory::Inputs.text(File.join(root, path)) if files.include?(path)
       end
       lines.select(&:alone?).each { |line| out.puts "#{line.path}:#{line.line}: #{line.message}" }
+      # HandLines.of needs a body to follow. Claims also sees declarations
+      # for aliases, overloads and methods outside the checked source.
+      seen = lines.to_set { [_1.path, _1.line, _1.column] }
+      unseen = Sigfactory::HandLines.claims(hand).reject { seen.include?([_1.path, _1.line, _1.column]) }
+      unseen.each { |claim| out.puts "#{claim.path}:#{claim.line}: no evidence collected for #{claim.subject} (#{claim.type})" }
+      incomplete = lines.count(&:alone?) + unseen.size
       err.puts "#{files.size} Ruby files, #{diagnostics.size} diagnostics including existing ones. " \
-               "#{lines.count(&:alone?)} of #{lines.size} handwritten types lack evidence at some or all sites. " \
-               "Only values the checker followed are counted."
-      diagnostics.empty? ? 0 : 1
+               "#{incomplete} of #{lines.size + unseen.size} handwritten types lack evidence at some or all sites. " \
+               "No evidence collected for #{unseen.size}."
+      return 1 unless diagnostics.empty?
+
+      incomplete.zero? ? 0 : 3
     end
   rescue RBS::ParsingError, Sigfactory::ScarpProject::Failed => e
     err.puts e.message
