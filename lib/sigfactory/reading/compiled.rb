@@ -145,7 +145,15 @@ module Sigfactory
       #: (String) -> Library
       def read(path)
         text = File.binread(path)
-        Library.new(root: path[GEM, 1], writes: text.match?(WRITES), makes: text.match?(MAKES), builds: text.match?(BUILDS), runs_on: text.include?(RUNS_ON), words: {}, text: text)
+        writes = text.match?(WRITES)
+        builds = text.match?(BUILDS)
+        makes = writes && text.match?(MAKES)
+        runs_on = (writes || builds) && text.include?(RUNS_ON)
+        # apart? only distinguishes WORD bytes, AT, and everything else, so
+        # collapsing non-word runs to a single NUL shrinks the binary without
+        # changing any boundary check.
+        text.tr_s!("^0-9@A-Z_a-z", "\0") if (writes || builds) && !runs_on
+        Library.new(root: path[GEM, 1], writes:, makes:, builds:, runs_on:, words: {}, text: text)
       rescue SystemCallError
         Library.new(root: path[GEM, 1], writes: true, makes: true, builds: true, runs_on: false, words: {}, text: nil)
       end

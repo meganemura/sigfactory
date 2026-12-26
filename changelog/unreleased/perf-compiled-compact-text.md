@@ -1,0 +1,1 @@
+- Speed up `sigfactory rbs` by collapsing non-word byte runs in compiled library binaries before scanning them for class and instance variable names (`Reading::Compiled#read`).
