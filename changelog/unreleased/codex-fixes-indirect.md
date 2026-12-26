@@ -1,0 +1,1 @@
+- Treat unknown attributes sent to an association builder through `send` as possible writes on the associated model.

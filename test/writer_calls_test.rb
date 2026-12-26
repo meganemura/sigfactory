@@ -237,6 +237,18 @@ class WriterCallsTest < Minitest::Test
                  why("def make; row = Lid.connection.exec_query(\"select 1 as size\").first; Box.new(row); end")
   end
 
+  def test_a_builder_called_through_send
+    base = "class Desk; has_one :box; def make(row) = %s(%s, row); end"
+    %w[send public_send __send__].each do |dispatch|
+      rows = [[1, dispatch, nil, "::Desk", "::String", "::Hash[untyped, untyped]"]]
+      [":build_box", "'create_box!'", "'build_' + 'box'", "name", ":create_box", "'create_' + 'box!'", "'build_box'", "prefix + suffix"].each do |name|
+        refute_nil why(format(base, dispatch, name), rows: rows), name
+      end
+      assert_nil why(format(base, dispatch, ":other"), rows: rows)
+      assert_nil why(format(base.sub(":box", ":lid"), dispatch, "name"), rows: rows)
+    end
+  end
+
   # `build_box` makes a record of the class that the association names, not of
   # the class of what it is called on, which is all that the checker says.
   def test_a_record_that_an_association_makes

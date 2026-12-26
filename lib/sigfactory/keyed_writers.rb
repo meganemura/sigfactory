@@ -225,6 +225,8 @@ module Sigfactory
     # @rbs @counts: Hash[place, Integer]
     # @rbs @fills: Hash[place, String?] -- with the class the call stands in, nil where the text does not say one
     # @rbs @nesting: Array[String]
+    # @rbs @builders: Hash[String, Set[String]]
+    # @rbs @sent_builders: Hash[place, Set[String]]
     # @rbs @around: String?
     # @rbs @modules: Set[String]
     # @rbs @mixed: Set[String]
@@ -298,6 +300,8 @@ module Sigfactory
       @handed = nil
       @swaps = nil
       @fills = {}
+      @builders = {}
+      @sent_builders = {}
       @merged = []
       @added = []
       @open_requests = nil
@@ -557,7 +561,7 @@ module Sigfactory
       return false if asked && own_new?(asked) && !nested?(asked.split("::").last.to_s) && kin.none? { _1.split("::").last == asked.split("::").last }
 
       calls.fetch(place) { return true }.any? do |call|
-        next false unless call.kind != "typed" || makes?(place[2], family) || on?(call, @fills[place], above, family)
+        next false unless call.kind != "typed" || makes?(place[2], family) || sent_builder?(place, call, family) || on?(call, @fills[place], above, family)
 
         next true if @sure.include?(place)
 
@@ -584,6 +588,22 @@ module Sigfactory
 
         [*call.arguments.map(&:last), *call.keywords.values_at("**").compact, call.spread].compact.any? { hash?(_1) }
       end
+    end
+
+    # With send the checker names the dispatcher and the class of the
+    # parent. The generated builder writes a record on the other side.
+    # @rbs place: place
+    # @rbs call: Parameters::Call
+    # @rbs family: Array[String]
+    #: (place, Parameters::Call, Array[String]) -> bool
+    def sent_builder?(place, call, family)
+      names = @sent_builders[place] or return false
+      return true if names.any? { makes?(_1, family) }
+
+      return false unless names.include?("")
+
+      owner = call.receiver_type&.delete_prefix("::") || @fills[place]
+      !owner.nil? && !!@builders[owner]&.any? { makes?("build_#{_1}", family) }
     end
 
     # Whether the call may make a record of the family for an association, as
@@ -1085,6 +1105,9 @@ module Sigfactory
     #: (Prism::CallNode, String) -> void
     def called(node, path)
       given = node.arguments&.arguments || []
+      if (owner = @around) && %i[has_one belongs_to].include?(node.name) && ((key = given.first).is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode))
+        (@builders[owner] ||= Set.new) << key.unescaped
+      end
       line = node.location.start_line
       if NAMED.include?(node.name.to_s)
         first = given.first
@@ -1197,6 +1220,7 @@ module Sigfactory
       elsif rest.all? { spelled?(_1) }
         return
       end
+      (@sent_builders[place] ||= Set.new) << (word || "")
       @fills[place] = @around
     end
 
