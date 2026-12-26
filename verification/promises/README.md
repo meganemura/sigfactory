@@ -254,3 +254,20 @@ Whether an assertion runs, uses the intended implementation and propagates a
 failure needs separate evidence. A mutation detected by a test establishes
 one case. A finite suite can miss an arbitrary violation on an unbounded
 domain (`missed`). A separate argument covering the possible cases is essential.
+
+## When one premise covers another
+
+[PremiseCoverage.lean](PremiseCoverage.lean) models a premise as a check on
+each event of a finite run. By `coverage`, a premise can be dropped exactly
+when every possible run that breaks it also breaks a retained premise.
+The two failures can occur at different events. Conversely, one possible
+run that breaks only the proposed removal rules it out even if all other
+premises are kept (`indispensable`). A table of isolated events alone
+does not establish that those runs are possible.
+
+For example, suppose every method name an app gives a library appears in
+the app's text. To check that a library calls public app methods only by
+names written in either text, it then suffices to check names from other
+sources (`remainingCalls`). A library could still assemble a name from
+parts and call a method the app defined dynamically with `define_method`.
+That case is why the second check remains.
