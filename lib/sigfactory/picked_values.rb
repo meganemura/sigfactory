@@ -64,11 +64,23 @@ module Sigfactory
     #: (String) -> String
     def self.unwritten(quote) = quote.include?("_") ? quote.gsub(STAND_IN) { |found| "].#{ELEMENTS.key(found[2, 3].to_s)}" } : quote
 
+    # A keyword hash of splats alone can disappear. Braces make the hash
+    # itself an element, even if all its entries disappear.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.element?(node)
+      case node
+      when Prism::SplatNode, Prism::AssocSplatNode then false
+      when Prism::KeywordHashNode then node.elements.any? { _1.is_a?(Prism::AssocNode) }
+      else true
+      end
+    end
+
     # @rbs call: Prism::CallNode
     #: (Prism::CallNode) -> bool
     def self.pick?(call)
       list = call.receiver
-      return false unless list.is_a?(Prism::ArrayNode) && list.closing_loc && list.elements.any? { !_1.is_a?(Prism::SplatNode) }
+      return false unless list.is_a?(Prism::ArrayNode) && list.closing_loc && list.elements.any? { element?(_1) }
 
       call.arguments.nil? && call.block.nil? && call.opening_loc.nil? && !call.safe_navigation? && call.slice.byteslice(list.location.length..) == ".#{call.name}"
     end

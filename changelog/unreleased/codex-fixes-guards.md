@@ -1,1 +1,2 @@
 - Leave results untyped when a safe call can skip an early exit and the checker drops nil from a later read of its receiver.
+- Keep nil possible for picks from arrays and sets made only of expansions, including empty keyword expansions.

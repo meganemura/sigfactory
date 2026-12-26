@@ -45,6 +45,12 @@ module Sigfactory
     # : (String) -> String
     def self.unwritten: (String) -> String
 
+    # A keyword hash of splats alone can disappear. Braces make the hash
+    # itself an element, even if all its entries disappear.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.element?: (Prism::Node) -> bool
+
     # @rbs call: Prism::CallNode
     # : (Prism::CallNode) -> bool
     def self.pick?: (Prism::CallNode) -> bool
