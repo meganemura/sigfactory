@@ -21,6 +21,7 @@ Inspect `.github/workflows`, `bin/test` and `tmp/test-times.json` if available. 
 
 ## Traps
 
+- Compare pull requests that ran the full and selected suites separately. Count test files, Shop groups, elapsed time to the gate and assigned runner minutes. Include the cost of filling deferred rows in Reviews. Replay the expectation owner and session reader regressions before narrowing checks. Keep the complete main, nightly and release runs.
 - Separate cache hits from fresh work. A fast skipped job proves nothing.
 - Check scheduled runs for zero jobs. Two of fourteen were cancelled before starting. Keep nightly CI separate from pushes and limit its two large matrices to three concurrent jobs each. One night used 28 runners at once. Replaying the same durations at these limits peaked at ten and took about 72 minutes instead of 23. Compare actual wall time and concurrent runners after rollout.
 - Shared cores and duplicated caches can erase parallel gains.
