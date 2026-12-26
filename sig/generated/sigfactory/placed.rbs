@@ -76,15 +76,17 @@ module Sigfactory
     # second holds the last names of the constants that a text gives a value
     # (Outline.second_names), booted the full names of the classes and
     # modules whose links the booted app says, and known the mixers it ran,
-    # by path and offset.
+    # by path and offset. library says whether the signatures of a library
+    # declare a name.
     # @rbs texts: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs second: Set[String?]
     # @rbs booted: Set[String]
     # @rbs known: Hash[String, Set[Integer]]
     # @rbs templates: Hash[String, String]
-    # : (Hash[String, String], Receivers::Hierarchy, second: Set[String?], ?booted: Set[String], ?known: Hash[String, Set[Integer]], ?templates: Hash[String, String]) -> Scan
-    def self.scan: (Hash[String, String], Receivers::Hierarchy, second: Set[String?], ?booted: Set[String], ?known: Hash[String, Set[Integer]], ?templates: Hash[String, String]) -> Scan
+    # @rbs library: ^(String) -> bool
+    # : (Hash[String, String], Receivers::Hierarchy, second: Set[String?], ?booted: Set[String], ?known: Hash[String, Set[Integer]], ?templates: Hash[String, String], ?library: ^(String) -> bool) -> Scan
+    def self.scan: (Hash[String, String], Receivers::Hierarchy, second: Set[String?], ?booted: Set[String], ?known: Hash[String, Set[Integer]], ?templates: Hash[String, String], ?library: ^(String) -> bool) -> Scan
 
     # The names of the variables that a block of instance_exec and its kind,
     # on another receiver, writes in the text.
@@ -141,6 +143,10 @@ module Sigfactory
 
     # Reads the texts of one scan.
     class Reader
+      @missing: bool
+
+      @library: ^(String) -> bool
+
       @below: Set[String]
 
       @sure: Set[String]
@@ -170,13 +176,26 @@ module Sigfactory
       # @rbs second: Set[String?]
       # @rbs booted: Set[String]
       # @rbs known: Hash[String, Set[Integer]]
-      # : (Hash[String, String], Receivers::Hierarchy, Set[String?], Set[String], Hash[String, Set[Integer]]) -> void
-      def initialize: (Hash[String, String], Receivers::Hierarchy, Set[String?], Set[String], Hash[String, Set[Integer]]) -> void
+      # @rbs library: ^(String) -> bool
+      # : (Hash[String, String], Receivers::Hierarchy, Set[String?], Set[String], Hash[String, Set[Integer]], ^(String) -> bool) -> void
+      def initialize: (Hash[String, String], Receivers::Hierarchy, Set[String?], Set[String], Hash[String, Set[Integer]], ^(String) -> bool) -> void
 
       # : () -> Scan
       def scan: () -> Scan
 
       private
+
+      # Whether a constant write may give the namespace, or one around it,
+      # its name.
+      # @rbs name: String
+      # : (String) -> bool
+      def second?: (String) -> bool
+
+      # Whether a text gives the method that Ruby asks for a constant it does
+      # not find.
+      # @rbs text: String
+      # : (String) -> bool
+      def missing?: (String) -> bool
 
       # @rbs path: String
       # @rbs text: String
@@ -214,6 +233,13 @@ module Sigfactory
       # @rbs nesting: Array[String]
       # : (String, Array[String]) -> bool
       def settled?: (String, Array[String]) -> bool
+
+      # Whether const_missing may give the constant: a text defines that
+      # method, and none declares the name where Ruby looks first.
+      # @rbs written: String
+      # @rbs nesting: Array[String]
+      # : (String, Array[String]) -> bool
+      def unfound?: (String, Array[String]) -> bool
 
       # Whether a def or a body on this object is one on the class around it
       # or on a class or a module that a text declares.

@@ -29,6 +29,20 @@ class PlacedTest < Minitest::Test
     assert_equal ["Box"], found.unsettled.keys
   end
 
+  def test_a_module_under_a_second_name_and_what_const_missing_gives_are_not_settled
+    texts = { "a.rb" => "#{CRATE}module Kept; end\nHeld = Kept\nmodule Held; end\n" }
+    hierarchy = Receivers.hierarchy(parents: { "Crate" => nil }, modules: Set["Kept", "Held"], mixins: { "Crate" => ["Kept"] })
+    assert_equal ["Held"], Placed.scan(texts, hierarchy, second: Set["Held"]).mixed.map(&:first)
+    assert_empty Placed.scan(texts, hierarchy, second: Set["Held"], booted: Set["Held"]).mixed
+
+    mixing = "class Box < Crate\n  include Lost\nend\n"
+    parents = { "Crate" => nil, "Box" => "Crate" }
+    assert_empty scan("#{CRATE}#{mixing}", parents:).mixed
+    found = scan("#{CRATE}#{mixing}def Object.const_missing(name) = Crate\n", parents:)
+    assert_equal [nil], found.mixed.map(&:first)
+    assert_empty found.unsettled
+  end
+
   def test_a_def_on_one_object_writes_on_an_object_no_text_shows
     ["def crate.poke = @x = 's'\n", "class << crate\n  def poke = @x = 's'\nend\n"].each do |write|
       assert_includes scan("#{CRATE}crate = Crate.new\n#{write}").loose, "@x", write

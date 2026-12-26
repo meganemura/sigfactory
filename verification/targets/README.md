@@ -21,6 +21,10 @@ Its `permitted_classes` name what the task's own dump holds, and `safe_load_stre
 
 ## Measure calls in tests
 
+Samples measures tests after the application snapshots, with test checking on and inference off.
+Each generation.jsonl row can have a separate `test_calls` object with `typed`, `interface`, `untyped`, `error`, `total`, `files`, `unread`, `check_tests`, `infer_types` and `check_templates`.
+Show `typed / total` only when `unread` is zero and `total` is positive. A missing object means no measurement.
+
 In a disposable copy prepared by `gem_app.sh`, set `Sigfactory.check_tests = true` in `config/sigfactory.rb`.
 For a comparison with the daily test check, also enable `infer_types` and `check_templates`.
 From the root of the copy, with `root` set to the absolute path of this checkout, run
