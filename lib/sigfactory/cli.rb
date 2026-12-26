@@ -5,7 +5,6 @@ require "digest"
 require "fileutils"
 require "json"
 require "optparse"
-require "tmpdir"
 require_relative "refusals/answering_classes"
 require_relative "asked_first"
 require_relative "assigned"
@@ -307,12 +306,12 @@ module Sigfactory
     #: (String) -> Integer
     def signatures_since(ref)
       change = Change.since(@workspace.root, ref)
-      prepared = prepare(frozen: false) or return 2
-      project, facts, = prepared
+      project, declared, facts, sources = open_app || (return 2)
+      _, decisions, = write_signatures(project, facts, declared, sources)
       # A test calls the app and is no part of it. A migration runs once.
       texts = ruby_texts(project, every: true)
       signatures = Dir.glob(File.join(@workspace.root, Workspace::SIGNATURES, "**/*.rbs")).sort.map { File.read(_1, encoding: "UTF-8") }
-      rows = PatchedSignatures.rows(before: change.ruby_before(texts), after: texts, signed_before: change.signatures, signed_after: signatures, added: change.added, decisions: @decisions || Results::NONE)
+      rows = PatchedSignatures.rows(before: change.ruby_before(texts), after: texts, signed_before: change.signatures, signed_after: signatures, added: change.added, decisions:)
       rows = rows.reject { _1.path.start_with?(*NO_APP_CODE) }
       if rows.empty?
         @err.puts "sigfactory: no generated method signatures to show since #{ref}"
@@ -323,6 +322,7 @@ module Sigfactory
       @out.flush
       # Reading all callers is a checker pass. Only a new result can reach one.
       if rows.any? { _1.before && _1.after && _1.before != _1.after && !ReachedCalls.gains(_1).empty? }
+        prepare_calls(project, facts, declared, sources, decisions)
         calls = project.calls(texts.keys.reject { _1.start_with?(*NO_APP_CODE) }) + project.template_calls
         reached = ReachedCalls.of(rows, calls) { |path, line| change.added.fetch(path, Set.new).include?(line) }
         @out.puts "", ReachedCalls.text(reached) { |path, line| text_of(path)&.lines&.at(line - 1) } unless reached.empty?
@@ -348,6 +348,7 @@ module Sigfactory
       end
 
       @err.puts "sigfactory: comparing Ruby and RBS with the current app's boot facts and libraries on both sides"
+      require "tmpdir"
       before = Dir.mktmpdir do |dir|
         change.copy_sources(@workspace.root, dir)
         File.write(File.join(dir, "base.gemspec"), "") if @workspace.plain?
@@ -1338,6 +1339,13 @@ module Sigfactory
       else
         _, decisions, = write_signatures(project, facts, declared, sources)
       end
+      unsaved = prepare_calls(project, facts, declared, sources, decisions)
+      [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources, decisions]
+    end
+
+    # A signature diff needs this checker pass only if callers can see a new result.
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
+    def prepare_calls(project, facts, declared, sources, decisions)
       # A method the rounds decide pure, such as a delegate to a reader,
       # is written pure, and changes nothing. One that is pure by its body
       # is not among the readers whose changes ChangedReads names.
@@ -1349,8 +1357,7 @@ module Sigfactory
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts, checking: true, written: -> { @workspace.route_parameters_text })
       project.implementing(known, self_of, instance_of)
       read_templates(project, facts)
-      unsaved = note_code(project, facts, declared, sources, decisions)
-      [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources, decisions]
+      note_code(project, facts, declared, sources, decisions)
     end
 
     # Gives the project what sigfactory writes into the code for the

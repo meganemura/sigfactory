@@ -461,6 +461,10 @@ module Sigfactory
     # : (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace], Results::Decisions]?
     def prepare: (frozen: bool) -> [ Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace], Results::Decisions ]?
 
+    # A signature diff needs this checker pass only if callers can see a new result.
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
+    def prepare_calls: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
+
     # Gives the project what sigfactory writes into the code for the
     # checker, and returns the lines of the code that runs before a row is
     # written.
