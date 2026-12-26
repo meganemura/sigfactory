@@ -41,14 +41,13 @@ sigfactory が生成するのは、標準的な RBS です。
 | [rbs](https://github.com/ruby/rbs) | 型を書く言語。Ruby 本体と標準ライブラリの型 | 土台です。Ruby 本体の型は、rbs に入っているものをそのまま使います |
 | [Steep](https://github.com/soutaro/steep) | 宣言された型とコードの照合 | アプリのコードの検査や型の推論に Steep を使えます |
 | [gem_rbs_collection](https://github.com/ruby/gem_rbs_collection) | コミュニティが手入れする gem の RBS | アプリに入っていれば、その宣言を優先して使います |
-| [rbs_rails](https://github.com/pocke/rbs_rails) | 起動した Rails アプリから、モデルとパスヘルパーの RBS を生成する | 2020 年から続く先行ツールです。アプリを起動して読み取る点が共通しています |
+| [rbs_rails](https://github.com/pocke/rbs_rails) | 起動した Rails アプリから、モデルとパスヘルパーの RBS を生成する | アプリを起動して読み取る点が共通しています |
 | [TypeProf](https://github.com/ruby/typeprof) | 型を書いていないコードの型を推論し、エディタで見せる | コードから型を推論する部分が重なります |
 | [rbs-inline](https://github.com/soutaro/rbs-inline) と rbs 本体のインライン宣言 | 人が考えた型をコードのすぐ隣に書ける。rbs-inline の機能は rbs 本体へ取り込まれていく予定 | 人が型を書くためのツールです。sigfactory にはこの役割はありません |
 | [rbs-trace](https://github.com/sinsoku/rbs-trace) | コードを実行して、実際に渡された値の型を集める | 型の手がかりが異なります。sigfactory はカラムやメソッドの定義を読み取ります |
 
 `sig/` に人が書いた RBS は sigfactory も読み込み、そこで宣言されたものは上書きしません。
 rbs_rails が生成した RBS も同じです。
-サンプルの Shop アプリに、rbs_rails の RBS と gem_rbs_collection の RBS を一緒に置いても、指摘の数は変わりませんでした。
 
 ## 考え方 1: アプリごとの RBS を生成する
 
@@ -100,7 +99,7 @@ end
 このように推論が進むところは TypeProf と同じです。
 上の 4 つは、TypeProf でも同じ型になりました。
 
-`greeting(person)` に `Customer` を渡す呼び出しがあれば、TypeProf は `person` が `Customer` だと教えてくれます。
+`greeting(person)` の呼び出しを一つだけ書いて `Customer.new` を渡すと、TypeProf は `person` の型を `Customer` と推論しました。
 コードを理解するのに、とても役に立つ情報です。
 引数のクラスを呼び出しから推論する規則は、呼び出しをすべて把握できるときに使えます。
 たとえば gem の公開メソッドは、gem の外からの呼び出しがすべて見えるわけではありません。
@@ -224,6 +223,7 @@ sigfactory が RBS を出力する場所は、`sig/sigfactory/` の中だけで�
 ## 確認したバージョンと資料
 
 ほかのツールは、2026 年 12 月 23 日に次のバージョンで確認しました。
+12 月 26 日には Steep 2.2.0 でも例を動かし、型推論の例を TypeProf 0.30.1 と RBS 3.8.0 でも確認しました。
 ほかのツールの説明に間違いや足りないところがあれば、[issue](https://github.com/meganemura/sigfactory/issues) で教えてください。
 
 | ツール | バージョン | 見たもの |

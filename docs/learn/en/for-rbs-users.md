@@ -39,7 +39,7 @@ This is how it connects to the other tools.
 | [rbs](https://github.com/ruby/rbs) | The language for types, and the types of Ruby's core and standard library | It is the ground sigfactory stands on. The types of Ruby itself come from rbs as they are |
 | [Steep](https://github.com/soutaro/steep) | A check of the code against the declared types | Steep can check the app and supply types for inference. |
 | [gem_rbs_collection](https://github.com/ruby/gem_rbs_collection) | RBS for gems, cared for by the community | Where an app has it installed, sigfactory uses its declarations |
-| [rbs_rails](https://github.com/pocke/rbs_rails) | RBS for models and path helpers, made from a booted Rails app | It has done this since 2020, long before sigfactory. Both read a booted app |
+| [rbs_rails](https://github.com/pocke/rbs_rails) | RBS for models and path helpers, made from a booted Rails app | Both read a booted app |
 | [TypeProf](https://github.com/ruby/typeprof) | Types inferred for code that declares none, shown in the editor | Both infer types from code |
 | [rbs-inline](https://github.com/soutaro/rbs-inline), and the inline declarations of rbs | A way to write your types right beside the code. What rbs-inline does is planned to move into rbs | This is where people write types. sigfactory has no such place |
 | [rbs-trace](https://github.com/sinsoku/rbs-trace) | Types collected from the values that methods take and return while the code runs | The two look at different things. sigfactory reads the definitions of columns and methods |
@@ -47,7 +47,6 @@ This is how it connects to the other tools.
 sigfactory reads the RBS that people write in `sig/` too.
 It does not write again what you declared there.
 The same holds for the RBS that rbs_rails writes.
-We put it in the sample Shop app, together with the RBS of gem_rbs_collection, and the number of findings stayed the same.
 
 ## Idea 1: write RBS for each app
 
@@ -97,9 +96,9 @@ end
 ```
 
 In TypeProf too, the type of one method leads to the type of the next.
-It gave these four methods the same types.
+In this example TypeProf inferred the same four results.
 
-If some code passes a `Customer` to `greeting(person)`, TypeProf tells you that `person` is a `Customer`.
+With a single call passing `Customer.new` to `greeting(person)`, TypeProf inferred `Customer` for `person`.
 That helps a lot when you want to understand the code.
 One rule in sigfactory infers a parameter’s class from calls. It needs to account for all of them.
 For a public method of a gem, for example, it cannot see all the callers outside the gem.
@@ -222,7 +221,7 @@ sigfactory writes RBS only inside `sig/sigfactory/`.
 
 ## Versions and sources
 
-We checked the other tools on December 23, 2026, in the versions below.
+We checked the tools on December 23, 2026. On December 26 we also ran the examples with Steep 2.2.0 and the inference example with TypeProf 0.30.1 and RBS 3.8.0.
 If something about another tool is wrong or missing, please tell us in [an issue](https://github.com/meganemura/sigfactory/issues).
 
 | Tool | Version | What we read |
