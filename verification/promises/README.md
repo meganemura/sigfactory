@@ -287,3 +287,82 @@ names written in either text, it then suffices to check names from other
 sources (`remainingCalls`). A library could still assemble a name from
 parts and call a method the app defined dynamically with `define_method`.
 That case is why the second check remains.
+
+## Which checks can be omitted for one use?
+
+The following results use the models in [Promises.lean](Promises.lean).
+They do not infer that two Ruby expressions carry the same value.
+
+### Compare two sets of lines on the same plan
+
+[FlowImplication.lean](FlowImplication.lean) gives an exact finite test
+(`finiteTest`) for whether every input keeping one set keeps the other.
+Group all transfers by input index, including repeated uses across slots.
+For each index, keep the classes that pass **every** check in its group.
+If a group has no choice, the first set is inconsistent. Otherwise each
+group's choices must be included in the corresponding second set.
+The cutoff includes nil, false and a fresh class above both sets of lines.
+Higher classes behave like that fresh class. This works because a transfer
+consults at most one input and the plan does not branch on its value.
+
+For example, an argument restricted to class 2 covers a yield of the same
+input accepting 2 or 3. The reverse fails. So does forwarding a different
+input (`Forward.strict`). A shared variable name alone does not establish
+a shared input.
+
+### Check an instance variable at a read
+
+[LocalRead.lean](LocalRead.lean) follows a fixed sequence of writes
+and removals up to the read, using object identity and field name.
+`exactRead` checks the last update or the incoming value. Removal gives
+the unset observation, nil. For a stored object, each field required by
+its class must still be present **at the read**, even through aliases.
+A wrong value overwritten before this read need not pass. Any earlier read
+needs its own check. With an arbitrary incoming store, `anyStart` proves
+that an update of this location and success from the empty store are
+necessary and sufficient.
+
+The history needs receiver identities, which the event log alone omits.
+`realizable` constructs these updates in the model of unread code.
+The result does not certify a global invariant on every write.
+
+### Carry checks across boundaries
+
+[Forwarding.lean](Forwarding.lean) uses the original argument, result,
+store and block argument checks. For checks of one observation, intersect
+the allowed classes and collect the required fields. At the destination
+each possible class must fit, and each required field must be established
+on the way or required at the source and preserved (`between`).
+`collapse` composes any nonempty sequence of such steps.
+`fromRead` connects a local read to a later check.
+
+For example, an argument allowing 2 or 3 and a result allowing 2 or 4
+jointly imply class 2 when they describe the same observation.
+Neither check alone suffices (`Example.intersection`).
+The equivalence ranges over all observations satisfying the stated path
+guarantees. Using it for a program requires evidence for those guarantees,
+including class identity and the effects of intervening calls.
+
+## What a checked call adds
+
+[CheckedCall.lean](CheckedCall.lean) gives the exact condition under which
+a call with a checked argument adds no place except a receiver readiness
+check to the places already listed for the receiver and argument.
+The result concerns the list, so a place already on it stays there.
+
+When the question and target argument places are fresh, `fresh` gives
+three necessary and sufficient conditions.
+
+- Ruby's own method answers the check. For a class object, only descendants
+  answering this particular name can add targets (`classReceiver`).
+- The argument already has a known type in the model, or every class the
+  check admits has no required fields. A class test alone cannot prove
+  that an object finished initialization.
+- At each possible target, the checked type fits the parameter, if declared.
+  Other methods impose no condition. An Admin can go to a parameter of
+  type User even if another method takes only a Guest.
+
+`localCall` suffices without freshness. For repeated places, `checked`
+also accounts for checks already listed inside the receiver or argument.
+`original`, `originalValue` and `originalClass` recover the statements of
+`a_check_closes_the_call`, `asking_the_value` and `asking_the_class`.
