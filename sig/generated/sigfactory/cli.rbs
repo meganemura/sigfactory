@@ -85,6 +85,19 @@ module Sigfactory
     # : () -> Integer
     def rbs: () -> Integer
 
+    # Writes the signatures and prints the ones that the change since the ref
+    # gave another form, with the calls outside the change that now take a
+    # value they did not take before. It is for an agent that has to put
+    # those right before it hands its work on; the text also fits a pull
+    # request as it is. What is no part of that goes to standard error.
+    # Whether such a call breaks is the check's to say.
+    # @rbs ref: String
+    # : (String) -> Integer
+    def signatures_since: (String) -> Integer
+
+    # The folders whose code is not the app's own to a reader of a patch.
+    NO_APP_CODE: Array[String]
+
     # Writes the signatures, and, where config/sigfactory.rb turns types
     # from bodies on, runs the rounds that type the app's own methods and
     # instance variables. Returns the paths written or removed, the

@@ -1,0 +1,122 @@
+# Generated from lib/sigfactory/change.rb with RBS::Inline
+
+module Sigfactory
+  # What a change of a project did since a commit: the lines it adds, and
+  # what the signatures of that commit said. It asks git, reads the commit's
+  # sig/sigfactory/ as it was committed, and runs nothing of the project
+  # there: an older commit of an app may need another bundle, or none that
+  # still installs. It decides nothing about types; TypedForms does.
+  class Change
+    # git cannot say what changed, with why.
+    class Unknown < StandardError
+    end
+
+    type lines = [ Hash[String, Set[Integer]], Set[String] ]
+
+    type key = [ Symbol, String, String ]
+
+    HUNK: Regexp
+
+    @ruby: Array[String]
+
+    @texts: Hash[String, String]
+
+    @before: Written
+
+    # The lines the change adds, by path. A line that the change also
+    # removes, whatever its indentation, was moved and is no new code.
+    attr_reader added: Hash[String, Set[Integer]]
+
+    # The signature files of the commit, each as its text.
+    attr_reader signatures: Array[String]
+
+    # The commit the change starts from.
+    attr_reader commit: String
+
+    # The change from where the branch left the ref to the files on disk,
+    # committed or not, since an agent asks before it commits.
+    # @rbs root: String
+    # @rbs ref: String
+    # : (String, String) -> Change
+    def self.since: (String, String) -> Change
+
+    # @rbs root: String
+    # @rbs *command: String
+    # @rbs input: String
+    # : (String, *String, ?input: String) -> String?
+    def self.git: (String, *String, ?input: String) -> String?
+
+    # What the files held at the commit, by path; one git process reads them
+    # all, since an app has some hundred signature files.
+    # @rbs root: String
+    # @rbs commit: String
+    # @rbs paths: Array[String]
+    # : (String, String, Array[String]) -> Hash[String, String]
+    def self.contents: (String, String, Array[String]) -> Hash[String, String]
+
+    # Reads a diff with no lines of context. The counts of each hunk say
+    # which lines belong to it, since a line of code may start with `++`.
+    # @rbs diff: String
+    # : (String) -> lines
+    def self.lines: (String) -> lines
+
+    # @rbs commit: String
+    # @rbs added: Hash[String, Set[Integer]]
+    # @rbs signatures: Array[String]
+    # @rbs texts: Hash[String, String]
+    # @rbs ruby: Array[String]
+    # : (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String]) -> void
+    def initialize: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String]) -> void
+
+    # The Ruby texts as the commit had them, from the ones on disk: only a
+    # file that the change names had another text, or none.
+    # @rbs now: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def ruby_before: (Hash[String, String]) -> Hash[String, String]
+
+    # What the commit's signatures gave a place, nil where it had none. An
+    # instance variable with no type is in no signature, so one that a
+    # changed file wrote before counts as `untyped` there.
+    # @rbs kind: Symbol
+    # @rbs owner: String
+    # @rbs name: String
+    # : (Symbol, String, String) -> String?
+    def type_before: (Symbol, String, String) -> String?
+
+    # The types that signature files write, by place: :result, :parameter,
+    # or :variable, the owner, and the name as TypedForms::Place has it. Both
+    # sides of a change are read this way, since the decisions of a run say
+    # less than its files do: a parameter that takes any value is `top` in
+    # the file alone.
+    class Written
+      @types: Hash[key, String]
+
+      # @rbs signatures: Array[String]
+      # : (Array[String]) -> void
+      def initialize: (Array[String]) -> void
+
+      # @rbs kind: Symbol
+      # @rbs owner: String
+      # @rbs name: String
+      # : (Symbol, String, String) -> String?
+      def type: (Symbol, String, String) -> String?
+
+      private
+
+      # @rbs declaration: untyped
+      # @rbs outer: String
+      # : (untyped, String) -> void
+      def read: (untyped, String) -> void
+
+      # @rbs owner: String
+      # @rbs member: RBS::AST::Members::MethodDefinition
+      # : (String, RBS::AST::Members::MethodDefinition) -> void
+      def method: (String, RBS::AST::Members::MethodDefinition) -> void
+
+      # @rbs key: key
+      # @rbs type: untyped
+      # : (key, untyped) -> void
+      def join: (key, untyped) -> void
+    end
+  end
+end

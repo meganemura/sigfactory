@@ -14,7 +14,10 @@ require_relative "refusals/given_paths"
 require_relative "guarded"
 require_relative "guards"
 require_relative "hand_lines"
+require_relative "change"
 require_relative "leaks"
+require_relative "patched_signatures"
+require_relative "reached_calls"
 require_relative "refusals/handed_nils"
 require_relative "refusals/module_self"
 require_relative "refusals/unnamed_class"
@@ -71,7 +74,7 @@ module Sigfactory
     USAGE = <<~TEXT #: String
       usage: sigfactory init
              sigfactory facts [--json]
-             sigfactory rbs
+             sigfactory rbs [--since REF]
              sigfactory check [--json | --format json] [--frozen] [--no-baseline] [PATH ...]
              sigfactory baseline
              sigfactory unchecked [--json] [PATH ...]
@@ -131,6 +134,7 @@ module Sigfactory
       command, *args = argv
       options = { json: false, frozen: false, baseline: true, all: false } #: Hash[Symbol, bool]
       evidence = nil #: String?
+      ref = nil #: String?
       passed = nil #: String?
       parser = OptionParser.new
       parser.on("--format FORMAT", %w[json]) { options[:json] = true } if command == "check"
@@ -139,6 +143,7 @@ module Sigfactory
       parser.on("--roots") { options[:roots] = true } if command == "untyped"
       parser.on("--leaks") { options[:leaks] = true } if command == "assumed"
       parser.on("--lines") { options[:lines] = true } if command == "untyped"
+      parser.on("--since REF") { |value| ref = value } if command == "rbs"
       parser.on("--passed REPORT") { |value| passed = value } if command == "untyped"
       parser.on("--frozen") { options[:frozen] = true } if %w[check checked stats].include?(command)
       parser.on("--no-baseline") { options[:baseline] = false } if command == "check"
@@ -150,7 +155,7 @@ module Sigfactory
       case command
       when "init" then init
       when "facts" then facts(json: options.fetch(:json))
-      when "rbs" then rbs
+      when "rbs" then ref ? signatures_since(ref) : rbs
       when "check" then check(paths, json: options.fetch(:json), frozen: options.fetch(:frozen), baseline: options.fetch(:baseline))
       when "baseline" then baseline
       when "unchecked" then unchecked(paths, json: options.fetch(:json))
@@ -276,6 +281,41 @@ module Sigfactory
       say_types(project, facts)
       0
     end
+
+    # Writes the signatures and prints the ones that the change since the ref
+    # gave another form, with the calls outside the change that now take a
+    # value they did not take before. It is for an agent that has to put
+    # those right before it hands its work on; the text also fits a pull
+    # request as it is. What is no part of that goes to standard error.
+    # Whether such a call breaks is the check's to say.
+    # @rbs ref: String
+    #: (String) -> Integer
+    def signatures_since(ref)
+      change = Change.since(@workspace.root, ref)
+      prepared = prepare(frozen: false) or return 2
+      project, = prepared
+      # A test calls the app and is no part of it. A migration runs once.
+      texts = ruby_texts(project, every: true)
+      signatures = Dir.glob(File.join(@workspace.root, Workspace::SIGNATURES, "**/*.rbs")).sort.map { File.read(_1, encoding: "UTF-8") }
+      rows = PatchedSignatures.rows(before: change.ruby_before(texts), after: texts, signed_before: change.signatures, signed_after: signatures, decisions: @decisions || Results::NONE)
+      rows = rows.reject { _1.path.start_with?(*NO_APP_CODE) }
+      if rows.empty?
+        @err.puts "sigfactory: the change since #{ref} touches no method and alters no signature"
+        return 0
+      end
+
+      @out.puts PatchedSignatures.text(rows)
+      calls = project.calls(texts.keys.reject { _1.start_with?(*NO_APP_CODE) }) + project.template_calls
+      reached = ReachedCalls.of(rows, calls) { |path, line| change.added.fetch(path, Set.new).include?(line) }
+      @out.puts "", ReachedCalls.text(reached) { |path, line| text_of(path)&.lines&.at(line - 1) } unless reached.empty?
+      0
+    rescue Change::Unknown => e
+      @err.puts "sigfactory: #{e.message}"
+      2
+    end
+
+    # The folders whose code is not the app's own to a reader of a patch.
+    NO_APP_CODE = %w[test/ spec/ db/ features/].freeze #: Array[String]
 
     # Writes the signatures, and, where config/sigfactory.rb turns types
     # from bodies on, runs the rounds that type the app's own methods and
