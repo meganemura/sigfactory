@@ -171,26 +171,26 @@ module Dashboard
   # kind of work. Each number is one docs/metrics.md defines; the page adds
   # none of its own.
   SECTIONS = [
-    ["Type slots", "Every place in the app's own code that can hold a type: each method's result, each parameter, and each instance variable. " \
+    ["What share of results, parameters and fields have types?", "Every place in the app's own code that can hold a type: each method's result, each parameter, and each instance variable. " \
                    "The goal is a type in every place. This chart tracks generation alone.", [
       chart("types-slots", "Type slots with a type", "Method results, parameters, and instance variables whose type sigfactory writes, as a share of all of them.",
             format: :share, goal: 1.0, value: ratio("slots", "typed", "total"), slots: true)
     ]],
-    ["Types", "What sigfactory types in the app's own code, with types from bodies on.", [
+    ["How many methods have a type?", "What sigfactory types in the app's own code, with types from bodies on.", [
       chart("types-methods", "Methods with a type", "The app's own methods whose type sigfactory writes, as a share of all of them.",
             format: :share, value: ratio("types", "methods_typed", "methods"), stands_on: true)
     ]],
-    ["Truth of the check", "What `sigfactory check` prints on the app and its tests, with templates and tests read. Reviewers grade findings by hand. Some are still waiting for a verdict.", [
+    ["How many warnings were false? How many were reviewed?", "What `sigfactory check` prints on the app and its tests, with templates and tests read. Reviewers grade findings by hand. Some are still waiting for a verdict.", [
       chart("check-false", "False findings", "Places where the check reports a fault that the code does not have. The goal is 0.",
             goal: 0, value: at("everything_on", "check_false")),
       chart("check-graded", "Findings with a verdict", "The share of places that have a verdict. The count of false findings is complete only where this is 100%.",
             format: :share, value: graded("everything_on", places: "check_places", ungraded: "check_ungraded"))
     ]],
-    ["Reach", "How much of the app the checker reads.", [
+    ["How many Ruby files did the checker read?", "How much of the app the checker reads.", [
       chart("read-ruby", "Ruby files the checker reads", "The app's .rb and .rake files that the checker types, as a share of all of them.",
             format: :share, value: ratio("read", "ruby_files_read", "ruby_files"))
     ]],
-    ["Evidence", "What the types stand on. These numbers are the same for every target.", [
+    ["How many library contracts and Lean theorems are there?", "What the types stand on. These numbers are the same for every target.", [
       chart("trust-shipped", "Shipped contracts", "Types of library methods that the gem ships, each checked against the library's code.",
             shared: true, value: at("trust", "shipped_contracts"),
             parts: Parts.new(group: "trust", key: "shipped_contracts_by_gem", heading: "By gem", name: :itself.to_proc)),
