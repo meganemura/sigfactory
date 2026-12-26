@@ -29,8 +29,24 @@ def exercise(example, subject = nil)
     raise "#{example.name}: #{err}" unless status == 0
 
     rows = out.lines.map { JSON.parse(_1) }
+    return yield(rows) if block_given?
+
     rows.any? { _1["path"] == "sig/hand/desk.rbs" && _1["line"] == example.line && (!subject || _1["subject"] == subject) }
   end
+end
+
+if ARGV == ["--outside"]
+  require_relative "outside"
+  cases = Outside.cases
+  failures = cases.reject do |example, at|
+    exercise(example) do |rows|
+      sites = rows.select { _1["path"] == "sig/hand/desk.rbs" && _1["line"] == example.line && _1["subject"] == "@item of Desk" }
+      at ? sites.any? { _1["at"] == at } : sites.empty?
+    end
+  end
+  failures.each { |example, at| puts "#{example.name}: expected #{at || 'no row'}" }
+  puts "#{cases.size} cases, #{failures.size} mismatches"
+  exit(failures.empty? ? 0 : 1)
 end
 
 if ARGV == ["--entry"]

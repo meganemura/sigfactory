@@ -1,1 +1,2 @@
 - `assumed --leaks` and `assumed --roots` explain when a mixin or a nested constant can change an entry check. They show the absolute class name to use or point to a competing definition.
+- Leak reports also look for mixins in strings and singleton classes, and locate possible writes to instance variables in unchecked tests and scripts.

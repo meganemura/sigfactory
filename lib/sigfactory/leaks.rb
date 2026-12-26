@@ -57,13 +57,15 @@ module Sigfactory
           if node.is_a?(Prism::StringNode)
             node.unescaped.scrub.scan(/[[:upper:]][[:alnum:]_]*/) { |word| uncertain << word.to_s }
           end
-          if node.is_a?(Prism::CallNode) && %i[include prepend].include?(node.name)
+          if node.is_a?(Prism::CallNode) && %i[include prepend extend].include?(node.name)
             receiver = node.receiver
             receiver = receiver.receiver if receiver.is_a?(Prism::CallNode) && receiver.name == :singleton_class
             target = receiver ? Outline.written(receiver) : direct[node]
             mixed << (target&.split("::")&.last || Redefined::ANY)
-          elsif (node.is_a?(Prism::StringNode) || node.is_a?(Prism::SymbolNode)) && %w[include prepend].include?(node.unescaped)
-            # send, a method object or a name passed through a variable.
+                    elsif (node.is_a?(Prism::StringNode) || node.is_a?(Prism::SymbolNode)) &&
+              node.unescaped.scrub.match?(/\b(?:include|prepend|extend)\b(?!\?)/)
+            # A send or evaluated text can change constant lookup on
+            # another class, including its singleton class via extend.
             mixed << Redefined::ANY
           end
           next unless node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
@@ -97,9 +99,29 @@ module Sigfactory
       [known, nested, unmixed]
     end
 
+    # Tests and scripts can reopen a class or change an object directly.
+    # They need no inferred signatures of their own to break a written one.
+    # A computed name (nil) can reach any variable. An assignment inside
+    # instance_eval may be visible to both walks at the same line.
+    #: (Hash[String, String]) -> Hash[String?, Set[String]]
+    def self.outside_writes(texts)
+      places = {} #: Hash[String?, Set[String]]
+      texts.each do |path, text|
+        next if path.end_with?(".erb", ".haml", ".slim")
+
+        tree = Trees.of(text)
+        next unless tree.success?
+
+        writes = Outline.ivar_writes(tree.value) + Outline.variable_sets_in(tree.value)
+        writes.each { |name, line| (places[name] ||= Set.new) << "#{path}:#{line}" }
+      end
+      places
+    end
+
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
     Judged = Data.define(
+      :outside_writes, #: Hash[String?, Set[String]]
       :parents, #: Hash[String, String?]
       :nested, #: Set[String]
       :unmixed, #: Set[String]?
@@ -473,6 +495,15 @@ module Sigfactory
             writes.each do |write|
               found << ["unread", "#{write.path}:#{write.line}", "check this write of `#{write.type}` on the class object and reads before initialization"]
             end
+          end
+        end
+        if claim.kind == "store"
+          places = judged.outside_writes
+          places.fetch(claim.name, Set.new).each do |at|
+            found << ["unread", at, "check whether this unchecked write or writer for `#{claim.name}` can reach `#{claim.owner}`"]
+          end
+          places.fetch(nil, Set.new).each do |at|
+            found << ["unread", at, "check whether this unchecked operation can change `#{claim.name}` of `#{claim.owner}`"]
           end
         end
         found.concat(said)
