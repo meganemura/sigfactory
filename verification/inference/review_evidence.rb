@@ -5,9 +5,10 @@
 # "claims" probes a stronger property than counting distinct subjects.
 require "tmpdir"
 
-def report(rows)
+def report(rows, declarations = [])
   Dir.mktmpdir do |dir|
     reader = Sigfactory::PremiseRoots.new(dir)
+    declarations.each { reader.declare(_1) } if reader.respond_to?(:declare)
     rows.each { reader.add(_1) }
     reader.lines(json: true).map { JSON.parse(_1) }
   end
@@ -34,16 +35,20 @@ def claims
   require "sigfactory/premise_roots"
   require "sigfactory/hand_lines"
   text = "class X\n  def f: () -> String\n       | (untyped) -> Integer\nend\n"
-  rows = Sigfactory::HandLines.claims("x.rbs" => text).map do |c|
-    { "path" => c.path, "line" => c.line, "column" => c.column, "subject" => c.subject,
-      "type" => c.type, "kind" => "unread", "what" => "a line of this form is not asked about" }
+  declarations = Sigfactory::HandLines.claims("x.rbs" => text)
+  rows = declarations.map do |c|
+    { "path" => c.path, "line" => c.line, "subject" => c.subject, "type" => c.type,
+      "kind" => "unread", "what" => "a line of this form is not asked about" }
   end
   raise "expected two different return claims" unless rows.map { _1["type"] } == %w[String Integer]
-  both = report(rows)
-  rows.each do |row|
-    abort "removing #{row} leaves identical evidence" if report(rows - [row]) == both
+
+  unknown = report(rows, declarations).select { _1["status"] == "unknown" }
+  links = unknown.flat_map { _1.fetch("declarations", []) }
+  declarations.each do |c|
+    key = [c.path, c.line, c.column, c.type, c.subject]
+    abort "missing declaration: #{key}" unless links.any? { _1.values_at("path", "line", "column", "type", "subject") == key }
   end
-  puts "each overloaded return changes the evidence"
+  puts "both overloaded return declarations retained"
 end
 
 def patch
@@ -81,10 +86,29 @@ def rounds
   p cutoff: kept.methods.map(&:type), rechecked: step.call(kept).methods.map(&:type)
 end
 
+def heredocs
+  require "sigfactory/patch_leaks"
+  %w[<<DOC <<-DOC <<~DOC].each do |opener|
+    ["", '#{1}'].each do |suffix|
+      source = lambda do |name, body|
+        { "x.rb" => "class X\n  def #{name} = #{opener}\n#{body}#{suffix}\nDOC\nend\n" }
+      end
+      old = source.call("old", "before")
+      same = Sigfactory::PatchLeaks.renames(old, source.call("fresh", "before"))
+      raise "missed pure rename" unless same == { "X#old" => "X#fresh" }
+
+      changed = Sigfactory::PatchLeaks.renames(old, source.call("fresh", "after"))
+      raise "missed changed #{opener} body" unless changed.empty?
+    end
+  end
+  puts "six pure renames and six edited heredocs distinguished"
+end
+
 case ARGV
 when ["rounds"] then rounds
+when ["heredocs"] then heredocs
 when ["roots"] then roots
 when ["claims"] then claims
 when ["patch"] then patch
-else abort "choose roots, claims, patch or rounds"
+else abort "choose roots, claims, patch, heredocs or rounds"
 end
