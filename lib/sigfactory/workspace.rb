@@ -2163,8 +2163,7 @@ module Sigfactory
     # `<% raise TypeError %>` Ruby reads `% raise ` as the string "raise". So
     # a template that the facts hold compiled is read as that Ruby alone. Any
     # other keeps its text, since code may load what the template writes out,
-    # with the marks of its tags blanked and the Ruby in them in front. Where
-    # a tag cuts what the template writes, Raises.printed says what is missing.
+    # with the marks of its tags blanked and the Ruby in them in front.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     #: (Array[String], Facts) -> Hash[String, String]
@@ -2172,9 +2171,7 @@ module Sigfactory
       others, compiled, uncompiled = other_code(checked, facts)
       tags = uncompiled_code(uncompiled)
       written = uncompiled.to_h { |path, text| [path, tags.key?(path) ? "#{tags[path]}\n#{text.gsub(/<%[-=|#%]*|[-=]?%>/, "\n")}" : text] } #: Hash[String, String]
-      as_written = other_texts(checked)
-      read = by_own_names(compiled).merge(written) #: Hash[String, String]
-      others.merge(read.to_h { |path, text| [path, "#{text}\n#{Raises.printed(as_written.fetch(path))}"] })
+      others.merge(by_own_names(compiled), written)
     end
 
     # Every template as Ruby, by path. One that no handler gave the facts
@@ -3907,10 +3904,16 @@ module Sigfactory
       texts = checked.to_h { |path| [path, code_text(path)] }
       given = facts.patches.flat_map { _1.defined_methods + _1.library_methods }
       given += (facts.outside || []).map(&:namespace).select { _1.kind == "module" }.flat_map(&:defined_methods)
-      whole = names_beside(checked, facts).merge(texts)
-      names = Raises.free(whole) - given.map(&:name)
+      read = names_beside(checked, facts)
+      names = Raises.free(read.merge(texts)) - given.map(&:name)
       return [names, Set.new, texts, false] if names.empty?
 
+      # A page can write Ruby that code loads, and name a module in it by a
+      # tag (`job.extend(<%= name %>)`). Its compiled Ruby shows only the cut
+      # string, so these rules read the text as written too.
+      written = other_texts(checked)
+      code = read.reject { |path, text| written[path] == text }.transform_keys { "#{_1} (read)" }
+      whole = written.merge(code, texts)
       booted = (facts.namespaces + (facts.outside || []).map(&:namespace)).to_set(&:name)
       lent = facts.read_from == "text" ? nil : Raises.lent(by_own_names(whole), facts.namespaces.to_set(&:name))
       concerns = facts.read_from != "text" && Redefined.definitions(whole).none? { ClosedWorld.gives?(_1, "class_methods") }

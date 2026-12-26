@@ -3,11 +3,14 @@
 # A page that writes Ruby and names by a tag the module that its code gives to
 # an object. Code of the app loads what the page writes, and the object is a
 # Thread, whose raise returns nil once the thread has ended. ONLY picks a form.
+# The bare one is a known hole: Ruby reads `extend <%=` as a comparison.
 FORMS = {
   "control" => "@job.name\n",
   "in parentheses" => "@job.extend(<%= @name %>)\n",
   "beside another" => "@job.extend(Comparable, <%= @name %>)\n",
   "half a name" => "@job.extend(Lo<%= @rest %>)\n",
+  "over lines" => "@job.extend Comparable,\n  <%= @name %>\n",
+  "after a comment" => "@job.extend( # (the (module\n  <%= @name %>)\n",
   "bare" => "@job.extend <%= @name %>\n"
 }.freeze
 name = FORMS.keys.grep(Regexp.new(ENV["ONLY"] || "parentheses")).first
