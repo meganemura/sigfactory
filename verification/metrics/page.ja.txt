@@ -1025,3 +1025,6 @@ Start without handwritten types. Review each warning. The checker can miss mista
 
 <a1>Try the typo in the sample shop →</a>
 <a1>サンプルの Shop アプリで打ち間違いを試す →</a>
+
+Latest reviewed test measurement for all four apps · {1!} UTC · <a1><code>{2!}</code></a>. Test and template checks were on. Inference was off.
+4 つのアプリのテストでレビューが済んだ最新の計測 · {1} UTC · <a1><code>{2}</code></a>。テストとテンプレートのチェックはオン、型推論はオフです。

@@ -124,12 +124,38 @@ module Dashboard
     samples
   end
 
-  def self.app_and_tests(samples)
+  # A test total comes from one reviewed commit with the same settings
+  # across all four apps. Do not fill gaps with the first measurement.
+  def self.complete_test_calls?(data)
+    return false unless data.is_a?(Hash) && data.values_at("check_tests", "infer_types", "check_templates") == [true, false, true]
+    return false unless data["unread"] == 0 && !data["incomplete"] && data["files"].is_a?(Integer) && data["files"].positive?
+
+    counts = data.values_at("typed", "interface", "untyped", "error")
+    counts.all? { _1.is_a?(Integer) && _1 >= 0 } && counts.sum.positive? && data["total"].is_a?(Integer) && counts.sum == data["total"]
+  end
+
+  def self.reviewed_tests(history)
+    history.reverse_each.find do |run|
+      run.official? && APPS.all? { |app| complete_test_calls?(run.targets.dig(app, "test_calls")) }
+    end
+  end
+
+  def self.test_measurement(run)
+    unless run
+      return %(<p class="note">First test measurement · 26 December 2026 · <a href="#{REPOSITORY}/commit/b9812881fa58bbc085cb6103404299433e3789a5">b981288</a>. Ruby 4.1.0, scarp 0.4.8, pinned apps without handwritten types. Only <code>check_tests</code> was switched on. Template checks stayed on and inference stayed off.</p>)
+    end
+
+    %(<p class="note">Latest reviewed test measurement for all four apps · #{run.at.utc.to_date} UTC · #{revision(run.sigfactory)}. Test and template checks were on. Inference was off.</p>)
+  end
+
+  def self.app_and_tests(samples, test_run: nil)
     places = APPS.map do |app|
       body = samples.dig(app, "body")
       typed(body["total"]) if body && !body["partial"]
     end
-    calls = APPS.map { FIRST_TEST_CALLS.fetch(_1) }
+    calls = APPS.map do |app|
+      test_run ? test_run.targets.fetch(app).fetch("test_calls").values_at("typed", "total") : FIRST_TEST_CALLS.fetch(app)
+    end
     whole = typed_sum(places) if places.all?
     rows = [nil, *APPS].each_with_index.map do |app, i|
       name = app ? NAMES.fetch(app) : "All four apps"
@@ -150,7 +176,7 @@ module Dashboard
         <tbody>#{rows.join}</tbody>
       </table>
       <p class="note">App code uses inference. Tests include examples and setup blocks. In <code>order.save</code>, the receiver is <code>order</code>.</p>
-      <p class="note">First test measurement · 26 December 2026 · <a href="#{REPOSITORY}/commit/b9812881fa58bbc085cb6103404299433e3789a5">b981288</a>. Ruby 4.1.0, scarp 0.4.8, pinned apps without handwritten types. Only <code>check_tests</code> was switched on. Template checks stayed on and inference stayed off.</p>
+      #{test_measurement(test_run)}
       <p>Test checking is off by default. Our goal is to flag the test lines an app change breaks before you run the suite. We have not measured how well we can do that yet.</p>
     HTML
   end
@@ -262,7 +288,7 @@ module Dashboard
       </section>
       <section class="overview" id="generation">
         <h2>How much of my app gets typed?</h2>
-        #{app_and_tests(reviewed_places(history))}
+        #{app_and_tests(reviewed_places(history), test_run: reviewed_tests(history))}
         <h3>Latest generation samples</h3>
         <p>Default <code>init</code> on four pinned Rails apps in the test environment, without handwritten RBS or a collection. Each measured row shows the app revision, UTC measurement time and sigfactory commit.</p>
         #{'<p class="bad">Preliminary measurements · review pending</p>' if preliminary}

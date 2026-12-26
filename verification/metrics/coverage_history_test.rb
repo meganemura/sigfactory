@@ -8,6 +8,30 @@ require_relative "keep_samples"
 
 class CoverageHistoryTest < Minitest::Test
   PIN = "e" * 40
+  def test_only_a_complete_reviewed_test_run_replaces_the_first_measurement
+    calls = { "typed" => 6, "interface" => 1, "untyped" => 2, "error" => 1, "total" => 10, "files" => 3,
+              "unread" => 0, "check_tests" => true, "infer_types" => false, "check_templates" => true }
+    targets = Dashboard::APPS.to_h { [_1, { "test_calls" => calls }] }
+    run = Dashboard::Run.new(name: "sample", at: Time.utc(2026, 12, 27), sigfactory: "a" * 40, targets:)
+    assert_nil Dashboard.reviewed_tests([run.with(targets: targets.except("lobsters"))])
+    assert_nil Dashboard.reviewed_tests([run.with(pending: 1)])
+    assert_nil Dashboard.reviewed_tests([run.with(targets: { "lobsters" => {} })])
+    [{ "unread" => 1 }, { "total" => 0 }, { "typed" => -1 }, { "typed" => 7 }, { "infer_types" => true },
+     { "check_tests" => false }, { "check_templates" => false }, { "files" => 0 }].each do |bad|
+      changed = run.with(targets: targets.merge("campfire" => { "test_calls" => calls.merge(bad) }))
+      assert_equal run, Dashboard.reviewed_tests([run, changed])
+    end
+    html = Dashboard.app_and_tests({}, test_run: Dashboard.reviewed_tests([run]))
+    assert_includes html, "24 / 40"
+    assert_includes html, "60.0%"
+    refute_includes html, "b981288"
+    assert_includes html, "2026-12-27 UTC"
+    assert_includes html, "aaaaaaaa"
+    japanese, missing = Japanese.page(html)
+    assert_empty missing
+    assert_includes japanese, "レビューが済んだ最新の計測"
+  end
+
   def test_reviewed_places_skip_pending_and_partial_samples_even_without_forms
     lines = (1..4).map do |n|
       JSON.generate("target" => "lobsters", "at" => "2026-12-0#{n}T00:00:00Z", "sha" => n.to_s * 40,
