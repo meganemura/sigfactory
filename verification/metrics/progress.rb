@@ -79,18 +79,24 @@ module Dashboard
     list = gaps.sort_by { |_, count| -count }.map { |name, count| "<li>#{name} <strong>#{count}</strong></li>" }.join
     <<~HTML
       <header class="intro">
-        <nav><strong><a href="./"><img src="./sigfactory.svg" alt="" width="36" height="36">sigfactory</a></strong><a href="#generate">Generate</a><a href="#research">Verify</a><a href="#review">Change</a><a href="#roadmap">Roadmap</a><a href="./learn/">Learn</a><a href="#{REPOSITORY}">GitHub</a>#{switch("en")}</nav>
+        <nav><strong><a href="./"><img src="./sigfactory.svg" alt="" width="36" height="36">sigfactory</a></strong><a href="#generate">Install</a><a href="#generation">Coverage</a><a href="./learn/">Learn</a><a href="#{REPOSITORY}">GitHub</a>#{switch("en")}</nav>
         <img class="hero-mark" src="./sigfactory.svg" alt="" width="256" height="256">
-        <p class="eyebrow">Verified Ruby Development</p>
         <h1>More types. <span>Fewer assumptions.</span></h1>
         <p class="mission">Find a misspelled column in a Rails query. sigfactory reads your app and writes type signatures (RBS) for the checker.</p>
-        <p>Start without handwritten types. Review each warning. The checker can miss mistakes and flag valid code. Test checks are off by default.</p>
-        <p><a href="./learn/the-typo.html">Try the typo in the sample shop →</a></p>
-        <a href="#generate">Install sigfactory ↓</a> &nbsp; <a href="#generation">See real coverage</a> &nbsp; <a href="./learn/">Learn it in short chats</a> (<a href="./learn/ja/" lang="ja" hreflang="ja">日本語</a>)
+        <div class="example">
+          <pre>Order.where(<mark>staus</mark>: "paid")</pre>
+          <p>Shop has a <code>status</code> column. The checker spots <code>staus</code> before the query runs.</p>
+        </div>
+        <div class="actions">
+          <a href="./learn/the-typo.html">Try the typo in the sample shop →</a>
+          <a href="#generate">Install in your Rails app ↓</a>
+        </div>
       </header>
       #{generate(samples, preliminary, history)}
+      <h2 class="explore">Explore the evidence</h2>
+      <details class="topic"><summary>Which rules have proofs? What do tests cover?</summary>
       <section id="research" class="overview">
-        <p class="eyebrow">02 / Verify · Research today</p>
+        <p class="eyebrow">Research today</p>
         <h2>Why trust generated types?</h2>
         <a href="#finding">Verified Findings</a> · <a href="#changes">Verified Changes</a>
         <p>sigfactory generates RBS for Rails and uses Lean to check specific claims about types, failures and edits. Each claim depends on evidence from a particular version of the code.</p>
@@ -141,7 +147,9 @@ module Dashboard
         <p><strong>What it leaves open:</strong> a case nobody has thought of can still break the rule.</p></article>
       </div>
       <p class="note">Contract types with no proof rest on a comparison with real runs of the library. The shares of typed places do not yet say which kind of evidence each type has. <a href="#{REPOSITORY}/tree/main/test/probes">See the counterexamples</a></p></section>
-      <section class="overview"><p class="eyebrow">03 / Change · Verified Ruby Development</p>
+      </details>
+      <details class="topic"><summary>Preview a change review in a simulation</summary>
+      <section class="overview"><p class="eyebrow">Verified Ruby Development</p>
       <h2>Review behavior, not code.</h2>
       <p>This simulation lets you hide edits marked as preserving behavior. It does not verify your pull request.</p></section>
       #{DEMO}
@@ -152,7 +160,10 @@ module Dashboard
         <p><strong>Verified Merge</strong> would allow automatic merging only when the combined patch preserves every behavior required by repository policy against the current base. A changed outcome needs a decision. Missing evidence keeps the change in review.</p>
         <a href="#{REPOSITORY}/blob/main/docs/research/behavioral-review.md">Read the research plan</a> · <a href="#apps">Apps</a> · <a href="#kpis">Detailed KPIs</a>
       </section>
+      </details>
+      <details class="topic"><summary>Compare types, proofs and renames across apps</summary>
       #{applications(runs, targets)}
+      </details>
     HTML
   end
 
