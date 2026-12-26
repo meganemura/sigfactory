@@ -25,3 +25,4 @@ Read the project Steepfile, `config/sigfactory.rb` and `sig/`. Start with `bundl
 - A one-line assertion must fail for the bad value. Test the boundary and its valid neighbor.
 - Empty output without loaded signatures proves nothing. Report verified coverage separately.
 - For repeat measurements keep lock, inputs and handwritten signatures identical. Keep caches outside the project and record every untraceable row.
+- A draft can collide with generated RBS. [Check a temporary copy](../../../docs/typing-a-rails-app.md#check-a-draft-without-regenerating) before the full checks. A clean diff gives no evidence about unseen callers.
