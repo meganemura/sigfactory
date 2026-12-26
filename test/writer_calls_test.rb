@@ -212,6 +212,25 @@ class WriterCallsTest < Minitest::Test
     assert_nil why("Box.new(colour: 1, lids_attributes: [{ depth: 1 }])")
   end
 
+  def test_the_assignment_itself_can_lend_the_query_string
+    ["other = sql = %s; other", "(sql = %s)", "[sql = %s].first", "a = (sql = %s); a", "@kept = sql = %s; @kept"].each do |form|
+      setup = form % '"select 1 as si"'
+      text = "def make; #{setup} << 'ze'; row = Lid.connection.exec_query(sql).first; Box.new(row); end"
+      refute_nil why(BASE + text), form
+    end
+  end
+
+  def test_a_second_read_can_change_a_query_before_it_runs
+    changes = ["other = sql; other << 'ze'", "finish(sql)", "[sql].first << 'ze'", "{ key: sql }[:key] << 'ze'",
+               "@saved = sql; @saved << 'ze'", "hold { sql } << 'ze'", "sql.concat('ze')", "sql << 'ze'",
+               "a, b = sql, 1; a << 'ze'", "a = [sql]; a.pop << 'ze'"]
+    changes.product(["sql", "query"]).each do |change, var|
+      text = "def make; sql = \"select 1 as si\"; #{change}; row = Lid.connection.exec_query(sql).first; Box.new(row); end"
+      refute_nil why(BASE + text.gsub("sql", var)), change
+    end
+    assert_nil why(BASE + 'def make; sql = "select 1 as si"; row = Lid.connection.exec_query(sql).first; Box.new(row); end')
+  end
+
   # A hash of which the text shows every key, on the way to the record.
   def test_a_hash_whose_keys_the_text_shows_opens_no_other_writer
     held = "the call of new at a.rb:1 may hand it a hash whose keys no text spells"
@@ -237,6 +256,18 @@ class WriterCallsTest < Minitest::Test
                  why("def make; row = Lid.connection.exec_query(\"select 1 as size\").first; Box.new(row); end")
   end
 
+  def test_a_builder_called_through_send
+    base = "class Desk; has_one :box; def make(row) = %s(%s, row); end"
+    %w[send public_send __send__].each do |dispatch|
+      rows = [[1, dispatch, nil, "::Desk", "::String", "::Hash[untyped, untyped]"]]
+      [":build_box", "'create_box!'", "'build_' + 'box'", "name", ":create_box", "'create_' + 'box!'", "'build_box'", "prefix + suffix"].each do |name|
+        refute_nil why(format(base, dispatch, name), rows: rows), name
+      end
+      assert_nil why(format(base, dispatch, ":other"), rows: rows)
+      assert_nil why(format(base.sub(":box", ":lid"), dispatch, "name"), rows: rows)
+    end
+  end
+
   # `build_box` makes a record of the class that the association names, not of
   # the class of what it is called on, which is all that the checker says.
   def test_a_record_that_an_association_makes
@@ -251,6 +282,18 @@ class WriterCallsTest < Minitest::Test
     assert_nil why(format(base, "has_one :lid", "build_lid"), rows: row.("build_lid"))
     ["has_one :lid, class_name: \"Box\"", "with_options(class_name: \"Box\") { has_one :lid }", "has_one :lid; has_one NAME, class_name: \"Box\""].each do |line|
       refute_nil why(format(base, line, "build_lid"), rows: row.("build_lid")), line
+    end
+  end
+
+  def test_a_class_opened_under_a_second_name_can_fill_the_original_record
+    ["Lid = Box", "Lid = ::Box", "::Lid = Box", "Lid ||= Box"].product(["new(row)", "new(**row)", "self.new(row)", "create(row)", "create!(row)"]).each do |source, call|
+      name = call.delete_prefix("self.").split("(").first
+      on = call.start_with?("self.") ? "self" : nil
+      rows = [[1, name, on, "singleton(::Lid)", "::Hash[untyped, untyped]"]]
+      text = "class Box < ApplicationRecord; end; #{source}; class Lid; def self.make(row) = #{call}; end"
+      refute_nil why(text, rows: rows), text
+      assert_nil why("class ApplicationRecord < ActiveRecord::Base; end; #{text}", rows: rows, family: ["Chest"]), text
+      assert_nil why(text.sub(source, "class Lid < ApplicationRecord; end"), rows: rows), text
     end
   end
 

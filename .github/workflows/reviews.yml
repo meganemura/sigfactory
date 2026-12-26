@@ -30,7 +30,7 @@ jobs:
       actions: read
     outputs:
       types: ${{ steps.diff.outputs.types }}
-      batch: ${{ steps.diff.outputs.batch }}
+      batches: ${{ steps.diff.outputs.batches }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,7 +40,16 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
         run: |
-          echo "batch=$((GITHUB_RUN_NUMBER / 64))" >> "$GITHUB_OUTPUT"
+          # Keep group 7 (runs 448–511) through the transition. Start
+          # a new series at run 512 for shard 0, 515 for shard 1, etc.
+          # Later groups last 96 runs each. Staggering the boundaries
+          # lets the other shards keep waiting for their base rows.
+          # Use distinct names even if the old workflow ran past 511.
+          batches=$(jq -cn --argjson run "$GITHUB_RUN_NUMBER" \
+            '[range(12) | ($run - 512 - 3 * .) as $offset |
+              if $offset < 0 then "7"
+              else "spread-" + ($offset / 96 | floor | tostring) end]')
+          echo "batches=$batches" >> "$GITHUB_OUTPUT"
           if git diff --quiet "$BEFORE" HEAD -- lib exe Gemfile.lock bin/probe test/probes test/fixture/shop/sig/sigfactory; then
             echo "types=false" >> "$GITHUB_OUTPUT"
           else
@@ -93,9 +102,9 @@ jobs:
     # publish its rows before another push starts that shard and looks for
     # its base. Arrival order can vary, so a missing row still runs.
     # The default queue replaces pending jobs. The longer queue holds 100.
-    # Each group spans at most 64 runs with one job per shard per run.
+    # Each group spans at most 97 runs (64 + 11 × 3 in the transition).
     concurrency:
-      group: reviews-probes-${{ needs.changes.outputs.batch }}-${{ matrix.shard }}
+      group: reviews-probes-${{ fromJSON(needs.changes.outputs.batches)[matrix.shard] }}-${{ matrix.shard }}
       queue: max
     permissions:
       contents: read
@@ -154,14 +163,37 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          NAME: probe-rows-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.before }}-${{ matrix.shard }}
+          PREFIX: probe-rows-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.before }}
+          BEFORE: ${{ github.event.before }}
+          SHARD: ${{ matrix.shard }}
         run: |
-          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$NAME&per_page=20" \
-            --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].id // empty')
-          [ -n "$id" ] || exit 0
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/base-rows.zip"
-          echo "Reading main artifact $id for $NAME"
-          unzip -nq "$RUNNER_TEMP/base-rows.zip" '*.json' -d "$SIGFACTORY_PROBE_CACHE"
+          # Shop files added in separate folders move different stretches
+          # of the list. Try one extra archive for the most common shift.
+          # This only guides the lookup. bin/probe checks every row as usual.
+          shifted=$(ruby -e '
+            def shops(ref)
+              names = IO.popen(["git", "ls-tree", "-rz", "--name-only", ref, "--", "test/probes"], &:read)
+              abort unless $?.success?
+              names.b.split("\0").grep(/shop_cases\.rb\z/).sort
+            end
+            before = shops(ENV.fetch("BEFORE")).each_with_index.to_h
+            shifts = shops("HEAD").each_with_index.filter_map do |file, index|
+              (index - before[file]) % 12 if before.key?(file)
+            end
+            offset = shifts.reject(&:zero?).tally.max_by(&:last)&.first || 0
+            puts (Integer(ENV.fetch("SHARD")) - offset) % 12
+          ') || shifted=$SHARD
+          shards=("$SHARD")
+          if [ "$shifted" != "$SHARD" ]; then shards+=("$shifted"); fi
+          for shard in "${shards[@]}"; do
+            name="$PREFIX-$shard"
+            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=20" \
+              --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].id // empty') || continue
+            [ -n "$id" ] || continue
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/base-rows.zip" || continue
+            echo "Reading main artifact $id for $name"
+            unzip -nq "$RUNNER_TEMP/base-rows.zip" '*.json' -d "$SIGFACTORY_PROBE_CACHE" || echo "::warning::$name could not be read"
+          done
       # A row that does not parse stops bin/probe, and a kept cache cannot be
       # written again. Without the row, the case runs.
       - run: ruby -rjson -e 'Dir[File.join(ENV.fetch("SIGFACTORY_PROBE_CACHE"), "*.json")].each { |row| JSON.parse(File.read(row)) rescue (warn(row); File.delete(row)) }'

@@ -8,6 +8,8 @@ Run each command from the app's root.
 
 Takes an app from nothing to its first check. Each step does only what is missing, so a second run writes nothing, and it prints one line for each thing it wrote or found already there. In a folder with no `bin/rails` and exactly one `*.gemspec`, it prepares the gem from its text and boots nothing. In any other folder with no `bin/rails` it writes nothing.
 
+Every 30 seconds, `init` prints the current stage and elapsed time to standard error. During inference it also prints the round number.
+
 1. **Steepfile.** With no `Steepfile`, it writes one with a single target that reads `sig` and checks whichever of `app` and `lib` the app has. An existing `Steepfile` is never modified: if it reads no signature in `sig/sigfactory`, `init` prints the line to add.
 2. **RBS collection.** It writes no `rbs_collection.yaml` and installs nothing: it never reaches the network. When the app has a collection of its own that is not installed, it prints `bundle exec rbs collection install` and continues.
 3. **Custom attribute types.** With no `config/sigfactory.rb`, it writes one with a commented-out `Sigfactory.attribute_type` line for each attribute type sigfactory does not know, so the app can fill in two classes and uncomment it.
@@ -37,6 +39,98 @@ git add .sigfactory/.gitignore
 ## `sigfactory rbs`
 
 Writes `sig/sigfactory/` from the facts and the app's own signature files.
+
+### Before a pull request
+
+Run `bundle exec sigfactory rbs --since origin/main` from the app root.
+Use a ref whose merge base with HEAD contains the generated files under
+`sig/sigfactory/`. Fetch the branch and its history first. Turn on
+`Sigfactory.infer_types = true` in `config/sigfactory.rb` for results from
+method bodies and for the comparison of handwritten types.
+
+The command writes the current signatures. It compares the merge base with
+the files on disk, including staged, unstaged and untracked Ruby files that
+Git does not ignore. The first diff shows edited methods. A second diff shows
+methods whose signatures changed while their bodies stayed the same. For
+example, changing how a price is displayed in the shop could give this diff.
+
+```diff
+# app/models/price_label.rb
+ class PriceLabel
+-  def amount: () -> Integer
++  def amount: () -> String
+ end
+```
+
+Read the callers listed below the diff. If a method can now return `nil`,
+check how those callers handle it. A changed type alone leaves the exit
+status at 0.
+
+- **1** means a new leak was found or a new untyped result has a suggested
+  rewrite. For a leak without a rewrite, read the reason alongside the
+  handwritten type. Fix the value at its source and rerun the command.
+  For a suggested edit, check that the rewrite preserves
+  the intended behavior. For a text query, `"#{params[:q]}"` calls
+  `to_s` and treats a missing query as an empty string. Interpolation
+  gives the expression a known String type even if the receiver of
+  `to_s` is untyped. For a computed method name, a `case`
+  can make the possible calls explicit. Rerun the command and check the
+  resulting types as well as the exit status.
+- **2** means the comparison could not run. Check the ref, the generated
+  signatures at the merge base and the app's setup.
+- **0** means the comparison found no new leaks and has no suggested edit.
+  Existing leaks can remain. Review the count of new untyped results that
+  have no known rewrite before opening the pull request.
+
+A leak is a place where a value may break a handwritten type under `sig/`.
+Both sides use the current app's boot facts, project configuration and
+libraries. The comparison cannot reconstruct a previous schema, template
+environment or dependency behavior. Run `sigfactory assumed --leaks` to
+inspect the current promises. Test each value once. For example, to enforce
+a promised `String` result, assign the parsed value to a fresh local.
+
+```ruby
+value = JSON.parse(text)
+::Kernel.raise(::TypeError) unless ::String === value
+value
+```
+
+Run the app's tests. A guard changes what happens on bad input. Keep the
+promised type precise and handle invalid input at the boundary.
+If the app may redefine `raise`, the checker cannot confirm that a guard
+stops execution. The command reports the new leak, exits 1 and explains why it has
+withheld the guard.
+
+#### GitHub Actions
+
+This example assumes the app uses SQLite, includes sigfactory in its bundle
+and commits its generated signatures. Adapt the database step to the app.
+The command prints source locations and snippets, so use a job whose logs
+are visible only to people who may read the app.
+
+```yaml
+name: Review changed types
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  signatures:
+    runs-on: ubuntu-latest
+    env:
+      RAILS_ENV: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b
+        with:
+          bundler-cache: true
+      - run: bin/rails db:prepare
+      - run: bundle exec sigfactory rbs --since "$BASE"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+```
 
 ### When it boots the app
 

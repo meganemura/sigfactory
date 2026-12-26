@@ -269,6 +269,19 @@ class InterfacesTest < Minitest::Test
 
   def refusal(type = "::Integer", taken = "::Sigfactory::_Needs_name") = "Cannot pass a value of type `#{type}` as an argument of type `#{taken}`"
 
+  def test_an_empty_collection_in_a_test_does_not_refute_a_body_requirement
+    workspace = Sigfactory::Workspace.new(Dir.pwd)
+    warning = Sigfactory::Diagnostic.new(path: "test/order_test.rb", line: 1, column: 12, severity: "warning",
+      id: "Ruby::UnannotatedEmptyCollection", message: "Empty hash doesn't have type annotation",
+      model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
+    refusal = warning.with(id: "Ruby::ArgumentTypeMismatch", message: self.refusal, severity: "error")
+    kept = [refusal, warning.with(path: "app/order.rb"), warning.with(severity: "error")]
+    [warning, warning.with(path: "spec/order_spec.rb", message: "Empty array doesn't have type annotation")].each do |row|
+      assert_empty workspace.send(:said, [row])
+    end
+    kept.each { |row| assert_equal 1, workspace.send(:said, [row]).size }
+  end
+
   def test_a_line_stays_where_the_call_surely_ends_in_an_exception
     assert_nil refuted(line: 2)
     assert_nil refuted(line: 2, message: refusal("(bool | nil)", "(::Sigfactory::_Needs_name | false)"))
@@ -425,6 +438,21 @@ class InterfacesTest < Minitest::Test
     declared = Interfaces.declarations(signs.to_h { [[_1], "_Needs_#{Interfaces.word(_1)}"] }, opened: false)
     assert_includes declared, "interface _Needs_equal\n    def `==`: (?) -> untyped\n"
     assert RBS::Parser.parse_signature(RBS::Buffer.new(name: "needs.rbs", content: declared))
+  end
+
+  def test_a_short_path_does_not_require_to_s_of_a_basic_object
+    choices = ["return unless @ready; x.to_s", "return false if @skip; x.to_s", "@ready && x.to_s", "@skip || x.to_s", "@ready ? x.to_s : nil", "x.to_s unless @skip", "on = @ready; return unless on; x.to_s", "@skip ? false : x.to_s"]
+    choices += ["x.to_s if @ready; 9", "@ready && x.to_s; 9", "x.to_s unless @skip; 9", "@skip || x.to_s; 9"]
+    bodies = choices + ["x.to_s if @ready; x.to_s", "x.to_s", "return unless x.to_s; x.to_s", "@skip ? x.to_s : x.to_s.size", "x.to_s; return if @skip; x.to_s"]
+    source = "class Q\n" + bodies.each_with_index.map { |body, i| "  def m#{i}(x); #{body}; end\n" }.join + "end"
+    targets = ->(_, _) { [] }
+    needs = Sigfactory::Needs.new({ "q.rb" => source }, targets)
+    everyone = ->(name) { name == "to_s" }
+    known = Interfaces::Known.new(open: {}, families: bodies.each_index.to_h { ["::Q#m#{_1}", []] }, typed: Set.new, later: Set.new, makes: Set.new, everyone:, null: everyone, falsy: everyone)
+    rows, refused = Interfaces.candidates(needs, known, Sigfactory::AnyValue.new(needs.methods, targets, everyone:))
+    assert_equal %w[m0 m1 m2 m3 m4 m5 m6 m7 m8 m9 m10 m11], refused.map(&:method)
+    assert_equal %w[m12 m13 m14 m15 m16], rows.map { _1.decision.method }
+    rows.each { assert_includes _1.decision.asks, "to_s" }
   end
 
   def test_the_methods_that_every_object_answers_are_asked_of_any_value

@@ -30,6 +30,32 @@ Only where `test/test_helper.rb` includes `Capybara::DSL` directly in the body o
 
 ## What it assumes
 
+- No code replaces the library constant used by `page` under a hidden name. Visible replacements withdraw the type.
+
 - The test helper includes `Capybara::DSL` in `ActionDispatch::IntegrationTest`.
 - The returns are those of `rack_test` for the locked Capybara.
 - `visit` returns the driver's result and `within` returns its block, so both stay untyped.
+
+The contract describes only `Capybara::DSL#page`. It checks the
+installed method and `Capybara.current_session` against their reviewed
+bodies. It assumes the pool and any explicitly selected session hold Capybara sessions. It does not include
+the DSL in a test class. The application must already do so.
+
+The lookup must still use the reviewed pool and selected session readers.
+A nested Capybara constant in the DSL, its enclosing module or the
+singleton class can change lookup while leaving both method bodies
+intact. Such a binding withdraws the type, as does a replacement of the
+session constructor.
+
+A shared context can define a reader on an example group after boot.
+A reader on the example group's base class or a configured module can
+also answer before the DSL. The generated contract withdraws its result
+when it sees these competing definitions.
+
+The signature writer withholds the result of `page` even when all four
+reviewed methods are present. A memoized helper in an outer group runs on the inner group's instance.
+An inner `let`, named subject, method or mixin can therefore change the
+answer to `page` inside an inherited helper. The same applies to
+`expect`. A visible reference to `current_session`, `specified_session`
+or `session_pool` also withdraws the session type, since code after boot
+can replace a reader or write through the pool.

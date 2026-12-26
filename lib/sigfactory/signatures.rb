@@ -6337,6 +6337,13 @@ module Sigfactory
         broken = broken_premise(stood)
         return broken if broken
 
+        # The four reviewed bodies can all stand while a nested group
+        # answers page differently. An inherited helper runs on that
+        # group's instance. Do not publish a session type on this evidence.
+        if member.method_name == "Capybara::DSL#page"
+          return ["an example group can replace page or the selected session after boot", "declare page locally if its lookup is known"]
+        end
+
         # Keep contract evidence consistent with the registry even when
         # the association scope is active on the model's own class.
         if (refused = scope_refusal(member))

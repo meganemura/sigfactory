@@ -16,7 +16,11 @@ require_relative "refusals/given_paths"
 require_relative "guarded"
 require_relative "guards"
 require_relative "hand_lines"
+require_relative "change"
 require_relative "leaks"
+require_relative "patched_signatures"
+require_relative "patch_leaks"
+require_relative "reached_calls"
 require_relative "refusals/handed_nils"
 require_relative "refusals/module_self"
 require_relative "refusals/unnamed_class"
@@ -24,6 +28,7 @@ require_relative "refusals/open_splats"
 require_relative "helper_self"
 require_relative "test_helper_self"
 require_relative "init"
+require_relative "init_progress"
 require_relative "refusals/joined_tables"
 require_relative "class_checks"
 require_relative "literal_constants"
@@ -73,7 +78,7 @@ module Sigfactory
     USAGE = <<~TEXT #: String
       usage: sigfactory init
              sigfactory facts [--json]
-             sigfactory rbs
+             sigfactory rbs [--since REF]
              sigfactory check [--json | --format json] [--frozen] [--no-baseline] [PATH ...]
              sigfactory baseline
              sigfactory unchecked [--json] [PATH ...]
@@ -88,6 +93,7 @@ module Sigfactory
     # @rbs @err: IO
     # @rbs @workspace: Workspace
     # @rbs @project: Project?
+    # @rbs @round_checks: ScarpProject::reports?
     # @rbs @guards: Array[Guards::Guard]?
     # @rbs @queried: Set[String]?
     # @rbs @pure_results: Array[String]?
@@ -133,6 +139,7 @@ module Sigfactory
       command, *args = argv
       options = { json: false, frozen: false, baseline: true, all: false } #: Hash[Symbol, bool]
       evidence = nil #: String?
+      ref = nil #: String?
       passed = nil #: String?
       parser = OptionParser.new
       parser.on("--format FORMAT", %w[json]) { options[:json] = true } if command == "check"
@@ -141,6 +148,7 @@ module Sigfactory
       parser.on("--roots") { options[:roots] = true } if %w[untyped assumed].include?(command)
       parser.on("--leaks") { options[:leaks] = true } if command == "assumed"
       parser.on("--lines") { options[:lines] = true } if command == "untyped"
+      parser.on("--since REF") { |value| ref = value } if command == "rbs"
       parser.on("--passed REPORT") { |value| passed = value } if command == "untyped"
       parser.on("--frozen") { options[:frozen] = true } if %w[check checked stats].include?(command)
       parser.on("--no-baseline") { options[:baseline] = false } if command == "check"
@@ -152,7 +160,7 @@ module Sigfactory
       case command
       when "init" then init
       when "facts" then facts(json: options.fetch(:json))
-      when "rbs" then rbs
+      when "rbs" then ref ? signatures_since(ref) : rbs
       when "check" then check(paths, json: options.fetch(:json), frozen: options.fetch(:frozen), baseline: options.fetch(:baseline))
       when "baseline" then baseline
       when "unchecked" then unchecked(paths, json: options.fetch(:json))
@@ -215,6 +223,19 @@ module Sigfactory
     rescue ScarpProject::Failed => e
       @err.puts "sigfactory: scarp could not check the app: #{e.message}"
       2
+    end
+
+    # Use today's declarations of the libraries on both sides. No config,
+    # rails runner or executable from the base revision is run.
+    #: (Facts) -> Array[PatchLeaks::Entry]?
+    def patch_entries(facts)
+      texts = signature_texts
+      return [] if texts.empty?
+
+      project = open_project
+      read_as(project, facts)
+      result = leak_report(texts, project, declarations(project), facts, outlines(project, facts)) or return nil
+      PatchLeaks.entries(result[1]) { text_of(_1) }
     end
 
     private
@@ -282,6 +303,106 @@ module Sigfactory
       say_types(project, facts)
       0
     end
+
+    # Writes the signatures and prints the ones that the change since the ref
+    # gave another form, with the calls outside the change that now take a
+    # value they did not take before. It is for an agent that has to put
+    # those right before it hands its work on; the text also fits a pull
+    # request as it is. What is no part of that goes to standard error.
+    # Whether such a call breaks is the check's to say.
+    # @rbs ref: String
+    #: (String) -> Integer
+    def signatures_since(ref)
+      change = Change.since(@workspace.root, ref)
+      @round_checks = {}
+      project, declared, facts, sources = open_app || (return 2)
+      _, decisions, = write_signatures(project, facts, declared, sources)
+      # A test calls the app and is no part of it. A migration runs once.
+      texts = ruby_texts(project, every: true)
+      signatures = Dir.glob(File.join(@workspace.root, Workspace::SIGNATURES, "**/*.rbs")).sort.map { File.read(_1, encoding: "UTF-8") }
+      rows = PatchedSignatures.rows(before: change.ruby_before(texts), after: texts, signed_before: change.signatures, signed_after: signatures, added: change.added, decisions:)
+      rows = rows.reject { _1.path.start_with?(*NO_APP_CODE) }
+      if rows.empty?
+        @err.puts "sigfactory: no generated method signatures to show since #{ref}"
+        return leaks_since(change, facts, texts)
+      end
+
+      @out.puts PatchedSignatures.text(rows)
+      @out.flush
+      # Reading all callers is a checker pass. Only a new result can reach one.
+      if rows.any? { _1.before && _1.after && _1.before != _1.after && !ReachedCalls.gains(_1).empty? }
+        prepare_calls(project, facts, declared, sources, decisions)
+        calls = project.calls(texts.keys.reject { _1.start_with?(*NO_APP_CODE) }) + project.template_calls
+        reached = ReachedCalls.of(rows, calls) { |path, line| change.added.fetch(path, Set.new).include?(line) }
+        @out.puts "", ReachedCalls.text(reached) { |path, line| text_of(path)&.lines&.at(line - 1) } unless reached.empty?
+      end
+      unknown = rows.select { _1.touched && _1.new_result }
+      findings = unknown.filter_map(&:rewrite)
+      findings.each { @out.puts "", _1 }
+      rest = unknown.size - findings.size
+      @err.puts "sigfactory: #{count(rest, "new untyped result")} with no known rewrite" if rest.positive?
+      status = leaks_since(change, facts, texts)
+      status.zero? && !findings.empty? ? 1 : status
+    rescue Change::Unknown => e
+      @err.puts "sigfactory: #{e.message}"
+      2
+    ensure
+      @round_checks&.clear
+      @round_checks = nil
+    end
+
+    #: (Change, Facts, Hash[String, String]) -> Integer
+    def leaks_since(change, facts, texts)
+      return 0 if signature_texts.empty? && !change.handwritten?(@workspace.root)
+      unless facts.infer_types
+        @err.puts "sigfactory: comparing written types requires Sigfactory.infer_types = true"
+        return 2
+      end
+
+      @err.puts "sigfactory: comparing Ruby and RBS with the current app's boot facts and libraries on both sides"
+      require "tmpdir"
+      before = Dir.mktmpdir do |dir|
+        change.copy_sources(@workspace.root, dir)
+        File.write(File.join(dir, "base.gemspec"), "") if @workspace.plain?
+        CLI.new(root: dir, stdout: @out, stderr: @err, contracts: @workspace.contracts).patch_entries(facts)
+      end
+      return 2 unless before
+
+      after = patch_entries(facts) or return 2
+      subjects = before.to_set { _1.leak.subject }
+      renames = {} #: Hash[String, String]
+      if after.any? { !_1.leak.at && !subjects.include?(_1.leak.subject) }
+        renames = PatchLeaks.renames(change.ruby_before(texts), texts)
+      end
+      fresh, fixed = PatchLeaks.compare(before, after, renames:)
+      messages = fresh.map { PatchLeaks.advice(_1) }
+      # A guard the checker cannot trust leaves the same leak on a rerun.
+      if messages.any?
+        names = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
+        replaced = Interfaces.replaced(Redefined.definitions(texts), texts, names)
+        if replaced.call(:raise)
+          @err.puts "sigfactory: no guard suggested because the app may redefine raise"
+          messages = fresh.map { nil }
+        end
+      end
+      fresh.each_with_index do |entry, index|
+        if (message = messages[index])
+          @out.puts message
+        else
+          leak = entry.leak
+          claim = "#{leak.path}:#{leak.line}"
+          location = leak.at ? "#{leak.at} (declared at #{claim})" : claim
+          @out.puts "#{location}: new leak for #{leak.subject}. Expected #{leak.type}, but #{leak.what}."
+        end
+      end
+      @err.puts "sigfactory: #{count(fixed, "leak")} removed" if fixed.positive?
+      other = messages.count(nil)
+      @err.puts "sigfactory: #{count(other, "new leak")} without a known rewrite" if other.positive?
+      fresh.empty? ? 0 : 1
+    end
+
+    # The folders whose code is not the app's own to a reader of a patch.
+    NO_APP_CODE = %w[test/ spec/ db/ features/].freeze #: Array[String]
 
     # Writes the signatures, and, where config/sigfactory.rb turns types
     # from bodies on, runs the rounds that type the app's own methods and
@@ -408,6 +529,7 @@ module Sigfactory
     def open_project
       before = @project
       project = Project.open(@workspace.root, refusals: File.join(@workspace.root, Workspace::REFUSALS))
+      project.round_checks = @round_checks if project.is_a?(ScarpProject)
       @project = project
       project.picks(@workspace.picks)
       left = project.unshipped_libraries
@@ -676,6 +798,12 @@ module Sigfactory
         return 1
       end
 
+      progress = InitProgress.new(@err, @workspace)
+      progress.watch { prepare_project(progress) }
+    end
+
+    #: (InitProgress) -> Integer
+    def prepare_project(progress)
       root = @workspace.root
       checked = Init::CHECKED.select { File.directory?(File.join(root, _1)) }
       wrote_steepfile = write_once(Init::STEEPFILE) { Init.steepfile(checked) }
@@ -695,9 +823,13 @@ module Sigfactory
       missing = project.missing_collection
       @err.puts "sigfactory: #{missing}; run bundle exec rbs collection install, then sigfactory baseline" if missing
 
+      @out.flush
+      progress.stage = "reading declarations"
       before = @workspace.facts
       read_as(project, before)
       declared = declarations(project)
+      @out.flush
+      progress.stage = "reading app facts"
       facts = fresh_facts(project, declared)
       # The config is an input of the facts, and so are the standard
       # libraries they were read with. The facts are read again below, once
@@ -709,6 +841,8 @@ module Sigfactory
       # plain Steep reads what sigfactory reads. One the app had stays as it
       # is: sigfactory reads the libraries the app can call all the same,
       # and sigfactory untyped names the ones a collection leaves out.
+      @out.flush
+      progress.stage = "checking libraries"
       read_as(project, facts)
       libraries = missing.nil? ? (project.added_libraries | Signatures.standard_libraries(facts, declared)).sort : [] #: Array[String]
       # So are the directories it autoloads from beside app/ and lib/. One
@@ -728,8 +862,12 @@ module Sigfactory
         @out.puts "the app autoloads from #{unread.join(", ")}, which #{Init::STEEPFILE} does not check, so the methods there stay untyped. " \
                   "To read them, add this line to the target that checks app/: check #{unread.map(&:inspect).join(", ")}"
       end
+      @out.flush
+      progress.stage = "refreshing declarations and app facts"
       declared, facts = declared_facts(project)
       @out.puts(@workspace.facts == before ? "#{Workspace::FACTS} is up to date" : "wrote #{Workspace::FACTS} (#{count(facts.models.size, "model")})")
+      @out.flush
+      progress.stage = "generating signatures"
       sources = outlines(project, facts)
       touched, _, said = write_signatures(project, facts, declared, sources)
       said.each { @out.puts _1 }
@@ -747,6 +885,8 @@ module Sigfactory
         end
       )
 
+      @out.flush
+      progress.stage = "checking the baseline"
       blocked = missing || (reads ? nil : "the Steepfile reads no signature in #{Workspace::SIGNATURES}")
       if blocked
         @out.puts "skipped #{Workspace::BASELINE}: #{blocked}; once that is fixed, run sigfactory baseline"
@@ -933,13 +1073,8 @@ module Sigfactory
         return 2
       end
 
-      judged = Declarations.read(@workspace.root, project.libraries(SIGNATURE), cache: File.join(@workspace.root, Workspace::CACHE), own: false)
-      early = Leaks::Early.new(variables: [], openings: {})
-      # A round can remove the last file under a namespace. Restore the
-      # whole tree even when a later round fails.
-      @workspace.holding_signatures { write_signatures(project, facts, declared, sources, judged:, early:) }
-      answer = @workspace.judged or return 2
-      claims, found = Leaks.of(texts, answer, early) { text_of(_1) }
+      result = leak_report(texts, project, declared, facts, sources) or return 2
+      claims, found, rounds = result
       unless paths.empty?
         claims = claims.select { paths.include?(_1.path) }
         found = found.select { paths.include?(_1.path) }
@@ -959,8 +1094,21 @@ module Sigfactory
         @err.puts "#{count(groups.size, "group")} shown, largest groups first" if groups.size < found.size
       end
       open = found.map { [_1.path, _1.line, _1.subject] }.uniq.size
-      @err.puts "#{count(claims.size, "type")} written by hand; #{open} with a leak, #{count(found.size, "leak")} at #{count(found.filter_map(&:at).uniq.size, "place")}; #{count(answer.rounds, "round")}"
+      @err.puts "#{count(claims.size, "type")} written by hand; #{open} with a leak, #{count(found.size, "leak")} at #{count(found.filter_map(&:at).uniq.size, "place")}; #{count(rounds, "round")}"
       0
+    end
+
+    # Both commands must judge the same written types with the same rules.
+    #: (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [Array[HandLines::Claim], Array[Leaks::Leak], Integer]?
+    def leak_report(texts, project, declared, facts, sources)
+      judged = Declarations.read(@workspace.root, project.libraries(SIGNATURE), cache: File.join(@workspace.root, Workspace::CACHE), own: false)
+      early = Leaks::Early.new(variables: [], openings: {})
+      # A round can remove the last file under a namespace. Restore the
+      # whole tree even when a later round fails.
+      @workspace.holding_signatures { write_signatures(project, facts, declared, sources, judged:, early:) }
+      answer = @workspace.judged or return nil
+      claims, found = Leaks.of(texts, answer, early) { text_of(_1) }
+      [claims, found, answer.rounds]
     end
 
     # A written type belongs to no checked file, so only a run over the whole
@@ -1258,6 +1406,13 @@ module Sigfactory
       else
         _, decisions, = write_signatures(project, facts, declared, sources)
       end
+      unsaved = prepare_calls(project, facts, declared, sources, decisions)
+      [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources, decisions]
+    end
+
+    # A signature diff needs this checker pass only if callers can see a new result.
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
+    def prepare_calls(project, facts, declared, sources, decisions)
       # A method the rounds decide pure, such as a delegate to a reader,
       # is written pure, and changes nothing. One that is pure by its body
       # is not among the readers whose changes ChangedReads names.
@@ -1269,8 +1424,7 @@ module Sigfactory
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts, checking: true, written: -> { @workspace.route_parameters_text })
       project.implementing(known, self_of, instance_of)
       read_templates(project, facts)
-      unsaved = note_code(project, facts, declared, sources, decisions)
-      [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources, decisions]
+      note_code(project, facts, declared, sources, decisions)
     end
 
     # Gives the project what sigfactory writes into the code for the

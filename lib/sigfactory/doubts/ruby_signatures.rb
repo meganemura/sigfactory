@@ -111,6 +111,18 @@ module Sigfactory
 
       left_out = call.reached.filter_map { LEFT_OUT[_1] }.first || NilReaders.why(call, readers)
       return left_out if left_out
+
+      # A start past the end pads the array with nil, even for a fill of
+      # length zero. A single range can also specify the span with a block.
+      if call.reached.include?("::Array#insert") && (call.arguments.size > 1 || call.spread)
+        return "an array padded with nil before the insertion"
+      end
+      if call.reached.include?("::Array#fill")
+        argument = call.arguments.first&.last.to_s
+        if call.arguments.size > 1 || call.spread || argument.include?("::Range") || argument == "untyped"
+          return "an array padded with nil before the filled span"
+        end
+      end
       if coerces && call.reached.any? { COERCING.match?(_1) } && !Results.arms(call.arguments.first&.last.to_s).all? { NUMBER.match?(_1) }
         return "what the `coerce` of the other object leads to"
       end

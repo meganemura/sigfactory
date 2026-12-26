@@ -1,0 +1,1 @@
+- `sigfactory rbs --since REF` reuses matching Scarp reports during the same comparison, including when it checks a handwritten type after generating signatures.

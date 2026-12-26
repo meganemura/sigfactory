@@ -148,6 +148,7 @@ require_relative "ends/memo_ends"
 require_relative "yielded_values"
 require_relative "doubts/condition_values"
 require_relative "doubts/misread_forms"
+require_relative "doubts/date_writes"
 require_relative "doubts/spread_blocks"
 require_relative "doubts/spec_views"
 require_relative "doubts/unsure_callbacks"
@@ -461,7 +462,8 @@ module Sigfactory
         sent = brief ? [] : sent_by_parameter #: Array[String]
         # What an earlier boot answered says nothing of this one.
         FileUtils.rm_f(lookup)
-        File.write(request, JSON.generate({ brief: brief, answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
+        deferred = test_references(checked, referenced) if referenced && helpers.any? { |feature, _| feature == "rails/test_help" }
+        File.write(request, JSON.generate({ brief: brief, answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), test_references: deferred, libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             named_classes: Contracts.named_classes(@contracts),
                                             expansions: (expanded unless expanded.empty?),
@@ -802,7 +804,11 @@ module Sigfactory
       return texts unless plain?
 
       folders = read.filter_map { |path| path.split("/").first if path.include?("/") }.to_set
-      texts.select { |path, _| path.include?("/") && folders.include?(path.split("/").first) }
+      beside = texts.select { |path, _| path.include?("/") && folders.include?(path.split("/").first) }
+      return beside if beside.size == texts.size
+
+      sources = other_texts([]).slice(*read).values + beside.values
+      beside.merge(ToolFiles.loaded(sources, texts.except(*beside.keys)))
     end
 
     # The secret that Rails writes for one machine and reads as a string. A
@@ -1504,6 +1510,34 @@ module Sigfactory
       (written + named + opened + typed + groups + loaded).uniq.sort_by { [_1.path, _1.nesting] }
     end
 
+    # Resolving an integration test class can load action_controller/test_case,
+    # which installs test methods on real controllers. Leave names written
+    # only in tests until after reading the application's controllers.
+    # ActiveJob::TestHelper likewise extends the base job with a test adapter.
+    #: (Array[String], Array[Facts::Reference]) -> Array[String]
+    def test_references(checked, referenced)
+      names = referenced.map { _1.path.delete_prefix("::") }.uniq.grep(%r{
+        \A(?:
+          ActionDispatch::(?:Integration(?:Test)?|SystemTestCase|TestProcess|TestRequest)
+          |Action(?:View|Controller|Mailer)::TestCase
+          |ActionMailer::TestHelper
+          |ActiveJob::(?:TestCase|TestHelper)
+        )(?:::|\z)
+      }x)
+      return [] if names.empty?
+
+      tests, app = checked.select { Project.ruby?(_1) }.partition { _1.start_with?("test/", "spec/") }
+      written = lambda do |files|
+        files.flat_map do |path|
+          text = Inputs.text(File.join(@root, path))
+          next [] unless text.match?(/Action(?:Dispatch|View|Controller|Mailer)|ActiveJob/)
+
+          Outline.references(text).map { _1.path.delete_prefix("::") }
+        end
+      end #: ^(Array[String]) -> Array[String]
+      (names & written.call(tests)) - written.call(app)
+    end
+
     # The calls whose block Rails runs once the framework it names loads,
     # or before each request in development and once at boot otherwise.
     # An app defines a class there, such as one that extends Action Text,
@@ -1898,8 +1932,8 @@ module Sigfactory
       resting = resting_members(expanded)
       # A file that a load runs is code of the checked files too. All of it
       # runs after the boot, so a mixin anywhere in it is a late one.
-      loaded = closed.empty? ? Set.new : Redefined.loaded(whole) - texts.keys #: Set[String]
-      mixing = loaded.sort.find { whole.fetch(_1).match?(ClosedWorld::MIXING) }
+      loaded = closed.empty? ? Set.new : Redefined.loaded(whole) #: Set[String]
+      mixing = (loaded - texts.keys).sort.find { whole.fetch(_1).match?(ClosedWorld::MIXING) }
       # What the texts show of a module is in the definitions below, so one
       # that they show whole says nothing by being mixed in. The files that the
       # check leaves out are asked too: the boot ran an initializer, and what a
@@ -1921,6 +1955,15 @@ module Sigfactory
       # A load of a path that an initializer computes runs a file of the texts,
       # which are all here.
       unread = unread.reject { _1.label.start_with?("load of a computed path") }
+      # A test may prepend a patch to a library's driver module. Use
+      # the ancestry checks below only when the test cannot also mix
+      # the driver into a class that the contract relies on.
+      patches, inventory = inventory.partition do |each|
+        owners = each.owners
+        each.path.start_with?("test/", "spec/") && !loaded.include?(each.path) && each.label.match?(ClosedWorld::PREPENDED) &&
+          mixed && owners && owners.none? { mixed.include?(_1.split("::").last.to_s) }
+      end
+      unread += patches
       elsewhere = unread.empty? ? ->(*) { false } : defined_elsewhere(whole, facts)
       near = {} #: Hash[Array[String], Array[Redefined::Definition]]
       shown = shown_classes(receivers(every.values, facts), texts, others, facts, declared) unless closed.empty? && readers.empty?
@@ -1985,6 +2028,14 @@ module Sigfactory
         words = SPELLED[member.method_name] || next
         place = sources.sort.find { |_, text| text.match?(words) }&.first
         found[member.method_name] ||= place if place
+      end
+      if facts.check_tests
+        typed.each do |member|
+          next unless %w[Capybara::DSL#page RSpec::Matchers#expect].include?(member.method_name)
+
+          place = Workspace.group_override(whole, definitions, member.name)
+          found[member.method_name] ||= place if place
+        end
       end
       typed.select { CONFIGURATION_READERS.include?(_1.method_name) }.each do |member|
         place = sources.find { |_, text| Workspace.configures?(text) }&.first
@@ -2502,6 +2553,11 @@ module Sigfactory
       # so a definition of that name takes the type away as one of its own does.
       typed.each do |member|
         in_sight = resting.include?(member.method_name)
+        # The model calls all.find_by_token_for. Its generated relation
+        # and the association relations inherit that method from Relation.
+        if member.by.include?("ActiveRecord::TokenFor::RelationMethods##{member.name}")
+          asked << [member.name, "ActiveRecord::Relation", member.method_name, in_sight]
+        end
         member.calls.each do |call|
           owner, _, name = call.partition("#")
           asked << [name, owner, Signatures.call_key(member, name), in_sight] << [name, owner, member.method_name, in_sight]
@@ -3370,6 +3426,39 @@ module Sigfactory
       writers.to_h { |writer| [writer, groups.select { |_, group| group.all? { answers_itself?(_1, writer, spaces) } }.keys.to_set] }
     end
 
+    # A helper inherited from the outer group still runs on an instance
+    # of the innermost group. Its methods and memoized helpers, and those
+    # of modules mixed into it, can answer before the library does.
+    #: (Hash[String, String], Array[Redefined::Definition], String) -> String?
+    def self.group_override(texts, definitions, name)
+      places = definitions.select { ClosedWorld.gives?(_1, name) }
+      modules = places.flat_map { _1.owners || [] }.map { _1.split("::").last }.to_set
+      texts.each do |path, text|
+        shared = text.match?(/\b(?:shared_context|shared_examples(?:_for)?|\w*ExampleGroup)\b/)
+        next unless shared || text.include?("configure") || Specs::GROUPS.any? { text.include?(_1) }
+
+        nodes = Trees.nodes(Trees.of(text).value)
+        if shared || nodes.any? { Specs.group?(_1) }
+          return path if places.any? { _1.path == path } || (shared && Outline.spelled_in(text, [name]).any?)
+          return path if nodes.any? do |node|
+            next false unless node.is_a?(Prism::CallNode) && Specs::LETS.include?(node.name.to_s)
+
+            argument = node.arguments&.arguments&.first or next false
+            literal = CollectionFlow.literal_name(argument)
+            literal.nil? || literal.to_s == name
+          end
+        end
+        next if modules.empty?
+
+        nodes.each do |node|
+          next unless node.is_a?(Prism::CallNode) && %i[include prepend extend].include?(node.name)
+
+          return path if node.arguments&.arguments&.any? { modules.include?(Specs.constant(_1)&.split("::")&.last) }
+        end
+      end
+      nil
+    end
+
     # The words that take a type away wherever a text of the app spells
     # them. `CachingKeyGenerator.new(own).generate_key(salt)` gives what
     # `own` gives, so that type holds only for the generators that the
@@ -3381,8 +3470,25 @@ module Sigfactory
     SPELLED = {
       "ActiveSupport::CachingKeyGenerator#generate_key" => /\bCachingKeyGenerator\b|@(?:cache_keys|key_generator)\b/,
       "Rails::Application#key_generator" => /@key_generators\b/,
+      # Tests can install nearer constants or put a method ahead of the
+      # matcher host after boot. A shared context can supply it to every
+      # group, and ExampleGroup can define it directly.
+      "RSpec::Matchers#expect" => /\b(?:(?:Value|Block)?ExpectationTarget|UndefinedValue|ExampleGroup|include_context|shared_context|shared_examples(?:_for)?)\b/,
       # A test can install a nearer constant after the application boots.
-      "RSpec::Matchers#expect" => /\b(?:(?:Value|Block)?ExpectationTarget|UndefinedValue)\b/,
+      "Capybara::DSL#page" => /
+        \b(?:const_set|autoload)\b
+        # RSpec takes a full name and Rails takes a module and a symbol.
+        # Only a literal naming a different constant is harmless here.
+        | \bstub_const\b (?! \s* \(? \s* (?:
+            ["'] (?:(?!Capybara\b)[A-Z]\w*::)* (?!Capybara\b)[A-Z]\w* ["']
+          | (?:[A-Z]\w*::)* [A-Z]\w* \s*,\s* :(?!Capybara\b)[A-Z]\w*
+        ) \s*, )
+        | \b(?:class|module)\s+(?:::)?(?:\w+\s*::\s*)*Capybara\b
+        | \bCapybara\b(?:\s|\\\n|\#[^\n]*\n)*(?:[,)]|in\b|\|\|=|&&=|=(?!=))
+        | (?<!:)[:'"]Capybara\b
+        | \bCapybara\s*::\s*DSL\s*(?:\.|::|&\.)
+        | \b(?:capybara_specified_session|current_session|session_pool|specified_session)\b
+      /x,
       "Rails::<<self#env" => /\bEnvironmentInquirer\b/
     }.freeze #: Hash[String, Regexp]
 
@@ -3406,7 +3512,7 @@ module Sigfactory
 
     # The methods whose name is a word of many an option, as `env: "test"`,
     # so spelling it says nothing. replaced_readers asks who takes the name.
-    COMMON_WORDS = ["Rails::<<self#env"].freeze #: Array[String]
+    COMMON_WORDS = ["Rails::<<self#env", "Capybara::DSL#page"].freeze #: Array[String]
 
     # The readers of a request's cookie jar, which lies in the request and
     # not in a variable that their own defs read (JarWrites).
@@ -5559,6 +5665,8 @@ module Sigfactory
       end
     end
 
+    attr_reader :inference_round #: Integer?
+
     # What the rules said of the written lines in a settle with judged.
     attr_reader :judged #: Leaks::Judged?
 
@@ -5849,6 +5957,7 @@ module Sigfactory
       tested = texts.select { |_, text| class_tests.may?(text) || text.scrub.match?(MisreadForms::TAKES_APART) }.keys
       nil_writers = NilReaders.written(whole.values)
       record_classes = facts.models.to_set { "::#{_1.name}" }
+      temporal = DateWrites.columns(facts)
       declared_library = ->(name) { declared.library?(name) } #: ^(String) -> bool
       # Files that may hold an enumerator of two values (YieldedValues).
       paired = texts.select { |_, text| text.match?(YieldedValues::MAY) }
@@ -6075,6 +6184,19 @@ module Sigfactory
       # reflection, may hold a collection that code outside changes.
       exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(texts.values) } #: Hash[String, Set[String]]
       readers.each { |(owner, _), variable| (exposed[code.modules.key?(owner) ? CollectionFlow::ANY_OWNER : owner] ||= Set.new) << variable }
+      # Ruby's generated reader has no def line for replaceable_defs to
+      # mark. Its variable says nothing about a later implementation.
+      unless readers.empty?
+        late.each do |mine|
+          next unless %w[attr_reader attr_accessor attr].include?(mine.label) && mine.singleton == false && texts.key?(mine.path)
+
+          name = mine.names&.first
+          next unless name.is_a?(String) && (owners = mine.owners)
+          next unless owners.any? { readers.key?(["::#{_1}", name]) } && Redefined.other(mine, late)
+
+          owners.each { readers.delete(["::#{_1}", name]) }
+        end
+      end
       sent_names = CollectionFlow.named(texts.values) | (directive ? [CollectionFlow::ANY_NAME] : [])
       unheld = CollectionFlow.held_hashes(texts.values).last
       module_named = ->(name) { hierarchy.modules.include?(name.delete_prefix("::")) || declared.module?(name.delete_prefix("::")) } #: ^(String) -> bool
@@ -6249,6 +6371,7 @@ module Sigfactory
         current_marked.call(files)
       end
       loop do
+        @inference_round = rounds + 1
         # A pure reader keeps what a test of it said past a change that the
         # checker does not follow, and no result may stand on that: in the
         # rounds a column that can be nil can be nil at each read.
@@ -6370,7 +6493,7 @@ module Sigfactory
           found_there = by_file.fetch(path) { [] } #: Array[Parameters::Call]
           text = texts[path] or next
           defs, on = paired.key?(path) ? YieldedValues.new(text, found_there).misread : [{}, Set.new]
-          [MisreadForms.hashes(text, found_there), MisreadForms.spread(text, found_there), SpreadBlocks.scan(text, found_there, mixed), class_tests.scan(text, found_there),
+          [DateWrites.scan(text, found_there, temporal), MisreadForms.hashes(text, found_there), MisreadForms.spread(text, found_there), SpreadBlocks.scan(text, found_there, mixed), class_tests.scan(text, found_there),
            DurationSums.scan(text, found_there, dated.fetch(path, Set.new), timed: class_tests.timed?, library: declared_library, given: lengths, columns:)].each do |found|
             defs = found.defs.merge(defs)
             on |= found.lines
@@ -6747,6 +6870,7 @@ module Sigfactory
         decisions = found
         project.locals_at(local_notes.notes)
       end
+      @inference_round = nil
       if judged
         # The files stay as the run that settled left them.
         # What the checker says before that is what the leaks are read from,
@@ -6897,6 +7021,7 @@ module Sigfactory
       write_ledger(decisions, seen, texts, readers, delegations, aliases, methods, writer.hypotheses, core_hypotheses) if seen && ENV["SIGFACTORY_LEDGER"] == "1"
       Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded)
     ensure
+      @inference_round = nil
       project.returning_nil(false)
       project.plain_inference(false) if plain?
       project.generic_tails(false)
@@ -8482,7 +8607,13 @@ module Sigfactory
     # @rbs diagnostics: Array[Diagnostic]
     #: (Array[Diagnostic]) -> Hash[[String, Integer, Integer, String], Interfaces::Line]
     def said(diagnostics)
-      diagnostics.to_h do |row|
+      # An interface may expose an empty collection that the checker
+      # previously accepted as untyped. Its request for element types
+      # says nothing about the methods the collection answers. Keep
+      # that warning in check, but not as evidence against the interface.
+      diagnostics.reject do |row|
+        row.path.start_with?("test/", "spec/") && row.id == "Ruby::UnannotatedEmptyCollection" && row.severity == "warning"
+      end.to_h do |row|
         message = row.message.gsub(/\(\d+\)/, "()")
         [[row.path, row.line, row.column, message.scan(/[\w:]+|[^\w\s]/).sort.join(" ")], Interfaces::Line.new(path: row.path, line: row.line, column: row.column, message:, gone: false, plain: false)]
       end

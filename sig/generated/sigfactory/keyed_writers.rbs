@@ -199,12 +199,6 @@ module Sigfactory
 
     type place = [ String, Integer, String ]
 
-    # those of them that a method of the class around them calls on self
-    @homes: Set[Prism::Node]
-
-    # a place that hands on the name of a call of FILLS
-    @handed: String?
-
     # what the keys that a call joins from parts look like, where it has no other unspelled key
     @shaped: Hash[place, Array[Regexp]]
 
@@ -221,6 +215,8 @@ module Sigfactory
     @records: bool
 
     @assigned: Set[String]
+
+    @other_names: Hash[String, Set[String]]
 
     # in a method of a class of the app, outside every block
     @inside: bool
@@ -253,6 +249,10 @@ module Sigfactory
 
     @around: String?
 
+    @sent_builders: Hash[place, Set[String]]
+
+    @builders: Hash[String, Set[String]]
+
     @nesting: Array[String]
 
     # with the class the call stands in, nil where the text does not say one
@@ -268,6 +268,9 @@ module Sigfactory
 
     # those calls, each with the class and the method around it
     @open: Array[[ place, String?, Prism::CallNode, Prism::Node? ]]
+
+    # those of them that a method of the class around them calls on self
+    @homes: Set[Prism::Node]
 
     # the classes, each with a module that it mixes in
     @mixes: Array[[ String, String ]]
@@ -342,6 +345,9 @@ module Sigfactory
 
     # a call of Object#with whose keys no text spells
     @swaps: String?
+
+    # a place that hands on the name of a call of FILLS
+    @handed: String?
 
     # mixed names each module that the booted app mixes into something. A
     # module that is not one of them may still be put into any class. answers
@@ -453,6 +459,14 @@ module Sigfactory
     # : (place, String?, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
     def merges?: (place, String?, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
 
+    # With send the checker names the dispatcher and the class of the
+    # parent. The generated builder writes a record on the other side.
+    # @rbs place: place
+    # @rbs call: Parameters::Call
+    # @rbs family: Array[String]
+    # : (place, Parameters::Call, Array[String]) -> bool
+    def sent_builder?: (place, Parameters::Call, Array[String]) -> bool
+
     # Whether the call may make a record of the family for an association, as
     # `build_box` does: what it is called on is of another class.
     # @rbs name: String
@@ -494,6 +508,18 @@ module Sigfactory
     # @rbs family: Array[String]
     # : (String?, Array[String]) -> bool
     def own?: (String?, Array[String]) -> bool
+
+    # A direct second name of a known record does not put a writer
+    # of an unrelated record in reach. A computed or reassigned name may.
+    # @rbs name: String
+    # @rbs family: Array[String]
+    # : (String, Array[String]) -> bool
+    def second_name?: (String, Array[String]) -> bool
+
+    # @rbs name: String
+    # @rbs value: Prism::Node?
+    # : (String, ?Prism::Node?) -> void
+    def assign: (String, ?Prism::Node?) -> void
 
     # Whether a hash given to an object of the class writes to other records
     # too, by the attributes that it nests.
@@ -763,11 +789,12 @@ module Sigfactory
     # : (Prism::Node?) -> String?
     def written_text: (Prism::Node?) -> String?
 
-    # The one value that the method gives the local, nil where it is written
-    # in any other way.
-    # @rbs name: String
-    # : (String) -> Prism::Node?
-    def only: (String) -> Prism::Node?
+    # The query text determines all the keys only if it has a single
+    # assignment and the query is its only use. Another read can hand the
+    # mutable string to a helper, an alias or a container that changes it.
+    # @rbs query: Prism::LocalVariableReadNode
+    # : (Prism::LocalVariableReadNode) -> Prism::Node?
+    def only: (Prism::LocalVariableReadNode) -> Prism::Node?
 
     # Whether the call asks a factory's evaluator for a value of its own, and
     # each text that gives the name one gives a hash with its keys spelled.

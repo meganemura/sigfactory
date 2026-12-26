@@ -1,0 +1,80 @@
+# Generated from lib/sigfactory/patch_leaks.rb with RBS::Inline
+
+module Sigfactory
+  # A location explains a leak to the reader. It cannot identify a leak
+  # across edits, since inserting a line moves every location below it.
+  module PatchLeaks
+    class Entry < Data
+      attr_reader leak(): Leaks::Leak
+
+      attr_reader source(): String
+
+      attr_reader locals(): Hash[String, Integer]
+
+      attr_reader ending(): String?
+
+      attr_reader temporary(): String
+
+      def self.new: (Leaks::Leak leak, String source, Hash[String, Integer] locals, String? ending, String temporary) -> instance
+                  | (leak: Leaks::Leak, source: String, locals: Hash[String, Integer], ending: String?, temporary: String) -> instance
+
+      def self.members: () -> [ :leak, :source, :locals, :ending, :temporary ]
+
+      def members: () -> [ :leak, :source, :locals, :ending, :temporary ]
+    end
+
+    # : (Array[Leaks::Leak]) { (String) -> String? } -> Array[Entry]
+    def self.entries: (Array[Leaks::Leak]) { (String) -> String? } -> Array[Entry]
+
+    # Guard what the method returns, not an intermediate parser result.
+    # A call may continue on a later line, or be the right side of a
+    # larger expression. Only replace a whole statement on its own lines.
+    # : (Array[String], Integer) -> String?
+    def self.final_expression: (Array[String], Integer) -> String?
+
+    # Only the complete scope tells a local read from a bare method call.
+    # : (String) -> Hash[Integer, Hash[String, Integer]]
+    def self.local_reads: (String) -> Hash[Integer, Hash[String, Integer]]
+
+    # : (Prism::Node, Array[Symbol], Hash[Integer, Hash[String, Integer]]) -> void
+    def self.collect_reads: (Prism::Node, Array[Symbol], Hash[Integer, Hash[String, Integer]]) -> void
+
+    # : (String) -> String
+    def self.unused: (String) -> String
+
+    # A rule can report a result without a source location. In that case
+    # the reason alone (for example, "the rules give nil") is too broad
+    # to identify a rename. Require an unambiguous pair of definitions
+    # with the same owner, receiver, parameters and body.
+    # : (Hash[String, String], Hash[String, String]) -> Hash[String, String]
+    def self.renames: (Hash[String, String], Hash[String, String]) -> Hash[String, String]
+
+    # : (PatchedSignatures::Def) -> [String, bool, String]
+    def self.identity: (PatchedSignatures::Def) -> [ String, bool, String ]
+
+    # : (PatchedSignatures::Def) -> String
+    def self.method_name: (PatchedSignatures::Def) -> String
+
+    # Match occurrences one for one. Prefer a surviving subject to a rename
+    # so a second copy cannot consume the evidence for the original.
+    # : (Array[Entry], Array[Entry], ?renames: Hash[String, String]) -> [Array[Entry], Integer]
+    def self.compare: (Array[Entry], Array[Entry], ?renames: Hash[String, String]) -> [ Array[Entry], Integer ]
+
+    # : (Entry) -> [String, String, String, String]
+    def self.key: (Entry) -> [ String, String, String, String ]
+
+    # : (Entry, ?Hash[String, String]?) -> [String, String, bool, String, String]?
+    def self.rename_key: (Entry, ?Hash[String, String]?) -> [ String, String, bool, String, String ]?
+
+    # : (Entry) -> String
+    def self.reason: (Entry) -> String
+
+    # : (Entry) -> String
+    def self.shape: (Entry) -> String
+
+    # A guard belongs immediately before the value it checks. Avoid
+    # guessing a class for structural types or evaluating a call twice.
+    # : (Entry) -> String?
+    def self.advice: (Entry) -> String?
+  end
+end
