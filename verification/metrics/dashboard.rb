@@ -17,6 +17,7 @@
 require "json"
 require "time"
 require "fileutils"
+require_relative "../targets/keep_runs"
 
 module Dashboard
   REPOSITORY = "https://github.com/meganemura/sigfactory"
@@ -213,8 +214,8 @@ module Dashboard
   # A run's numbers are official unless the commit it measured holds a
   # merged change whose review is still open (pending counts those);
   # then they are preliminary.
-  Run = Data.define(:name, :at, :sigfactory, :targets, :pending) do
-    def initialize(name:, at:, sigfactory:, targets:, pending: 0) = super
+  Run = Data.define(:name, :at, :sigfactory, :targets, :pending, :history_line) do
+    def initialize(name:, at:, sigfactory:, targets:, pending: 0, history_line: nil) = super
     def official? = pending.zero?
   end
 
@@ -245,13 +246,17 @@ module Dashboard
   end
 
   def self.runs(text)
-    text.each_line.filter_map do |line|
+    rows = text.each_line.with_index(1).filter_map do |line, number|
       next if line.strip.empty?
 
       row = JSON.parse(line)
       Run.new(name: row.fetch("run"), at: Time.strptime(row.fetch("run")[0, 16], "%Y-%m-%dT%H%M%z"), sigfactory: row["sigfactory"],
-              targets: row.fetch("targets"))
+              targets: row.fetch("targets"), history_line: number)
     end.sort_by(&:at)
+    # Older runs lose their detailed reports but keep their row in kpi.jsonl.
+    rows.each_with_index.map do |run, index|
+      index < rows.size - KeepRuns::KEPT ? run : run.with(history_line: nil)
+    end
   end
 
   def self.targets(runs)
@@ -796,6 +801,9 @@ module Dashboard
 
   def self.link(point, target, text)
     return h(text) if target == "sigfactory"
+    if point.run.history_line
+      return %(<a href="#{REPOSITORY}/blob/targets/kpi.jsonl#L#{point.run.history_line}">#{h(text)}</a>)
+    end
 
     "<a href=\"#{REPOSITORY}/blob/targets/runs/#{h(point.run.name)}/#{h(target)}.json\">#{h(text)}</a>"
   end

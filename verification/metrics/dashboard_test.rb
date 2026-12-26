@@ -7,6 +7,16 @@ require_relative "dashboard"
 # The page and the badges from invented lines of kpi.jsonl: a number, a
 # number the run does not have, and a failed run.
 class DashboardTest < Minitest::Test
+  def test_a_report_that_aged_out_links_to_its_line_in_the_history
+    history = (0..KeepRuns::KEPT).map do |i|
+      line((Time.utc(2026) + i * 3600).strftime("%Y-%m-%dT%H%MZ-abcdef0"), {})
+    end
+    oldest, kept = Dashboard.runs(history.reverse.join)
+    link = ->(run) { Dashboard.link(Dashboard::Point.new(run:, value: 1, reason: nil, failed: false), "crates", "1") }
+    assert_includes link.call(oldest), "kpi.jsonl#L#{history.size}"
+    assert_includes link.call(kept), "runs/#{kept.name}/crates.json"
+  end
+
   def test_a_request_for_a_type_counts_as_graded
     counts = { "places" => 4, "real" => 1, "false" => 0, "unsure" => 1, "asks" => 1, "ungraded" => 1 }
     assert_equal [0.75, nil], Dashboard.graded.call("check" => counts)
