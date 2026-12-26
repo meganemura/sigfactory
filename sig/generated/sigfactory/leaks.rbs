@@ -196,6 +196,13 @@ module Sigfactory
       def members: () -> [ :variables, :openings ]
     end
 
+    # Match the resolved type back to the original declaration by its
+    # source position. Keep the spelling the author used in the report.
+    # A relative Card inside Desk can mean Desk::Card or a class in an
+    # enclosing namespace, even when ::Card is also declared.
+    # : (Hash[String, String]) -> Hash[[String, Integer, Integer], String]
+    def self.guard_types: (Hash[String, String]) -> Hash[[ String, Integer, Integer ], String]
+
     # @rbs signatures: Hash[String, String]
     # @rbs judged: Judged
     # @rbs &text: (String) -> String?

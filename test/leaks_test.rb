@@ -118,6 +118,38 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_guard_advice_and_entry_checks_follow_the_written_namespace
+    source = <<~RUBY
+      class Card; end
+      module Shop
+        class Card; end
+        class Desk
+          def take(item)
+            raise unless Card === item
+            item
+          end
+        end
+      end
+    RUBY
+    signature = "class Card\nend\nmodule Shop\n  class Desk\n    def take: (Card item) -> untyped\n  end\nend\n"
+    ["Card", "::Card"].each do |guard|
+      status, rows, err, = leaks(source.sub("Card ===", "#{guard} ==="), signature) do |dir|
+        File.write(File.join(dir, "sig/hand/card.rbs"), "module Shop\n  class Card\n  end\nend\n")
+      end
+      assert_equal 0, status, err
+      items = rows.select { _1.first == "item of Shop::Desk#take" }
+      refute_empty items
+      refute items.any? { _1.last.include?("Use `::Card ===") }
+      assert items.any? { _1.last.include?("resolves to `::Shop::Card`") } if guard == "Card"
+    end
+
+    own = "class Desk\n  class Card; end\n  def take(item)\n    raise unless Card === item\n    item\n  end\nend\n"
+    status, rows, err, = leaks(own, "class Desk\n  class Card\n  end\n  def take: (Card item) -> untyped\nend\n")
+    assert_equal 0, status, err
+    refute rows.any? { _1.last.include?("Use `::Card ===") }
+    assert rows.any? { _1.last.include?("resolves to `::Desk::Card`") }
+  end
+
   def test_a_mixin_can_supply_a_constant_before_the_top_level
     source = <<~RUBY
       class Status; end
