@@ -158,7 +158,9 @@ Measure each change alone. To compare two versions, run four copies of the shop 
 For `rbs --since`, time `Change.since` separately from `PatchedSignatures.rows`.
 Reading the Git objects and parsing the base RBS are distinct costs. On a Shop
 copy with 603 signatures, building an unused second index of the base types
-raised the median from 1.18 s to 7.25 s. Compare the diff and exit status as well as the files.
+raised the median from 1.18 s to 7.25 s. Reusing the parsed methods for the
+602 unchanged files cut the median for rows from 5.60 s to 2.48 s. Compare
+the diff and exit status as well as the files.
 
 ## Improve this skill
 

@@ -121,8 +121,8 @@ module Sigfactory
 
     # The methods the signature files write.
     # @rbs texts: Array[String]
-    # : (Array[String]) -> signatures
-    def self.signed: (Array[String]) -> signatures
+    # : (Array[String], Hash[String, signatures]) -> signatures
+    def self.signed: (Array[String], Hash[String, signatures]) -> signatures
 
     # @rbs declaration: untyped
     # @rbs outer: String

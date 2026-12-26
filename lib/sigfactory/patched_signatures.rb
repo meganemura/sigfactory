@@ -59,8 +59,11 @@ module Sigfactory
     def self.rows(before:, after:, signed_before:, signed_after:, decisions:, added: {})
       old = defs(before)
       new = defs(after)
-      was = signed(signed_before)
-      now = signed(signed_after)
+      # An unchanged file needs only one parse. Merge in each side's
+      # order, since a later declaration can replace an earlier one.
+      parsed = {} #: Hash[String, signatures]
+      was = signed(signed_before, parsed)
+      now = signed(signed_after, parsed)
       overrides_send = after.values.any? { _1.include?("public_send") } &&
         after.values.any? { overrides_dispatch?(Trees.of(_1).value) }
       origins = ValueOrigins.new(after, decisions)
@@ -205,10 +208,17 @@ module Sigfactory
 
     # The methods the signature files write.
     # @rbs texts: Array[String]
-    #: (Array[String]) -> signatures
-    def self.signed(texts)
+    #: (Array[String], Hash[String, signatures]) -> signatures
+    def self.signed(texts, parsed)
       methods = {} #: signatures
-      texts.each { |text| RBS::Parser.parse_signature(text).last.each { read(_1, "", methods) } }
+      texts.each do |text|
+        parsed[text] ||= begin
+          file = {} #: signatures
+          RBS::Parser.parse_signature(text).last.each { read(_1, "", file) }
+          file
+        end
+        methods.merge!(parsed.fetch(text))
+      end
       methods
     end
     private_class_method :signed
