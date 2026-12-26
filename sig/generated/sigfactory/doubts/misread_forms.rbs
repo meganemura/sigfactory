@@ -114,6 +114,10 @@ module Sigfactory
     # : (Prism::Node) -> Set[Integer]
     def self.left_behind: (Prism::Node) -> Set[Integer]
 
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Prism::AndNode?
+    def self.conjunction: (Prism::Node?) -> Prism::AndNode?
+
     # What the safe calls that a value ends with are on, as written.
     # @rbs node: Prism::Node?
     # @rbs safe: bool -- whether a safe call stands around the node

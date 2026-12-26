@@ -202,12 +202,8 @@ module Sigfactory
           elsif node.is_a?(Prism::OrNode) && leaves?(node.right)
             # !(a&.m and b) or return leaves on the same path.
             left = node.left
-            if left.is_a?(Prism::CallNode) && left.name == :!
-              inner = left.receiver
-              while inner.is_a?(Prism::ParenthesesNode) || inner.is_a?(Prism::StatementsNode)
-                inner = inner.is_a?(Prism::ParenthesesNode) ? inner.body : inner.body.last
-              end
-              ands << [inner, again] if inner.is_a?(Prism::AndNode)
+            if left.is_a?(Prism::CallNode) && left.name == :! && (inner = conjunction(left.receiver))
+              ands << [inner, again]
             end
           end
           node.compact_child_nodes.each { |child| NextValues::SCOPES.any? { child.is_a?(_1) } ? scopes << child : nodes << [child, again] }
@@ -221,6 +217,16 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Prism::AndNode?
+    def self.conjunction(node)
+      case node
+      when Prism::ParenthesesNode then conjunction(node.body)
+      when Prism::StatementsNode then conjunction(node.body.last)
+      when Prism::AndNode then node
+      end
     end
 
     # What the safe calls that a value ends with are on, as written.
@@ -343,6 +349,6 @@ module Sigfactory
     #: (Prism::Node?) -> Prism::ParametersNode?
     def self.listed(node) = node.is_a?(Prism::BlockParametersNode) ? node.parameters : nil
 
-    private_class_method :left_behind, :safe_receivers, :leaves?, :misread, :first_alone?, :whole, :list?, :taken, :one_value?, :takes_values?, :listed
+    private_class_method :left_behind, :conjunction, :safe_receivers, :leaves?, :misread, :first_alone?, :whole, :list?, :taken, :one_value?, :takes_values?, :listed
   end
 end
