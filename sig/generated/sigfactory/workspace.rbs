@@ -2393,8 +2393,8 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain), with its hints too (hints)
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
-    def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [ String, String ]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?, ?judged: Declarations?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [ String, String ]]])?, ?judged: Declarations?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
 
     # The writes with each one in a block that Rails runs on the test told as
     # that of an instance method (BlockSelf.test_writes), where the checker
@@ -2454,8 +2454,8 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic]
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
-    def rounds: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[ String, String ]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [ String, String ]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?, ?judged: Declarations?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    def rounds: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[ String, String ]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [ String, String ]]])?, ?judged: Declarations?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
 
     # The decisions with a mark on each result that can be nil and gives the
     # same value twice (SteadyResults).

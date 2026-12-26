@@ -5387,7 +5387,7 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain), with its hints too (hints)
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?, ?judged: Declarations?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def settle(project, facts, declared, outlines, settled: [], guards: nil, judged: nil, &check)
       writing_out(project, facts) do
         knowing(project.checked_files, facts, declared) { rounds(project, facts, declared, outlines, settled:, guards:, judged:, &check) }
@@ -5504,7 +5504,7 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic]
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?, ?judged: Declarations?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def rounds(project, facts, declared, outlines, settled:, guards: nil, judged: nil, &check)
       # The rules answer for the written lines too, which only the checker and
       # the files it reads take from sig/ then (Leaks).
@@ -6601,7 +6601,8 @@ module Sigfactory
         said_names = names + page_names
         every_call = called + (seen ? seen[3] : [])
         lines = judged_lines
-        [[takers, true], [open_writers.(publics, every_call), false]].each do |asked_methods, own|
+        asking_rules = [[takers, true], [open_writers.(publics, every_call), false]] #: Array[[Array[Parameters::Method], bool]]
+        asking_rules.each do |asked_methods, own|
           asked_methods.each do |method|
             next unless lines.include?([method.owner.delete_prefix("::"), method.name])
 

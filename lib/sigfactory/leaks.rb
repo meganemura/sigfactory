@@ -9,7 +9,7 @@ require_relative "results"
 require_relative "trees"
 
 module Sigfactory
-  # Prototype. The places where a type that a person or an agent wrote under
+  # The places where a type that a person or an agent wrote under
   # sig/ may be broken, though every other written type holds:
   #
   #     app/models/user.rb:12  argument  `params[:name]` has no type
@@ -164,9 +164,12 @@ module Sigfactory
       line.open.flat_map do |place|
         path, _, number = place.rpartition(":")
         # What the checker reads of a template lies at its path with .rb.
-        next [[claim.kind, place.sub(TEMPLATE, "\\1"), "what the template passes there has no type"]] if place.match?(TEMPLATE)
+        if place.match?(TEMPLATE)
+          passed = [claim.kind, place.sub(TEMPLATE, "\\1"), "what the template passes there has no type"] #: [String, String?, String]
+          next [passed]
+        end
 
-        roots.of(claim, path, number.to_i).map { |at, what| [claim.kind, at, what] }
+        roots.of(claim, path, number.to_i).map { |at, what| [claim.kind, at, what] } #: Array[[String, String?, String]]
       end
     end
 
@@ -195,12 +198,12 @@ module Sigfactory
       def of(claim, line)
         method = claim.singleton ? "self.#{claim.name}" : claim.name.to_s
         row = case claim.kind
-              when "result" then @methods[[claim.owner, claim.name, claim.singleton]]
-              when "store" then @variables[[claim.owner, claim.singleton ? "self.#{claim.name}" : claim.name]]
-              when "argument" then @parameters[[claim.owner, method, claim.parameter.to_s]]
+              when "result" then @methods.fetch([claim.owner, claim.name, claim.singleton], nil)
+              when "store" then @variables.fetch([claim.owner, claim.singleton ? "self.#{claim.name}" : claim.name], nil)
+              when "argument" then @parameters.fetch([claim.owner, method, claim.parameter.to_s], nil)
               else return [["unread", nil, "a line of this form is not asked about"]]
               end
-        return [["unread", nil, unasked(claim)]] if row.nil?
+        return [["unread", nil, unasked(claim)]] unless row
         return wider(claim, row.type) if row.type
 
         reasons = claim.kind == "argument" ? @judged.more.fetch([claim.owner, method, claim.parameter.to_s], []) : [] #: Array[String]
@@ -325,7 +328,7 @@ module Sigfactory
               around = body
               found.concat([argument(node, claim)].compact)
             elsif node.is_a?(Prism::DefNode) && node.name.to_s == claim.name && node.location.start_line <= line && node.location.end_line >= line
-              given = (node.parameters&.optionals.to_a + node.parameters&.keywords.to_a).find { _1.name.to_s == claim.parameter.to_s && _1.respond_to?(:value) }
+              given = (node.parameters&.optionals.to_a + node.parameters&.keywords.to_a).find { _1.name.to_s == claim.parameter.to_s && _1.respond_to?(:value) } #: untyped
               if given && given.value.location.start_line == line
                 around = node
                 found << given.value
@@ -345,9 +348,12 @@ module Sigfactory
           one = given[claim.number || 0]
           return one unless one.is_a?(Prism::KeywordHashNode)
         end
-        hash = given.grep(Prism::KeywordHashNode).first or return
-        pair = hash.elements.find { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && _1.key.unescaped == claim.parameter.to_s }
-        value = pair&.value || hash.elements.find { _1.is_a?(Prism::AssocSplatNode) }
+        hash = given.grep(Prism::KeywordHashNode).first #: untyped
+        return if hash.nil?
+        elements = hash.elements #: Array[untyped]
+
+        pair = elements.find { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && _1.key.unescaped == claim.parameter.to_s }
+        value = pair&.value || elements.find { _1.is_a?(Prism::AssocSplatNode) }
         value.is_a?(Prism::ImplicitNode) ? value.value : value
       end
 
@@ -358,13 +364,14 @@ module Sigfactory
         case node
         when nil then []
         when Prism::StatementsNode then ends(node.body.last)
-        when Prism::ParenthesesNode, Prism::ElseNode, Prism::WhenNode, Prism::InNode then ends(node.respond_to?(:body) ? node.body : node.statements)
+        when Prism::ParenthesesNode then ends(node.body)
+        when Prism::ElseNode, Prism::WhenNode, Prism::InNode then ends(node.statements)
         when Prism::IfNode, Prism::UnlessNode
           [node.statements, node.is_a?(Prism::IfNode) ? node.subsequent : node.else_clause].flat_map { ends(_1) }
         when Prism::CaseNode, Prism::CaseMatchNode then node.conditions.flat_map { ends(_1.statements) } + ends(node.else_clause&.statements)
         when Prism::BeginNode
           rescues = [] #: Array[Prism::Node]
-          clause = node.rescue_clause
+          clause = node.rescue_clause #: untyped
           while clause
             rescues.concat(ends(clause.statements))
             clause = clause.subsequent
@@ -388,18 +395,19 @@ module Sigfactory
         case node
         when Prism::CallNode then call(node, path, body, on)
         when Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode then local(node, path, body, on)
-        when Prism::InstanceVariableReadNode then [[at, "`#{node.name}` has no type"]]
-        when Prism::ConstantReadNode, Prism::ConstantPathNode then [[at, "the constant `#{node.slice}` has no type"]]
-        when Prism::SuperNode, Prism::ForwardingSuperNode then [[at, "what `super` gives has no type"]]
-        when Prism::YieldNode then [[at, "what the block gives has no type"]]
+        when Prism::InstanceVariableReadNode then leaf(at, "`#{node.name}` has no type")
+        when Prism::ConstantReadNode, Prism::ConstantPathNode then leaf(at, "the constant `#{node.slice}` has no type")
+        when Prism::SuperNode, Prism::ForwardingSuperNode then leaf(at, "what `super` gives has no type")
+        when Prism::YieldNode then leaf(at, "what the block gives has no type")
         when Prism::ArrayNode then node.elements.flat_map { follow(_1, path, body, on) }
-        when Prism::HashNode, Prism::KeywordHashNode then node.elements.flat_map { |one| one.is_a?(Prism::AssocNode) ? follow(one.value, path, body, on) : [[at, "a splat in `#{short(node)}` has no type"]] }
+        when Prism::HashNode, Prism::KeywordHashNode then node.elements.flat_map { |one| one.is_a?(Prism::AssocNode) ? follow(one.value, path, body, on) : leaf(at, "a splat in `#{short(node)}` has no type") }
         when Prism::SplatNode then follow(node.expression, path, body, on)
         when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::ImplicitNode then follow(node.value, path, body, on)
         when Prism::IfNode, Prism::UnlessNode, Prism::CaseNode, Prism::CaseMatchNode, Prism::BeginNode, Prism::ParenthesesNode, Prism::StatementsNode, Prism::AndNode, Prism::OrNode
           ends(node).flat_map { follow(_1, path, body, on) }
-        when *HandLines::Seen::PLAIN, Prism::SelfNode, Prism::RangeNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedRegularExpressionNode, Prism::XStringNode then []
-        else [[at, "`#{short(node)}` (#{node.class.name.to_s.split("::").last}) is not followed"]]
+        when Prism::SelfNode, Prism::RangeNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedRegularExpressionNode, Prism::XStringNode then []
+        when ->(one) { HandLines::Seen::PLAIN.any? { |kind| kind === one } } then []
+        else leaf(at, "`#{short(node)}` (#{node.class.name.to_s.split("::").last}) is not followed")
         end
       end
 
@@ -415,7 +423,7 @@ module Sigfactory
         at = "#{path}:#{line}"
         # A checker may name a call over several lines by its first one.
         rows = [line, node.location.start_line, node.location.end_line].uniq.map { @calls.fetch([path, _1, node.name.to_s], []) }.find(&:any?) || [] #: Array[Parameters::Call]
-        return [[at, "the checker says nothing of the call `#{short(node)}`"]] if rows.empty?
+        return leaf(at, "the checker says nothing of the call `#{short(node)}`") if rows.empty?
 
         open = rows.select { _1.gives.nil? || _1.gives.to_s.match?(/\buntyped\b/) }
         return [] if open.empty?
@@ -425,9 +433,9 @@ module Sigfactory
             behind = node.receiver ? follow(node.receiver, path, body, on) : [] #: Array[[String?, String]]
             next behind unless behind.empty?
 
-            next [[at, "`#{short(node)}`: the checker settles no method for #{row.receiver_type ? "`#{row.name}` on `#{row.receiver_type}`" : "`#{row.name}`"}"]]
+            next leaf(at, "`#{short(node)}`: the checker settles no method for #{row.receiver_type ? "`#{row.name}` on `#{row.receiver_type}`" : "`#{row.name}`"}")
           end
-          [[at, "`#{short(node)}`: #{row.reached.first(2).join(" or ")} gives `#{row.gives || "one of several types"}`"]]
+          leaf(at, "`#{short(node)}`: #{row.reached.first(2).join(" or ")} gives `#{row.gives || "one of several types"}`")
         end.uniq
       end
 
@@ -463,6 +471,11 @@ module Sigfactory
         found
       end
 
+      # @rbs at: String
+      # @rbs what: String
+      #: (String, String) -> Array[[String?, String]]
+      def leaf(at, what) = [[at, what]]
+
       # @rbs block: Prism::BlockNode
       # @rbs name: String
       #: (Prism::BlockNode, String) -> bool
@@ -472,7 +485,7 @@ module Sigfactory
       # @rbs name: String
       #: (Prism::Node, String) -> bool
       def parameter?(node, name)
-        nodes = [node] #: Array[Prism::Node]
+        nodes = [node] #: Array[untyped]
         nodes.any? do |each|
           nodes.concat(each.compact_child_nodes)
           each.class.name.to_s.include?("Parameter") && each.respond_to?(:name) && each.name.to_s == name

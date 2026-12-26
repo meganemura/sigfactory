@@ -67,8 +67,9 @@ module Sigfactory
     # @rbs root: String
     # @rbs libraries: Array[RBS::EnvironmentLoader]
     # @rbs cache: String?
-    # : (String, Array[RBS::EnvironmentLoader], ?cache: String?) -> Declarations
-    def self.read: (String, Array[RBS::EnvironmentLoader], ?cache: String?) -> Declarations
+    # @rbs own: bool -- false reads the libraries alone
+    # : (String, Array[RBS::EnvironmentLoader], ?cache: String?, ?own: bool) -> Declarations
+    def self.read: (String, Array[RBS::EnvironmentLoader], ?cache: String?, ?own: bool) -> Declarations
 
     # The interfaces that Signatures writes whatever the parameters ask for.
     attr_accessor held_interfaces: Hash[Array[String], String]

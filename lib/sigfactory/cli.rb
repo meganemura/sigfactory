@@ -160,7 +160,7 @@ module Sigfactory
         return lines(json: options.fetch(:json), passed:) if options[:lines]
 
         options[:roots] ? roots(json: options.fetch(:json)) : untyped(json: options.fetch(:json), all: options.fetch(:all))
-      when "assumed" then options[:leaks] ? leaks(json: options.fetch(:json)) : assumed(paths, json: options.fetch(:json))
+      when "assumed" then options[:leaks] ? leaks(paths, json: options.fetch(:json)) : assumed(paths, json: options.fetch(:json))
       when "stats" then stats(paths, json: options.fetch(:json), frozen: options.fetch(:frozen), evidence: evidence)
       when "templates" then templates(paths.fetch(0), compiled: true)
       when "checked" then templates(paths.fetch(0), compiled: false, frozen: options.fetch(:frozen))
@@ -286,7 +286,8 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
-    #: (Project, Facts, Declarations, Array[Outline::Namespace]) -> [Array[String], Results::Decisions, Array[String]]
+    # @rbs judged: Declarations? -- the same with no line of the app's own, for the rules to judge those (Leaks)
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], ?judged: Declarations?) -> [Array[String], Results::Decisions, Array[String]]
     def write_signatures(project, facts, declared, sources, judged: nil)
       unless facts.infer_types
         @workspace.forget_decisions
@@ -883,20 +884,32 @@ module Sigfactory
       0
     end
 
-    # Prototype. The places where a type written by hand may be broken though
-    # all the others hold, each at its line (Leaks).
+    # The places where a type written by hand may be broken though all the
+    # others hold, each at its line (Leaks). paths are signature files, and
+    # choose what is printed: the rules still read the whole project.
+    # @rbs paths: Array[String]
     # @rbs json: bool
-    #: (json: bool) -> Integer
-    def leaks(json:)
-      prepared = prepare(frozen: false) or return 2
-      project, facts, _, _, declared, sources, = prepared
+    #: (Array[String], json: bool) -> Integer
+    def leaks(paths, json:)
       texts = signature_texts
       return 0 if texts.empty?
 
+      # What a check needs besides, the signatures and the interfaces, takes
+      # most of its time and says nothing of a written line.
+      project, declared, facts, sources = open_app || (return 2)
+      unless facts.infer_types
+        @err.puts "sigfactory: a leak is what the rules say of a written type, so it needs Sigfactory.infer_types = true in #{Init::CONFIG}"
+        return 2
+      end
+
       judged = Declarations.read(@workspace.root, project.libraries(SIGNATURE), cache: File.join(@workspace.root, Workspace::CACHE), own: false)
-      write_signatures(open_project, facts, declared, sources, judged:)
+      write_signatures(project, facts, declared, sources, judged:)
       answer = @workspace.judged or return 2
       claims, found = Leaks.of(texts, answer) { text_of(_1) }
+      unless paths.empty?
+        claims = claims.select { paths.include?(_1.path) }
+        found = found.select { paths.include?(_1.path) }
+      end
       found.each { @out.puts(json ? JSON.generate(_1.to_h) : "#{_1.path}:#{_1.line}: #{_1.kind} to #{_1.subject}: #{_1.what}#{" (#{_1.at})" if _1.at}") }
       open = found.map { [_1.path, _1.line, _1.subject] }.uniq.size
       @err.puts "#{count(claims.size, "type")} written by hand; #{open} with a leak, #{count(found.size, "leak")} at #{count(found.filter_map(&:at).uniq.size, "place")}; #{count(answer.rounds, "round")}"
@@ -1159,6 +1172,21 @@ module Sigfactory
       project.templating(Templates.read(facts, @workspace.contracts) + Templates.routes(facts)) if facts.check_templates
     end
 
+    # The project with what the app and its own signature files say, or nil,
+    # with the reason printed, where the checker cannot read it.
+    #: () -> [Project, Declarations, Facts, Array[Outline::Namespace]]?
+    def open_app
+      project = open_project
+      # Without the collection no Rails signature loads, and the checker
+      # stops on every file without saying why.
+      if (missing = project.missing_collection)
+        @err.puts "sigfactory: #{missing}; run bundle exec rbs collection install"
+        return nil
+      end
+      declared, facts = declared_facts(project)
+      [project, declared, facts, outlines(project, facts)]
+    end
+
     # The project, the facts its signatures were written from, and what
     # the app's own signature files claim that the app denies, and the
     # lines of the code that runs before a model's row is written, which
@@ -1170,15 +1198,7 @@ module Sigfactory
     # @rbs frozen: bool
     #: (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace], Results::Decisions]?
     def prepare(frozen:)
-      project = open_project
-      # Without the collection no Rails signature loads, and the checker
-      # stops on every file without saying why.
-      if (missing = project.missing_collection)
-        @err.puts "sigfactory: #{missing}; run bundle exec rbs collection install"
-        return nil
-      end
-      declared, facts = declared_facts(project)
-      sources = outlines(project, facts)
+      project, declared, facts, sources = open_app || (return nil)
       if frozen
         decisions, stale = held_signatures(project, facts, declared, sources)
         if stale

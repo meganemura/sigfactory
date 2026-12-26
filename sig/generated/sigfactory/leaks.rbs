@@ -1,7 +1,7 @@
 # Generated from lib/sigfactory/leaks.rb with RBS::Inline
 
 module Sigfactory
-  # Prototype. The places where a type that a person or an agent wrote under
+  # The places where a type that a person or an agent wrote under
   # sig/ may be broken, though every other written type holds:
   #
   #     app/models/user.rb:12  argument  `params[:name]` has no type
@@ -146,11 +146,11 @@ module Sigfactory
     # types, followed through the receiver, the arguments that choose the
     # result, the locals, and the branches of the def around it.
     class Roots
-      @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
+      @text: ^(String) -> String?
 
       @results: Hash[[ String, Integer ], Results::Result]
 
-      @text: ^(String) -> String?
+      @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
 
       # @rbs calls: Array[Parameters::Call]
       # @rbs results: Array[Results::Result]
@@ -203,6 +203,11 @@ module Sigfactory
       # @rbs on: Array[String]
       # : (untyped, String, Prism::Node, Array[String]) -> Array[[String?, String]]
       def local: (untyped, String, Prism::Node, Array[String]) -> Array[[ String?, String ]]
+
+      # @rbs at: String
+      # @rbs what: String
+      # : (String, String) -> Array[[String?, String]]
+      def leaf: (String, String) -> Array[[ String?, String ]]
 
       # @rbs block: Prism::BlockNode
       # @rbs name: String

@@ -94,8 +94,9 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
-    # : (Project, Facts, Declarations, Array[Outline::Namespace]) -> [Array[String], Results::Decisions, Array[String]]
-    def write_signatures: (Project, Facts, Declarations, Array[Outline::Namespace]) -> [ Array[String], Results::Decisions, Array[String] ]
+    # @rbs judged: Declarations? -- the same with no line of the app's own, for the rules to judge those (Leaks)
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?judged: Declarations?) -> [Array[String], Results::Decisions, Array[String]]
+    def write_signatures: (Project, Facts, Declarations, Array[Outline::Namespace], ?judged: Declarations?) -> [ Array[String], Results::Decisions, Array[String] ]
 
     # The project and the declarations with the libraries the Steepfile
     # names, nil when there is no Steepfile or its collection is not
@@ -293,11 +294,13 @@ module Sigfactory
     # : (Array[String], json: bool) -> Integer
     def assumed: (Array[String], json: bool) -> Integer
 
-    # Prototype. The places where a type written by hand may be broken though
-    # all the others hold, each at its line (Leaks).
+    # The places where a type written by hand may be broken though all the
+    # others hold, each at its line (Leaks). paths are signature files, and
+    # choose what is printed: the rules still read the whole project.
+    # @rbs paths: Array[String]
     # @rbs json: bool
-    # : (json: bool) -> Integer
-    def leaks: (json: bool) -> Integer
+    # : (Array[String], json: bool) -> Integer
+    def leaks: (Array[String], json: bool) -> Integer
 
     # A written type belongs to no checked file, so only a run over the whole
     # project lists it.
@@ -415,6 +418,11 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Project, Facts) -> void
     def read_templates: (Project, Facts) -> void
+
+    # The project with what the app and its own signature files say, or nil,
+    # with the reason printed, where the checker cannot read it.
+    # : () -> [Project, Declarations, Facts, Array[Outline::Namespace]]?
+    def open_app: () -> [ Project, Declarations, Facts, Array[Outline::Namespace] ]?
 
     # The project, the facts its signatures were written from, and what
     # the app's own signature files claim that the app denies, and the
