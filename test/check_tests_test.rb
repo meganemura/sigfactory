@@ -138,6 +138,19 @@ class CheckTestsTest < Minitest::Test
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_equal %w[5 10 14 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+
+      # Change only the load path, keeping the same literal requires.
+      # The previous reflection must not survive this edit.
+      helper = File.join(dir, "test/test_helper.rb")
+      File.write(helper, File.read(helper).sub('require "rails/test_help"', <<~CODE))
+        $LOAD_PATH.unshift(File.expand_path("../fake", __dir__))
+        require "rails/test_help"
+      CODE
+      fake = File.join(dir, "fake/active_record/testing")
+      FileUtils.mkdir_p(fake)
+      File.write(File.join(fake, "query_assertions.rb"), "module ActiveRecord::Assertions; module QueryAssertions; end; end\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5 10 14 17 18 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
     end
   end
 
