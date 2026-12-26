@@ -1744,6 +1744,44 @@ module Sigfactory
     # : () -> Array[String]
     def self.stand_ins: () -> Array[String]
 
+    # What a test of a value's class may take for granted (ClassChecks), after
+    # stand_ins has loaded the classes of Rails. apart holds the classes and
+    # modules whose `===` is not Module's, as Time's, which takes a
+    # TimeWithZone, and those that nil, true, false, or every object is one
+    # of. nils holds the classes whose objects answer `nil?` themselves, but
+    # for a library's DelegateClass, whose object holds one of a class that
+    # the library names, as a Tempfile holds its File. And
+    # shadowed holds each name of a constant at the top that another module
+    # above a class of the app, or around it, holds too: a method of the
+    # class finds that one first. inside holds the same of every module, by
+    # the full name there, since code run later may mix one in.
+    # @rbs own: Set[String] -- the app's classes and modules
+    # : (Set[String]) -> Hash[Symbol, Array[String]]
+    def self.class_checks: (Set[String]) -> Hash[Symbol, Array[String]]
+
+    # Whether two values are one object. A class of the app may have an
+    # `equal?`, an `eql?`, or a `hash` of its own, so none of them is asked.
+    # @rbs one: untyped
+    # @rbs other: untyped
+    # : (untyped, untyped) -> bool
+    def self.same?: (untyped, untyped) -> bool
+
+    # @rbs mods: Array[untyped]
+    # : (Array[untyped]) -> Array[String]
+    def self.inside: (Array[untyped]) -> Array[String]
+
+    # Whether a module holds another value than the top under a name. One
+    # that neither has loaded may be another.
+    # @rbs mod: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> bool
+    def self.other_constant?: (untyped, Symbol) -> bool
+
+    # @rbs own: Set[String]
+    # @rbs mods: Array[untyped]
+    # : (Set[String], Array[untyped]) -> Array[String]
+    def self.shadowed: (Set[String], Array[untyped]) -> Array[String]
+
     # The methods of Rails that hand their argument to an object which an
     # app can put another in the place of, where some class of the app holds
     # one that is not Rails' own: the sanitizer of a view, and the verifier

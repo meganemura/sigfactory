@@ -154,7 +154,7 @@ class InterfacesShopTest < Minitest::Test
       Probe.write(dir, "app/models/basket_start.rb", BASKET_START)
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err
-      assert_match(/^gave \d+ parameters? an interface of what the body needs, 1 one of what the object needs, 4 the class that a library takes, 5 the type of the place it is handed on to; \d+ more take any value$/, out)
+      assert_match(/^gave \d+ parameters? an interface of what the body needs, 1 one of what the object needs, 4 the class that a library or a check takes, 5 the type of the place it is handed on to; \d+ more take any value$/, out)
       # The writer takes nil and false too, and a value that answers the
       # methods on every way is neither. A polymorphic writer takes any
       # record, a query takes keys and lists, and what tried takes comes
@@ -252,7 +252,7 @@ class InterfacesShopTest < Minitest::Test
       Probe.write(dir, "app/models/signup_low.rb", "class SignupLow < SignupRoot\n  def stamp(row) = row.name\nend\n")
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err
-      assert_match(/^gave \d+ parameters an interface of what the body needs, 1 one of what the object needs, 1 the class that a library takes, 11 the type of the place it is handed on to; \d+ more take any value$/, out)
+      assert_match(/^gave \d+ parameters an interface of what the body needs, 1 one of what the object needs, 1 the class that a library or a check takes, 11 the type of the place it is handed on to; \d+ more take any value$/, out)
       # A code has a type of the app's own, so its place says nothing.
       # symbol!, nothing!, number!, and rescued! have calls that the checker
       # reads, so they take what those pass, and their bodies are refused for

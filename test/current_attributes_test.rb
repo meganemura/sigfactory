@@ -104,6 +104,9 @@ class CurrentAttributesTest < Minitest::Test
     assert_equal [%w[shopper visit], []], said.("attribute :shopper, :visit")
     assert_equal [%w[shopper], %w[shopper]], said.("attribute :shopper\ndef shopper=(one)\n  super\n  self.visit = one\nend")
     assert_equal [[], %w[shopper]], said.("def shopper=(one) = super(one)")
+    # A check that raises or does nothing may stand ahead of it.
+    ["raise unless Shopper === one", "raise TypeError unless one.nil? || one.is_a?(Shopper)", "raise ArgumentError, \"no\" if !(Shopper === one)\nraise if one.nil?"].each { |line| assert_equal [[], %w[shopper]], said.("def shopper=(one)\n  #{line}\n  super\nend"), line }
+    ["return unless Shopper === one", "raise(one.message) unless Shopper === one", "raise unless one.valid?", "raise unless Shopper === one\n  self.other = 1", "raise unless Shopper === (one = 1)"].each { |line| assert_empty said.("def shopper=(one)\n  #{line}\n  super\nend").last, line }
     # A default is a value too, and so is what a writer makes of its own.
     ["attribute :shopper, default: 1", "attribute(*NAMES)", "attributes :shopper"].each { |line| assert_empty said.(line).first, line }
     ["def shopper=(one)\n  super(one.to_s)\nend", "def shopper=(one)\n  one = 1\n  super\nend", "def shopper=(one)\n  super\n  super(1)\nend", "def shopper=(one)\n  super if one\nend", "def shopper=(one)\nend",

@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "class_checks"
 require_relative "closed_world"
 require_relative "parameters"
 require_relative "results"
@@ -410,7 +411,8 @@ module Sigfactory
     end
 
     # Whether a writer starts with a `super` that hands its value on, and
-    # has no other.
+    # has no other. A check of the value's class may stand ahead of it, as
+    # `raise TypeError unless Session === value`: it raises or does nothing.
     # @rbs node: Prism::DefNode
     #: (Prism::DefNode) -> bool
     def self.hands_on?(node)
@@ -421,7 +423,7 @@ module Sigfactory
       supers = [body] #: Array[Prism::Node]
       supers.each { supers.concat(_1.compact_child_nodes) }
       supers = supers.select { _1.is_a?(Prism::SuperNode) || _1.is_a?(Prism::ForwardingSuperNode) }
-      first = body.body.first
+      first = body.body.drop_while { ClassChecks.guard?(_1) }.first
       return false unless supers.one? && supers.first.equal?(first)
       return true unless first.is_a?(Prism::SuperNode)
 

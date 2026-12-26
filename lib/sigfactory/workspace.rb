@@ -76,6 +76,8 @@ require_relative "redefined"
 require_relative "inline_templates"
 require_relative "names/renamed"
 require_relative "names/tool_files"
+require_relative "class_checks"
+require_relative "stand_ins"
 require_relative "literal_constants"
 require_relative "literal_arguments"
 require_relative "picked_values"
@@ -230,6 +232,7 @@ module Sigfactory
     # @rbs @closed_world: bool
     # @rbs @library_names: bool
     # @rbs @literal_constants: bool
+    # @rbs @asked_classes: bool
     # @rbs @unread_premises: Set[Symbol]
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
@@ -282,6 +285,8 @@ module Sigfactory
       @unread_premises = Set.new #: Set[Symbol]
       # Whether that of LiteralConstants does.
       @literal_constants = true #: bool
+      # Whether that of ClassChecks does.
+      @asked_classes = true #: bool
       config = File.join(@root, Init::CONFIG)
       return unless File.file?(config)
 
@@ -289,8 +294,9 @@ module Sigfactory
       @closed_world &&= !withdrawn.any? { _1.last == Parameters::CLOSED_WORLD }
       @library_names = withdrawn.none? { _1.last == GivenNames::PREMISE }
       @literal_constants = withdrawn.none? { _1.last == LiteralConstants::PREMISE }
+      @asked_classes = withdrawn.none? { _1.last == ClassChecks::PREMISE }
       @unread_premises = Reading::Premises.withdrawn(withdrawn.map(&:last))
-      @contracts, unknown = Contracts.withdraw(contracts, withdrawn.map(&:last) - [Parameters::CLOSED_WORLD, GivenNames::PREMISE, LiteralConstants::PREMISE, *Reading::Premises::SENTENCES.values])
+      @contracts, unknown = Contracts.withdraw(contracts, withdrawn.map(&:last) - [Parameters::CLOSED_WORLD, GivenNames::PREMISE, LiteralConstants::PREMISE, ClassChecks::PREMISE, *Reading::Premises::SENTENCES.values])
       line = withdrawn.find { unknown.include?(_1.last) }&.first
       @unheld = "config/sigfactory.rb:#{line}: no type sigfactory ships assumes #{unknown.first.inspect}; copy the sentence from sigfactory assumed" if line
     rescue Plain::Unreadable => e
@@ -793,7 +799,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, named_route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty, required: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, stand_ins: empty, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
+        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, stand_ins: empty, class_checks: nil, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
         untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
       )
@@ -7950,7 +7956,7 @@ module Sigfactory
         Set.new([*named.keys, *inside.keys.filter_map(&:last)]) unless any || inside.any? { |(_, name), _| name.nil? }
       end)
       looks = ->(call) { hashes.reads?(call) || hashes.keeps?(call) } #: ^(PlainHashes::keyed) -> bool
-      needs = Needs.new(texts, targets, once:, replaced:, listed: on_lists, others: apart.values, takes:, library:, told:, stored:, apart: apart_from, looks:, wants: ->(path, call, spots) { !plain? ? handed.types(path, call, spots) : [] })
+      needs = Needs.new(texts, targets, once:, replaced:, listed: on_lists, others: apart.values, takes:, library:, told:, stored:, apart: apart_from, looks:, checks: class_checks(facts, writer, replaced, whole, definitions), blank: blank(facts, whole), wants: ->(path, call, spots) { !plain? ? handed.types(path, call, spots) : [] })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
                                                  narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), kinds:, looks:, library:,
                                                  landed: ->(key, call, place) { needs.landed(key, call, place) }, listed: on_lists, uses: ->(definition, place) { needs.uses(definition, place) }, stored:)
@@ -7992,6 +7998,53 @@ module Sigfactory
         refused.concat(taken)
       end
       rows.map(&:decision) + refused
+    end
+
+    # Whether an object that runs a method may lack Kernel's raise, so that
+    # what stands behind a `raise` may run: one of a class below BasicObject.
+    # Where there is such a class, a method of any module may run on one.
+    # @rbs facts: Facts
+    # @rbs whole: Hash[String, String]
+    #: (Facts, Hash[String, String]) -> ^(String) -> bool
+    def blank(facts, whole)
+      named = facts.other_raises.filter_map { _1.delete_suffix("#raise") if _1.end_with?("#raise") }.to_set
+      # A class that no boot made counts by its last name, and so does each
+      # class that names one of these as its superclass.
+      above = whole.each_value.flat_map { |text| text.scan(/\bclass\s+([\w:]+)\s*<\s*([\w:]+)/) }.uniq.map { |name, over| [name.to_s.split("::").last.to_s, over.to_s.split("::").last.to_s] }
+      last = Set["BasicObject", "ProxyObject", *named.map { _1.split("::").last.to_s }]
+      loop do
+        more = above.select { |name, over| last.include?(over) && !last.include?(name) }
+        break if more.empty?
+
+        last.merge(more.map(&:first))
+      end
+      none = last.size == 2
+      modules = facts.namespaces.select { _1.kind == "module" }.to_set(&:name)
+      lambda do |key|
+        owner = key[/\A(?:::)?(.+)#/, 1] or next false
+        !none && (last.include?(owner.split("::").last.to_s) || modules.include?(owner))
+      end
+    end
+
+    # What a test of a value's class says of it, nil where no app was booted
+    # to say how its classes answer one.
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs replaced: ^(Symbol) -> bool
+    # @rbs whole: Hash[String, String] -- every text of the app
+    # @rbs definitions: Array[Redefined::Definition]
+    #: (Facts, Signatures::Writer, ^(Symbol) -> bool, Hash[String, String], Array[Redefined::Definition]) -> ClassChecks?
+    def class_checks(facts, writer, replaced, whole, definitions)
+      held = facts.class_checks or return nil
+      # Active Support's own two say of Time and the numbers alone that they are one.
+      others = facts.stand_ins - ClassTests::READ
+      asked = @asked_classes && !AssociationWrites.stood_in?(whole, others) ? ClassChecks::QUESTIONS.reject { replaced.call(_1) } : [] #: Array[Symbol]
+      asked -= [:nil?] if asked.include?(:nil?) && StandIns.named?(whole, held.fetch("nils"))
+      outer = facts.outside.to_a.select { %w[class module].include?(_1.namespace.kind) }.to_set { _1.namespace.name }
+      known = ->(name) { (writer.declared.declared?(name) && !writer.declared.alias?(name)) || outer.include?(name) } #: ^(String) -> bool
+      later = ClosedWorld.mixed_later(whole, ran: ran(facts), held: booted_names(facts), boot: ClosedWorld.boot(whole, hooks(facts), definitions))
+      ClassChecks.new(whole, own: facts.namespaces.select { %w[class module].include?(_1.kind) }.to_set(&:name), known:, apart: held.fetch("apart"), shadowed: held.fetch("shadowed"), inside: held.fetch("inside"), later:,
+                             parameters: ->(name) { writer.declared.type_params(name).size }, equal: !replaced.call(:===), asked:)
     end
 
     # The overloads of each method in signatures, by its name as the checker

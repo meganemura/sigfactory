@@ -24,6 +24,7 @@ module Sigfactory
 
     # @rbs @full: Set[String]
     # @rbs @anywhere: Set[String]
+    # @rbs @writes: Hash[String, Array[String?]]
 
     # The last name of each constant that may hold one of another name.
     attr_reader :last #: Set[String]
@@ -31,9 +32,15 @@ module Sigfactory
     # Whether any constant may.
     attr_reader :any #: bool
 
+    # The full name of each write of a constant, by its last name: nil where
+    # the text does not show the module, or gives it something else than a new
+    # class of its own.
+    attr_reader :writes #: Hash[String, Array[String?]]
+
     # @rbs trees: Array[Prism::Node]
     #: (Array[Prism::Node]) -> void
     def initialize(trees)
+      @writes = {}
       # By full name where the text gives one, by last name for each, and by
       # last name where it does not say which module gets the constant.
       @full = Set.new
@@ -103,10 +110,12 @@ module Sigfactory
     # @rbs value: Prism::Node?
     #: (String, Array[String], Prism::Node?) -> void
     def hold(name, around, value)
+      full = [*around.last, name].join("::")
+      (@writes[name] ||= []) << (full if made?(value))
       return if value && !other?(value)
 
       @last << name
-      @full << [*around.last, name].join("::")
+      @full << full
     end
 
     # A constant of the module that a path names, or of one that only the
@@ -117,6 +126,7 @@ module Sigfactory
     #: (Prism::ConstantPathNode | Prism::ConstantPathTargetNode, Array[String], Prism::Node?) -> void
     def reach(target, around, value)
       name = target.name&.to_s
+      (@writes[name] ||= []) << nil if name
       return if name.nil? || (value && !other?(value))
 
       @last << name
@@ -138,6 +148,7 @@ module Sigfactory
         return if given.empty?
 
         word = literal(given.first)&.split("::")&.last or return @any = true
+        (@writes[word] ||= []) << nil
         @last << word
         @anywhere << word
       elsif ClosedWorld::STRING_EVALS.include?(name) && (code = literal(given.first))
@@ -145,6 +156,7 @@ module Sigfactory
         # The string runs in a body that the text around it may not name.
         within = HeldConstants.new([parsed.value])
         @any ||= within.any
+        within.writes.each_key { (@writes[_1] ||= []) << nil }
         @last.merge(within.last)
         @anywhere.merge(within.last)
       end
@@ -158,8 +170,13 @@ module Sigfactory
       return true unless value.is_a?(Prism::CallNode)
       return other?(value.receiver || value) if value.name == :freeze && value.arguments.nil? && value.receiver
 
-      !MAKERS.include?("#{value.receiver&.slice&.delete_prefix("::")}.#{value.name}")
+      !made?(value)
     end
+
+    # Whether a value is a class or a module that the constant names.
+    # @rbs value: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def made?(value) = value.is_a?(Prism::CallNode) && MAKERS.include?("#{value.receiver&.slice&.delete_prefix("::")}.#{value.name}")
 
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool

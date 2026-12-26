@@ -534,7 +534,7 @@ module ProbeTool
     results, failure, root = shop_results(kase.source["shop"], checker, sigfactory, config, env)
     return Row.new(name: kase.name, checker: checker, verdict: "error", detail: failure) if failure
 
-    row = shop_row(results, kase.target) or
+    row = (kase.target.end_with?("!)") ? asked_of_callers(root, kase.target) : shop_row(results, kase.target)) or
       return Row.new(name: kase.name, checker: checker, verdict: "error", detail: "no row #{kase.target} in the rounds' decisions")
     type = row["type"]
     return Row.new(name: kase.name, checker: checker, verdict: "untyped", type: "untyped", detail: row["reason"]) if type.nil? || type == "untyped"
@@ -576,6 +576,23 @@ module ProbeTool
       else results["methods"].select { _1["name"] == member && _1["singleton"] == (separator == ".") }
       end
     rows.find { File.fnmatch?(owner, _1["owner"]) }
+  end
+
+  # What the written signature asks the callers of a method to pass for a
+  # parameter (`Owner#name(row!)`): the rounds' decisions hold no interface
+  # and no class that a body asks for. A value that the method takes without
+  # an error has to fit it, else a right caller is refused.
+  def asked_of_callers(root, target)
+    require "rbs"
+    owner, name, parameter = target.match(/\A(.+)#(\w+)\((\w+)!\)\z/)&.captures
+    types = Dir[File.join(root, "sig/sigfactory/**/*.rbs")].sort.flat_map do |path|
+      _, _, declared = RBS::Parser.parse_signature(File.read(path))
+      declared.select { _1.respond_to?(:members) && _1.name.to_s.delete_prefix("::") == owner }.flat_map(&:members)
+              .select { _1.is_a?(RBS::AST::Members::MethodDefinition) && _1.name.to_s == name }.flat_map(&:overloads)
+              .flat_map { |one| one.method_type.type.then { [*_1.required_positionals, *_1.optional_positionals] } }
+              .select { _1.name.to_s == parameter }.map { _1.type.to_s }
+    end
+    { "type" => types.include?("untyped") ? "untyped" : types.uniq.join(" | "), "reason" => "the signature asks nothing" } unless types.empty?
   end
 
   # Child side of a shop case: copy the fixture with its database, as the

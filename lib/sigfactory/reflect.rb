@@ -385,7 +385,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 144,
+        sigfactory: 145,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -486,7 +486,7 @@ def self.check_scripts = @check_scripts
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       # In a brief read sigfactory asks again, with what this one says declared.
       if asked["brief"]
-        facts.merge!(stand_ins: [], other_holders: [], odd_defaults: nil, library_writes: nil, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: [])
+        facts.merge!(stand_ins: [], class_checks: nil, other_holders: [], odd_defaults: nil, library_writes: nil, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: [])
       else
         facts_of_every_class(facts, asked, root, models, cache)
       end
@@ -504,6 +504,7 @@ def self.check_scripts = @check_scripts
     def self.facts_of_every_class(facts, asked, root, models, cache)
       # It loads every class of Rails, which no other fact may see.
       facts[:stand_ins] = stand_ins
+      facts[:class_checks] = class_checks((facts[:namespaces] || []).to_set { _1[:name] })
       facts[:other_holders] = other_holders
       facts[:odd_defaults] = odd_defaults
       facts[:library_writes] = library_writes
@@ -4248,6 +4249,94 @@ def self.check_scripts = @check_scripts
         name = Namespaces::MODULE_NAME.bind_call(klass)
         name unless name&.start_with?("Sigfactory::")
       end.uniq.sort
+    end
+
+    # What a test of a value's class may take for granted (ClassChecks), after
+    # stand_ins has loaded the classes of Rails. apart holds the classes and
+    # modules whose `===` is not Module's, as Time's, which takes a
+    # TimeWithZone, and those that nil, true, false, or every object is one
+    # of. nils holds the classes whose objects answer `nil?` themselves, but
+    # for a library's DelegateClass, whose object holds one of a class that
+    # the library names, as a Tempfile holds its File. And
+    # shadowed holds each name of a constant at the top that another module
+    # above a class of the app, or around it, holds too: a method of the
+    # class finds that one first. inside holds the same of every module, by
+    # the full name there, since code run later may mix one in.
+    # @rbs own: Set[String] -- the app's classes and modules
+    #: (Set[String]) -> Hash[Symbol, Array[String]]
+    def self.class_checks(own)
+      name = ->(mod) { Namespaces::MODULE_NAME.bind_call(mod) } #: ^(untyped) -> String?
+      method = Kernel.instance_method(:method)
+      all = modules.select { |mod| (named = name.call(mod)) && !named.start_with?("Sigfactory::") }
+      apart = all.reject do |mod|
+        answer = method.bind_call(mod, :===)
+        same?(answer.owner, Module) && answer.source_location.nil?
+      rescue NameError
+        false
+      end
+      values = [NilClass, TrueClass, FalseClass, Object].flat_map { ancestors_of(_1) }
+      nils = all.select do |mod|
+        next false if !(Class === mod) || same?(mod, NilClass)
+        next false if (above = ancestors_of(mod)).any? { name.call(_1) == "Delegator" } && above.none? { name.call(_1) == "SimpleDelegator" } && !own.include?(name.call(mod))
+
+        !same?(ask(mod, :instance_method, :nil?).owner, Kernel)
+      rescue NameError
+        true
+      end
+      { apart: (apart + values).filter_map(&name).uniq.sort, inside: inside(all.grep_v(Class)), shadowed: shadowed(own, all.select { own.include?(name.call(_1)) }), nils: nils.filter_map(&name).uniq.sort }
+    end
+
+    # Whether two values are one object. A class of the app may have an
+    # `equal?`, an `eql?`, or a `hash` of its own, so none of them is asked.
+    # @rbs one: untyped
+    # @rbs other: untyped
+    #: (untyped, untyped) -> bool
+    def self.same?(one, other) = BasicObject.instance_method(:equal?).bind_call(one, other)
+
+    # @rbs mods: Array[untyped]
+    #: (Array[untyped]) -> Array[String]
+    def self.inside(mods)
+      mods.flat_map do |mod|
+        named = Namespaces::MODULE_NAME.bind_call(mod)
+        ask(mod, :constants).filter_map { |each| "#{named}::#{each}" if Object.const_defined?(each, false) && other_constant?(mod, each) }
+      end.uniq.sort
+    end
+
+    # Whether a module holds another value than the top under a name. One
+    # that neither has loaded may be another.
+    # @rbs mod: untyped
+    # @rbs name: Symbol
+    #: (untyped, Symbol) -> bool
+    def self.other_constant?(mod, name)
+      return true if ask(mod, :autoload?, name) || Object.autoload?(name, false)
+
+      !same?(ask(mod, :const_get, name), Object.const_get(name, false))
+    end
+
+    # @rbs own: Set[String]
+    # @rbs mods: Array[untyped]
+    #: (Set[String], Array[untyped]) -> Array[String]
+    def self.shadowed(own, mods)
+      name = Namespaces::MODULE_NAME
+      each_once = ->(all) { all.each_with_object(Set.new.compare_by_identity) { |mod, found| found << mod }.reject { |mod| [Object, Kernel, BasicObject].any? { same?(_1, mod) } } } #: ^(Array[untyped]) -> Array[untyped]
+      # The app's own class inside its own module is found by its full name.
+      around = mods.flat_map do |mod|
+        parts = name.bind_call(mod).split("::")
+        parts.each_index.filter_map { |at| (full = parts.take(at + 1).join("::")) && Object.const_defined?(full) ? Object.const_get(full) : nil }
+      end
+      above = mods.flat_map { |mod| ancestors_of(mod).reject { same?(_1, mod) } }
+      among = lambda do |holders, inside|
+        holders.grep(Module).flat_map do |holder|
+          ask(holder, :constants, false).filter_map do |each|
+            next unless Object.const_defined?(each, false)
+            next if inside && own.include?("#{name.bind_call(holder)}::#{each}")
+            next each.to_s if ask(holder, :autoload?, each, false) || Object.autoload?(each, false)
+
+            each.to_s unless same?(ask(holder, :const_get, each, false), Object.const_get(each, false))
+          end
+        end
+      end #: ^(Array[untyped], bool) -> Array[String]
+      (among.call(each_once.call(around), true) + among.call(each_once.call(above), false)).uniq.sort
     end
 
     # The methods of Rails that hand their argument to an object which an

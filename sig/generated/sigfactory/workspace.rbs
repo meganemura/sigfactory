@@ -89,6 +89,8 @@ module Sigfactory
 
     @literal_constants: bool
 
+    @asked_classes: bool
+
     @unread_premises: Set[Symbol]
 
     @hypotheses: Array[String]
@@ -2956,6 +2958,24 @@ module Sigfactory
     # @rbs &check: (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]]
     # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Array[Templates::Read], Hash[String, String], Array[Parameters::Call], Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Hash[[String, Integer], String], Keeping?, Set[String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
     def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Array[Templates::Read], Hash[String, String], Array[Parameters::Call], Array[Parameters::Call], Set[[ String, Integer ]], Set[[ String, Integer ]], Hash[[ String, Integer ], String], Keeping?, Set[String]) { (Results::Decisions) -> [ Array[Diagnostic], Array[Diagnostic] ] } -> Array[Interfaces::Decision]
+
+    # Whether an object that runs a method may lack Kernel's raise, so that
+    # what stands behind a `raise` may run: one of a class below BasicObject.
+    # Where there is such a class, a method of any module may run on one.
+    # @rbs facts: Facts
+    # @rbs whole: Hash[String, String]
+    # : (Facts, Hash[String, String]) -> ^(String) -> bool
+    def blank: (Facts, Hash[String, String]) -> ^(String) -> bool
+
+    # What a test of a value's class says of it, nil where no app was booted
+    # to say how its classes answer one.
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs replaced: ^(Symbol) -> bool
+    # @rbs whole: Hash[String, String] -- every text of the app
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Facts, Signatures::Writer, ^(Symbol) -> bool, Hash[String, String], Array[Redefined::Definition]) -> ClassChecks?
+    def class_checks: (Facts, Signatures::Writer, ^(Symbol) -> bool, Hash[String, String], Array[Redefined::Definition]) -> ClassChecks?
 
     # The overloads of each method in signatures, by its name as the checker
     # spells it.

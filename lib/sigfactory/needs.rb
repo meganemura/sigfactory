@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "class_checks"
 require_relative "library_places"
 require_relative "rests"
 require_relative "trees"
@@ -11,8 +12,9 @@ module Sigfactory
   # What the body of a method surely asks of each of its parameters. It is
   # pure: Ruby texts and what each call reaches in, the needs of each
   # parameter out. It knows Prism and nothing of the checker, files, or
-  # Rails, and it names no class: a need says "a run of this method calls
-  # `sessions` on the value", never "the value is a User".
+  # Rails. A need says "a run of this method calls `sessions` on the value",
+  # and "the value is a User" only where the caller says so of a place that
+  # the value is handed on to, or of a test that it passed (ClassChecks).
   #
   # A need holds for every run of the body that ends without an exception.
   # So it is what all the ways out of the body have in common: the normal
@@ -47,6 +49,7 @@ module Sigfactory
     #   type targets = ^(String path, Prism::CallNode call) -> Array[String]
     #   type once = ^(String path, Prism::CallNode call) -> bool
     #   type takes = ^(Prism::CallNode call, Array[String] reached) -> Hash[place, [String, bool]]
+    #   type tested = ^(Prism::node condition, bool truth, ^(Prism::node) -> bool holds) -> Array[Array[String]]
 
     # The three values a body is read for.
     READINGS = %i[value null falsy].freeze #: Array[Symbol]
@@ -153,6 +156,8 @@ module Sigfactory
       # @rbs @listed: ^(Symbol) -> bool
       # @rbs @apart: ^(String) -> bool
       # @rbs @once: ^(Prism::CallNode) -> bool
+      # @rbs @held: Set[Symbol]
+      # @rbs @given: bool
       # @rbs @ends: Array[Way]
       # @rbs @flags: Hash[Symbol, bool]
       # @rbs @jumps: Array[Way]
@@ -161,6 +166,7 @@ module Sigfactory
       # @rbs @leaving: Set[Symbol]
       # @rbs @through: Through?
       # @rbs @block: Symbol?
+      # @rbs @tested: tested
 
       # The variables that hold the parameter on every run that ends.
       attr_reader :kept #: Set[Symbol]
@@ -216,8 +222,10 @@ module Sigfactory
       # @rbs uses: Rests::Uses? -- what the def does with each value, where the parameter is a rest
       # @rbs leaving: Set[Symbol] -- the names of the methods that may end a loop around them
       # @rbs apart: ^(String) -> bool -- whether a constant is a class of exceptions that a missing method raises none of
-      #: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [Hash[String, bool], Set[String]] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?listed: ^(Symbol) -> bool, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool, ?uses: Rests::Uses?, ?leaving: Set[Symbol], ?through: Through?, ?apart: ^(String) -> bool) -> void
-      def initialize(reading, passed, replaced, once, listed: replaced, flags: {}, told: ->(_) { false }, uses: nil, leaving: LEAVES, through: nil, apart: ->(_) { false })
+      # @rbs tested: tested -- the classes, or nil, that a value has where a condition came out so
+      #: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [Hash[String, bool], Set[String]] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?listed: ^(Symbol) -> bool, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool, ?uses: Rests::Uses?, ?leaving: Set[Symbol], ?through: Through?, ?apart: ^(String) -> bool, ?tested: tested) -> void
+      def initialize(reading, passed, replaced, once, listed: replaced, flags: {}, told: ->(_) { false }, uses: nil, leaving: LEAVES, through: nil, apart: ->(_) { false }, tested: ->(_, _, _) { [] })
+        @tested = tested
         @uses = uses
         @apart = apart
         @leaving = leaving
@@ -235,6 +243,8 @@ module Sigfactory
         @jumps = [] #: Array[Way]
         @shared = Set.new #: Set[Symbol]
         @block = nil
+        @held = Set.new #: Set[Symbol]
+        @given = false
       end
 
       # @rbs definition: Prism::DefNode
@@ -247,6 +257,7 @@ module Sigfactory
         @block = definition.parameters&.block&.then { _1.name if _1.is_a?(Prism::BlockParameterNode) }
         # No local holds a value of a rest but the parameter of a loop over it.
         way = Way.new({}, @uses ? Set.new : Set[name] - @shared, true, passing: @through&.passing || Set.new)
+        @held = way.names.dup
         # A default runs only where no argument came, so it asks nothing for
         # sure, but it may write the parameter and may end the run.
         defaults = (definition.parameters&.optionals || []) + (definition.parameters&.keywords || [])
@@ -320,9 +331,13 @@ module Sigfactory
         when Prism::BeginNode then read_begin(node, way)
         when Prism::RescueModifierNode then read_rescued(node, way)
         when Prism::ReturnNode then read_children(node, way); leave(way)
-        when Prism::BreakNode, Prism::NextNode, Prism::RedoNode, Prism::RetryNode
+        when Prism::BreakNode, Prism::NextNode
           read_children(node, way)
           jump(way)
+        when Prism::RedoNode, Prism::RetryNode
+          # The body runs again, with another value where the name was written
+          # since, so what it asks then says nothing of the parameter.
+          way.names == @held && !@given ? jump(way) : leave(way)
         when Prism::LocalVariableWriteNode then read(node.value, way); give(node.name, holds?(node.value, way), way, stale: stale?(node.value, way))
         when Prism::LocalVariableOperatorWriteNode
           held = way.names.include?(node.name)
@@ -408,27 +423,76 @@ module Sigfactory
       #: (Prism::node predicate, Prism::node? yes, Prism::node? no, Way way) -> void
       def branch(predicate, yes, no, way)
         known = truth(predicate, way)
-        read(predicate, way)
+        first = read_condition(predicate, way)
         return if way.ended?
         return read(known ? yes : no, way) unless known.nil?
 
+        part(predicate, first, way, ->(each) { read(yes, each) }, ->(each) { read(no, each) }, still: yes.nil? || no.nil?)
+      end
+
+      # Reads a condition, and says whether what it settles of the class comes
+      # ahead of anything that may end the run. One that only asks for
+      # classes runs no code of anyone's.
+      #: (Prism::node condition, Way way) -> bool
+      def read_condition(condition, way)
+        quiet, stale = way.quiet, way.stale.dup
+        read(condition, way)
+        return false if way.ended? || !ClassChecks.plain?(condition)
+
+        way.stale = stale
+        way.quiet = quiet
+      end
+
+      # The two ways after a condition, for each truth of it. Where one of
+      # them ends, each run that goes on took the other one, so it holds what
+      # the condition says of the class there: a User behind
+      # `raise unless User === x`.
+      # @rbs condition: Prism::node
+      # @rbs first: bool
+      # @rbs way: Way
+      # @rbs yes: ^(Way) -> void
+      # @rbs no: ^(Way) -> void
+      # @rbs still: bool -- whether one of the two does nothing
+      #: (Prism::node, bool, Way, ^(Way) -> void, ^(Way) -> void, still: bool) -> void
+      def part(condition, first, way, yes, no, still:)
+        settled = [true, false].to_h { |truth| [truth, settled(condition, truth, way)] }
         other = way.copy
-        read(yes, way)
-        read(no, other)
+        yes.call(way)
+        no.call(other)
+        went = !way.ended?
+        one = way.ended? != other.ended?
         become(way, way.meet(other))
+        return unless one
+
+        settled.fetch(went).each { |type| way.asked&.store(type, first || way.asked&.fetch(type, false) || false) }
+        way.quiet = true if first && still
+      end
+
+      # The classes that the parameter surely has where a condition came out
+      # so. nil and false are read apart: where they pass, nothing is asked.
+      #: (Prism::node condition, bool truth, Way way) -> Array[String]
+      def settled(condition, truth, way)
+        return [] if written(condition).intersect?(way.names)
+
+        found = @tested.call(condition, truth, ->(node) { holds?(node, way) && !stale?(node, way) })
+        found.filter_map do |types|
+          next if @reading == :null && types.include?(ClassChecks::NIL)
+
+          classes = types - [ClassChecks::NIL]
+          classes.first if classes.one?
+        end
       end
 
       # @rbs goes_on: bool -- the truth of the left side that reads the right
       #: (Prism::AndNode | Prism::OrNode node, bool goes_on, Way way) -> void
       def read_either(node, goes_on, way)
         known = truth(node.left, way)
-        read(node.left, way)
+        first = read_condition(node.left, way)
         return if way.ended? || known == !goes_on
         return read(node.right, way) if known == goes_on
 
-        other = way.copy
-        read(node.right, other)
-        become(way, way.meet(other))
+        right = ->(truth) { ->(each) { read(node.right, each) if goes_on == truth } } #: ^(bool) -> ^(Way) -> void
+        part(node.left, first, way, right.call(true), right.call(false), still: true)
       end
 
       # `x ||= value` writes only where x holds nothing.
@@ -745,6 +809,7 @@ module Sigfactory
 
       #: (Symbol name, bool held, Way way, ?stale: bool) -> void
       def give(name, held, way, stale: false)
+        @given ||= held
         held && !@shared.include?(name) ? way.names.add(name) : way.names.delete(name)
         stale ? way.stale.add(name) : way.stale.delete(name)
       end
@@ -946,6 +1011,8 @@ module Sigfactory
     # @rbs @replaced: ^(Symbol) -> bool
     # @rbs @listed: ^(Symbol) -> bool
     # @rbs @apart: ^(String) -> bool
+    # @rbs @checks: ClassChecks?
+    # @rbs @blank: ^(String) -> bool
     # @rbs @takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]]
     # @rbs @wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]]
     # @rbs @looks: ^(Prism::CallNode) -> bool
@@ -986,8 +1053,12 @@ module Sigfactory
     # @rbs told: ^(String, Prism::CallNode, place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
     # @rbs apart: ^(String) -> bool -- whether a constant is a class of exceptions that a missing method raises none of
     # @rbs looks: ^(Prism::CallNode) -> bool -- whether a call only looks for its first argument in a hash (PlainHashes)
-    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?listed: ^(Symbol) -> bool, ?others: Array[String], ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place, Array[String]?) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool, ?stored: Stored?, ?apart: ^(String) -> bool, ?looks: ^(Prism::CallNode) -> bool) -> void
-    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false }, listed: replaced, others: [], takes: ->(_, _) { {} }, wants: ->(_, _, _) { [] }, library: ->(_, _, _) {}, told: ->(_, _, _) { false }, stored: nil, apart: ->(_) { false }, looks: ->(_) { false })
+    # @rbs checks: ClassChecks? -- what a test of a value's class says of it
+    # @rbs blank: ^(String) -> bool -- whether an object that runs a method may have no `raise` of Kernel's, as one of a class below BasicObject
+    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?listed: ^(Symbol) -> bool, ?others: Array[String], ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place, Array[String]?) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool, ?stored: Stored?, ?apart: ^(String) -> bool, ?looks: ^(Prism::CallNode) -> bool, ?checks: ClassChecks?, ?blank: ^(String) -> bool) -> void
+    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false }, listed: replaced, others: [], takes: ->(_, _) { {} }, wants: ->(_, _, _) { [] }, library: ->(_, _, _) {}, told: ->(_, _, _) { false }, stored: nil, apart: ->(_) { false }, looks: ->(_) { false }, checks: nil, blank: ->(_) { false })
+      @checks = checks
+      @blank = blank
       @targets = targets
       @takes = takes
       @wants = wants
@@ -1195,7 +1266,9 @@ module Sigfactory
         all, more = spread(definition, call, name, reading)
         [asked.merge(all) { |_, a, b| a || b }, some | more]
       end #: ^(Prism::CallNode, ^(Prism::node) -> bool) -> [Hash[String, bool], Set[String]]
-      reader = Reading.new(reading, handed, @replaced, ->(call) { @once.call(definition.path, call) }, listed: @listed, flags:, told: ->(call) { @told.call(definition.path, call, nil) }, uses:, leaving: @leaving, through:, apart: @apart)
+      replaced = @blank.call(definition.key) ? ->(name) { Reading::RAISES.include?(name) || @replaced.call(name) } : @replaced #: ^(Symbol) -> bool
+      reader = Reading.new(reading, handed, replaced, ->(call) { @once.call(definition.path, call) }, listed: @listed, flags:, told: ->(call) { @told.call(definition.path, call, nil) }, uses:, leaving: @leaving, through:, apart: @apart,
+                                                                                                                                             tested: ->(condition, truth, holds) { @checks&.told(definition.path, definition.node, condition, truth, &holds) || [] })
       asked = reader.of(definition.node, name)
       leave(definition, name, reading, reader.kept) if through
       [asked, reader.some | (uses ? Set.new : kept_some(definition, name, reading))]
