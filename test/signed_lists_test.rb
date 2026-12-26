@@ -20,6 +20,16 @@ class SignedListsTest < Minitest::Test
     Sigfactory::SignedLists.new(texts, others, { items: nested }, Set["::Src#items"]).affected(calls, stores).first
   end
 
+  def test_the_report_follows_reads_past_computed_names
+    texts = { "a.rb" => GET, "b.rb" => "o.send(name)\no.public_send(other)\no.items << 1", "src.rb" => SRC }
+    lists = Sigfactory::SignedLists.new(texts, {}, { items: false }, Set["::Src#items"])
+    calls = [row("items", "::Src", "::Src#items"), row("last", "::Array[::Integer]", "::Array#last")]
+    first = lists.affected(calls, Set.new).first.fetch(["a.rb", 2])
+    assert_equal "b.rb:1 may change the collection that `items` gives", first
+    assert_equal %w[b.rb:1 b.rb:2 b.rb:3], lists.changes(calls, Set.new, [first]).fetch(first).map { _1.split.first }
+    assert_equal first, lists.affected(calls, Set.new).first.fetch(["a.rb", 2])
+  end
+
   def test_each_way_that_lets_go_of_the_list
     ["o.items << 1", "x = o.items\nx << 1", "@x = o.items\n@x << 1", "add(o.items)", "[o.items]", "o.items.map! { 1 }", "o.items.tap { _1 << 1 }", "o.send(:items) << 1", "o.send(name) << 1",
      "o.method(:items)", "[o].map(&:items)", "o.items[0] = 1", "a, b = o.items, 1\na << 1", "def list = o.items\nlist"].each do |way|

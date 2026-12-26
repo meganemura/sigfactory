@@ -365,6 +365,11 @@ module Sigfactory
     # : (Array[Parameters::Method], Array[Parameters::Call], Hash[[String, String], [Array[String], Array[String]]]) -> Array[Parameters::Method]
     def opened: (Array[Parameters::Method], Array[Parameters::Call], Hash[[ String, String ], [ Array[String], Array[String] ]]) -> Array[Parameters::Method]
 
+    # A reader can have several independent calls supplying unknown keys.
+    # Reuse the receiver and shape checks of the writer rule for each.
+    # : (Array[Parameters::Method], Array[Parameters::Call], Hash[[String, String], [Array[String], Array[String]]]) -> Hash[[String, String], Array[String]]
+    def fillings: (Array[Parameters::Method], Array[Parameters::Call], Hash[[ String, String ], [ Array[String], Array[String] ]]) -> Hash[[ String, String ], Array[String]]
+
     # Why a call that the checker does not show may run the writer, nil where
     # none may. above names what the classes that hold the writer inherit from
     # and mix in outside the app, and family the app's classes whose objects or

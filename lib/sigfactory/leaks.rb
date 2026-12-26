@@ -109,6 +109,9 @@ module Sigfactory
     HIDDEN = "what else the rule says behind the reason above was not asked" #: String
 
     Inputs = Data.define(
+      :mutations, #: Hash[String, Array[String]]
+      :fillings, #: Hash[[String, String], Array[String]]
+      :accessors, #: Array[Redefined::Definition]
       :methods, #: Array[Results::Method]
       :results, #: Array[Results::Result]
       :writes, #: Array[Results::Assignment]
@@ -316,10 +319,28 @@ module Sigfactory
                  inputs&.stores(owner, claim.name, first)
                elsif claim.kind == "result"
                  if (reader = first.match(/\A(it is Ruby's attribute reader of (@\w+), which stays untyped: )(.*)\z/))
-                   values = inputs&.stores(owner, reader[2].to_s, reader[3].to_s)
+                   sites = inputs&.fillings&.fetch([owner, reader[2].to_s], [])
+                   values = if sites && sites.include?(reader[3].to_s.delete_suffix(", so sigfactory leaves its parameters untyped"))
+                              [sites, nil]
+                            else
+                              inputs&.stores(owner, reader[2].to_s, reader[3].to_s)
+                            end #: [Array[String], String?]?
                    [values[0].map { |why| "#{reader[1]}#{why}" }, values[1]] if values
                  else
-                   inputs&.exits(owner, claim.name, claim.singleton, first)
+                   if inputs && (changes = inputs.mutations[first])
+                     [changes, nil]
+                   elsif inputs && first.start_with?("the checker read no def")
+                     sites = inputs.accessors.select { _1.owners&.include?(claim.owner) && _1.names&.include?(claim.name) && (_1.singleton.nil? || _1.singleton == claim.singleton) }
+                     unless sites.empty?
+                       sources = sites.map { |site| "#{site.label} at #{site.path}:#{site.line} reads @@#{claim.name}, whose initial value and later writes through #{claim.name}= must satisfy the result type" }
+                       @judged.seen[1].each do |call|
+                         sources << "a call of #{call.name} at #{call.path}:#{call.line} may replace @@#{claim.name}" if call.name == "#{claim.name}="
+                       end
+                       [sources, nil]
+                     end
+                   else
+                     inputs&.exits(owner, claim.name, claim.singleton, first)
+                   end
                  end
                end #: [Array[String], String?]?
         reasons = more ? more[0] : [first] if reasons.empty?
@@ -471,6 +492,16 @@ module Sigfactory
           given = other unless other.empty?
         end
         found = given.flat_map { follow(_1, path, body, []) }.uniq
+        # The checker can give the final call a precise type from a
+        # signature yet leave the whole body untyped. Name the dependency
+        # at that call. The separate refusal for the body still stands.
+        if found.empty? && claim.kind == "result" && given.one? && (last = given.first).is_a?(Prism::CallNode)
+          number = (last.message_loc || last.location).start_line
+          calls = @calls.fetch([path, number, last.name.to_s], [])
+          if calls.one? && (type = calls.first.gives) && !calls.first.reached.empty?
+            return leaf("#{path}:#{number}", "the body is untyped even though #{calls.first.reached.join(" or ")} gives `#{type}` at `#{short(last)}`")
+          end
+        end
         found.empty? ? [["#{path}:#{line}", "`#{short(given.first)}` has no type, for a reason not found"]] : found
       end
 

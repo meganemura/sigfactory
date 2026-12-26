@@ -3,3 +3,4 @@
 - `sigfactory assumed --leaks` restores signatures for a namespace removed since the previous run, even if an inference round fails.
 - `sigfactory assumed --leaks` recognizes a checked local passed directly as the first positional or keyword argument.
 - `sigfactory assumed --leaks` follows remaining returns and writes after a rule reports an untyped value.
+- `sigfactory assumed --leaks` lists computed collection calls, escapes, attribute macros and calls that can supply unknown attribute keys.
