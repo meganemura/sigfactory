@@ -42,7 +42,7 @@ module Sigfactory
         last = node.body.body.last
         assignment = node.body.body[-2]
         if last.is_a?(Prism::LocalVariableReadNode) && assignment.is_a?(Prism::LocalVariableWriteNode) &&
-            assignment.name == last.name && assignment.location.start_line == number &&
+            assignment.name == last.name && assignment.location.start_line == number && !assignment.slice.include?("<<") &&
             assignment.slice == lines[number - 1].to_s.strip && lines[last.location.start_line - 1].to_s.strip == last.slice
           return last.slice
         end
@@ -56,7 +56,9 @@ module Sigfactory
         value = last.is_a?(Prism::ReturnNode) ? last.arguments&.arguments&.first : last
         next if last.is_a?(Prism::ReturnNode) && !last.arguments&.arguments&.one?
         next unless value.is_a?(Prism::CallNode) && value.slice.match?(/\A(?:::)?JSON\.parse\(/)
-        next if Trees.nodes(value).any? { _1.is_a?(Prism::BlockNode) || _1.is_a?(Prism::StringNode) && _1.opening_loc&.slice.to_s.start_with?("<<") }
+        # A heredoc's body can lie outside the node's source range,
+        # including when interpolation changes the kind of string node.
+        next if value.slice.include?("<<") || Trees.nodes(value).any? { _1.is_a?(Prism::BlockNode) }
 
         return value.slice + suffix
       end

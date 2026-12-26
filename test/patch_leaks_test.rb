@@ -62,6 +62,16 @@ class PatchLeaksTest < Minitest::Test
     end
   end
 
+  def test_a_heredoc_body_does_not_fit_in_the_call_range
+    ["text", '#{text}'].each do |body|
+      ["", "raw = "].each do |prefix|
+        source = "def title(text)\n  #{prefix}JSON.parse(<<~DOC)\n    #{body}\n  DOC\n#{"  raw\n" unless prefix.empty?}end"
+        result = Sigfactory::PatchLeaks.entries([entry(line: 2).leak]) { source }.first
+        assert_nil Sigfactory::PatchLeaks.advice(result)
+      end
+    end
+  end
+
   def test_compare_written_results_even_without_a_generated_method_diff
     Dir.mktmpdir do |root|
       write = lambda do |path, text|
