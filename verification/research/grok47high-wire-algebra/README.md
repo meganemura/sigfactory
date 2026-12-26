@@ -85,15 +85,47 @@ stay inside the JSON algebra. It does not prove the parser. That
 premise stays a premise.
 
 ```sh
+# The table of places is verification/transfer/untyped.tsv on the
+# branch that holds that folder. Pass its path.
 ruby verification/research/grok47high-wire-algebra/count.rb path/to/untyped.tsv
 ruby verification/research/grok47high-wire-algebra/attack.rb
 bin/lean-run --check verification/research/grok47high-wire-algebra/Wire.lean
 ```
 
+## Narrowing after the wire type
+
+A wire type is wide. A check or a conversion already written on the
+line the table names can give a narrower type.
+
+`narrow_count.rb` reads the four pinned trees. Of the 223 wire places,
+15 have `to_i`, `to_s`, or `is_a?(String)` on that line. 25 call
+`find` with the raw wire value. 183 have neither a check nor a
+conversion on that line.
+
+`attack_narrow.rb`: `nil.to_i` and `String#to_i` return Integer.
+`Array#to_i` and `Hash#to_i` raise. So `params[:page].to_i` is Integer
+only if that param is a String or nil. `to_s` is String even for an
+Array, and it does not keep the element's type.
+
+`Check.lean` proves that a successful String check keeps a string, and
+that an Integer fails the check.
+
+```sh
+ruby verification/research/grok47high-wire-algebra/narrow_count.rb path/to/untyped.tsv verification/targets
+ruby verification/research/grok47high-wire-algebra/attack_narrow.rb
+bin/lean-run --check verification/research/grok47high-wire-algebra/Check.lean
+```
+
+A payload schema could narrow more of the 223. That schema is a
+stronger premise, one per payload, and this note does not take it
+from tests.
+
 ## What this does not settle
 
-223 of 1,645 is a large cluster and not most of the list. 612 places
-have cause `rule`, split across 290 distinct reasons. 510 have cause
-`library`, split across 167 methods; the ten largest methods cover
-245. No single weak premise found here closes most of the open ways
-in. A ceiling of that kind is the other result of this note.
+223 of 1,645 is a large cluster and not most of the list. Of those
+223, only 15 already carry a check or a conversion on the named line.
+612 places have cause `rule`, split across 290 distinct reasons. 510
+have cause `library`, split across 167 methods; the ten largest
+methods cover 245. No single weak premise found here closes most of
+the open ways in. A ceiling of that kind is the other result of this
+note.
