@@ -141,6 +141,31 @@ module Sigfactory
     # : (Prism::Node?) -> Array[[String?, Integer]]
     def self.reads: (Prism::Node?) -> Array[[ String?, Integer ]]
 
+    # The key of a place that hands params itself on, as `find(params)` does:
+    # whoever gets it may read any key there.
+    ANY_KEY: String
+
+    # Each place under a node where params is no receiver, with its line.
+    # : (Prism::Node?) -> Array[[String?, Integer]]
+    def self.hand_ons: (Prism::Node?) -> Array[[ String?, Integer ]]
+
+    # The rows of reads with a row for each of the keys in place of one that
+    # hands params on.
+    # : (Array[Hash[String, untyped]], Array[String]) -> Array[Hash[String, untyped]]
+    def self.each_key: (Array[Hash[String, untyped]], Array[String]) -> Array[Hash[String, untyped]]
+
+    # The keys that a text reads outside every def, where no reach says for
+    # which action.
+    # : (String) -> Array[String?]
+    def self.loose_keys: (String) -> Array[String?]
+
+    # The keys that a text reads on the params of another object, as
+    # `controller.params[:id]` does: the object may be any controller, in
+    # any action. nil is a key that is no literal. A request answers
+    # `params` with a hash of its own.
+    # : (String) -> Array[String?]
+    def self.outside_keys: (String) -> Array[String?]
+
     # The keys a node writes on params, or "*" for a write of any key: an
     # assignment to params or to the request's parameters, a call that
     # changes them, and any way to them that is not on the list below. The
@@ -296,8 +321,8 @@ module Sigfactory
     # that they run for. `observed` names the modules that
     # nothing but controllers holds ("shared"), with the methods that a
     # library may call by name; a read in any other module is left out.
-    # : (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], String?) -> Hash[String, Array[Hash[String, untyped]]]
-    def self.held_in_modules: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], String?) -> Hash[String, Array[Hash[String, untyped]]]
+    # : (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], String?, Array[String]) -> Hash[String, Array[Hash[String, untyped]]]
+    def self.held_in_modules: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], String?, Array[String]) -> Hash[String, Array[Hash[String, untyped]]]
 
     # Whether a callback of the dispatched class runs the method for the action.
     # : (Hash[String, untyped], String, String) -> bool

@@ -153,7 +153,7 @@ module Sigfactory
         method = entry["methods"][name] ||= { "calls" => calls } #: Hash[String, untyped]
         method["calls"] |= names_in(statement)
       end
-      reads(statement).each { entry["reads"] << { "method" => name, "key" => _1, "line" => _2 } }
+      [*reads(statement), *hand_ons(statement)].each { entry["reads"] << { "method" => name, "key" => _1, "line" => _2 } }
     end
 
     #: (Prism::Node?, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
@@ -183,6 +183,12 @@ module Sigfactory
     def self.read_class(node, entry)
       private = false
       statements(node.body).each do |statement|
+        # A block of the body runs on the controller for whatever its macro
+        # says, and the reach follows defs alone, so a read there names no
+        # method and never holds.
+        unless statement.is_a?(Prism::DefNode) || statement.is_a?(Prism::ClassNode) || statement.is_a?(Prism::ModuleNode)
+          [*reads(statement), *hand_ons(statement)].each { entry["reads"] << { "method" => nil, "key" => _1, "line" => _2 } }
+        end
         case statement
         when Prism::DefNode
           # A method of the class's singleton runs outside a request's
@@ -199,7 +205,7 @@ module Sigfactory
             entry["writes"] |= writes_in(part)
             entry["dynamic"] ||= dynamic?(part)
           end
-          reads(statement).each { entry["reads"] << { "method" => name, "key" => _1, "line" => _2 } }
+          [*reads(statement), *hand_ons(statement)].each { entry["reads"] << { "method" => name, "key" => _1, "line" => _2 } }
         when Prism::CallNode
           if %i[private protected].include?(statement.name) && !statement.receiver && !statement.arguments
             private = true
@@ -358,6 +364,73 @@ module Sigfactory
         stack.concat(current.compact_child_nodes)
       end
       found.sort_by(&:last)
+    end
+
+    # The key of a place that hands params itself on, as `find(params)` does:
+    # whoever gets it may read any key there.
+    ANY_KEY = "*" #: String
+
+    # Each place under a node where params is no receiver, with its line.
+    #: (Prism::Node?) -> Array[[String?, Integer]]
+    def self.hand_ons(node)
+      found = [] #: Array[[String?, Integer]]
+      stack = [[node, nil]] #: Array[[Prism::Node?, Prism::Node?]]
+      while (pair = stack.pop)
+        current, parent = pair
+        next unless current
+
+        found << [ANY_KEY, current.location.start_line] if params_call?(current) && !receiver_of?(current, parent)
+        current.compact_child_nodes.each { stack << [_1, current] }
+      end
+      found.sort_by(&:last)
+    end
+
+    # The rows of reads with a row for each of the keys in place of one that
+    # hands params on.
+    #: (Array[Hash[String, untyped]], Array[String]) -> Array[Hash[String, untyped]]
+    def self.each_key(reads, keys) = reads.flat_map { |read| read.fetch("key") == ANY_KEY ? keys.map { read.merge("key" => _1, "handed" => true) } : [read] }
+
+    # The keys that a text reads outside every def, where no reach says for
+    # which action.
+    #: (String) -> Array[String?]
+    def self.loose_keys(text)
+      return [] unless text.match?(/\bparams\b/)
+
+      found = [] #: Array[String?]
+      stack = [Trees.parse(text).value] #: Array[Prism::Node]
+      while (node = stack.pop)
+        next if node.is_a?(Prism::DefNode)
+
+        if node.is_a?(Prism::CallNode) && node.name == :[] && params_call?(node.receiver)
+          arguments = node.arguments&.arguments || []
+          found << (arguments.one? ? literal(arguments.first) : nil)
+        end
+        stack.concat(node.compact_child_nodes)
+      end
+      found.uniq
+    end
+
+    # The keys that a text reads on the params of another object, as
+    # `controller.params[:id]` does: the object may be any controller, in
+    # any action. nil is a key that is no literal. A request answers
+    # `params` with a hash of its own.
+    #: (String) -> Array[String?]
+    def self.outside_keys(text)
+      return [] unless text.match?(/\.\s*params\b/)
+
+      found = [] #: Array[String?]
+      stack = [Trees.parse(text).value] #: Array[Prism::Node]
+      while (node = stack.pop)
+        if node.is_a?(Prism::CallNode) && node.name == :[]
+          held = node.receiver
+          if held.is_a?(Prism::CallNode) && held.name == :params && held.receiver && !params_call?(held) && !request_call?(held.receiver)
+            arguments = node.arguments&.arguments || []
+            found << (arguments.one? ? literal(arguments.first) : nil)
+          end
+        end
+        stack.concat(node.compact_child_nodes)
+      end
+      found.uniq
     end
 
     # The keys a node writes on params, or "*" for a write of any key: an
@@ -723,10 +796,11 @@ module Sigfactory
                    elsif handed then "the application's code may change the parameters of an object it was handed"
                    else everywhere(observed, views)
                    end
+      spelled = [*classes.values, *modules.values].flat_map { |entry| entry.fetch("reads").filter_map { _1.fetch("key") } }.uniq - [ANY_KEY]
       result = {} #: Hash[String, Array[Hash[String, untyped]]]
       classes.each do |owner, entry|
         next if entry.fetch("reads").empty?
-        result[owner] = entry.fetch("reads").map do |read|
+        result[owner] = each_key(entry.fetch("reads"), spelled).filter_map do |read|
           key = read.fetch("key")
           reachers = reach[[owner, read.fetch("method")]].sort
           met = reachers.flat_map { by_action.fetch(_1, nil) || [] }
@@ -735,14 +809,25 @@ module Sigfactory
           block = everywhere || (key.nil? ? "the key is no literal" : blocked(reachers, key, dispatched, classes, modules))
           missing = met.find { !_1.fetch("required").include?(key) }
           reason = block ||
-            if reachers.empty? then "no route reaches #{read.fetch('method')}"
+            if read.fetch("method").nil? then "it stands in no method of #{owner}"
+            elsif reachers.empty? then "no route reaches #{read.fetch('method')}"
             elsif missing then "#{missing.fetch('class')}##{missing.fetch('action')} has a route with no :#{key} segment"
             elsif apart.include?([owner, read.fetch("method")]) then "a view may run #{read.fetch('method')}, and a view can be rendered with no request"
             end
+          next if read["handed"] && reason.nil?
+
           read.merge("reason" => reason, "cleared" => block.nil?, "routes" => met.map { _1.fetch("required") }.uniq.sort)
         end
       end
-      result.merge(held_in_modules(summary, observed, views, everywhere))
+      # A block of a module's body, as one of `included`, runs on the class
+      # that includes the module.
+      no_reads = [] #: Array[Hash[String, untyped]]
+      no_routes = [] #: Array[Array[String]]
+      dispatched.each do |klass, facts|
+        loose = facts.fetch("modules").flat_map { |name| each_key(modules.dig(name, "reads") || no_reads, spelled).select { _1.fetch("method").nil? }.map { _1.merge("reason" => "it stands in no method of #{name}", "cleared" => false, "routes" => no_routes) } }
+        chain.(klass).each { |owner| result[owner] = (result[owner] || []) | loose if classes.key?(owner) } if loose.any?
+      end
+      result.merge(held_in_modules(summary, observed, views, everywhere, spelled))
     end
 
     # The reads in the modules that controllers include, as `held` gives
@@ -753,8 +838,8 @@ module Sigfactory
     # that they run for. `observed` names the modules that
     # nothing but controllers holds ("shared"), with the methods that a
     # library may call by name; a read in any other module is left out.
-    #: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], String?) -> Hash[String, Array[Hash[String, untyped]]]
-    def self.held_in_modules(summary, observed, views, everywhere)
+    #: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], String?, Array[String]) -> Hash[String, Array[Hash[String, untyped]]]
+    def self.held_in_modules(summary, observed, views, everywhere, spelled)
       shared = observed["shared"] or return {}
       classes = summary.fetch("classes")
       modules = summary.fetch("modules")
@@ -763,7 +848,7 @@ module Sigfactory
       modules.select { |name, entry| shared.key?(name) && entry.fetch("reads").any? }.to_h do |name, entry|
         holders = dispatched.keys.select { dispatched.fetch(_1).fetch("modules").include?(name) }
         every = observed.fetch("routes").select { holders.include?(_1.fetch("class")) }
-        rows = entry.fetch("reads").map do |read|
+        rows = each_key(entry.fetch("reads"), spelled).filter_map do |read|
           key, method = read.values_at("key", "method")
           routes = every #: Array[Hash[String, untyped]]
           routes = every.select { ran?(dispatched.fetch(_1.fetch("class")), method, _1.fetch("action")) } if (observed["by_callback"] || []).include?(method)
@@ -777,6 +862,8 @@ module Sigfactory
             elsif viewed.include?([name, method]) then "a view may run #{method}, and a view can be rendered with no request"
             elsif shared.fetch(name).include?(method) then "a library may call #{method} by its name"
             end
+          next if read["handed"] && reason.nil?
+
           read.merge("reason" => reason, "cleared" => false, "routes" => routes.map { _1.fetch("required") }.uniq.sort)
         end
         [name, rows]

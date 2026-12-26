@@ -2563,7 +2563,11 @@ def self.check_scripts = @check_scripts
         # module with params of its own keeps them all as they are.
         own = [*classes.slice(*parents.keys).values, *summary.fetch("modules").values].any? { |entry| %w[params params=].any? { entry.fetch("methods").key?(_1) } }
         writable += observed.fetch("shared").keys unless own
-        RouteReach.typed(reads, parents, writable, above: above(owners, observed.fetch("shared").keys)).sort.map do |owner, keys|
+        # A block outside app/ may run on any controller, as one of on_load
+        # does, and any text may read the params of a controller it holds.
+        loose = libraries.values.flat_map { RouteReach.loose_keys(_1) } + [*texts.values, *libraries.values, *views.values].flat_map { RouteReach.outside_keys(_1) }
+        typed = RouteReach.typed(reads, parents, writable, above: above(owners, observed.fetch("shared").keys)).transform_values { loose.include?(nil) ? [] : _1 - loose }
+        typed.select { _2.any? }.sort.map do |owner, keys|
           { "controller" => owner, "names" => keys.sort.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | "),
             "parameters" => "#{PARAMETERS}::#{owner.gsub("::", "_")}" }
         end

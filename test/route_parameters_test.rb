@@ -212,4 +212,46 @@ class RouteParametersTest < Minitest::Test
       refute File.exist?(File.join(dir, "sig/sigfactory/_route_parameters.rbs"))
     end
   end
+
+  # A read of params in a form that no rule follows takes the contract away
+  # from every controller. Then no file declares the interface that self of a
+  # concern names, and a check must not find `params` missing there.
+  def test_a_concern_keeps_params_where_the_contract_goes
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
+      config = File.join(dir, "config/application.rb")
+      File.write(config, File.read(config).sub('require "rails"', "require \"rails\"\nrequire \"action_controller/railtie\""))
+      FileUtils.mkdir_p(File.join(dir, "app/controllers/concerns"))
+      File.write(File.join(dir, "config/routes.rb"), "Rails.application.routes.draw do\n  resources :parcels, only: :show\n  resources :stamps, only: %i[index show]\nend\n")
+      File.write(File.join(dir, "app/controllers/concerns/finds_parcel.rb"), "module FindsParcel\n  def find_parcel\n    @parcel = params[:id]\n  end\nend\n")
+      File.write(File.join(dir, "app/controllers/parcels_controller.rb"), <<~'APP')
+        class ParcelsController < ActionController::Base
+          include FindsParcel
+
+          def show
+            @code = params[:id]
+            find_parcel
+          end
+        end
+      APP
+      File.write(File.join(dir, "app/controllers/stamps_controller.rb"), <<~'APP')
+        class StampsController < ActionController::Base
+          def index
+            given = params
+            @stamp = given[:id]
+          end
+
+          def show
+            @code = params[:id]
+          end
+        end
+      APP
+      status, out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, out + err
+      refute File.exist?(File.join(dir, "sig/sigfactory/_route_parameters.rbs"))
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      refute_match(/finds_parcel/, out + err)
+    end
+  end
 end

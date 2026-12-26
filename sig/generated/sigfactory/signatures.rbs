@@ -782,9 +782,14 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs contracts: Array[Contracts::Contract]
+    # written gives the text of the route parameters as it stands. The rounds
+    # may take their contract away for a place in the app's texts, which the
+    # writer here is not told of, and a self that names an interface which no
+    # file declares answers nothing.
     # @rbs checking: bool
-    # : (Facts, Declarations, Array[Outline::Namespace], ?Array[Contracts::Contract], ?checking: bool) -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
-    def self.known: (Facts, Declarations, Array[Outline::Namespace], ?Array[Contracts::Contract], ?checking: bool) -> [ ^(String) -> bool, ^(String) -> String?, ^(String) -> String? ]
+    # @rbs written: ^() -> String?
+    # : (Facts, Declarations, Array[Outline::Namespace], ?Array[Contracts::Contract], ?checking: bool, ?written: ^() -> String?) -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
+    def self.known: (Facts, Declarations, Array[Outline::Namespace], ?Array[Contracts::Contract], ?checking: bool, ?written: ^() -> String?) -> [ ^(String) -> bool, ^(String) -> String?, ^(String) -> String? ]
 
     # The facts with the classes and modules read from source added to
     # their namespaces, each written name resolved first. A class or module
@@ -1012,6 +1017,8 @@ module Sigfactory
 
       @contracted: Hash[[ String, String ], String]
 
+      @params_with_keys: Hash[String, Hash[String, String]]?
+
       @answered: Hash[String, Array[String]]
 
       # by model, what its relations run on it
@@ -1046,8 +1053,6 @@ module Sigfactory
       @late: Hash[String, Array[[ Regexp, String ]]]
 
       @below: Hash[[ String, bool ], Hash[String?, String]]
-
-      @mixed_helper_holders: Hash[String, Array[String]]?
 
       @helper_views: Hash[String, Array[Facts::View]]
 
@@ -1096,6 +1101,8 @@ module Sigfactory
       @facts: Facts
 
       @models: Hash[String, Model]
+
+      @mixed_helper_holders: Hash[String, Array[String]]?
 
       @tested: Hash[String, String]
 
@@ -1434,6 +1441,25 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> String
       def instance: (String) -> String
+
+      # The keys of a controller's params hold where its own defs read them,
+      # which are the reads that RouteReach follows to the routes. A def of
+      # the one module that only this class includes is none of them: an
+      # action with no such key may run it. So self there answers `params`
+      # with the module's own keys, or with none.
+      # @rbs name: String -- the class
+      # @rbs mod: String -- the module
+      # @rbs written: String -- the file of the route parameters
+      # : (String, String, String) -> String
+      def with_plain_params: (String, String, String) -> String
+
+      # An interface in RBS alone, whose name goes on with the class of the
+      # keys where the module has some.
+      PLAIN_PARAMS: String
+
+      # The rows of the route parameters that the signatures write, by class.
+      # : () -> Hash[String, Hash[String, String]]
+      def params_with_keys: () -> Hash[String, Hash[String, String]]
 
       # Whether a class or module prepends the module named, so that a
       # concern's prepended block runs.
