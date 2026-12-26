@@ -9,6 +9,15 @@ require_relative "changed_tests"
 # and bin/probe. A change to their inputs outside this list runs in full.
 module CIImpact
   ORDINARY = %r{\A(?:lib/.+\.rb|sig/generated/.+\.rbs|test/(?:.+_test\.rb|probes/[^/]+/[^/]+\.rb)|changelog/unreleased/[^/]+\.md|docs/.+|[^/]+\.md)\z}
+  # The development stubs check lib itself, not the projects it writes.
+  # Keep routing verified, types and scarp independently. Never
+  # count a README or a verification script as a library's matching test.
+  SUPPORT = %r{\A(?:
+    sig-deps/[^/]+\.rbs |
+    \.agents/skills/[^/]+/SKILL\.md |
+    test/probes/[^/]+/README\.md |
+    verification/(?:README\.md|(?:leaks|inference|promises|targets)/[^/]+\.(?:rb|lean|md))
+  )\z}x
   CORE = %r{\Alib/sigfactory(?:\.rb|/(?:contracts|definitions|bodies|closed_world|signatures|reading|writer|reflect)(?:/|\.rb))}
   # Never defer the group and owner regressions, even on unrelated edits.
   CRITICAL = %w[expect-owners group-dispatch spec-groups rspec-let class-method-overrides unlisted-overrides guarded-reads].freeze
@@ -28,8 +37,15 @@ module CIImpact
 
   def self.full?(paths)
     return false if !paths.empty? && (paths - TOOLING).empty?
-    paths.empty? || paths.any? { |path| !path.ascii_only? || !ORDINARY.match?(path) || CORE.match?(path) || path.start_with?("test/fixture/") } ||
-      (paths.any? { _1.start_with?("lib/") } && paths.none? { _1.start_with?("test/") && File.file?(_1) })
+    return true if paths.empty?
+
+    paths.each do |path|
+      return true if !path.ascii_only? || CORE.match?(path) || path.start_with?("test/fixture/")
+      return true unless ORDINARY.match?(path) || SUPPORT.match?(path)
+    end
+
+    paths.any? { _1.start_with?("lib/") } &&
+      paths.none? { _1.start_with?("test/") && _1.end_with?(".rb") && File.file?(_1) }
   end
 
   def self.tests(paths, files, times)
