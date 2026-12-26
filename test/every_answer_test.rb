@@ -8,6 +8,22 @@ require "sigfactory/every_answer"
 
 # What the bodies that answer a name in a process give.
 class EveryAnswerTest < Minitest::Test
+  def test_the_owner_and_its_ancestors_may_replace_equal
+    mod = Class.new do
+      def self.equal? = true
+      def empty? = false
+    end
+    front = Module.new do
+      def self.equal?(*) = raise
+      def empty? = super
+    end
+    reader = Sigfactory::EveryAnswer.new([mod]) { _1 }
+    assert_equal [mod], reader.send(:own, mod, mod.instance_method(:empty?)).map(&:owner)
+    mod.prepend(front)
+    reader = Sigfactory::EveryAnswer.new([mod]) { _1 }
+    assert_equal [mod], reader.send(:own, mod, mod.instance_method(:empty?)).map(&:owner)
+  end
+
   # A body of `nil?` with the kinds it gives and the names it asks.
   BODIES = {
     "true" => [[:bool], []],

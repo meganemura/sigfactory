@@ -163,6 +163,8 @@ class TestedValuesTest < Minitest::Test
       Sigfactory::TestedValues.new([call], ->(_) { false }, ->(_) { false }, ->(_, _) { defines }) { "list = []; #{text}" }.given?(row.with(column: row.column + 11))
     end
     assert settled.call("::Array[::String]")
+    refute settled.call("::Set[::String]", "Set[**{}].first.size", reached: "::Enumerable#first")
+    assert settled.call("::Set[::String]", "Set['x', **{}].first.size", reached: "::Enumerable#first")
     assert settled.call("::Array[::String]", "puts list.first.size if list.size > 0\n")
     ["::Array[(::String | nil)]", "::Array[::String?]", "::Array[untyped]", "::Hash[::String, ::String]", nil].each { refute settled.call(_1), _1 }
     refute settled.call("::Array[::String]", "puts list.first.size if list.empty?\n")

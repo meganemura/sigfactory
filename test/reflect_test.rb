@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "sigfactory/booted/lookup"
 require "tmpdir"
 require "sigfactory/reflect"
 
@@ -244,6 +245,36 @@ class ReflectTest < Minitest::Test
     assert_equal "File::Stat", reader.resolve("File::Stat", ["ReflectTest::Unloaded"])
     assert_equal "ReflectTest::Shelf", reader.resolve("Shelf::BLANK", ["ReflectTest::Unloaded", "ReflectTest"])
     assert_nil reader.resolve("Missing", ["ReflectTest::Unloaded"])
+  end
+
+  module Marked
+    def self.equal? = false
+  end
+
+  class Marker
+    TOKEN = 1
+    attr_writer :tag
+
+    def self.equal? = true
+  end
+
+  class MarkedItem < Marker
+    include Marked
+    def self.equal?(*) = raise
+  end
+
+  def test_booted_lookup_reads_owners_and_constants_without_calling_equal
+    assert_equal [["ReflectTest::Marker::TOKEN"], []], Sigfactory::Lookup.held(Marker, []).drop(1)
+    assert_equal ["@tag"], Sigfactory::Lookup.writers(Marker)
+    assert_includes Sigfactory::Lookup.methods(Marker), "tag="
+  end
+
+  def test_a_namespace_never_asks_the_application_which_object_it_is
+    result = reader.send(:namespace, MarkedItem, outside: true)
+    assert_equal "ReflectTest::Marker", result[:superclass]
+    assert_equal ["ReflectTest::Marked"], result[:includes]
+    assert Sigfactory::Reflect.public_constant?(Marker)
+    assert Sigfactory::Reflect.public_constant?(MarkedItem)
   end
 
   def test_the_superclass_skips_anonymous_classes_and_stops_at_the_root

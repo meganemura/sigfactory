@@ -5,6 +5,7 @@ require "prism"
 require_relative "../conditions"
 require_relative "../diagnosis"
 require_relative "../parameters"
+require_relative "../picked_values"
 require_relative "filled_texts"
 require_relative "../filtered_lists"
 require_relative "../results"
@@ -316,10 +317,10 @@ module Sigfactory
     #: (Prism::Node?) -> bool
     def filled?(node)
       case node
-      when Prism::ArrayNode, Prism::HashNode then node.elements.any? { !_1.is_a?(Prism::SplatNode) && !_1.is_a?(Prism::AssocSplatNode) }
+      when Prism::ArrayNode, Prism::HashNode then node.elements.any? { PickedValues.element?(_1) }
       when Prism::CallNode
         # `Set[1, 2]`
-        node.name == :[] && node.receiver&.slice&.delete_prefix("::") == "Set" && !@defines.call("[]", "Set") && (node.arguments&.arguments || []).any? { !_1.is_a?(Prism::SplatNode) }
+        node.name == :[] && node.receiver&.slice&.delete_prefix("::") == "Set" && !@defines.call("[]", "Set") && (node.arguments&.arguments || []).any? { PickedValues.element?(_1) }
       else false
       end
     end

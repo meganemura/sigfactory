@@ -1366,8 +1366,8 @@ def self.check_scripts = @check_scripts
             next if text.nil? || !Reflect.ask(model, :method_defined?, reader.to_sym, false)
             # A model below may declare the has_one again with another class.
             held = [model, *model.descendants].all? do |each|
-              each.reflect_on_association(reflection.name)&.klass.equal?(reflection.klass) &&
-                %W[#{reflection.name} build_#{reflection.name}].all? { Reflect.ask(each, :instance_method, _1.to_sym).owner.equal?(made) }
+              Reflect.same?(each.reflect_on_association(reflection.name)&.klass, reflection.klass) &&
+                %W[#{reflection.name} build_#{reflection.name}].all? { Reflect.same?(Reflect.ask(each, :instance_method, _1.to_sym).owner, made) }
             end
             next unless held
 
@@ -1394,13 +1394,13 @@ def self.check_scripts = @check_scripts
         module_of = devise.const_get(:Models).const_get(:Authenticatable)
         mailer = devise.mailer
         name = mailer.is_a?(Class) && mailer < ActionMailer::Base ? Reflect.ask(mailer, :name) : nil
-        next [] unless name && Object.const_get(name.to_s).equal?(mailer)
+        next [] unless name && Reflect.same?(Object.const_get(name.to_s), mailer)
 
         texts = %i[to_str to_sym to_path]
         records = ObjectSpace.each_object(Class).select { |each| !Reflect.ask(each, :singleton_class?) && Reflect.ask(each, :include?, module_of) }
         sure = records.all? do |each|
           each < ActiveRecord::Base && Reflect.ask(each, :name) &&
-            Reflect.ask(each, :instance_method, :devise_mailer).owner.equal?(module_of) &&
+            Reflect.same?(Reflect.ask(each, :instance_method, :devise_mailer).owner, module_of) &&
             texts.none? { |text| Reflect.ask(each, :method_defined?, text) || Reflect.ask(each, :private_method_defined?, text) } &&
             missing_to_rails?(each) &&
             Reflect.ask(each, :instance_method, :attribute_missing).owner == ActiveModel::AttributeMethods &&
@@ -1409,7 +1409,7 @@ def self.check_scripts = @check_scripts
         above, beside = [mailer, mailer.singleton_class].map { |each| each.ancestors.filter_map { Reflect.ask(_1, :name) }.uniq.join(" ") }
         # A macro of a gem may make a helper of what it is given behind the record.
         plain = !helped?(mailer) && records.all? do |each|
-          Reflect.ask(each, :instance_method, :to_s).owner.equal?(Kernel) && Reflect.ask(each, :instance_method, :to_ary).owner == ActiveRecord::Core &&
+          Reflect.same?(Reflect.ask(each, :instance_method, :to_s).owner, Kernel) && Reflect.ask(each, :instance_method, :to_ary).owner == ActiveRecord::Core &&
             !(each.attribute_names + each.attribute_aliases.keys).intersect?(%w[to_s to_ary])
         end
         apart, hooked = sure ? harmless(records, RECORD_ASKED) : ["", ""]
@@ -1554,7 +1554,7 @@ def self.check_scripts = @check_scripts
 
         singleton = Object.instance_method(:singleton_class).bind_call(held)
         own = Module.instance_method(:instance_methods).bind_call(singleton, false) + Module.instance_method(:private_instance_methods).bind_call(singleton, false)
-        next [] unless own.empty? && Module.instance_method(:ancestors).bind_call(singleton)[1].equal?(klass)
+        next [] unless own.empty? && Reflect.same?(Module.instance_method(:ancestors).bind_call(singleton)[1], klass)
 
         Subclasses.unspelled?(/@@sanitizer\b|class_variable_set/) ? [{}] : [] #: Array[Hash[String, String]]
       rescue NameError, TypeError
@@ -1872,7 +1872,7 @@ def self.check_scripts = @check_scripts
         next unless name && spelled.include?(name)
 
         kind =
-          if held.any? { _1.equal?(each) } then :apart
+          if held.any? { Reflect.same?(_1, each) } then :apart
           elsif asked.any? { |one| Reflect.ask(each, :method_defined?, one) || Reflect.ask(each, :private_method_defined?, one) } then :answers
           else hooked?(each) ? :hooked : :apart
           end
@@ -1958,20 +1958,20 @@ def self.check_scripts = @check_scripts
       def self.own?(base)
         instance = base.instance_method(:attachment_reflections).owner
         singleton = base.method(:attachment_reflections).owner
-        return false unless instance.equal?(base) && singleton.equal?(base.singleton_class)
+        return false unless Reflect.same?(instance, base) && Reflect.same?(singleton, base.singleton_class)
 
         others = [] #: Array[Module]
         Reflect.modules.each do |mod|
           next unless %i[method_defined? private_method_defined?].any? { Reflect.ask(mod, _1, :attachment_reflections) }
 
           owner = Reflect.ask(mod, :instance_method, :attachment_reflections).owner
-          others << owner unless owner.equal?(instance) || owner.equal?(singleton)
+          others << owner unless Reflect.same?(owner, instance) || Reflect.same?(owner, singleton)
         end
         others.uniq!
         return true if others.empty?
         return false if others.any? { _1.is_a?(Class) }
 
-        Reflect.modules.none? { |mod| others.any? { |other| !other.equal?(mod) && Reflect.ancestors_of(mod).any? { _1.equal?(other) } } }
+        Reflect.modules.none? { |mod| others.any? { |other| !Reflect.same?(other, mod) && Reflect.ancestors_of(mod).any? { Reflect.same?(_1, other) } } }
       end
     end
 
@@ -2904,7 +2904,7 @@ def self.check_scripts = @check_scripts
         finders = Object.const_get("ActiveRecord::SecurePassword::ClassMethods") #: untyped
         held = each_model.select do |model|
           [*model.attribute_types.keys, *model.attribute_aliases.keys].any? { _1.end_with?("_digest") } &&
-            Object.instance_method(:method).bind_call(model, :authenticate_by).owner.equal?(finders) && forwarded?(model, :authenticate_by)
+            Reflect.same?(Object.instance_method(:method).bind_call(model, :authenticate_by).owner, finders) && forwarded?(model, :authenticate_by)
         end
         held.map { { "model" => _1.name } }
       rescue StandardError
@@ -3068,7 +3068,7 @@ def self.check_scripts = @check_scripts
       def self.digests?
         held = Object.const_get("ActiveSupport::Digest").hash_digest_class
         [Object.const_get("OpenSSL::Digest"), Object.const_get(:Digest)].any? do |library|
-          library.constants(false).any? { library.const_get(_1).equal?(held) }
+          library.constants(false).any? { Reflect.same?(library.const_get(_1), held) }
         end && Subclasses.unspelled?(DIGEST)
       end
 
@@ -3789,7 +3789,7 @@ def self.check_scripts = @check_scripts
       #: (untyped) -> bool
       def self.own_new?(klass)
         found = Reflect.ask(klass, :method, :new)
-        found.owner.equal?(ActiveRecord::Inheritance::ClassMethods) && found.super_method&.owner.equal?(Class)
+        Reflect.same?(found.owner, ActiveRecord::Inheritance::ClassMethods) && Reflect.same?(found.super_method&.owner, Class)
       end
 
       # What one factory, with the traits it was given, gives.
@@ -4058,7 +4058,7 @@ def self.check_scripts = @check_scripts
     def self.nil_answers
       names = ask(NilClass, :public_instance_methods) #: Array[Symbol]
       missing = ask(NilClass, :instance_method, :method_missing) #: untyped
-      names |= [:method_missing] unless missing.owner.equal?(BasicObject) && missing.source_location.nil?
+      names |= [:method_missing] unless Reflect.same?(missing.owner, BasicObject) && missing.source_location.nil?
       names.map(&:to_s).sort
     end
 
@@ -4069,7 +4069,7 @@ def self.check_scripts = @check_scripts
     def self.class_answers
       names = ask(Class, :public_instance_methods) #: Array[Symbol]
       missing = ask(Class, :instance_method, :method_missing) #: untyped
-      names |= [:method_missing] unless missing.owner.equal?(BasicObject) && missing.source_location.nil?
+      names |= [:method_missing] unless Reflect.same?(missing.owner, BasicObject) && missing.source_location.nil?
       names.map(&:to_s).sort
     end
 
@@ -4099,7 +4099,7 @@ def self.check_scripts = @check_scripts
     # @rbs name: Symbol
     #: (untyped, Symbol) -> bool
     def self.kernels?(on, name)
-      ask(on, :instance_method, name).owner.equal?(Kernel)
+      Reflect.same?(ask(on, :instance_method, name).owner, Kernel)
     rescue NameError
       false
     end
@@ -4198,7 +4198,7 @@ def self.check_scripts = @check_scripts
         targets = klass.reflect_on_all_associations(:belongs_to).filter_map do |reflection|
           target = association_target(klass, reflection.name)
           name = target && Namespaces::MODULE_NAME.bind_call(target)
-          [reflection.name.to_s, name] if name && family.all? { association_target(_1, reflection.name).equal?(target) }
+          [reflection.name.to_s, name] if name && family.all? { Reflect.same?(association_target(_1, reflection.name), target) }
         end
         [klass.name, targets.sort.to_h]
       end.reject { |_, targets| targets.empty? }
@@ -4244,7 +4244,7 @@ def self.check_scripts = @check_scripts
         rescue NameError
           nil
         end
-        next if method && (method.owner.equal?(Kernel) || (method.source_location.nil? && Namespaces::MODULE_NAME.bind_call(method.owner).nil?))
+        next if method && (Reflect.same?(method.owner, Kernel) || (method.source_location.nil? && Namespaces::MODULE_NAME.bind_call(method.owner).nil?))
 
         name = Namespaces::MODULE_NAME.bind_call(klass)
         name unless name&.start_with?("Sigfactory::")
@@ -4361,7 +4361,7 @@ def self.check_scripts = @check_scripts
           # that may run before it is made.
           reader = model.method(:signed_id_verifier).owner
           kept << model.signed_id_verifier if blobs&.equal?(reader)
-          (reader.equal?(ActiveRecord::SignedId::ClassMethods) || blobs&.equal?(reader)) && kept.all? { _1.instance_of?(ActiveSupport::MessageVerifier) }
+          (Reflect.same?(reader, ActiveRecord::SignedId::ClassMethods) || blobs&.equal?(reader)) && kept.all? { _1.instance_of?(ActiveSupport::MessageVerifier) }
         end
         table = ActiveRecord.message_verifiers if ActiveRecord.respond_to?(:message_verifiers)
         ours &&= table.nil? || table.instance_of?(ActiveSupport::MessageVerifiers)
@@ -4545,10 +4545,10 @@ def self.check_scripts = @check_scripts
         owner = Object.const_get(path)
         owner = owner.singleton_class if kind == "."
         ours = lookup.bind_call(owner, name)
-        holders = owner.equal?(Kernel) ? [owner] : (below[owner] ||= modules.select { under.bind_call(_1, owner) })
+        holders = Reflect.same?(owner, Kernel) ? [owner] : (below[owner] ||= modules.select { under.bind_call(_1, owner) })
         answers = holders.filter_map do |holder|
           method = lookup.bind_call(holder, name)
-          next if method.owner.equal?(ours.owner) && own.call(method)
+          next if Reflect.same?(method.owner, ours.owner) && own.call(method)
 
           Namespaces::MODULE_NAME.bind_call(method.owner) || "(no name)"
         rescue NameError
@@ -4587,8 +4587,8 @@ def self.check_scripts = @check_scripts
         hosts = every.select { ask(_1, :<=, mod) }
         held = hosts.all? do |host|
           defs = write.through.merge(group.to_h { |_, each| [each.method, each.defined] })
-          defs.all? { |name, line| (body = ask(host, :instance_method, name)).owner.equal?(mod) && body.source_location == [file, line] } &&
-            ask(host, :instance_method, :class).owner.equal?(Kernel) && (on = ask(host, :method, write.calls.first)).owner.equal?(Module) && on.source_location.nil?
+          defs.all? { |name, line| Reflect.same?((body = ask(host, :instance_method, name)).owner, mod) && body.source_location == [file, line] } &&
+            Reflect.same?(ask(host, :instance_method, :class).owner, Kernel) && Reflect.same?((on = ask(host, :method, write.calls.first)).owner, Module) && on.source_location.nil?
         end
         next unless held
 
@@ -4607,7 +4607,7 @@ def self.check_scripts = @check_scripts
     def self.strings_own?(call, support)
       method = ask(String, :instance_method, call)
       at = method.source_location&.first
-      method.owner.equal?(String) && (at.nil? || (!support.nil? && at.start_with?("#{support}/")))
+      Reflect.same?(method.owner, String) && (at.nil? || (!support.nil? && at.start_with?("#{support}/")))
     rescue NameError
       false
     end
@@ -4984,7 +4984,7 @@ def self.check_scripts = @check_scripts
 
         inherited = ancestors_of((ask(mod, :superclass) if Class === mod)) #: Array[Module]
         ancestors_of(mod).each do |concern|
-          hosts.fetch(concern) << mod if concerns.key?(concern) && inherited.none? { _1.equal?(concern) }
+          hosts.fetch(concern) << mod if concerns.key?(concern) && inherited.none? { Reflect.same?(_1, concern) }
         end
       end
       # Each call of a method that makes the module makes another one with
@@ -5025,7 +5025,7 @@ def self.check_scripts = @check_scripts
           next unless names.include?(name)
 
           method = Module.instance_method(:instance_method).bind_call(mod, name)
-          method = method.super_method while method && !method.owner.equal?(mod)
+          method = method.super_method while method && !Reflect.same?(method.owner, mod)
           next unless method
 
           at = place(method.source_location, root) or next
@@ -5040,7 +5040,7 @@ def self.check_scripts = @check_scripts
         owners = found.fetch(key)
         owner = owners.first
         next unless owners.one? && Class === owner && public_constant?(owner)
-        next unless Module.instance_method(:instance_method).bind_call(owner.singleton_class, :define_method).owner.equal?(Module)
+        next unless Reflect.same?(Module.instance_method(:instance_method).bind_call(owner.singleton_class, :define_method).owner, Module)
 
         name = Namespaces::MODULE_NAME.bind_call(owner)
         result[key] = name if name
@@ -5575,7 +5575,7 @@ def self.check_scripts = @check_scripts
         next unless Reflect.ask(klass, :method_defined?, name) || Reflect.ask(klass, :private_method_defined?, name)
 
         method = Reflect.ask(klass, :instance_method, name)
-        next if records_own?(method) || (method.owner.equal?(klass) && !outside?(method, dirs))
+        next if records_own?(method) || (Reflect.same?(method.owner, klass) && !outside?(method, dirs))
 
         [name, definer(method.owner)]
       end.to_h
@@ -5601,7 +5601,7 @@ def self.check_scripts = @check_scripts
           next if records_own?(method) || method.source_location.nil?
 
           key = base == ActiveRecord::Base ? "self.#{name}" : name.to_s
-          found[key] ||= definer(method.owner) unless key.start_with?("self.") && method.owner.equal?(relation) && !RECORD_MAKERS.include?(name)
+          found[key] ||= definer(method.owner) unless key.start_with?("self.") && Reflect.same?(method.owner, relation) && !RECORD_MAKERS.include?(name)
         end
       end
       made = Reflect.ask(klass, :method, :allocate)
@@ -5719,7 +5719,7 @@ def self.check_scripts = @check_scripts
       (Reflect.ask(klass, :public_instance_methods, false) + Reflect.ask(klass, :protected_instance_methods, false)).sort.filter_map do |name|
         method = Reflect.ask(klass, :instance_method, name)
         file, = method.source_location
-        next unless method.owner.equal?(klass) && file && File.expand_path(file).start_with?("#{root}/")
+        next unless Reflect.same?(method.owner, klass) && file && File.expand_path(file).start_with?("#{root}/")
 
         above = method.super_method
         kind = kinds[above.owner] if above
@@ -6634,7 +6634,7 @@ def self.check_scripts = @check_scripts
       return false if name.start_with?("_") || ActiveRecord::Base.respond_to?(name, true)
 
       owner = method.owner
-      Reflect.ask(owner, :singleton_class?) && Reflect.ancestors_of(klass).any? { _1.singleton_class.equal?(owner) && !_1.equal?(ActiveRecord::Base) }
+      Reflect.ask(owner, :singleton_class?) && Reflect.ancestors_of(klass).any? { Reflect.same?(_1.singleton_class, owner) && !Reflect.same?(_1, ActiveRecord::Base) }
     end
 
     # Whether the module is a public constant under its own name: one only
@@ -6651,7 +6651,7 @@ def self.check_scripts = @check_scripts
 
       *path, last = name.split("::")
       parent = path.empty? ? Object : Object.const_get(path.join("::"))
-      Reflect.ask(parent, :constants, false).include?(last.to_sym) && Reflect.ask(parent, :const_get, last, false).equal?(mod)
+      Reflect.ask(parent, :constants, false).include?(last.to_sym) && Reflect.same?(Reflect.ask(parent, :const_get, last, false), mod)
     rescue StandardError, ScriptError
       # A class that failed to load part way, as a gem's can in an
       # environment that lacks its database, loads again when asked for, and
@@ -6691,7 +6691,7 @@ def self.check_scripts = @check_scripts
 
       # Active Record defines them on the first use of a record, and such a
       # library adds its own there.
-      klass.define_attribute_methods unless Reflect.ask(klass, :method, :define_attribute_methods).owner.equal?(ActiveRecord::AttributeMethods::ClassMethods)
+      klass.define_attribute_methods unless Reflect.same?(Reflect.ask(klass, :method, :define_attribute_methods).owner, ActiveRecord::AttributeMethods::ClassMethods)
       names = klass.attribute_names + klass.attribute_aliases.keys
       klass.attribute_method_patterns.flat_map { |pattern| names.map { pattern.method_name(_1).to_s } }.to_set
     end
@@ -6729,7 +6729,7 @@ def self.check_scripts = @check_scripts
 
           method = Reflect.ask(klass, :instance_method, name)
           owner = method.owner
-          next unless owner.equal?(klass) || !public_constant?(owner)
+          next unless Reflect.same?(owner, klass) || !public_constant?(owner)
           next if skip.call(name.to_s, owner) || !outside?(method, dirs)
 
           method_fact(name, false, visibility, method)
@@ -7691,7 +7691,7 @@ def self.check_scripts = @check_scripts
 
         around = @read.keys.flat_map { |name| parts = name.split("::"); (1..parts.size).map { parts.take(_1).join("::") } }.uniq.filter_map { lookup(_1) }
         ask = Kernel.instance_method(:method)
-        return none unless around.all? { |mod| (missing = ask.bind_call(mod, :const_missing)).owner.equal?(Module) && missing.source_location.nil? }
+        return none unless around.all? { |mod| Reflect.same?((missing = ask.bind_call(mod, :const_missing)).owner, Module) && missing.source_location.nil? }
 
         duration = lookup("ActiveSupport::Duration")
         # A module tells no list of its private constants, so the texts give
@@ -7702,7 +7702,7 @@ def self.check_scripts = @check_scripts
         @read.each do |path, mod|
           loadable(mod, hidden).each do |name, value|
             kind = Kernel.instance_method(:class).bind_call(value)
-            next unless PLAIN.include?(kind) || kind.equal?(duration) || made_plainly?(kind)
+            next unless PLAIN.include?(kind) || Reflect.same?(kind, duration) || made_plainly?(kind)
             next unless Kernel.instance_method(:singleton_methods).bind_call(value).empty?
 
             next unless app_constant?(mod, name)
@@ -7741,15 +7741,15 @@ def self.check_scripts = @check_scripts
       #: (untyped, untyped) -> Array[String]
       def element_classes(value, kind)
         none = [] #: Array[String]
-        return none unless kind.equal?(Array) || kind.equal?(Hash)
+        return none unless Reflect.same?(kind, Array) || Reflect.same?(kind, Hash)
 
-        given = kind.equal?(Hash) ? Hash.instance_method(:values).bind_call(value) : value
+        given = Reflect.same?(kind, Hash) ? Hash.instance_method(:values).bind_call(value) : value
         ask = Kernel.instance_method(:class)
         given.filter_map do |each|
           of = ask.bind_call(each)
           if Module === each
             name = MODULE_NAME.bind_call(each)
-            "singleton(#{name})" if name && lookup(name).equal?(each)
+            "singleton(#{name})" if name && Reflect.same?(lookup(name), each)
           elsif !PLAIN.include?(of) && made_plainly?(of)
             MODULE_NAME.bind_call(of).to_s
           end
@@ -7768,11 +7768,11 @@ def self.check_scripts = @check_scripts
       #: (untyped) -> bool
       def made_plainly?(kind)
         name = MODULE_NAME.bind_call(kind)
-        return false if name.nil? || Reflect.ask(kind, :<=, Module) || !lookup(name).equal?(kind)
-        return false if Reflect.ask(kind, :method_defined?, :coerce) || !Reflect.ask(kind, :instance_method, :method_missing).owner.equal?(BasicObject)
+        return false if name.nil? || Reflect.ask(kind, :<=, Module) || !Reflect.same?(lookup(name), kind)
+        return false if Reflect.ask(kind, :method_defined?, :coerce) || !Reflect.same?(Reflect.ask(kind, :instance_method, :method_missing).owner, BasicObject)
 
         found = Kernel.instance_method(:method).bind_call(kind, :new)
-        found.owner.equal?(Class) || (name == "ActiveSupport::SafeBuffer" && found.source_location.nil?)
+        Reflect.same?(found.owner, Class) || (name == "ActiveSupport::SafeBuffer" && found.source_location.nil?)
       rescue NameError
         # Ruby takes `new` away from the classes of `nil` and `Encoding::UTF_8`.
         false
@@ -7859,7 +7859,7 @@ def self.check_scripts = @check_scripts
         return [] if modules.empty?
 
         above = Module.instance_method(:ancestors)
-        bring = every.select { |mod| !(Class === mod) && above.bind_call(mod).any? { |one| modules.any? { _1.equal?(one) } } }
+        bring = every.select { |mod| !(Class === mod) && above.bind_call(mod).any? { |one| modules.any? { Reflect.same?(_1, one) } } }
         bring.map { MODULE_NAME.bind_call(_1).to_s.split("::").last.to_s }.uniq.sort
       end
 
@@ -7954,7 +7954,7 @@ def self.check_scripts = @check_scripts
         bases = read.any? { _1[:self_type] == VIEW } ? [VIEW] : [] #: Array[String]
         read.each do |namespace|
           klass = namespace[:superclass] && lookup(namespace[:superclass])
-          while klass.is_a?(Class) && (name = MODULE_NAME.bind_call(klass)) && !klass.equal?(Object) && !klass.equal?(BasicObject)
+          while klass.is_a?(Class) && (name = MODULE_NAME.bind_call(klass)) && !Reflect.same?(klass, Object) && !Reflect.same?(klass, BasicObject)
             bases << name unless own.include?(name)
             klass = Reflect.ask(klass, :superclass) || break
           end
@@ -8027,7 +8027,7 @@ def self.check_scripts = @check_scripts
         end
         # A class that prepends a module comes after it among its own
         # ancestors.
-        includes = direct(Reflect.ancestors_of(klass).drop_while { !_1.equal?(klass) }.drop(1) - Reflect.ancestors_of(parent)).reject(&skip)
+        includes = direct(Reflect.ancestors_of(klass).drop_while { !Reflect.same?(_1, klass) }.drop(1) - Reflect.ancestors_of(parent)).reject(&skip)
         # A module prepended to the singleton comes before it.
         # The class above BasicObject's singleton is Class, and a
         # module's is Module: what those mix in is theirs.
@@ -8126,7 +8126,7 @@ def self.check_scripts = @check_scripts
           names.sort.filter_map do |name|
             method = Reflect.ask(owner, :instance_method, name)
             # A prepended module's methods are listed as the class's own.
-            next unless method.owner.equal?(owner)
+            next unless Reflect.same?(method.owner, owner)
 
             file, = method.source_location
             next unless file && app_file?(file)
@@ -8153,7 +8153,7 @@ def self.check_scripts = @check_scripts
             # as Reflect's own recorder does for delegate_missing_to: the
             # class's own definition is the one below it.
             method = Reflect.ask(owner, :instance_method, name) #: untyped
-            method = method.super_method while method && !method.owner.equal?(owner)
+            method = method.super_method while method && !Reflect.same?(method.owner, owner)
             next unless method
 
             # A method written in C or in a file Ruby ships is Ruby's,
@@ -8188,7 +8188,7 @@ def self.check_scripts = @check_scripts
         (Reflect.ask(klass, :private_instance_methods, false) & answered).sort.filter_map do |name|
           own, on_itself = [klass, singleton].map do |owner|
             method = Reflect.ask(owner, :instance_method, name) #: untyped
-            method = method.super_method while method && !method.owner.equal?(owner)
+            method = method.super_method while method && !Reflect.same?(method.owner, owner)
             method
           end
           next unless own && on_itself && !name.start_with?("_")
@@ -8210,12 +8210,12 @@ def self.check_scripts = @check_scripts
       # @rbs klass: untyped
       #: (untyped) -> Array[untyped]
       def own_mixins(klass)
-        prepended(klass) + Reflect.ancestors_of(klass).drop_while { !_1.equal?(klass) }.drop(1) - Reflect.ancestors_of(Reflect.ask(klass, :superclass))
+        prepended(klass) + Reflect.ancestors_of(klass).drop_while { !Reflect.same?(_1, klass) }.drop(1) - Reflect.ancestors_of(Reflect.ask(klass, :superclass))
       end
 
       # @rbs klass: untyped
       #: (untyped) -> Array[untyped]
-      def prepended(klass) = Reflect.ancestors_of(klass).take_while { !_1.equal?(klass) }
+      def prepended(klass) = Reflect.ancestors_of(klass).take_while { !Reflect.same?(_1, klass) }
 
       # Whether the module named is one the app's own files define, in one
       # of dirs. A module in an autoloaded directory that Reflect does not
@@ -8424,7 +8424,7 @@ def self.check_scripts = @check_scripts
       #: (untyped) -> Array[String]
       def extended(object)
         singleton = object.singleton_class
-        direct(singleton.ancestors.take_while { !_1.equal?(object.class) } - [singleton])
+        direct(singleton.ancestors.take_while { !Reflect.same?(_1, object.class) } - [singleton])
       end
 
       private
@@ -8595,8 +8595,8 @@ def self.check_scripts = @check_scripts
         {
           name: name,
           kind: klass ? "class" : "module",
-          superclass: stop.nil? || stop.equal?(Object) ? nil : MODULE_NAME.bind_call(stop),
-          includes: direct(Reflect.ancestors_of(mod).drop_while { !_1.equal?(mod) }.drop(1) - Reflect.ancestors_of(stop)),
+          superclass: stop.nil? || Reflect.same?(stop, Object) ? nil : MODULE_NAME.bind_call(stop),
+          includes: direct(Reflect.ancestors_of(mod).drop_while { !Reflect.same?(_1, mod) }.drop(1) - Reflect.ancestors_of(stop)),
           extends: direct(mod.singleton_class.ancestors - [mod.singleton_class] - (klass ? stop.singleton_class : Module).ancestors),
           self_type: self_type,
           constants: loadable(mod).reject { |constant, value| named(value, "#{name}::#{constant}") }.map { _1.first.to_s },
@@ -8730,10 +8730,10 @@ def self.check_scripts = @check_scripts
         return "Action Mailer's delivery job is not loaded" unless defined?(ActionMailer::MailDeliveryJob)
 
         job = mod.delivery_job #: untyped
-        return "its delivery_job is #{Reflect.module_text(job)}" unless job.equal?(ActionMailer::MailDeliveryJob)
+        return "its delivery_job is #{Reflect.module_text(job)}" unless Reflect.same?(job, ActionMailer::MailDeliveryJob)
 
         owner = Reflect.ask(job, :instance_method, :perform).owner
-        return "#{Reflect.module_text(owner)} defines the delivery job's perform" unless owner.equal?(ActionMailer::MailDeliveryJob)
+        return "#{Reflect.module_text(owner)} defines the delivery job's perform" unless Reflect.same?(owner, ActionMailer::MailDeliveryJob)
 
         mailed(mod) || queued(job)
       end
@@ -8872,7 +8872,7 @@ def self.check_scripts = @check_scripts
           file, line = method.source_location
           return nil if (file.nil? || file.start_with?("<internal:")) && [Class, Module, Object, Kernel, BasicObject].any? { _1.equal?(method.owner) }
           # Abstract Controller gives Ruby's own send a second name.
-          return nil if file.nil? && method.original_name == :send && method.owner.equal?(AbstractController::Base)
+          return nil if file.nil? && method.original_name == :send && Reflect.same?(method.owner, AbstractController::Base)
 
           path = file && Reflect.real(file)
           return nil if path && folders.any? { path.start_with?(_1) }
@@ -8927,7 +8927,7 @@ def self.check_scripts = @check_scripts
         # A module with no name, such as the one a Rails engine's `helpers`
         # gives, cannot be written, so it covers none of what it includes.
         modules = ancestors.reject { _1.is_a?(Class) }.select { |mod| Reflect.public_constant?(mod) }
-        modules.reject { |mod| modules.any? { !_1.equal?(mod) && Reflect.ask(_1, :include?, mod) } }.reverse.map { MODULE_NAME.bind_call(_1) }
+        modules.reject { |mod| modules.any? { !Reflect.same?(_1, mod) && Reflect.ask(_1, :include?, mod) } }.reverse.map { MODULE_NAME.bind_call(_1) }
       end
 
       # Every class that includes the module descends from this one, and
@@ -8954,7 +8954,7 @@ def self.check_scripts = @check_scripts
         common = holders.first
         common = Reflect.ask(common, :superclass) until common.nil? || holders.all? { Reflect.ask(_1, :<=, common) }
         common = Reflect.ask(common, :superclass) while common && (common.name.nil? || Reflect.ask(common, :<, mod))
-        common.nil? || common.equal?(Object) || common.equal?(BasicObject) ? nil : common.name
+        common.nil? || Reflect.same?(common, Object) || Reflect.same?(common, BasicObject) ? nil : common.name
       end
 
       # Whether the helper module of a controller's or a mailer's views
@@ -9002,7 +9002,7 @@ def self.check_scripts = @check_scripts
                 # A module the app prepends can define the method too, and
                 # the question is who wrote the class's own definition,
                 # which is the one below it.
-                method = method.super_method while app && method && !method.owner.equal?(holder)
+                method = method.super_method while app && method && !Reflect.same?(method.owner, holder)
                 next unless method
 
                 file = method.source_location&.first
@@ -9016,7 +9016,7 @@ def self.check_scripts = @check_scripts
                 # an instruction sequence rules out a Ruby body, even one
                 # with a destructured (and thus anonymous) argument.
                 if !anywhere && !app && !singleton && file && name.to_s.match?(/\A[a-z_]\w*=\z/) &&
-                   method.owner.equal?(holder) && method.original_name == name &&
+                   Reflect.same?(method.owner, holder) && method.original_name == name &&
                    method.arity == 1 && method.parameters == [[:req]] &&
                    defined?(RubyVM::InstructionSequence) && !RubyVM::InstructionSequence.of(method)
                   entry[:attribute_writer] = true
@@ -9085,7 +9085,7 @@ def self.check_scripts = @check_scripts
         ancestors = asked.fetch("ancestors") ? none : nil
         found = lookup(name)
         unless Module === found
-          return { name: name, kind: found.equal?(UNLOADABLE) ? "unloadable" : "missing", superclass: nil, ancestors: ancestors, singleton_ancestors: ancestors,
+          return { name: name, kind: Reflect.same?(found, UNLOADABLE) ? "unloadable" : "missing", superclass: nil, ancestors: ancestors, singleton_ancestors: ancestors,
                    method_missing: false, singleton_method_missing: false, descendants: false,
                    instance_methods: instance.to_h { [_1, nil] }, singleton_methods: singleton.to_h { [_1, nil] }, constants: constants.to_h { [_1, false] } }
         end
@@ -9172,7 +9172,7 @@ def self.check_scripts = @check_scripts
       # @rbs ancestors: Array[untyped]
       #: (Array[untyped]) -> bool
       def missing?(ancestors)
-        ancestors.take_while { !_1.equal?(Object) && !_1.equal?(BasicObject) }.any? do
+        ancestors.take_while { !Reflect.same?(_1, Object) && !Reflect.same?(_1, BasicObject) }.any? do
           Reflect.ask(_1, :method_defined?, :method_missing, false) || Reflect.ask(_1, :private_method_defined?, :method_missing, false)
         end
       end
@@ -9196,7 +9196,7 @@ def self.check_scripts = @check_scripts
         end
 
         method = Reflect.ask(holder, :instance_method, name)
-        method = Reflect.ask(mod, :instance_method, :initialize) if singleton && name == "new" && method.owner.equal?(Class)
+        method = Reflect.ask(mod, :instance_method, :initialize) if singleton && name == "new" && Reflect.same?(method.owner, Class)
         Reflect.method_fact(name, singleton, visibility, method)
       end
 
@@ -9209,7 +9209,7 @@ def self.check_scripts = @check_scripts
         return nil unless defined?(ActiveRecord::Delegation) && mod.instance_of?(ActiveRecord::Delegation.const_get(:GeneratedRelationMethods))
 
         model = lookup(name_of(mod).to_s.rpartition("::").first)
-        model if model.is_a?(Class) && model < ActiveRecord::Base && model.const_get(:GeneratedRelationMethods, false).equal?(mod)
+        model if model.is_a?(Class) && model < ActiveRecord::Base && Reflect.same?(model.const_get(:GeneratedRelationMethods, false), mod)
       end
 
       # Whether a class or module that descends from the given one or
@@ -9237,7 +9237,7 @@ def self.check_scripts = @check_scripts
       # @rbs name: String
       #: (untyped, String) -> bool
       def constant?(mod, name)
-        [mod, *Reflect.ancestors_of(mod).take_while { !_1.equal?(Object) }].any? { Reflect.ask(_1, :const_defined?, name, false) }
+        [mod, *Reflect.ancestors_of(mod).take_while { !Reflect.same?(_1, Object) }].any? { Reflect.ask(_1, :const_defined?, name, false) }
       rescue NameError
         false
       end
