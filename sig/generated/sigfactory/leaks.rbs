@@ -91,8 +91,8 @@ module Sigfactory
     # Replaying the rule without a call must also remove it from the
     # independent list of possible sites. Otherwise the replay reports the
     # very call just removed as one that the checker failed to read.
-    # : (Hash[[String, bool], UnsharedObjects::Kept], String, bool, Set[[String, Integer]]) -> Hash[[String, bool], UnsharedObjects::Kept]
-    def self.remaining: (Hash[[ String, bool ], UnsharedObjects::Kept], String, bool, Set[[ String, Integer ]]) -> Hash[[ String, bool ], UnsharedObjects::Kept]
+    # : (Hash[[String, bool], UnsharedObjects::Kept], String, bool, Set[[String, Integer]], ?except: String?) -> Hash[[String, bool], UnsharedObjects::Kept]
+    def self.remaining: (Hash[[ String, bool ], UnsharedObjects::Kept], String, bool, Set[[ String, Integer ]], ?except: String?) -> Hash[[ String, bool ], UnsharedObjects::Kept]
 
     # Every reason that keeps a method's parameters untyped, one after the
     # other: what the first one names is taken away and the rule is asked
@@ -137,7 +137,8 @@ module Sigfactory
 
     # Once the first refusal agrees with the rule, remove just that value
     # and ask again. The type left over can itself exceed the written type.
-    # A refusal from a different stage still needs the unread row.
+    # Keep a refusal from an earlier stage alongside the exits. A lost
+    # hash shape is reported only after the rule has visited every exit.
     class Inputs
       # : (String, String, bool, String) -> [Array[String], String?]?
       def exits: (String, String, bool, String) -> [ Array[String], String? ]?
