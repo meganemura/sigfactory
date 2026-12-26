@@ -52,6 +52,13 @@ module Sigfactory
     # : () -> Array[String]
     def patterns: () -> Array[String]
 
+    # Adjacent strings are one literal even though Prism represents
+    # them with the same node as interpolation. Only join known parts.
+    # @rbs node: Prism::Node
+    # @rbs directory: String
+    # : (Prism::Node, String) -> String?
+    def self.written_path: (Prism::Node, String) -> String?
+
     DISPATCH: Regexp
 
     # For gems keep every file on an unresolved load, even beside a

@@ -82,6 +82,42 @@ module Sigfactory
       found.uniq.reject { _1.start_with?("gem:") }
     end
 
+    # Adjacent strings are one literal even though Prism represents
+    # them with the same node as interpolation. Only join known parts.
+    # @rbs node: Prism::Node
+    # @rbs directory: String
+    #: (Prism::Node, String) -> String?
+    def self.written_path(node, directory)
+      case node
+      when Prism::StringNode then return node.unescaped
+      when Prism::EmbeddedStatementsNode, Prism::ParenthesesNode
+        body = node.is_a?(Prism::EmbeddedStatementsNode) ? node.statements : node.body
+        return written_path(body.body.fetch(0), directory) if body.is_a?(Prism::StatementsNode) && body.body.size == 1
+
+        return nil
+      when Prism::InterpolatedStringNode
+        parts = node.parts
+        separator = ""
+      when Prism::CallNode
+        return directory if node.name == :__dir__ && node.receiver.nil?
+        return "." if node.name == :root && node.receiver&.slice == "Rails"
+
+        args = node.arguments&.arguments || []
+        receiver = node.receiver
+        if node.name == :join && receiver&.slice.to_s.delete_prefix("::") == "File"
+          parts = args
+        elsif receiver && %i[+ / join].include?(node.name)
+          parts = [receiver, *args]
+        else
+          return nil
+        end
+        separator = node.name == :+ ? "" : "/"
+      else return nil
+      end
+      strings = parts.filter_map { written_path(_1, directory) }
+      strings.join(separator) if strings.size == parts.size
+    end
+
     DISPATCH = /\b(?:send|__send__|public_send|method|public_method|instance_method|public_instance_method|alias_method|alias)\b(?!:)/ #: Regexp
 
     # For gems keep every file on an unresolved load, even beside a
