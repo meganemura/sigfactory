@@ -1404,7 +1404,9 @@ module Sigfactory
 
         owner, call = @calls.last(2)
         scope = @scope
-        if scope.is_a?(Prism::DefNode) && scope.name.to_s.start_with?("test_") && @calls.one?
+        if scope.is_a?(Prism::DefNode)
+          return false unless !scope.receiver && scope.name.to_s.start_with?("test_") && @calls.one?
+          return false if Trees.nodes(scope).any? { _1.is_a?(Prism::CallNode) && %i[skip pending].include?(_1.name) }
           body = scope.body
           return body.is_a?(Prism::StatementsNode) && body.body.include?(owner)
         end

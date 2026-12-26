@@ -312,7 +312,8 @@ class InterfacesTest < Minitest::Test
     end
     ["def test_one; m(7); end", "test 'one' do; m(key: 7); end",
      "it('one') { Order.new.m(7) }", "specify { m(7) }", "RSpec.describe Q do; context 'nested' do; it { m(7) }; end; end"].each { |text| assert example.call(text), text }
-    ["def helper; m(7); end", "def test_one; m(7) rescue nil; end",
+    ["def test_skip; skip; m(7); end", "def self.test_one; m(7); end", "def helper; it { m(7) }; end",
+     "def helper; m(7); end", "def test_one; m(7) rescue nil; end",
      "test 'one' do; assert_raises { m(7) }; end", "it { expect { m(7) }.to raise_error }",
      "it { m(7) if ready }", "it { n(m(7)) }", "test('x') { -> { m(7) } }",
      "it do; m(7); rescue; nil; end", "def test_m; m(7); rescue; nil; end",
