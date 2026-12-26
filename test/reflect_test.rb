@@ -169,6 +169,20 @@ class ReflectTest < Minitest::Test
     reader
   end
 
+  def test_an_alias_without_a_source_can_hide_a_method_of_an_extended_module
+    labels = Module.new { def label = 1 }
+    plain = Class.new { extend labels }
+    named = Class.new do
+      extend labels
+      singleton_class.alias_method :label, :name
+      singleton_class.alias_method :unrelated, :name
+    end
+    assert_equal 1, plain.label
+    assert_nil named.label
+    assert_empty reader.send(:defined_methods, [plain])
+    assert_equal ["label"], reader.send(:defined_methods, [named]).map { _1[:name] }
+  end
+
   # Ruby lists what a prepended module defines among the class's own
   # methods and answers with the module's definition. The class's own is
   # the one below it, and a method of the module alone is not the class's.
