@@ -827,6 +827,14 @@ class LeaksGroupsTest < Minitest::Test
     assert_nil Sigfactory::Leaks.inspection("an unrelated reason")
   end
 
+  def test_an_unchecked_rest_parameter_names_the_element_type
+    row = Sigfactory::Leaks::Leak.new("desk.rbs", 2, "Integer", "*counts of Desk#save", "unread", nil, "a line of this form is not asked about")
+    text = Sigfactory::Leaks.describe([row], [1])
+    assert_includes text, "written `Integer`"
+    assert_includes text, "every extra positional argument"
+    assert_includes text, "--leaks --json lines 1"
+  end
+
   def test_file_summary_preserves_every_site_and_different_first_unknowns
     rows = ["a.rb:1", "b.rb:1", "a.rb:2", "a.rb:3", "a.rb:4"].map.with_index do |at, i|
       why = "the value passed at #{at} is untyped"
