@@ -3241,8 +3241,10 @@ module Sigfactory
     SPELLED = {
       "ActiveSupport::CachingKeyGenerator#generate_key" => /\bCachingKeyGenerator\b|@(?:cache_keys|key_generator)\b/,
       "Rails::Application#key_generator" => /@key_generators\b/,
-      # A test can install a nearer constant after the application boots.
-      "RSpec::Matchers#expect" => /\b(?:(?:Value|Block)?ExpectationTarget|UndefinedValue)\b/,
+      # Tests can install nearer constants or put a method ahead of the
+      # matcher host after boot. A shared context can supply it to every
+      # group, and ExampleGroup can define it directly.
+      "RSpec::Matchers#expect" => /\b(?:(?:Value|Block)?ExpectationTarget|UndefinedValue|ExampleGroup|include_context|shared_context|shared_examples(?:_for)?)\b/,
       "Rails::<<self#env" => /\bEnvironmentInquirer\b/
     }.freeze #: Hash[String, Regexp]
 
