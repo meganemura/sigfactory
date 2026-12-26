@@ -2,8 +2,8 @@
 
 ## What is unsure
 
-With `Sigfactory.infer_types = true`, sigfactory types results, instance variables, and parameters from the application's own code. The third goal needs it, and the first goal says that no type written may be wrong and no line of the check false.
-It is a setting only because the first goal is not yet shown to hold with it. The setting goes away with the default.
+With `Sigfactory.infer_types = true`, sigfactory types results, instance variables, and parameters from the application's own code. [The goals](../goals.md) ask for a type in every place, and also that no type written is wrong and no line of the check false.
+It is a setting only because the last two are not yet shown to hold with it. The setting goes away with the default.
 
 ## What the code does now
 

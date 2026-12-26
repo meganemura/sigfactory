@@ -66,7 +66,7 @@ class DashboardTest < Minitest::Test
     page = Dashboard.page(Dashboard.runs(history))
     kept = page[page.index("<details")..]
 
-    assert_includes kept, "Rename (goal 2)"
+    assert_includes kept, "Safe renames"
     assert_includes kept, "goal 90%"
     assert_includes kept, %(parcels.json">40%</a>)
   end

@@ -16,12 +16,12 @@ A contract is the rule for the type of a method of Rails or a gem ([chat 7](rail
 
 **Sora**: When is sigfactory finished?
 
-**Haru**: There are three goals.
+**Haru**: There are three goals. They were written anew on 26 December.
 
 ::: pin
-1. **Say nothing false.** The number of false findings is 0.
-2. **Leave almost nothing for a person to write.** With only the types from sigfactory, a tool can safely rename 90% of the app's methods.
-3. **Leave as little `untyped` as possible.** Write all that is known about a value, and no more than that.
+1. **Be useful.** The number of false findings is 0, and a tool can safely rename 90% of the names that the app is free to change.
+2. **Give every place a type.** sigfactory finds the types that the code shows. A coding agent writes the rest. Such a type is a promise that nothing else comes there.
+3. **Take little on trust.** List every line where a promise can break, close what can be closed, and leave a short list for a person to read.
 :::
 
 **Sora**: Rename? I thought this was a tool to find mistakes.
@@ -102,7 +102,7 @@ There are also findings that ask you to write a type somewhere: 26 on CodeTriage
 ::: unpin
 :::
 
-**Sora**: How do you measure the third goal?
+**Sora**: How do you measure the second goal?
 
 **Haru**: We count the places in the app's code that can have a type: what a method returns, its arguments, and instance variables.
 
@@ -174,7 +174,7 @@ is missing
 **Haru**: The newest numbers are always on [the project's page](../). A number that we could not measure is never written as 0.
 
 ::: summary What Sora learned
-- The goals are 0 false findings, 90% of the names safe to rename, and a true type in as many places as possible, toward 100%.
+- The goals are 0 false findings, 90% of the names safe to rename, a type in every place, and a short list of what those types take on trust. The last one has no number yet.
 - Today 62% to 75% of the names can be renamed. Some findings are still false.
 - If you want to use it, try it on your own machine first. Most findings about old code go into the baseline.
 :::

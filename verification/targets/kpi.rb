@@ -17,7 +17,7 @@ require_relative "ledger"
 module Kpi
   VERSION = 1
 
-  # Goal 2 of docs/goals.md: the share of the methods whose name is not
+  # The safe renames of docs/goals.md: the share of the methods whose name is not
   # fixed from outside that the rename tool takes.
   RENAME_GOAL = 0.9
 
