@@ -23,7 +23,7 @@ bundle install
 bundle exec sigfactory init
 ```
 
-**ハル**: 必要な Ruby のバージョンは、使う版の gemspec で確認しよう。sigfactory はまだ 1.0 の前だから、まず手元で試してみて。
+**ハル**: Ruby は 4.0 以上。sigfactory はまだ 1.0 の前だから、まず手元で試してみて。
 
 **ソラ**: ここに出てくるのと、同じ結果になる?
 
@@ -59,13 +59,13 @@ Rails 8.1 以上で SQLite か PostgreSQL を使うアプリなら、データ�
 wrote Steepfile
 wrote config/sigfactory.rb
 wrote .sigfactory/facts.json (8 models)
-wrote 638 files in sig/sigfactory
+wrote 640 files in sig/sigfactory
 wrote .sigfactory/baseline.json
 ```
 
-**ハル**: Shop アプリの出力を抜き出したよ。ファイルの数は Ruby のバージョンや使う gem によって変わるよ。
+**ハル**: 開発に使っている Ruby 4.1 で Shop アプリを動かしたときの出力を抜き出したよ。ファイルの数は Ruby のバージョンや使う gem によって変わるよ。
 
-**ソラ**: 638 個もファイルができてる。読まなきゃだめ?
+**ソラ**: 640 個もファイルができてる。読まなきゃだめ?
 
 **ハル**: 読まなくていい。sigfactory が書いて、sigfactory が直すファイルだから。手で直すこともない。
 
@@ -166,7 +166,7 @@ run sigfactory rbs and commit sig/sigfactory/
 
 **ハル**: だから、`Steepfile`、`config/sigfactory.rb`、`.sigfactory/`、`sig/sigfactory/` はコミットしておく。
 
-**ソラ**: 638 個のファイルも?
+**ソラ**: 640 個のファイルも?
 
 **ハル**: うん。そうすれば、アプリを起動しなくても型を読めるし、型がどう変わったかも差分で見える。
 アプリに聞いたメモの `facts.json` は git に入れない。なければ sigfactory が作り直す。

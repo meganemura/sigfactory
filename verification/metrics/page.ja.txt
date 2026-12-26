@@ -90,8 +90,8 @@ Get type checks in your existing Rails app. <br>No handwritten RBS or RBS collec
 Start with the Rails app you have
 今ある Rails アプリで始める
 
-Check the Ruby requirement in the gemspec for your version. Add the gem and make sure Rails can boot for the first check.
-使用する版の gemspec で必要な Ruby のバージョンを確認します。gem を追加し、最初のチェックで Rails を起動できるようにします。
+Use Ruby 4.0+ and a working development database. Add the gem, then let Rails boot for the first check.
+Ruby 4.0 以上と、動いている開発用データベースを使います。gem を足したら、最初のチェックのときに Rails を起動させます。
 
 Terminal
 ターミナル

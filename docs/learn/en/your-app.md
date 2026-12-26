@@ -23,7 +23,7 @@ bundle install
 bundle exec sigfactory init
 ```
 
-**Haru**: Check the Ruby requirement in the gemspec of the version you install. sigfactory is not at 1.0 yet, so try it on your own machine first.
+**Haru**: You need Ruby 4.0 or later. sigfactory is not at 1.0 yet, so try it on your own machine first.
 
 **Sora**: Will I see the same results as in this chat?
 
@@ -59,13 +59,13 @@ Keep the database running if those files do not settle every table (a database v
 wrote Steepfile
 wrote config/sigfactory.rb
 wrote .sigfactory/facts.json (8 models)
-wrote 638 files in sig/sigfactory
+wrote 640 files in sig/sigfactory
 wrote .sigfactory/baseline.json
 ```
 
-**Haru**: These are excerpts from the sample shop app. The file count can change with the Ruby version and the gems in the bundle.
+**Haru**: These are excerpts from the sample shop app on Ruby 4.1, the version used for development. The file count can change with the Ruby version and the gems in the bundle.
 
-**Sora**: 638 files! Do I have to read them?
+**Sora**: 640 files! Do I have to read them?
 
 **Haru**: No. sigfactory writes those files and keeps them up to date. You never edit them.
 
@@ -167,7 +167,7 @@ run sigfactory rbs and commit sig/sigfactory/
 
 **Haru**: So commit `Steepfile`, `config/sigfactory.rb`, `.sigfactory/`, and `sig/sigfactory/`.
 
-**Sora**: All 638 files?
+**Sora**: All 640 files?
 
 **Haru**: Yes. Then you can read the types without starting the app, and a diff shows how they change.
 The answers from the app, `facts.json`, stay out of git. sigfactory makes them again when they are missing.

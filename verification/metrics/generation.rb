@@ -176,7 +176,7 @@ module Dashboard
       <section class="overview" id="generate">
         <p class="eyebrow">01 / Generate</p>
         <h2>Start with the Rails app you have</h2>
-        <p>Check the Ruby requirement in the gemspec for your version. Add the gem and make sure Rails can boot for the first check.</p>
+        <p>Use Ruby 4.0+ and a working development database. Add the gem, then let Rails boot for the first check.</p>
         <div class="snippets">
           <article><h3>Gemfile</h3><pre>group :development do
         gem "sigfactory", require: false
