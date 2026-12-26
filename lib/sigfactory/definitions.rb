@@ -139,6 +139,22 @@ module Sigfactory
       end
       target = defining(owner, match[4].to_s.to_sym)
       target = Kernel.instance_method(:singleton_class).bind_call(owner) if match[2] || match[3] == "."
+      # The factory names both constructors without a leading ::. A
+      # constant on the factory itself wins over its enclosing module.
+      if key == "RSpec::Expectations::ExpectationTarget.for@0"
+        %i[ValueExpectationTarget BlockExpectationTarget].each do |name|
+          if Module.instance_method(:const_defined?).bind_call(owner, name, false)
+            return ["displaced", "the factory shadows #{name}"]
+          end
+        end
+      end
+      # Syntax.enable_expect installs this nested def on the matcher
+      # host with module_exec. Check that host, including its ancestors,
+      # against the exact nested def before trusting the factory call.
+      if key == "RSpec::Expectations::Syntax#expect@0"
+        target = constant("RSpec::Matchers")
+        return ["unloaded", "RSpec has no matcher host"] unless target
+      end
       # This def sits in config.instance_exec. The receiver is the
       # existing configuration, not the module that encloses the def.
       if key == "RSpec::Rails#infer_spec_type_from_file_location!@0"

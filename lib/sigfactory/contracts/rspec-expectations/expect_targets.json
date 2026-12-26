@@ -1,0 +1,76 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "rspec-expectations/expect_targets: RSpec::Matchers#expect",
+      "premises": [
+        {
+          "gem": "rspec-expectations",
+          "path": "lib/rspec/expectations/syntax.rb",
+          "key": "RSpec::Expectations::Syntax#expect@0",
+          "bodies": [
+            "aeb46dae467859e7a124eeca7e81c964f56f58e145680e04952c844f5a165868"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rspec-expectations",
+          "path": "lib/rspec/expectations/expectation_target.rb",
+          "key": "RSpec::Expectations::ExpectationTarget.for@0",
+          "bodies": [
+            "cfb818031a269a88e41019c2661cd3c913997a0637a2df8829d2a1b9b7252345"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "RSpec::Matchers",
+          "name": "expect",
+          "gem": "rspec-expectations",
+          "path": "lib/rspec/expectations/syntax.rb",
+          "shape": "(?untyped value)",
+          "type": "(untyped value) -> ::RSpec::Expectations::ValueExpectationTarget | () { (?) -> untyped } -> ::RSpec::Expectations::BlockExpectationTarget | (?untyped value) ?{ (?) -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "RSpec::Expectations::Syntax#expect",
+            "RSpec::Expectations::ExpectationTarget.for"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "makes": [
+            "RSpec::Expectations::ValueExpectationTarget",
+            "RSpec::Expectations::BlockExpectationTarget"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the sentinel keeps Module's identity comparison",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}
