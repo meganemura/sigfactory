@@ -199,9 +199,6 @@ module Sigfactory
 
     type place = [ String, Integer, String ]
 
-    # those of them that a method of the class around them calls on self
-    @homes: Set[Prism::Node]
-
     # what the keys that a call joins from parts look like, where it has no other unspelled key
     @shaped: Hash[place, Array[Regexp]]
 
@@ -218,6 +215,8 @@ module Sigfactory
     @records: bool
 
     @assigned: Set[String]
+
+    @other_names: Hash[String, Set[String]]
 
     # in a method of a class of the app, outside every block
     @inside: bool
@@ -269,6 +268,9 @@ module Sigfactory
 
     # those calls, each with the class and the method around it
     @open: Array[[ place, String?, Prism::CallNode, Prism::Node? ]]
+
+    # those of them that a method of the class around them calls on self
+    @homes: Set[Prism::Node]
 
     # the classes, each with a module that it mixes in
     @mixes: Array[[ String, String ]]
@@ -506,6 +508,18 @@ module Sigfactory
     # @rbs family: Array[String]
     # : (String?, Array[String]) -> bool
     def own?: (String?, Array[String]) -> bool
+
+    # A direct second name of a known record does not put a writer
+    # of an unrelated record in reach. A computed or reassigned name may.
+    # @rbs name: String
+    # @rbs family: Array[String]
+    # : (String, Array[String]) -> bool
+    def second_name?: (String, Array[String]) -> bool
+
+    # @rbs name: String
+    # @rbs value: Prism::Node?
+    # : (String, ?Prism::Node?) -> void
+    def assign: (String, ?Prism::Node?) -> void
 
     # Whether a hash given to an object of the class writes to other records
     # too, by the attributes that it nests.

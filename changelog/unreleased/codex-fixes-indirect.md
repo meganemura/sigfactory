@@ -1,1 +1,2 @@
 - Treat unknown attributes sent to an association builder through `send` as possible writes on the associated model.
+- Leave a writer untyped when a constructor under a second constant can give the same class attributes with unknown keys. Keep writers on unrelated records when the second name refers to a known record class.

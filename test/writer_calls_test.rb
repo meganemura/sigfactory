@@ -266,6 +266,18 @@ class WriterCallsTest < Minitest::Test
     end
   end
 
+  def test_a_class_opened_under_a_second_name_can_fill_the_original_record
+    ["Lid = Box", "Lid = ::Box", "::Lid = Box", "Lid ||= Box"].product(["new(row)", "new(**row)", "self.new(row)", "create(row)", "create!(row)"]).each do |source, call|
+      name = call.delete_prefix("self.").split("(").first
+      on = call.start_with?("self.") ? "self" : nil
+      rows = [[1, name, on, "singleton(::Lid)", "::Hash[untyped, untyped]"]]
+      text = "class Box < ApplicationRecord; end; #{source}; class Lid; def self.make(row) = #{call}; end"
+      refute_nil why(text, rows: rows), text
+      assert_nil why("class ApplicationRecord < ActiveRecord::Base; end; #{text}", rows: rows, family: ["Chest"]), text
+      assert_nil why(text.sub(source, "class Lid < ApplicationRecord; end"), rows: rows), text
+    end
+  end
+
   # A call on self in a method of a class makes or fills an object of that
   # class or of one below it, also where the checker does not know the call.
   def test_a_call_on_self_fills_the_class_around_it
