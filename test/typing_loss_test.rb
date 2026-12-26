@@ -53,4 +53,22 @@ class TypingLossTest < Minitest::Test
     assert_equal 3, line[:restoring_line][:line]
     assert_empty TypingLoss.report(FILES, BEFORE, BEFORE)[:newly_untyped]
   end
+
+  def test_draft_cannot_use_a_stale_result_or_variable
+    Dir.mktmpdir do |root|
+      hand = "class Item\n  def self.price: () -> untyped\n  @amount: untyped\nend\n"
+      original = BEFORE.merge("hand/item.rbs" => hand)
+      original.each do |path, text|
+        file = File.join(root, "sig", path)
+        FileUtils.mkdir_p(File.dirname(file))
+        File.write(file, text)
+      end
+      draft = TypingLoss.draft_signatures(root)
+      rows = TypingLoss.report(FILES, BEFORE, draft)[:newly_untyped]
+      assert_equal({ "Item.price" => 2, "Item @amount" => 3 },
+                   rows.to_h { [_1[:subject], _1.fetch(:restoring_line).fetch(:line)] })
+      assert_includes draft.fetch("sigfactory/item.rbs"), "def price: (Integer n)"
+      assert_equal original, TypingLoss.read(File.join(root, "sig"))
+    end
+  end
 end

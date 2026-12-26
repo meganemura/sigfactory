@@ -89,7 +89,18 @@ module TypingLoss
               "Null means unresolved. Repeat rbs, check, stats and leak checks after editing." }
   end
 
-  def run(saved)
+  # Use the same temporary replacements as check-hand. Counting both
+  # declarations can let an old generated result hide a new untyped one.
+  def draft_signatures(root)
+    load File.expand_path("check-hand", __dir__) unless defined?(CheckHand)
+    hand = Sigfactory::Declarations.app_files(root).to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
+    Dir.mktmpdir("typing-loss") do |dir|
+      CheckHand.mirror(root, dir, hand)
+      read(File.join(dir, "sig"))
+    end
+  end
+
+  def run(saved, draft: false)
     root = Dir.pwd
     project = Sigfactory::Project.open(root)
     facts = JSON.parse(File.read(".sigfactory/facts.json"))
@@ -99,13 +110,20 @@ module TypingLoss
     raise ArgumentError, "No Ruby sources in scope" if files.empty?
 
     files.each { |path, text| raise ArgumentError, "Invalid Ruby: #{path}" unless Sigfactory::Trees.of(text).success? }
-    report(files, read(saved), read("sig"))
+    result = report(files, read(saved), draft ? draft_signatures(root) : read("sig"))
+    if draft
+      result[:draft] = true
+      result[:limits] = "Draft only. Stale generated types can hide indirect losses. " + result[:limits]
+    end
+    result
   end
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "usage: bin/typing-loss SAVED_SIG_DIRECTORY" unless ARGV.one?
-  result = TypingLoss.run(ARGV.first)
+  draft = ARGV.first == "--draft"
+  ARGV.shift if draft
+  abort "usage: bin/typing-loss [--draft] SAVED_SIG_DIRECTORY" unless ARGV.one?
+  result = TypingLoss.run(ARGV.first, draft: draft)
   puts JSON.pretty_generate(result)
   exit 1 unless result[:newly_untyped].empty?
 end
