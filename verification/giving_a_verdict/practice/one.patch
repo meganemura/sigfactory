@@ -1,0 +1,14 @@
+diff --git a/lib/sigfactory/next_values.rb b/lib/sigfactory/next_values.rb
+index ac490e4b4..40d31a251 100644
+--- a/lib/sigfactory/next_values.rb
++++ b/lib/sigfactory/next_values.rb
+@@ -44,7 +44,8 @@ module Sigfactory
+                  select filter find_all reject find detect find_index any? all? none? one? count partition
+                  take_while drop_while min_by max_by sort_by uniq select! filter! reject! delete_if keep_if
+                  each_line each_byte each_slice each_cons times upto downto step tap
+-                 find_each find_in_batches in_batches task].to_set.freeze #: Set[Symbol]
++                 sort sort! sort_by! min max minmax minmax_by uniq! rindex bsearch bsearch_index
++                 slice_when chunk_while each_index each_entry find_each find_in_batches in_batches task].to_set.freeze #: Set[Symbol]
+ 
+     # The methods that drop the nil their block gives, as filter_map's
+     # signature says (`U | nil | false` in, `Array[U]` out): a bare `next`

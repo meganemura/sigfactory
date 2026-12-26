@@ -1,0 +1,67 @@
+diff --git a/lib/sigfactory/picked_values.rb b/lib/sigfactory/picked_values.rb
+index fa228532a..6e1df7fa6 100644
+--- a/lib/sigfactory/picked_values.rb
++++ b/lib/sigfactory/picked_values.rb
+@@ -9,7 +9,8 @@ module Sigfactory
+   # place of each pick from a list written out (`[soon, ends_at].min` as
+   # `[soon, ends_at][0] `), every line and column kept, out. Ruby gives nil
+   # there for an empty list alone, and its signatures cannot say that this
+-  # one is not empty. The value is one of the elements, which is what the
++  # one is not empty. A `pop` or a `shift` changes a list that nothing else
++  # holds. The value is one of the elements, which is what the
+   # call gives by the signatures: an element that may be nil stays one.
+   #
+   # A check reads an index. The rounds of body inference read an index as
+@@ -23,7 +24,7 @@ module Sigfactory
+   # Steep or files.
+   module PickedValues
+     # Array's methods that give one element, and nil only where there is none.
+-    NAMES = %i[min max first last sample].freeze #: Array[Symbol]
++    NAMES = %i[min max first last sample pop shift].freeze #: Array[Symbol]
+ 
+     # What a text holds that has such a pick, for a look that parses nothing.
+     LIKELY = /\]\.(?:#{NAMES.join("|")})\b/ #: Regexp
+@@ -32,7 +33,7 @@ module Sigfactory
+ 
+     # The methods of the rounds, each no longer than the pick it stands for,
+     # so a reason can say the pick as the app wrote it.
+-    ELEMENTS = { min: "mi_", max: "ma_", first: "fi_", last: "la_", sample: "sa_" }.freeze #: Hash[Symbol, String]
++    ELEMENTS = { min: "mi_", max: "ma_", first: "fi_", last: "la_", sample: "sa_", pop: "po_", shift: "sh_" }.freeze #: Hash[Symbol, String]
+     SIGNATURE = "class Array[unchecked out Elem]\n#{ELEMENTS.each_value.map { "  def #{_1}: () -> Elem\n" }.join}end\n" #: String
+     STAND_IN = /\]\.(?:#{ELEMENTS.map { |name, method| "#{method} {0,#{name.length - method.length}}" }.join("|")})/ #: Regexp
+ 
+diff --git a/sig/generated/sigfactory/picked_values.rbs b/sig/generated/sigfactory/picked_values.rbs
+index 59827625a..07db1fde1 100644
+--- a/sig/generated/sigfactory/picked_values.rbs
++++ b/sig/generated/sigfactory/picked_values.rbs
+@@ -5,7 +5,8 @@ module Sigfactory
+   # place of each pick from a list written out (`[soon, ends_at].min` as
+   # `[soon, ends_at][0] `), every line and column kept, out. Ruby gives nil
+   # there for an empty list alone, and its signatures cannot say that this
+-  # one is not empty. The value is one of the elements, which is what the
++  # one is not empty. A `pop` or a `shift` changes a list that nothing else
++  # holds. The value is one of the elements, which is what the
+   # call gives by the signatures: an element that may be nil stays one.
+   #
+   # A check reads an index. The rounds of body inference read an index as
+diff --git a/test/picked_values_test.rb b/test/picked_values_test.rb
+index 04457874c..27364b14d 100644
+--- a/test/picked_values_test.rb
++++ b/test/picked_values_test.rb
+@@ -12,6 +12,8 @@ class PickedValuesTest < Minitest::Test
+     "[ soon, ends_at ].min" => "[ soon, ends_at ][0] ",
+     "[count, 0].max.megabytes" => "[count, 0][0] .megabytes",
+     "%w[red blue].sample.upcase" => "%w[red blue][0]    .upcase",
++    "[a, b].pop" => "[a, b][0] ",
++    "[a, *rest].shift.upcase" => "[a, *rest][0]   .upcase",
+     "[*rest, 1].last" => "[*rest, 1][0]  ",
+     "[[a, 1].max, 9].min" => "[[a, 1][0] , 9][0] ",
+     "call([\"é\", b].first)" => "call([\"é\", b][0]   )",
+@@ -50,6 +52,6 @@ class PickedValuesTest < Minitest::Test
+   # be nil only where the element may.
+   def test_ruby_gives_one_of_the_elements
+     lists = [[3, 1], [nil], [nil, nil], ["b", "a", "c"]]
+-    lists.each { |list| NAMES.each { |name| assert_includes list, list.public_send(name) } }
++    lists.each { |list| NAMES.each { |name| assert_includes list, list.dup.public_send(name) } }
+   end
+ end
