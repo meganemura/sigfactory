@@ -30,6 +30,10 @@ module Sigfactory
           elapsed = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to_i
           @err.puts "sigfactory init (#{elapsed}s elapsed) #{@stage}#{", round #{round}" if round}"
           @err.flush
+        rescue IOError, SystemCallError
+          # A disconnected progress reader must not replace the command's
+          # status or original exception when the worker is joined.
+          break
         end
       end
       begin
