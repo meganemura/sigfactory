@@ -1004,3 +1004,27 @@ Test checking is off by default. Our goal is to flag the test lines an app chang
 
 Include tests in the app. Track calls with a known receiver class in examples and setup blocks. When app code changes, aim to flag the test lines it breaks before the suite runs.
 アプリにはテストも含めます。準備の処理やテストの例の中も含めて、受け手のクラスが分かる呼び出しの割合を測ります。アプリの変更で壊れるテストの行を実行前に知らせることを目指します。
+
+App code shows the latest complete, reviewed count for each app (UTC). We skip partial runs and results awaiting review. The total needs all four apps.
+本体はアプリごとに、計測とレビューが済んだ最新の値を載せています（日付は UTC）。部分計測とレビュー待ちの結果は除き、4 つともそろったときだけ合計を出します。
+
+These are derived types. We have no official measurement yet for types written by a coding agent.
+ここで数えた型は導出済み（derived）です。コーディングエージェントが書いた型はまだ公式には計測していません。
+
+No complete reviewed count
+計測とレビューが未完了
+
+Latest generation samples
+型生成の直近の計測
+
+Find a misspelled column in a Rails query. sigfactory reads your app and writes type signatures (RBS) for the checker.
+Rails のクエリでカラム名の打ち間違いを見つけましょう。sigfactory はアプリを読み、チェッカーが使う型の宣言を RBS で書きます。
+
+Start without handwritten types. Review each warning. The checker can miss mistakes and flag valid code. Test checks are off by default.
+手書きの型がなくても始められます。見落としや正しいコードへの指摘もあるので、一つずつ確かめてください。テストのチェックは初期設定ではオフです。
+
+<a1>Try the typo in the sample shop →</a>
+<a1>サンプルの Shop アプリで打ち間違いを試す →</a>
+
+Latest reviewed test measurement for all four apps · {1!} UTC · <a1><code>{2!}</code></a>. Test and template checks were on. Inference was off.
+4 つのアプリのテストでレビューが済んだ最新の計測 · {1} UTC · <a1><code>{2}</code></a>。テストとテンプレートのチェックはオン、型推論はオフです。

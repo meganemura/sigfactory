@@ -108,28 +108,80 @@ module Dashboard
     %(<strong>#{format("%.1f%%", 100.0 * known / total)}</strong><small>#{numbers.join(" / ")}</small>)
   end
 
-  def self.app_and_tests(samples)
+  # Older reviewed rows may predate the extra "forms" setting. Only the
+  # inference-on count is needed here. Never substitute a partial count.
+  def self.reviewed_places(history)
+    samples = {}
+    history.select(&:official?).each do |run|
+      run.targets.each do |app, row|
+        body = row["on"]
+        next unless APPS.include?(app) && body && !body["partial"] && typed(body["total"])&.total&.positive?
+        next if samples[app] && samples[app]["at"] >= row.fetch("at")
+
+        samples[app] = row.merge("body" => body)
+      end
+    end
+    samples
+  end
+
+  # A test total comes from one reviewed commit with the same settings
+  # across all four apps. Do not fill gaps with the first measurement.
+  def self.complete_test_calls?(data)
+    return false unless data.is_a?(Hash) && data.values_at("check_tests", "infer_types", "check_templates") == [true, false, true]
+    return false unless data["unread"] == 0 && !data["incomplete"] && data["files"].is_a?(Integer) && data["files"].positive?
+
+    counts = data.values_at("typed", "interface", "untyped", "error")
+    counts.all? { _1.is_a?(Integer) && _1 >= 0 } && counts.sum.positive? && data["total"].is_a?(Integer) && counts.sum == data["total"]
+  end
+
+  def self.reviewed_tests(history)
+    history.reverse_each.find do |run|
+      next unless run.official?
+
+      ids = APPS.map { |app| run.targets.dig(app, "sample_run") }.uniq
+      next unless ids.size == 1 && ids.first.is_a?(String) && ids.first.match?(/\A[1-9]\d*\z/)
+
+      APPS.all? { |app| complete_test_calls?(run.targets.dig(app, "test_calls")) }
+    end
+  end
+
+  def self.test_measurement(run)
+    unless run
+      return %(<p class="note">First test measurement · 26 December 2026 · <a href="#{REPOSITORY}/commit/b9812881fa58bbc085cb6103404299433e3789a5">b981288</a>. Ruby 4.1.0, scarp 0.4.8, pinned apps without handwritten types. Only <code>check_tests</code> was switched on. Template checks stayed on and inference stayed off.</p>)
+    end
+
+    %(<p class="note">Latest reviewed test measurement for all four apps · #{run.at.utc.to_date} UTC · #{revision(run.sigfactory)}. Test and template checks were on. Inference was off.</p>)
+  end
+
+  def self.app_and_tests(samples, test_run: nil)
     places = APPS.map do |app|
       body = samples.dig(app, "body")
       typed(body["total"]) if body && !body["partial"]
     end
-    calls = APPS.map { FIRST_TEST_CALLS.fetch(_1) }
+    calls = APPS.map do |app|
+      test_run ? test_run.targets.fetch(app).fetch("test_calls").values_at("typed", "total") : FIRST_TEST_CALLS.fetch(app)
+    end
     whole = typed_sum(places) if places.all?
     rows = [nil, *APPS].each_with_index.map do |app, i|
       name = app ? NAMES.fetch(app) : "All four apps"
       found = app ? places[i - 1] : whole
       test = app ? calls[i - 1] : calls.transpose.map(&:sum)
-      %(<tr><th scope="row">#{name}</th><td>#{coverage_pair(found&.all, found&.total)}</td><td>#{coverage_pair(*test)}</td></tr>)
+      stamp = samples.dig(app, "at")
+      source = %(<small>#{h(stamp[0, 10])} · #{revision(samples[app]["sha"])}</small>) if stamp && found
+      value = found ? coverage_pair(found.all, found.total) : "No complete reviewed count"
+      %(<tr><th scope="row">#{name}</th><td>#{value}#{source}</td><td>#{coverage_pair(*test)}</td></tr>)
     end
     <<~HTML
       <h3>App code and tests</h3>
       <p>We count places with a type in app code and calls with a known receiver class in tests. The two shares do not add up.</p>
+      <p>App code shows the latest complete, reviewed count for each app (UTC). We skip partial runs and results awaiting review. The total needs all four apps.</p>
+      <p>These are derived types. We have no official measurement yet for types written by a coding agent.</p>
       <table class="app-tests">
         <thead><tr><th scope="col">App</th><th scope="col">App code · places</th><th scope="col">Tests · calls</th></tr></thead>
         <tbody>#{rows.join}</tbody>
       </table>
       <p class="note">App code uses inference. Tests include examples and setup blocks. In <code>order.save</code>, the receiver is <code>order</code>.</p>
-      <p class="note">First test measurement · 26 December 2026 · <a href="#{REPOSITORY}/commit/b9812881fa58bbc085cb6103404299433e3789a5">b981288</a>. Ruby 4.1.0, scarp 0.4.8, pinned apps without handwritten types. Only <code>check_tests</code> was switched on. Template checks stayed on and inference stayed off.</p>
+      #{test_measurement(test_run)}
       <p>Test checking is off by default. Our goal is to flag the test lines an app change breaks before you run the suite. We have not measured how well we can do that yet.</p>
     HTML
   end
@@ -241,9 +293,10 @@ module Dashboard
       </section>
       <section class="overview" id="generation">
         <h2>How much of my app gets typed?</h2>
+        #{app_and_tests(reviewed_places(history), test_run: reviewed_tests(history))}
+        <h3>Latest generation samples</h3>
         <p>Default <code>init</code> on four pinned Rails apps in the test environment, without handwritten RBS or a collection. Each measured row shows the app revision, UTC measurement time and sigfactory commit.</p>
         #{'<p class="bad">Preliminary measurements · review pending</p>' if preliminary}
-        #{app_and_tests(samples)}
         <h3 id="typed">Places with a type</h3>
         <p><strong>Higher is better, and the goal is 100%.</strong> A place is a method's result, a parameter, or an instance variable of the app. In the empty part of each bar the signature still says <code>untyped</code>.</p>
         #{typed_cards(samples)}
