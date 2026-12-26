@@ -67,6 +67,7 @@ module Sigfactory
     # @rbs @equal: bool
     # @rbs @written: Set[String]
     # @rbs @dynamic: bool
+    # @rbs @inspect_replaced: bool
     # @rbs @raise_replaced: bool
     # @rbs @timed: bool
     # @rbs @others: Hash[String, Set[String]]
@@ -80,6 +81,7 @@ module Sigfactory
     def initialize(texts, stand_ins, given)
       @any = ASKS.any? { given.call(_1) } || AssociationWrites.stood_in?(unmocked(texts), stand_ins - READ)
       @equal = given.call(:===)
+      @inspect_replaced = given.call(:inspect)
       @raise_replaced = given.call(:raise)
       @timed = stand_ins.any? { READ.include?(_1) } || texts.each_value.any? { _1.scrub.match?(TIMED) }
       @written = Set.new
@@ -105,6 +107,9 @@ module Sigfactory
     # A singleton method on the receiver can return instead of raising.
     #: () -> bool
     def raise_replaced? = @raise_replaced
+
+    #: () -> bool
+    def inspect_replaced? = @inspect_replaced
 
     # Whether Active Support may be loaded.
     #: () -> bool

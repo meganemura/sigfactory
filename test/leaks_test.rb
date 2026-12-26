@@ -443,6 +443,73 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_consecutive_entry_checks_only_read_the_rejected_argument
+    source = <<~'RUBY'
+      class Desk
+        def pair(count, title)
+          raise TypeError, "bad count: #{count.inspect}" unless Integer === count
+          raise ArgumentError, "bad title: #{title.inspect}" unless String === title
+          title
+        end
+      end
+    RUBY
+    signature = "class Desk\n  def pair: (Integer count, String title) -> void\nend\n"
+    status, found, err, = leaks(source, signature)
+    assert_equal 0, status, err
+    assert_empty found
+    assert_includes err, "2 parameters checked at entry"
+    [
+      source.sub("raise ArgumentError", "puts title; raise ArgumentError"),
+      source.sub("count.inspect", "title.inspect"),
+      source.sub("title.inspect", "publish(title)"),
+      source.sub("title.inspect", "$seen = title"),
+      source + 'class Trick; def inspect = ($seen = self); end'
+    ].each do |broken|
+      status, found, err, = leaks(broken, signature)
+      assert_equal 0, status, err
+      assert_includes found.map(&:first), "title of Desk#pair", broken
+    end
+  end
+
+  def test_entry_guards_need_a_unique_body_and_an_unchanged_frame
+    signature = "class Desk\n  def take: (String item) -> void\nend\n"
+    source = "class Desk\n  def take(item)\n    raise unless String === item\n    item\n  end\nend\n"
+    [
+      'Desk.class_eval { def take(item) = item }',
+      'Desk.define_method(:take) { |item| item }',
+      'class Desk; def draw(item) = item; alias take draw; end',
+      'class Desk; def draw(item) = item; alias_method :take, :draw; end',
+      'Small = Class.new(Desk) { def take(item) = item }',
+      'desk = Desk.new; def desk.take(item) = item'
+    ].each do |extra|
+      status, found, err, = leaks(source + extra, signature)
+      assert_equal 0, status, err
+      assert_includes found.map(&:first), "item of Desk#take", extra
+    end
+    ['instance_eval("item = 1")', 'self.class.class_eval("item = 1")',
+     'send(:eval, "item = 1")', '__send__("eval", "item = 1")',
+     'transfer { 1 }', 'transfer(&proc { 1 })'].each do |change|
+      modified = source.sub("    item", "    #{change}\n    item")
+      status, found, err, = leaks(modified + 'class Desk; def transfer(&b) = b.binding.local_variable_set(:item, 1); end', signature)
+      assert_equal 0, status, err
+      assert_includes found.map(&:first), "item of Desk#take", change
+    end
+    status, rows, err, = leaks(<<~RUBY, signature.sub("String item", "*String item"))
+      module Skip
+        def each = self
+      end
+      Array.prepend(Skip)
+      class Desk
+        def take(*item)
+          item.each { |n| raise unless String === n }
+          item.size
+        end
+      end
+    RUBY
+    assert_equal 0, status, err
+    assert_includes rows.map(&:first), "*item of Desk#take"
+  end
+
   def test_entry_checks_do_not_cover_overrides_or_super
     status, rows, err, = leaks(<<~RUBY, <<~RBS)
       class Desk

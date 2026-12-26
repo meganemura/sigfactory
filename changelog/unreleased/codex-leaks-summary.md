@@ -2,3 +2,4 @@
 - The human summary suggests what to inspect for unchecked writes, delegated results and indirect calls.
 - Leak examples include the written type and explain where to check rest arguments and calls without a known source.
 - Leak and root reports count raising entry checks separately from caller checks and flag later writes. An unresolved receiver no longer adds a warning for an explicitly supplied argument of the right type. A checked constructor that writes its only argument directly can rule out an early read. Result examples show class checks that do not rely on the value answering honestly.
+- Entry checks can appear together and include the rejected argument’s `inspect` in an exception message. Reports keep warnings for competing definitions, indirect local writes and replaced rest argument iteration.

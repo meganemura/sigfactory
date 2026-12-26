@@ -128,9 +128,12 @@ The call and a read inside the method are separate events. A check at
 entry leaves the call unchanged. The reports count parameters stopped at
 entry separately on stderr. In `Flow.enter` a failed test raises before
 the body reads any value. Success preserves the entire input list, with
-each class in the written type. The translation assumes a first statement,
-no earlier default expression using the input, the standard class test and
-raise, and ordinary Array iteration for a rest parameter. It applies only
+each class in the written type. Apply this result separately to each input
+in a sequence of initial checks. Passing an earlier check reads only its
+own argument and leaves the next input unchanged. An exception message
+runs only on rejection. The translation assumes that inspecting the rejected
+argument cannot publish it, that no default uses the input earlier, and
+that class tests, raise and Array iteration have their ordinary behavior. It applies only
 to this definition. Later writes and possible changes to the array need
 their own checks. A class test alone cannot establish a saved record.
 
