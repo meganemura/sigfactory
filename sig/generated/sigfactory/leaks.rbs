@@ -172,12 +172,15 @@ module Sigfactory
     # @rbs signatures: Hash[String, String]
     # @rbs judged: Judged
     # @rbs &text: (String) -> String?
-    # : (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
-    def self.of: (Hash[String, String], Judged, Early) { (String) -> String? } -> [ Array[HandLines::Claim], Array[Leak] ]
+    # : (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
+    def self.of: (Hash[String, String], Judged, Early) { (String) -> String? } -> [ Array[HandLines::Claim], Array[Leak], Array[[ HandLines::Claim, String ]], Set[[ HandLines::Claim, String ]] ]
 
     NO_WRITE: String
 
     UNSEEN: String
+
+    # : (HandLines::Claim, Parameters::Call) -> bool
+    def self.compatible_slot?: (HandLines::Claim, Parameters::Call) -> bool
 
     # What a call that reached no method may still bring to a parameter: nil
     # where it passes nothing there, or only what the line says.
@@ -268,6 +271,8 @@ module Sigfactory
 
       @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
 
+      attr_reader caller_checks: Set[[ HandLines::Claim, String ]]
+
       # @rbs calls: Array[Parameters::Call]
       # @rbs results: Array[Results::Result]
       # @rbs &text: (String) -> String?
@@ -298,6 +303,10 @@ module Sigfactory
       # : (HandLines::Claim, Inputs?) -> bool
       def guarded_write?: (HandLines::Claim, Inputs?) -> bool
 
+      # Only this definition's body benefits. The call itself still happened.
+      # : (HandLines::Claim, Inputs?) -> [String, Array[String]]?
+      def entry: (HandLines::Claim, Inputs?) -> [ String, Array[String] ]?
+
       # The argument must be the first thing evaluated after the guard.
       # Another call, a splat, or another write may change which value
       # reaches this parameter. A line with two calls is ambiguous.
@@ -305,6 +314,10 @@ module Sigfactory
       def checked_argument?: (HandLines::Claim, String, Integer) -> bool
 
       private
+
+      # Evaluating a message must not publish self or exit before the write.
+      # : (Prism::StatementsNode?) -> bool
+      def literal_raise?: (Prism::StatementsNode?) -> bool
 
       # : (Prism::Node, Symbol, String, String, ?initialization: bool) -> bool
       def accepts?: (Prism::Node, Symbol, String, String, ?initialization: bool) -> bool
