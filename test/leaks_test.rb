@@ -51,6 +51,57 @@ class LeaksTest < Minitest::Test
     assert_equal before, written
   end
 
+  def test_an_override_can_return_something_other_than_the_written_value
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      require "json"
+      class Desk
+        attr_writer :raw
+      end
+      class Low < Desk
+        def raw=(value)
+          super
+          JSON.parse("1")
+        end
+      end
+    RUBY
+      class Desk
+        def raw=: (String value) -> String
+      end
+    RBS
+    assert_equal 0, status, err
+    assert_includes found.map(&:first), "the result of Desk#raw="
+  end
+
+  def test_a_class_test_may_not_be_rubys_own
+    [
+      "def String.===(x) = true",
+      "class Module; def ===(x) = true; end",
+      "class Class; def ===(x) = true; end",
+      "module Any; def ===(x) = true; end; String.extend(Any)",
+      "String.define_singleton_method(:===) { |x| true }"
+    ].each do |replacement|
+      status, found, err, = leaks(<<~RUBY, <<~RBS)
+        require "json"
+        #{replacement}
+        class Desk
+          def run(text)
+            value = JSON.parse(text)
+            raise TypeError unless String === value
+            take(value)
+          end
+          private def take(value) = value
+        end
+      RUBY
+        class Desk
+          def run: (String text) -> void
+          private def take: (String value) -> void
+        end
+      RBS
+      assert_equal 0, status, err
+      assert_includes found.map(&:first), "value of Desk#take", replacement
+    end
+  end
+
   def test_a_guard_closes_only_the_call_that_passes_the_checked_value
     signature = <<~RBS
       class Desk

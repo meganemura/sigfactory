@@ -87,6 +87,10 @@ module Sigfactory
     #: (String) -> bool
     def may?(text) = text.scrub.match?(MAY)
 
+    # The checker may name Module#=== even when Ruby will run an override.
+    #: (Prism::Node?) -> bool
+    def other_answer?(receiver) = among?(receiver, EQUALS, @equal)
+
     # Whether Active Support may be loaded.
     #: () -> bool
     def timed? = @timed

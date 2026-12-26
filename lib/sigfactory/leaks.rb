@@ -38,6 +38,7 @@ module Sigfactory
       :seen, #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]
       :records, #: Set[String]
       :classes, #: Set[String]
+      :class_tests, #: ClassTests
       :writers, #: Set[[String, String, bool]]
       :rounds #: Integer
     )
@@ -118,7 +119,7 @@ module Sigfactory
     #: (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
     def self.of(signatures, judged, early, &text)
       claims = HandLines.claims(signatures)
-      roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, &text)
+      roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, judged.class_tests, &text)
       seen = HandLines.of(signatures, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column], _1] }
       rules = Rules.new(judged, early)
       # HandLines goes by the method that a call reached. One that the checker
@@ -342,6 +343,7 @@ module Sigfactory
     class Roots
       # @rbs @calls: Hash[[String, Integer, String], Array[Parameters::Call]]
       # @rbs @results: Hash[[String, Integer], Results::Result]
+      # @rbs @class_tests: ClassTests?
       # @rbs @records: Set[String]
       # @rbs @classes: Set[String]
       # @rbs @text: ^(String) -> String?
@@ -349,8 +351,9 @@ module Sigfactory
       # @rbs calls: Array[Parameters::Call]
       # @rbs results: Array[Results::Result]
       # @rbs &text: (String) -> String?
-      #: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String]) { (String) -> String? } -> void
-      def initialize(calls, results, classes, records, &text)
+      #: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?) { (String) -> String? } -> void
+      def initialize(calls, results, classes, records, class_tests = nil, &text)
+        @class_tests = class_tests
         @records = records
         @classes = classes
         @calls = calls.group_by { [_1.path, _1.line, _1.name] }
@@ -449,6 +452,8 @@ module Sigfactory
           next false unless test.is_a?(Prism::CallNode) && test.name == :=== && !test.block
           next false unless test.receiver.is_a?(Prism::ConstantReadNode) || test.receiver.is_a?(Prism::ConstantPathNode)
 
+          next false if @class_tests&.other_answer?(test.receiver)
+
           args = test.arguments&.arguments
           read = args&.first
           args&.one? && read.is_a?(Prism::LocalVariableReadNode) && read.name == local
@@ -509,6 +514,8 @@ module Sigfactory
           return false
         end
         return false unless test.is_a?(Prism::CallNode) && test.name == :=== && !test.block && (test.receiver.is_a?(Prism::ConstantReadNode) || test.receiver.is_a?(Prism::ConstantPathNode))
+
+        return false if @class_tests&.other_answer?(test.receiver)
 
         argument = test.arguments&.arguments
         value = argument&.first

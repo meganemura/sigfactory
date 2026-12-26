@@ -78,6 +78,10 @@ module Sigfactory
     # : (String) -> bool
     def may?: (String) -> bool
 
+    # The checker may name Module#=== even when Ruby will run an override.
+    # : (Prism::Node?) -> bool
+    def other_answer?: (Prism::Node?) -> bool
+
     # Whether Active Support may be loaded.
     # : () -> bool
     def timed?: () -> bool
