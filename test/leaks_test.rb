@@ -818,6 +818,15 @@ class LeaksKeysTest < Minitest::Test
 end
 
 class LeaksGroupsTest < Minitest::Test
+  def test_guidance_does_not_turn_an_unknown_caller_into_a_check
+    leak = Sigfactory::Leaks::Leak.new("desk.rbs", 2, "String", "item of Desk#save", "rule", nil, "a text calls save on it by its name")
+    assert_includes Sigfactory::Leaks.describe([leak], [1]), "cannot identify the receiver"
+    write = leak.with(what: "the value written at desk.rb:3 is untyped")
+    assert_includes Sigfactory::Leaks.describe([write], [1]), "right-hand side"
+    assert_equal "the value written at desk.rb:3 is untyped", write.what
+    assert_nil Sigfactory::Leaks.inspection("an unrelated reason")
+  end
+
   def test_file_summary_preserves_every_site_and_different_first_unknowns
     rows = ["a.rb:1", "b.rb:1", "a.rb:2", "a.rb:3", "a.rb:4"].map.with_index do |at, i|
       why = "the value passed at #{at} is untyped"
