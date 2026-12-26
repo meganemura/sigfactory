@@ -102,8 +102,8 @@ module Dashboard
     return "" if runs.empty?
 
     groups = COVERAGE.map do |coverage|
-      "<h4>#{h(coverage.title)}</h4><p>#{h(coverage.what)}</p>" \
-        "<div class=\"charts coverage\">#{APPS.map { coverage_figure(runs, _1, coverage) }.join}</div>"
+      "<details class=\"trend\"><summary>#{h(coverage.title)}</summary><p>#{h(coverage.what)}</p>" \
+        "<div class=\"charts coverage\">#{APPS.map { coverage_figure(runs, _1, coverage) }.join}</div></details>"
     end
     <<~HTML
       <h3 id="coverage">Over time, with inference off and on</h3>

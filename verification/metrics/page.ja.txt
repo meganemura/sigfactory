@@ -714,8 +714,8 @@ Type slots with a type
 preliminary
 暫定
 
-Type slots
-型をつける場所
+What share of results, parameters and fields have types?
+戻り値・引数・インスタンス変数にどれだけ型が付いた？
 
 Every place in the app's own code that can hold a type: each method's result, each parameter, and each instance variable. The goal is a type in every place. This chart tracks generation alone.
 アプリ自身のコードで型をつけられる場所のすべて、つまりメソッドの戻り値、引数、インスタンス変数です。すべての場所に型をつけるのが目標です。このグラフは自動生成の結果だけを示します。
@@ -786,8 +786,8 @@ holds
 {1} more causes
 ほか {1} 件の原因
 
-Types
-型
+How many methods have a type?
+型が付いたメソッドの割合は？
 
 What sigfactory types in the app's own code, with types from bodies on.
 メソッドの本体から型を推論する設定で、sigfactory がアプリ自身のコードにつけた型です。
@@ -801,8 +801,8 @@ The app's own methods whose type sigfactory writes, as a share of all of them.
 What the gem's types stand on
 gem がつけた型を支えているもの
 
-Truth of the check
-チェックの正しさ
+How many warnings were false? How many were reviewed?
+誤検出は何件？ 指摘のうち確認済みの割合は？
 
 What <code>sigfactory check</code> prints on the app and its tests, with templates and tests read. Reviewers grade findings by hand. Some are still waiting for a verdict.
 アプリとそのテストに対する <code>sigfactory check</code> の指摘です。テンプレートとテストも読みます。指摘は人が一つずつ判定します。判定を待っているものもあります。
@@ -816,8 +816,8 @@ Findings with a verdict
 The share of places that have a verdict. The count of false findings is complete only where this is 100%.
 指摘された場所のうち、判定が済んだものの割合です。ここが 100% のときだけ、間違った指摘の数はもれなく数えられています。
 
-Reach
-読んでいる範囲
+How many Ruby files did the checker read?
+チェッカーが読んだ Ruby ファイルの割合は？
 
 How much of the app the checker reads.
 チェッカーがアプリをどこまで読んでいるかです。
@@ -828,8 +828,8 @@ Ruby files the checker reads
 The app's .rb and .rake files that the checker types, as a share of all of them.
 アプリの .rb と .rake のファイルのうち、チェッカーが型を調べるものの割合です。
 
-Evidence
-根拠
+How many library contracts and Lean theorems are there?
+ライブラリの契約と Lean の定理はそれぞれ何件？
 
 What the types stand on. These numbers are the same for every target.
 型を支えているものです。この数字は、どのアプリでも同じです。
