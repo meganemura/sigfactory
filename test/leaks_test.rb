@@ -34,6 +34,21 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_an_unresolved_call_is_a_candidate_not_a_comparison
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def draw(color) = nil
+        def use(target) = target.draw("blue")
+      end
+    RUBY
+      class Desk
+        def draw: (String color) -> void
+      end
+    RBS
+    assert_equal 0, status, err
+    assert found.any? { |_, kind, place, why| kind == "unread" && place == "lib/desk.rb:3" && why.include?("reaches the declared method") }, found.inspect
+  end
+
   def test_distinct_literals_are_not_the_same_promise
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       class Desk

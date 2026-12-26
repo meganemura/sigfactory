@@ -11,3 +11,4 @@
 - Block diagnostics include default expressions and access through a binding.
 - `sigfactory assumed --leaks` checks attribute readers and writers independently of the stored value.
 - A literal promise no longer accepts every value of its class in `assumed --leaks`.
+- Unresolved calls now give candidate locations for parameters with no matched calls.

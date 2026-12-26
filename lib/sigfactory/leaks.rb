@@ -227,8 +227,28 @@ module Sigfactory
             roots.checked_argument?(claim, file, number.to_i)
           end
         end
+        # Even a compatible value at an unresolved call is only a candidate.
+        # Give the reader its location without treating it as a reached call.
+        if claim.kind == "argument" && found.any? { _1.last == UNSEEN }
+          candidates = unmatched.fetch(claim.name, []).select do |call|
+            claim.name != "initialize" || call.receiver_type == "singleton(::#{claim.owner})"
+          end
+          unless candidates.empty?
+            found.reject! { _1.last == UNSEEN }
+            candidates.each do |call|
+              place = "#{call.path}:#{call.line}".sub(TEMPLATE, "\\1")
+              found << ["unread", place, "check whether this call of `#{call.name}` reaches the declared method and supplies this parameter"]
+            end
+          end
+        end
         found.concat(said)
         found.uniq.map do |kind, at, what|
+          if kind == "rule" && what.start_with?("the value written at ", "the value passed at ") && what.include?("is untyped")
+            model = claim.type.split(" & ").first.to_s.delete_prefix("::")
+            if judged.records.include?("::#{model}") && claim.type == Signatures.unsaved(model)
+              what = "#{what}. Unsaved records are allowed. Check for a #{model} test on the same value, with no reassignment before this site"
+            end
+          end
           what = "#{role} #{claim.name}: #{what}" if accessor
           what = "#{what}. Check the argument at the call site" if kind == "argument"
           Leak.new(path: claim.path, line: claim.line, type: claim.type, subject: claim.subject, kind:, at:, what:)
