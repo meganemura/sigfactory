@@ -30,19 +30,6 @@ Only where `test/test_helper.rb` includes `Capybara::DSL` directly in the body o
 
 ## What it assumes
 
-- No code replaces the library constant used by `page` under a hidden name. Visible replacements withdraw the type.
-
 - The test helper includes `Capybara::DSL` in `ActionDispatch::IntegrationTest`.
 - The returns are those of `rack_test` for the locked Capybara.
 - `visit` returns the driver's result and `within` returns its block, so both stay untyped.
-
-The shipped contract exposes only `Capybara::DSL#page`. It checks the
-installed method and `Capybara.current_session` against their reviewed
-bodies. It assumes the pool and any explicitly selected session hold Capybara sessions. It does not include
-the DSL in a test class. The application must already do so.
-
-The lookup must still use the reviewed pool and selected session readers.
-A nested Capybara constant in the DSL, its enclosing module or the
-singleton class can change lookup while leaving both method bodies
-intact. Such a binding withdraws the type, as does a replacement of the
-session constructor.

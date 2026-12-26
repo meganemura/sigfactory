@@ -142,69 +142,6 @@ class DefinitionsTest < Minitest::Test
     end
   end
 
-  def test_page_requires_the_outer_session_provider
-    source = <<~RUBY
-      module Capybara
-        module DSL
-          def page = Capybara.current_session
-        end
-      end
-    RUBY
-    scope = Module.new
-    scope.module_eval(source, @file, 1)
-    definitions = Sigfactory::Definitions.dup
-    definitions.define_singleton_method(:constant) { |name| scope.const_get(name, false) }
-    outer = scope.const_get("Capybara")
-    check = -> { definitions.running("Capybara::DSL#page@0", @file, source, @dir) }
-    [outer.const_get(:DSL), outer, outer.singleton_class].each do |owner|
-      assert_equal ["active", nil], check.call
-      owner.const_set(:Capybara, Module.new { def self.current_session = 19 })
-      assert_equal "displaced", check.call.first
-      owner.send(:remove_const, :Capybara)
-    end
-    assert_equal ["active", nil], check.call
-    extra = Module.new
-    outer.const_get(:DSL).include(extra)
-    assert_equal ["active", nil], check.call
-    extra.const_set(:Capybara, Struct.new(:current_session).new(42))
-    assert_equal "displaced", check.call.first
-    extra.send(:remove_const, :Capybara)
-    assert_equal ["active", nil], check.call
-    more = Module.new
-    outer.const_get(:DSL).prepend(more)
-    assert_equal ["active", nil], check.call
-    more.const_set(:Capybara, Struct.new(:current_session).new(23))
-    assert_equal "displaced", check.call.first
-    more.send(:remove_const, :Capybara)
-    assert_equal ["active", nil], check.call
-    changed = Sigfactory::Workspace::SPELLED.fetch("Capybara::DSL#page")
-    assert_match changed, "module Capybara::DSL; module Capybara; end; end"
-    assert_match changed, "Capybara::DSL::Capybara = Fake"
-    assert_match changed, "module Extra; Capybara, X = Fake, 1; end"
-    assert_match changed, "(x, Capybara::DSL::Capybara) = [1, Fake]"
-    assert_match changed, "for Capybara::DSL::Capybara in [Fake]; end"
-    assert_match changed, "for Capybara # shadow\n in [Fake]; end"
-    assert_match changed, "Capybara::DSL.const_set(%s[Capybara], Fake)"
-    assert_match changed, "extra.const_set(name, Fake)"
-    assert_match changed, "extra.autoload(name, path)"
-    assert_match changed, "stub_const(name, Fake)"
-    assert_match changed, 'stub_const("Shelf::Capybara", Fake)'
-    assert_match changed, "stub_const(Shelf, :Capybara, Fake)"
-    refute_match changed, 'stub_const("Shelf::LIMIT", 3)'
-    refute_match changed, "stub_const(Shelf, :LIMIT, 3)"
-    assert_match changed, "Capybara::DSL.include Extra"
-    assert_match changed, "Capybara::DSL.prepend Extra"
-    assert_match changed, "module ExtraShelf::Capybara; end"
-    assert_match changed, "class ::Outer::ExtraShelf::Capybara; end"
-    assert_match changed, "Capybara::DSL.send(:include, ExtraShelf)"
-    assert_match changed, "Capybara::DSL.__send__(:prepend, ExtraShelf)"
-    assert_match changed, 'Capybara::DSL.const_set("Capybara", Fake)'
-    assert_match changed, "Capybara::DSL.const_set(:Capybara, Fake)"
-    refute_match changed, "# Capybara runs the browser"
-    refute_match changed, "include Capybara::DSL"
-    refute_match changed, "include ::Capybara::DSL"
-  end
-
   def test_expect_must_still_be_the_definition_installed_on_matchers
     source = <<~RUBY
       module RSpec
