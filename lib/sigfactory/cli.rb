@@ -294,7 +294,7 @@ module Sigfactory
         return [@workspace.write_signatures(facts, declared, sources, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files)), Results::NONE, []]
       end
 
-      known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
+      known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts, written: -> { @workspace.route_parameters_text })
       project.implementing(known, self_of, instance_of)
       unsaved = unsaved_code(project, facts)
       texts = ruby_texts(project, every: true)
@@ -725,7 +725,7 @@ module Sigfactory
       sources = outlines(project, facts)
       touched, _, said = write_signatures(project, facts, declared, sources)
       said.each { @out.puts _1 }
-      known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts, checking: true)
+      known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts, checking: true, written: -> { @workspace.route_parameters_text })
       project.implementing(known, self_of, instance_of)
       # The baseline holds what the next check finds, in the templates too.
       read_templates(project, facts)
@@ -1219,7 +1219,7 @@ module Sigfactory
       steady, others = decisions.methods.reject(&:singleton).partition(&:steady)
       @pure_results = others.select { _1.pure && _1.type }.map { "#{_1.owner}##{_1.name}" }
       @steady_results = steady.to_h { ["#{_1.owner}##{_1.name}", _1.pure] }
-      known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts, checking: true)
+      known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts, checking: true, written: -> { @workspace.route_parameters_text })
       project.implementing(known, self_of, instance_of)
       read_templates(project, facts)
       unsaved = note_code(project, facts, declared, sources, decisions)

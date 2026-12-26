@@ -979,9 +979,14 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs contracts: Array[Contracts::Contract]
+    # written gives the text of the route parameters as it stands. The rounds
+    # may take their contract away for a place in the app's texts, which the
+    # writer here is not told of, and a self that names an interface which no
+    # file declares answers nothing.
     # @rbs checking: bool
-    #: (Facts, Declarations, Array[Outline::Namespace], ?Array[Contracts::Contract], ?checking: bool) -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
-    def self.known(facts, declared, outlines, contracts = [], checking: false)
+    # @rbs written: ^() -> String?
+    #: (Facts, Declarations, Array[Outline::Namespace], ?Array[Contracts::Contract], ?checking: bool, ?written: ^() -> String?) -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
+    def self.known(facts, declared, outlines, contracts = [], checking: false, written: -> {})
       writer = reading(facts, declared, outlines, contracts)
       known = ->(name) { writer.known?(name) || (!facts.model(name).nil? && name.match?(CONSTANT_PATH)) } #: ^(String) -> bool
       several = lambda do |name|
@@ -1011,7 +1016,7 @@ module Sigfactory
           next base && known.call(base) && known.call(name) ? "singleton(::#{base}) & ::#{name}" : several.call(name)
         end
         model = writer.sole_class(name) || writer.patched_into(name)
-        next writer.with_plain_params(model, name) if model && known.call(model)
+        next writer.with_plain_params(model, name, written.call.to_s) if model && known.call(model)
 
         # A module that several models alone include runs on one of them.
         # As the union of those models, a call on self reaches each model's
@@ -2265,13 +2270,17 @@ module Sigfactory
       # with the module's own keys, or with none.
       # @rbs name: String -- the class
       # @rbs mod: String -- the module
-      #: (String, String) -> String
-      def with_plain_params(name, mod)
+      # @rbs written: String -- the file of the route parameters
+      #: (String, String, String) -> String
+      def with_plain_params(name, mod, written)
         rows = params_with_keys
         row = [name, *superclasses(name)].filter_map { rows[_1] }.first
         return instance(name) if row.nil? || row == rows[mod]
 
-        "#{instance(name)} & ::#{PLAIN_PARAMS}#{rows[mod]&.fetch("parameters")&.split("::")&.last}"
+        plain = ["#{PLAIN_PARAMS}#{rows[mod]&.fetch("parameters")&.split("::")&.last}", PLAIN_PARAMS].find do |interface|
+          written.include?("interface #{interface.split("::").last}\n")
+        end
+        plain ? "#{instance(name)} & ::#{plain}" : instance(name)
       end
 
       # An interface in RBS alone, whose name goes on with the class of the
