@@ -36,12 +36,10 @@ def Held.isList {Message : Type} : Held Message → Bool
 /-- With no `copy!`, the variable holds a list after any steps. -/
 theorem holds_a_list {Message : Type} (steps : List (Step Message)) (held : Held Message) (start : held.isList = true)
     (none : ∀ each ∈ steps, each.copies = false) : (steps.foldl step held).isList = true := by
-  induction steps generalizing held with
-  | nil => exact start
-  | cons first rest ih =>
-    refine ih _ ?_ (fun each h => none each (List.mem_cons_of_mem _ h))
-    have kept := none first List.mem_cons_self
-    cases held <;> cases first <;> simp_all [step, Step.copies, Held.isList]
+  refine List.foldlRecOn (motive := fun t => t.isList = true) steps step start ?_
+  intro t before first member
+  have kept := none first member
+  cases t <;> cases first <;> simp_all [step, Step.copies, Held.isList]
 
 /-- One `copy!` is enough to put something else there. -/
 theorem copy_may_break_it {Message : Type} : (([.copy .other] : List (Step Message)).foldl step (.list [])).isList = false := rfl

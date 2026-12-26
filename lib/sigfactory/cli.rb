@@ -287,8 +287,8 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
     # @rbs judged: Declarations? -- the same with no line of the app's own, for the rules to judge those (Leaks)
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], ?judged: Declarations?) -> [Array[String], Results::Decisions, Array[String]]
-    def write_signatures(project, facts, declared, sources, judged: nil)
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], ?judged: Declarations?, ?early: Leaks::Early?) -> [Array[String], Results::Decisions, Array[String]]
+    def write_signatures(project, facts, declared, sources, judged: nil, early: nil)
       unless facts.infer_types
         @workspace.forget_decisions
         return [@workspace.write_signatures(facts, declared, sources, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files)), Results::NONE, []]
@@ -299,7 +299,9 @@ module Sigfactory
       unsaved = unsaved_code(project, facts)
       texts = ruby_texts(project, every: true)
       sends = @workspace.sends_of(project, texts.keys, facts, declared).reads
-      settled = Assigned.variables(texts, facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, texts.keys), sends:).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
+      variables = Assigned.variables(texts, facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, texts.keys), sends:, openings: early&.openings)
+      early&.variables&.concat(variables)
+      settled = variables.select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
       answering = project.answering_results
       # The interfaces of parameters are asked for by the lines that a check
       # gives, so the project reads the code as one does.
@@ -903,9 +905,12 @@ module Sigfactory
       end
 
       judged = Declarations.read(@workspace.root, project.libraries(SIGNATURE), cache: File.join(@workspace.root, Workspace::CACHE), own: false)
-      write_signatures(project, facts, declared, sources, judged:)
+      early = Leaks::Early.new(variables: [], openings: {})
+      # A round can remove the last file under a namespace. Restore the
+      # whole tree even when a later round fails.
+      @workspace.holding_signatures { write_signatures(project, facts, declared, sources, judged:, early:) }
       answer = @workspace.judged or return 2
-      claims, found = Leaks.of(texts, answer) { text_of(_1) }
+      claims, found = Leaks.of(texts, answer, early) { text_of(_1) }
       unless paths.empty?
         claims = claims.select { paths.include?(_1.path) }
         found = found.select { paths.include?(_1.path) }

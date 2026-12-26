@@ -53,20 +53,14 @@ def calendar : Step → Bool
 def moved (steps : List Step) (from_ : Kind) : Kind := steps.foldl step from_
 
 theorem body_keeps (steps : List Step) (kind : Kind) (h : steps.all calendar = true) : moved steps kind = kind := by
-  unfold moved
-  induction steps with
-  | nil => rfl
-  | cons each rest ih =>
-    simp only [List.all_cons, Bool.and_eq_true] at h
-    have same : step kind each = kind := by
-      cases kind <;> cases each <;> simp_all [calendar, step]
-    simpa [same] using ih h.2
+  refine List.foldlRecOn (motive := (· = kind)) steps step rfl ?_
+  intro current rfl each member
+  have allowed := List.all_eq_true.mp h each member
+  cases current <;> cases each <;> simp_all [calendar, step]
 
 theorem timed_keeps (steps : List Step) (kind : Kind) (h : acts kind = true) : moved steps kind = kind := by
-  unfold moved
-  induction steps with
-  | nil => rfl
-  | cons each rest ih => simpa [step_keeps kind each h] using ih
+  exact List.foldlRecOn (motive := (· = kind)) steps step rfl
+    (fun _ same each _ => by rw [same, step_keeps kind each h])
 
 theorem hours_leave_date (count : Int) : moved [.hours count] .date ≠ .date := by simp [moved, step]
 

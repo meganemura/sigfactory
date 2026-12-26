@@ -27,10 +27,213 @@ class LeaksTest < Minitest::Test
         FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
         File.write(File.join(dir, path), text)
       end
+      yield dir if block_given?
       status, out, err = Shop.sigfactory(dir, "assumed", "--leaks", "--json")
-      written = Dir[File.join(dir, "sig/sigfactory/**/*.rbs")]
+      written = Dir[File.join(dir, "sig/sigfactory/**/*.rbs")].to_h { [_1, File.binread(_1)] }
       [status, out.lines.map { JSON.parse(_1).values_at("subject", "kind", "at", "what") }, err, written]
     end
+  end
+
+  def test_a_removed_namespace_keeps_its_old_signature_tree
+    source = "class Desk\n  def name = 'desk'\nend\n"
+    signature = "class Desk\n  def name: () -> String\nend\n"
+    before = {}
+    status, _, err, written = leaks(source, signature) do |dir|
+      path = File.join(dir, "lib/desk.rb")
+      File.write(path, source + "class Desk::Drawer; end\n")
+      code, _, message = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, code, message
+      before = Dir[File.join(dir, "sig/sigfactory/**/*.rbs")].to_h { [_1, File.binread(_1)] }
+      assert before.keys.any? { _1.end_with?("/desk/drawer.rbs") }
+      File.write(path, source)
+    end
+    assert_equal 0, status, err
+    assert_equal before, written
+  end
+
+  def test_an_override_can_return_something_other_than_the_written_value
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      require "json"
+      class Desk
+        attr_writer :raw
+      end
+      class Low < Desk
+        def raw=(value)
+          super
+          JSON.parse("1")
+        end
+      end
+    RUBY
+      class Desk
+        def raw=: (String value) -> String
+      end
+    RBS
+    assert_equal 0, status, err
+    assert_includes found.map(&:first), "the result of Desk#raw="
+  end
+
+  def test_a_class_test_may_not_be_rubys_own
+    [
+      "def String.===(x) = true",
+      "class Module; def ===(x) = true; end",
+      "class Class; def ===(x) = true; end",
+      "module Any; def ===(x) = true; end; String.extend(Any)",
+      "String.define_singleton_method(:===) { |x| true }"
+    ].each do |replacement|
+      status, found, err, = leaks(<<~RUBY, <<~RBS)
+        require "json"
+        #{replacement}
+        class Desk
+          def run(text)
+            value = JSON.parse(text)
+            raise TypeError unless String === value
+            take(value)
+          end
+          private def take(value) = value
+        end
+      RUBY
+        class Desk
+          def run: (String text) -> void
+          private def take: (String value) -> void
+        end
+      RBS
+      assert_equal 0, status, err
+      assert_includes found.map(&:first), "value of Desk#take", replacement
+    end
+  end
+
+  def test_a_guard_closes_only_the_call_that_passes_the_checked_value
+    signature = <<~RBS
+      class Desk
+        private def take: (String? v) -> void
+        def run: (String t) -> void
+      end
+    RBS
+    source = <<~RUBY
+      require "json"
+      class Desk
+        private def take(v) = v
+        def run(t)
+          value = JSON.parse(t)
+          raise TypeError unless NilClass === value || String === value
+          result = take(value) || nil
+        end
+      end
+    RUBY
+    subject = "v of Desk#take"
+    status, found, err, = leaks(source, signature)
+    assert_equal 0, status, err
+    refute_includes found.map(&:first), subject
+    [source.sub("String ===", "Integer ==="), source.sub("take(value)", "value = JSON.parse('1'); take(value)")].each do |broken|
+      status, found, err, = leaks(broken, signature)
+      assert_equal 0, status, err
+      assert_includes found.map(&:first), subject
+    end
+  end
+
+  def test_a_computed_call_can_skip_initialize
+    source = <<~RUBY
+      class Desk
+        def initialize
+          @name = "desk"
+        end
+        def name = @name
+        def self.make(key) = Desk.send(key)
+      end
+    RUBY
+    signature = "class Desk\n  @name: String\nend\n"
+    status, found, err, = leaks(source, signature)
+    assert_equal 0, status, err
+    assert_includes found, ["@name of Desk", "early", "lib/desk.rb:6", "a call by a computed name may reach allocate and skip initialize"]
+    status, found, err, = leaks(source.sub("Desk.send(key)", "Desk.new"), signature)
+    assert_equal 0, status, err
+    assert_empty found
+  end
+
+  def test_a_case_must_cover_every_exit_and_use_the_named_classes
+    source = <<~RUBY
+      require "json"
+      class Pen; end
+      class Desk
+        def choose(t)
+          case JSON.parse(t)
+          when "a" then Pen
+          when "b" then Desk
+          else raise NameError
+          end
+        end
+      end
+    RUBY
+    signature = <<~RBS
+      class Pen
+      end
+      class Desk
+        def choose: (String t) -> (singleton(Pen) | singleton(Desk))
+      end
+    RBS
+    subject = "the result of Desk#choose"
+    status, found, err, = leaks(source, signature)
+    assert_equal 0, status, err
+    refute_includes found.map(&:first), subject
+    [source.sub("else raise NameError", ""), source.sub("class Desk", "class Desk; Pen = 42")].each do |broken|
+      status, found, err, = leaks(broken, signature)
+      assert_equal 0, status, err
+      assert_includes found.map(&:first), subject
+    end
+  end
+
+  def test_only_the_tested_value_is_known
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      require "json"
+      class Desk
+        attr_writer :raw, :wrong
+
+        def checked(t)
+          kept = JSON.parse(t)
+          raise TypeError unless String === kept
+          kept
+        end
+
+        def optional(t)
+          kept = JSON.parse(t)
+          kept if String === kept
+        end
+
+        def changed(t)
+          kept = JSON.parse(t)
+          raise TypeError unless String === kept
+          kept = JSON.parse("1")
+          kept
+        end
+
+        def repeated(t)
+          JSON.parse("1") if String === JSON.parse(t)
+        end
+
+        def choose(t)
+          case t
+          when "desk" then Desk
+          else JSON.parse(t)
+          end
+        end
+      end
+    RUBY
+      class Desk
+        def raw=: (String t) -> String
+        def wrong=: (Integer t) -> String
+        def checked: (String t) -> String
+        def optional: (String t) -> String?
+        def changed: (String t) -> String
+        def repeated: (String t) -> String?
+        def choose: (String t) -> singleton(Desk)
+      end
+    RBS
+    assert_equal 0, status, err
+    results = found.select { _1.first.start_with?("the result of") }
+    assert_equal %w[changed choose repeated wrong=], results.map { _1.first.split("#").last }.uniq.sort
+    choices = results.select { _1.first.end_with?("#choose") }
+    assert_equal 1, choices.size
+    assert_includes choices.first.last, "JSON.parse(t)"
   end
 
   def test_a_value_with_no_type_is_followed_to_the_call_that_gives_it
@@ -81,6 +284,7 @@ class LeaksTest < Minitest::Test
       end
     RBS
     assert_includes found.select { _1.first == "name of Desk#label" }.map { _1[2] }.uniq, "lib/desk.rb:7"
+    assert found.any? { |_, kind, at, what| kind == "argument" && at == "lib/desk.rb:7" && what.include?("at the call site") }, found.inspect
   end
 
   def test_what_no_rule_is_asked_about_is_named
@@ -152,6 +356,63 @@ class LeaksTest < Minitest::Test
     assert_equal 2, status
     assert_empty found
     assert_includes err, "needs Sigfactory.infer_types = true"
+  end
+end
+
+# A check of the model accepts a record in either state. The name of
+# an interface alone cannot establish this for an unrelated class.
+class LeaksRecordTest < Minitest::Test
+  Call = Data.define(:path, :line, :name, :reached, :receiver_type, :gives)
+  Claim = Data.define(:kind, :name, :type)
+
+  def result(type, records)
+    calls = [
+      Call.new("desk.rb", 3, "===", ["::Module#==="], "singleton(::Item)", "bool"),
+      Call.new("desk.rb", 3, "raise", ["::Kernel#raise"], nil, "bot")
+    ]
+    text = <<~RUBY
+      def item
+        value = lookup
+        raise TypeError unless Item === value
+        value
+      end
+    RUBY
+    roots = Sigfactory::Leaks::Roots.new(calls, [], Set["Item"], records) { text }
+    roots.of(Claim.new("result", "item", type), "desk.rb", 1)
+  end
+
+  def test_a_keyword_guard_inside_a_block
+    calls = [
+      Call.new("desk.rb", 3, "===", ["::Module#==="], "singleton(::Integer)", "bool"),
+      Call.new("desk.rb", 3, "raise", ["::Kernel#raise"], nil, "bot"),
+      Call.new("desk.rb", 4, "pair", ["::Desk#pair"], nil, "untyped")
+    ]
+    source = <<~RUBY
+      def run(n)
+        synchronize do
+          raise TypeError unless Integer === n
+          a, b = pair(offset: n, list: items)
+        end
+      end
+    RUBY
+    claim = Sigfactory::HandLines.claims("desk.rbs" => "class Desk\n  def pair: (offset: Integer, list: untyped) -> void\nend\n").first
+    check = lambda do |text|
+      roots = Sigfactory::Leaks::Roots.new(calls, [], Set.new, Set.new) { text }
+      roots.checked_argument?(claim, "desk.rb", 4)
+    end
+    assert check.call(source)
+    refute check.call(source.sub("offset: n", "offset: read"))
+    refute check.call(source.sub("list: items", "**items"))
+    refute check.call(source.sub("a, b", "n = read; a, b"))
+    refute check.call(source.sub("list: items)", "list: items); pair(offset: 0)"))
+  end
+
+  def test_only_the_generated_interface_relaxes_the_readers
+    type = Sigfactory::Signatures.unsaved("Item")
+    assert_empty result(type, Set["::Item"])
+    refute_empty result("::Item", Set["::Item"])
+    refute_empty result(type, Set.new)
+    refute_empty result("::Item & ::Item::_Other", Set["::Item"])
   end
 end
 

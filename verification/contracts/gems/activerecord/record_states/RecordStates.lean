@@ -82,10 +82,8 @@ theorem after_keeps_good (s : State) (step : Step) (h : Good s) (k : Kept step) 
 
 /-- While only the library writes the variables, each holds a bool. -/
 theorem library_keeps_them_bools (steps : List Step) (s : State) (h : Good s) (k : ∀ step ∈ steps, Kept step) : Good (run steps s) := by
-  induction steps generalizing s with
-  | nil => exact h
-  | cons step rest ih =>
-    exact ih (after s step) (after_keeps_good s step h (k step (by simp))) (fun other m => k other (by simp [m]))
+  exact List.foldlRecOn (motive := Good) steps after h
+    (fun t before step member => after_keeps_good t step before (k step member))
 
 /-- `persisted?`: `!(@new_record || @destroyed)`. -/
 def persisted (s : State) : Value := .bool (!(s.newRecord.truthy || s.destroyed.truthy))

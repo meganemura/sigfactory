@@ -62,19 +62,13 @@ def step : Time → Part → Time
 def moved (parts : List Part) (from_ : Time) : Time := parts.foldl step from_
 
 theorem moved_in_zone (parts : List Part) : moved parts .zoned = .zoned := by
-  unfold moved
-  induction parts with
-  | nil => rfl
-  | cons part rest ih => simpa [step] using ih
+  exact List.foldlRecOn (motive := (· = Time.zoned)) parts step rfl (fun _ same _ _ => same)
 
 /-- `Time.current` with a zone, and with none. -/
 def current (zone : Bool) : Time := if zone then .zoned else .plain
 
 theorem no_zone_is_plain (parts : List Part) : moved parts (current false) = .plain := by
-  unfold moved
-  induction parts with
-  | nil => rfl
-  | cons part rest ih => simpa [step] using ih
+  exact List.foldlRecOn (motive := (· = Time.plain)) parts step rfl (fun _ same _ _ => same)
 
 /-- The class that a method gives, by its name. -/
 def given (name : String) : Option String :=

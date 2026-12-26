@@ -60,12 +60,8 @@ theorem read_times {object : Zoned} (times : Times object) (reader : Reader) : T
 /-- After any calls of the readers, `utc` and `time` both give a Time. -/
 theorem holds_times {object : Zoned} (made : Made object) (calls : List Reader) :
     (read (calls.foldl read object) .utc).utc = some .time ∧ (read (calls.foldl read object) .time).time = some .time := by
-  have times : ∀ (calls : List Reader) (object : Zoned), Times object → Times (calls.foldl read object) := by
-    intro calls
-    induction calls with
-    | nil => intro _ h; exact h
-    | cons call rest step => intro object h; exact step _ (read_times h call)
-  have held := times calls object (made_times made)
+  have held := List.foldlRecOn (motive := Times) calls read (made_times made)
+    (fun _ times reader _ => read_times times reader)
   generalize calls.foldl read object = last at held
   obtain ⟨utc, time⟩ := last
   rcases held with ⟨h, k | k⟩ | ⟨h, k | k⟩ <;> simp_all [read, moved]

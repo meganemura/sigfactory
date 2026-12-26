@@ -24,8 +24,8 @@ def emitted (method : String) : Kind :=
 
 /-- The methods the contract writes, by what each one is. The certificate
 names the helper of each written method, so that `decide` works on a
-constructor and not on the text of a name, which the kernel does not
-reduce. -/
+constructor. The concrete name checks below use the kernel to
+reduce string operations. -/
 inductive Helper where
   | current | signedIn | authenticate | session | signIn | loginAs
   deriving DecidableEq
@@ -51,13 +51,13 @@ def writes (helper : Helper) (written : Kind) : Bool := kind helper == written
 
 theorem user_helpers_are_emitted :
     [Helper.current, .signedIn, .authenticate, .session, .signIn, .loginAs].all
-      (fun helper => emitted (name "user" helper) == kind helper) = true := by native_decide
+      (fun helper => emitted (name "user" helper) == kind helper) = true := by decide +kernel
 
-theorem current_user_is_optional : runtime "current_user" = .optionalModel := by native_decide
-theorem current_user_is_emitted_as_it_runs : emitted "current_user" = runtime "current_user" := by native_decide
-theorem signed_in_is_bool : runtime "user_signed_in?" = .bool := by native_decide
-theorem authenticate_is_not_a_value : runtime "authenticate_user!" = .untyped := by native_decide
-theorem sign_in_stays_untyped : emitted "sign_in" = .untyped := by native_decide
-theorem login_as_stays_untyped : emitted "login_as" = .untyped := by native_decide
+theorem current_user_is_optional : runtime "current_user" = .optionalModel := by decide +kernel
+theorem current_user_is_emitted_as_it_runs : emitted "current_user" = runtime "current_user" := rfl
+theorem signed_in_is_bool : runtime "user_signed_in?" = .bool := by decide +kernel
+theorem authenticate_is_not_a_value : runtime "authenticate_user!" = .untyped := by decide +kernel
+theorem sign_in_stays_untyped : emitted "sign_in" = .untyped := by decide +kernel
+theorem login_as_stays_untyped : emitted "login_as" = .untyped := by decide +kernel
 
 end Sigfactory.Devise
