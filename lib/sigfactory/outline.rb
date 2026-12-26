@@ -4082,6 +4082,10 @@ module Sigfactory
         found && found == "SingleForwardable"
       end
 
+      # Whether this Ruby, which is the one that runs the text, leaves a name
+      # as it is where an alias gives it the definition that it has.
+      ALIAS_KEPT = (RUBY_VERSION.split(".").map(&:to_i) <=> [4, 1]).to_i.negative? #: bool
+
       # An alias is a copy of the method as it is now, with its visibility.
       # The method of a superclass or a library is not in the text. Ruby
       # raises where there is none, so the alias is a method for sure, and
@@ -4103,8 +4107,9 @@ module Sigfactory
         method = builder.defined.fetch(key)
         origin = builder.origins.fetch(key)
         # In a class, an alias of the definition the name already has changes
-        # nothing, not even the visibility it has now; a module replaces it.
-        unchanged = (builder.kind == "class" || frame.singleton) && builder.origins[target] == origin
+        # nothing before Ruby 4.1, not even the visibility it has now; a
+        # module, and a class since then, replaces it.
+        unchanged = ALIAS_KEPT && (builder.kind == "class" || frame.singleton) && builder.origins[target] == origin
         put(builder, frame.singleton, added, method.visibility, method.parameters, origin) unless unchanged
         target
       end
