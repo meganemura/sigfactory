@@ -22,12 +22,20 @@ module Sigfactory
 
     @groups: Hash[String, Array[String]]
 
+    @keys: Array[String]
+
+    @leaks: Array[Leaks::Leak]
+
     # @rbs root: String
     def initialize: (String root) -> void
 
     # Leaks omit columns. Index the original claims before reading the reports.
     # : (HandLines::Claim) -> void
     def declare: (HandLines::Claim) -> void
+
+    # Do not reintroduce a guarded parameter as an unexplained hand line.
+    # : (HandLines::Claim) -> void
+    def checked: (HandLines::Claim) -> void
 
     # @rbs row: Hash[String, untyped]
     # : (Hash[String, untyped]) -> void

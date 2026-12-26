@@ -81,6 +81,85 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_entry_checks_need_known_parents_even_outside_the_checked_directory
+    source = "class Desk\n  def initialize(item)\n    raise unless String === item\n    @item = item\n  end\nend\n"
+    signature = "class Desk\n  def initialize: (String item) -> void\nend\n"
+    other = "def initialize(item) = @item = item"
+    [
+      "Base = Desk; class Small < Base; #{other}; end",
+      "Small = Class.new(Desk); class Small; #{other}; end",
+      "def base = Desk; class Small < base; #{other}; end"
+    ].each do |extra|
+      status, rows, err, = leaks(source + extra, signature)
+      assert_equal 0, status, err
+      assert_includes rows.map(&:first), "item of Desk#initialize", extra
+    end
+    status, rows, err, = leaks(source, signature) do |dir|
+      File.write(File.join(dir, "Rakefile"), "class Desk; #{other}; end")
+    end
+    assert_equal 0, status, err
+    assert_includes rows.map(&:first), "item of Desk#initialize"
+
+    status, rows, err, = leaks(source + "class Table; #{other}; end", signature)
+    assert_equal 0, status, err
+    refute_includes rows.map(&:first), "item of Desk#initialize"
+    assert_includes err, "1 parameter checked at entry"
+  end
+
+  def test_a_reopened_class_can_have_a_parent_from_evaluated_text
+    source = "class Desk\n  def take(item)\n    raise unless String === item\n    item\n  end\nend\n"
+    signature = "class Desk\n  def take: (String item) -> void\nend\n"
+    ["Small = Class.new(Desk)", "class Small < Desk; end"].each do |code|
+      status, rows, err, = leaks(source + "eval(#{code.inspect})\nclass Small; def take(item) = item; end", signature)
+      assert_equal 0, status, err
+      assert_includes rows.map(&:first), "item of Desk#take"
+    end
+  end
+
+  def test_a_mixin_can_supply_a_constant_before_the_top_level
+    source = <<~RUBY
+      class Status; end
+      class Desk
+        def take(item)
+          raise unless Status === item
+          item
+        end
+      end
+    RUBY
+    signature = "class Status\nend\nclass Desk\n  def take: (Status item) -> void\nend\n"
+    ["Desk.include(Process)", "[Desk].each { |k| k.include(Process) }"].each do |code|
+      status, rows, err, = leaks(source, signature) do |dir|
+        FileUtils.mkdir_p(File.join(dir, "test"))
+        File.write(File.join(dir, "test/setup.rb"), code)
+      end
+      assert_equal 0, status, err
+      assert_includes rows.map(&:first), "item of Desk#take"
+    end
+    status, rows, err, = leaks(source.sub("Status ===", "::Status ===") + "class Desk; include Process; end", signature)
+    assert_equal 0, status, err
+    refute_includes rows.map(&:first), "item of Desk#take"
+    assert_includes err, "1 parameter checked at entry"
+  end
+
+  def test_a_guard_on_a_module_cannot_speak_for_its_host
+    source = <<~RUBY
+      module Tray
+        def initialize(item)
+          raise unless String === item
+          @item = item
+        end
+      end
+      class Desk
+        include Tray
+        def initialize(item) = @item = item
+      end
+    RUBY
+    signature = "module Tray\n  def initialize: (String item) -> void\nend\nclass Desk\n  include Tray\nend\n"
+    status, rows, err, = leaks(source, signature)
+    assert_equal 0, status, err
+    assert_includes rows.map(&:first), "item of Tray#initialize"
+  end
+
   def test_a_guard_constant_can_be_supplied_by_an_ancestor
     ["prepend Paint", "const_set(:String, Integer)", "self.const_set('String', Integer)"].each do |replacement|
       status, found, err, = leaks(<<~RUBY, <<~RBS)
@@ -396,6 +475,304 @@ class LeaksTest < Minitest::Test
     assert_equal Set["save", "other"], held.named
   end
 
+  def test_the_suggested_result_check_rejects_an_object_that_lies_about_its_class
+    row = Sigfactory::Leaks::Leak.new("desk.rbs", 2, "::Integer", "the result of Desk#count", "result", "desk.rb:3", "unknown")
+    guard = Sigfactory::Leaks.describe([row], [1])[/`(raise unless Integer === x)`/, 1]
+    assert_equal "raise unless Integer === x", guard
+    refute_includes Sigfactory::Leaks.describe([row.with(type: "Array[Integer]")], [1]), "raise unless"
+    liar = Object.new
+    def liar.is_a?(_type) = true
+    assert liar.is_a?(Integer)
+    refute Integer === liar
+    [guard, "raise unless x.is_a?(Integer)"].each do |check|
+      status, found, err, = leaks(<<~RUBY, "class Desk\n  def count: (String text) -> Integer\nend\n")
+        require "json"
+        class Desk
+          def count(text)
+            x = JSON.parse(text)
+            #{check}
+            x
+          end
+        end
+      RUBY
+      assert_equal 0, status, err
+      assert_equal check != guard, found.any? { _1.first == row.subject }, found.inspect
+    end
+  end
+
+  def test_unresolved_calls_must_supply_a_compatible_argument
+    claim = Sigfactory::HandLines.claims("desk.rbs" => "class Desk\n  def draw: (color: Symbol) -> void\nend\n").first
+    call = Data.define(:arguments, :keywords, :spread, :placed).new([], { "color" => "::Symbol" }, nil, nil)
+    assert Sigfactory::Leaks.compatible_slot?(claim, call)
+    assert Sigfactory::Leaks.compatible_slot?(claim, call.with(keywords: { "color" => ":red" }))
+    refute Sigfactory::Leaks.compatible_slot?(claim, call.with(spread: "**options"))
+    refute Sigfactory::Leaks.compatible_slot?(claim, call.with(keywords: {}))
+    %w[nil untyped Integer].each do |type|
+      refute Sigfactory::Leaks.compatible_slot?(claim, call.with(keywords: { "color" => type }))
+    end
+  end
+
+  def test_roots_count_entry_checks_separately
+    leaks("class Desk\n  def save(name)\n    raise unless String === name\n  end\nend\n",
+          "class Desk\n  def save: (String name) -> void\nend\n") do |dir|
+      status, out, err = Shop.sigfactory(dir, "assumed", "--roots", "--json")
+      assert_equal 0, status, err
+      assert_includes err, "1 parameter checked at entry, 0 arguments checked at call sites"
+      refute_includes out, "name of Desk#save"
+    end
+  end
+
+  def test_consecutive_entry_checks_only_read_the_rejected_argument
+    source = <<~'RUBY'
+      class Desk
+        def pair(count, title)
+          raise TypeError, "bad count: #{count.inspect}" unless Integer === count
+          raise ArgumentError, "bad title: #{title.inspect}" unless String === title
+          title
+        end
+      end
+    RUBY
+    signature = "class Desk\n  def pair: (Integer count, String title) -> void\nend\n"
+    status, found, err, = leaks(source, signature)
+    assert_equal 0, status, err
+    assert_empty found
+    assert_includes err, "2 parameters checked at entry"
+    [
+      source.sub("raise ArgumentError", "puts title; raise ArgumentError"),
+      source.sub("count.inspect", "title.inspect"),
+      source.sub("title.inspect", "publish(title)"),
+      source.sub("title.inspect", "$seen = title"),
+      source + 'class Trick; def inspect = ($seen = self); end'
+    ].each do |broken|
+      status, found, err, = leaks(broken, signature)
+      assert_equal 0, status, err
+      assert_includes found.map(&:first), "title of Desk#pair", broken
+    end
+  end
+
+  def test_constructor_checks_do_not_cover_other_initializers
+    desk = <<~RUBY
+      class Desk
+        def initialize(name)
+          raise unless String === name
+          @name = name
+        end
+      end
+    RUBY
+    signature = "class Desk\n  def initialize: (String name) -> void\nend\n"
+    status, rows, err, = leaks(desk, signature)
+    assert_equal 0, status, err
+    assert_empty rows
+    assert_includes err, "1 parameter checked at entry"
+    alternative = "module Alternative; def initialize(name) = @name = name; end\n"
+    [
+      "class Small < Desk; def initialize(name) = @name = name; end",
+      "class Small < Desk; define_method(:initialize) { |name| @name = name }; end",
+      "class Small < Desk; end; Small.class_eval { def initialize(name) = @name = name }",
+      "class Small < Desk; def load(name) = @name = name; alias initialize load; end",
+      alternative + "class Small < Desk; include Alternative; end",
+      alternative + "class Small < Desk; prepend Alternative; end",
+      alternative + "Desk.send(:prepend, Alternative)"
+    ].each do |extra|
+      status, rows, err, = leaks(desk + extra, signature)
+      assert_equal 0, status, err
+      assert_includes rows.map(&:first), "name of Desk#initialize", extra
+    end
+  end
+
+  def test_a_guard_constant_can_be_shadowed_through_an_alias
+    source = <<~RUBY
+      class Card; end
+      class Desk
+        def take(item)
+          raise unless Card === item
+          item
+        end
+      end
+      AliasDesk = Desk
+      class AliasDesk::Card; end
+    RUBY
+    signature = "class Desk\n  def take: (::Card item) -> void\nend\n"
+    status, rows, err, = leaks(source, signature)
+    assert_equal 0, status, err
+    assert_includes rows.map(&:first), "item of Desk#take"
+  end
+
+  def test_a_guard_can_find_a_class_under_the_singleton_class
+    source = <<~RUBY
+      class Card; end
+      class Desk
+        class << self
+          def take(item)
+            raise unless Card === item
+            item
+          end
+        end
+      end
+      class << Desk
+        class Card; end
+      end
+    RUBY
+    signature = "class Card\nend\nclass Desk\n  def self.take: (Card item) -> void\nend\n"
+    status, rows, err, = leaks(source, signature)
+    assert_equal 0, status, err
+    assert_includes rows.map(&:first), "item of Desk.take"
+  end
+
+  def test_entry_guards_need_a_unique_body_and_an_unchanged_frame
+    signature = "class Desk\n  def take: (String item) -> void\nend\n"
+    source = "class Desk\n  def take(item)\n    raise unless String === item\n    item\n  end\nend\n"
+    [
+      'Desk.class_eval { def take(item) = item }',
+      'Desk.define_method(:take) { |item| item }',
+      'class Desk; def draw(item) = item; alias take draw; end',
+      'class Desk; def draw(item) = item; alias_method :take, :draw; end',
+      'Small = Class.new(Desk) { def take(item) = item }',
+      'desk = Desk.new; def desk.take(item) = item'
+    ].each do |extra|
+      status, found, err, = leaks(source + extra, signature)
+      assert_equal 0, status, err
+      assert_includes found.map(&:first), "item of Desk#take", extra
+    end
+    ['instance_eval("item = 1")', 'self.class.class_eval("item = 1")',
+     'send(:eval, "item = 1")', '__send__("eval", "item = 1")',
+     'transfer { 1 }', 'transfer(&proc { 1 })'].each do |change|
+      modified = source.sub("    item", "    #{change}\n    item")
+      status, found, err, = leaks(modified + 'class Desk; def transfer(&b) = b.binding.local_variable_set(:item, 1); end', signature)
+      assert_equal 0, status, err
+      assert_includes found.map(&:first), "item of Desk#take", change
+    end
+    status, rows, err, = leaks(<<~RUBY, signature.sub("String item", "*String item"))
+      module Skip
+        def each = self
+      end
+      Array.prepend(Skip)
+      class Desk
+        def take(*item)
+          item.each { |n| raise unless String === n }
+          item.size
+        end
+      end
+    RUBY
+    assert_equal 0, status, err
+    assert_includes rows.map(&:first), "*item of Desk#take"
+  end
+
+  def test_entry_checks_do_not_cover_overrides_or_super
+    status, rows, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def save(item)
+          raise unless String === item
+        end
+      end
+      class Small < Desk
+        def save(item) = item
+      end
+      class Large < Desk
+        def save(item)
+          raise unless String === item
+          super
+        end
+      end
+    RUBY
+      class Desk
+        def save: (String item) -> void
+      end
+      class Small < Desk
+        def save: (String item) -> void
+      end
+      class Large < Desk
+        def save: (String item) -> void
+      end
+    RBS
+    assert_equal 0, status, err
+    %w[Desk Small Large].each { |owner| assert_includes rows.map(&:first), "item of #{owner}#save", err }
+  end
+
+  def test_entry_checks_apply_to_one_body_and_keep_later_writes
+    source = <<~RUBY
+      class Desk
+        def take(item)
+          raise ArgumentError, "invalid" unless String === item
+          item
+        end
+        def change(item)
+          raise unless String === item
+          item = nil
+        end
+        def late(item, before = item)
+          raise unless String === item
+        end
+        def weak(item)
+          raise unless item.is_a?(String)
+        end
+        def total(*items)
+          items.each { |n| raise unless Integer === n }
+          items.sum
+        end
+        def grow(*items)
+          items.each { |n| raise unless Integer === n }
+          items << nil
+        end
+      end
+      class Other
+        def take(item) = item
+      end
+    RUBY
+    signature = <<~RBS
+      class Desk
+        def take: (String item) -> void
+        def change: (String item) -> void
+        def late: (String item, ?String before) -> void
+        def weak: (String item) -> void
+        def total: (*Integer items) -> void
+        def grow: (*Integer items) -> void
+      end
+      class Other
+        def take: (String item) -> void
+      end
+    RBS
+    status, rows, err, = leaks(source, signature)
+    assert_equal 0, status, err
+    assert_includes err, "4 parameters checked at entry"
+    refute_includes rows.map(&:first), "item of Desk#take"
+    refute_includes rows.map(&:first), "*items of Desk#total"
+    assert_includes rows.map(&:first), "item of Other#take"
+    %w[weak late].each { |name| assert_includes rows.map(&:first), "item of Desk##{name}" }
+    assert rows.any? { |who, _, at, _| who == "item of Desk#change" && at == "lib/desk.rb:8" }, rows.inspect
+    assert rows.any? { |who, _, at, _| who == "*items of Desk#grow" && at == "lib/desk.rb:22" }, rows.inspect
+  end
+
+  def test_a_guarded_constructor_only_excludes_an_early_read_on_success
+    path = "desk.rb"
+    claim = Sigfactory::HandLines.claims("desk.rbs" => "class Desk\n  @card: Card\nend\n").first
+    text = "class Desk\n def initialize(card)\n  raise TypeError unless Card === card\n  @card = card\n end\nend"
+    call = Data.define(:path, :line, :name, :receiver_type, :reached, :gives)
+    stop = call.new(path, 3, "raise", nil, ["::Kernel#raise"], "bot")
+    test = call.new(path, 3, "===", "singleton(::Card)", ["::Module#==="], "bool")
+    body = Sigfactory::Results::Result.new(path:, line: 2, owner: "::Desk", name: "initialize", singleton: false, body: "::Card", body_text: nil, returns: [])
+    write = Sigfactory::Results::Assignment.new(path:, line: 4, owner: "::Desk", name: "@card", type: "::Card", within: "initialize", singleton: false)
+    inputs = Sigfactory::Leaks::Inputs.new({}, {}, [], [], [body], [write], [])
+    check = lambda do |ruby, halt, data|
+      roots = Sigfactory::Leaks::Roots.new([halt, test], [body], Set.new, Set["::Card"]) { ruby }
+      roots.guarded_write?(claim, data)
+    end
+    assert check.call(text, stop, inputs)
+    ['raise TypeError, "invalid"', 'raise ArgumentError', 'raise(::ArgumentError, "invalid")', 'raise "invalid"'].each do |form|
+      assert check.call(text.sub("raise TypeError", form), stop, inputs), form
+    end
+    ['raise TypeError, "#{publish(self)}"', 'raise ArgumentError, publish(self)', 'raise MyError, "bad"'].each do |form|
+      refute check.call(text.sub("raise TypeError", form), stop, inputs), form
+    end
+    refute check.call(text, stop.with(reached: ["::Desk#raise"]), inputs)
+    refute check.call(text, stop.with(gives: "nil"), inputs)
+    refute check.call(text.sub("raise TypeError", "raise publish(self)"), stop, inputs)
+    refute check.call(text.sub("  @card", "  return if pending?; @card"), stop, inputs)
+    refute check.call(text.sub(" end\nend", " rescue TypeError\n end\nend"), stop, inputs)
+    refute check.call(text, stop, inputs.with(writes: [write, write.with(type: "nil")]))
+    refute check.call(text, stop, inputs.with(writes: [write.with(type: "nil")]))
+  end
+
   def test_an_unreached_parameter_points_to_the_matching_definition
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       class Desk
@@ -416,6 +793,7 @@ class LeaksTest < Minitest::Test
     assert rows.any? { _1.last == Sigfactory::Parameters::UNREACHED }
     assert_equal ["lib/desk.rb:3"], rows.select { _1[1] == "unread" }.map { _1[2] }
     assert rows.any? { _1.last.include?("check `item` at entry") }
+    assert rows.any? { _1.last.include?("before passing it") }
   end
 
   def test_a_known_return_can_disagree_behind_an_untyped_exit
@@ -854,6 +1232,23 @@ class LeaksKeysTest < Minitest::Test
 end
 
 class LeaksGroupsTest < Minitest::Test
+  def test_guidance_does_not_turn_an_unknown_caller_into_a_check
+    leak = Sigfactory::Leaks::Leak.new("desk.rbs", 2, "String", "item of Desk#save", "rule", nil, "a text calls save on it by its name")
+    assert_includes Sigfactory::Leaks.describe([leak], [1]), "cannot identify the receiver"
+    write = leak.with(what: "the value written at desk.rb:3 is untyped")
+    assert_includes Sigfactory::Leaks.describe([write], [1]), "right-hand side"
+    assert_equal "the value written at desk.rb:3 is untyped", write.what
+    assert_nil Sigfactory::Leaks.inspection("an unrelated reason")
+  end
+
+  def test_an_unchecked_rest_parameter_names_the_element_type
+    row = Sigfactory::Leaks::Leak.new("desk.rbs", 2, "Integer", "*counts of Desk#save", "unread", nil, "a line of this form is not asked about")
+    text = Sigfactory::Leaks.describe([row], [1])
+    assert_includes text, "written `Integer`"
+    assert_includes text, "every extra positional argument"
+    assert_includes text, "--leaks --json lines 1"
+  end
+
   def test_file_summary_preserves_every_site_and_different_first_unknowns
     rows = ["a.rb:1", "b.rb:1", "a.rb:2", "a.rb:3", "a.rb:4"].map.with_index do |at, i|
       why = "the value passed at #{at} is untyped"

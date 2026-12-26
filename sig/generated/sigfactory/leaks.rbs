@@ -22,9 +22,27 @@ module Sigfactory
   # It is pure: texts and answers in. It knows Prism, RBS, and nothing of the
   # checker, Rails, or files.
   module Leaks
+    # A missing superclass in an outline can mean either Object or an
+    # expression the outline cannot name. Keep the distinction for dispatch.
+    # A class opened without a parent may also have been assigned earlier.
+    # : (Hash[String, String?], Array[String], Set[String]) -> [Hash[String, String?], Set[String], Set[String]?]
+    def self.entry_classes: (Hash[String, String?], Array[String], Set[String]) -> [ Hash[String, String?], Set[String], Set[String]? ]
+
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
     class Judged < Data
+      attr_reader parents(): Hash[String, String?]
+
+      attr_reader nested(): Set[String]
+
+      attr_reader unmixed(): Set[String]?
+
+      attr_reader inventory(): Array[Redefined::Definition]
+
+      attr_reader named(): Hash[[ String, Integer ], String]
+
+      attr_reader other_each(): bool
+
       attr_reader inputs(): Inputs?
 
       attr_reader decisions(): Results::Decisions
@@ -43,12 +61,12 @@ module Sigfactory
 
       attr_reader rounds(): Integer
 
-      def self.new: (Inputs? inputs, Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
-                  | (inputs: Inputs?, decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
+      def self.new: (Hash[String, String?] parents, Set[String] nested, Set[String]? unmixed, Array[Redefined::Definition] inventory, Hash[[ String, Integer ], String] named, bool other_each, Inputs? inputs, Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
+                  | (parents: Hash[String, String?], nested: Set[String], unmixed: Set[String]?, inventory: Array[Redefined::Definition], named: Hash[[ String, Integer ], String], other_each: bool, inputs: Inputs?, decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
 
-      def self.members: () -> [ :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
+      def self.members: () -> [ :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
 
-      def members: () -> [ :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
+      def members: () -> [ :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
     end
 
     # One way a wrong value may come to a written line. at is the place in the
@@ -85,6 +103,13 @@ module Sigfactory
     # file share an example. Keep all other detail, including other sites.
     # : (Array[Leak], ?by_file: bool) -> Array[Array[Integer]]
     def self.groups: (Array[Leak], ?by_file: bool) -> Array[Array[Integer]]
+
+    # A check to make in the application, never evidence that it passed.
+    # : (String) -> String?
+    def self.inspection: (String) -> String?
+
+    # : (Array[Leak], Array[Integer], ?location: String?) -> String
+    def self.describe: (Array[Leak], Array[Integer], ?location: String?) -> String
 
     # These are one-based line numbers in the ungrouped JSON stream.
     # : (Array[Integer]) -> String
@@ -165,12 +190,15 @@ module Sigfactory
     # @rbs signatures: Hash[String, String]
     # @rbs judged: Judged
     # @rbs &text: (String) -> String?
-    # : (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
-    def self.of: (Hash[String, String], Judged, Early) { (String) -> String? } -> [ Array[HandLines::Claim], Array[Leak] ]
+    # : (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
+    def self.of: (Hash[String, String], Judged, Early) { (String) -> String? } -> [ Array[HandLines::Claim], Array[Leak], Array[[ HandLines::Claim, String ]], Set[[ HandLines::Claim, String ]] ]
 
     NO_WRITE: String
 
     UNSEEN: String
+
+    # : (HandLines::Claim, Parameters::Call) -> bool
+    def self.compatible_slot?: (HandLines::Claim, Parameters::Call) -> bool
 
     # What a call that reached no method may still bring to a parameter: nil
     # where it passes nothing there, or only what the line says.
@@ -251,6 +279,10 @@ module Sigfactory
     class Roots
       @text: ^(String) -> String?
 
+      @unmixed: Set[String]?
+
+      @nested: Set[String]
+
       @classes: Set[String]
 
       @records: Set[String]
@@ -261,11 +293,13 @@ module Sigfactory
 
       @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
 
+      attr_reader caller_checks: Set[[ HandLines::Claim, String ]]
+
       # @rbs calls: Array[Parameters::Call]
       # @rbs results: Array[Results::Result]
       # @rbs &text: (String) -> String?
-      # : (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?) { (String) -> String? } -> void
-      def initialize: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?) { (String) -> String? } -> void
+      # : (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?, ?Set[String], ?Set[String]?) { (String) -> String? } -> void
+      def initialize: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?, ?Set[String], ?Set[String]?) { (String) -> String? } -> void
 
       # @rbs claim: HandLines::Claim
       # @rbs path: String
@@ -282,8 +316,18 @@ module Sigfactory
       # A checker may have narrowed a local already. Its apparent agreement
       # with a handwritten result or parameter then rests on the constant
       # in the test naming the expected class at run time.
-      # : (Array[Parameters::Call]) -> Hash[[String, String], Array[String]]
-      def guarded_sites: (Array[Parameters::Call]) -> Hash[[ String, String ], Array[String]]
+      # : (Array[Parameters::Call]) -> Hash[[String, String], Array[[String, String]]]
+      def guarded_sites: (Array[Parameters::Call]) -> Hash[[ String, String ], Array[[ String, String ]]]
+
+      # A single required input, a non-returning guard and the write.
+      # No earlier call on self, default, rescue or alternate exit can
+      # publish an uninitialized object. Keep later or unknown writes.
+      # : (HandLines::Claim, Inputs?) -> bool
+      def guarded_write?: (HandLines::Claim, Inputs?) -> bool
+
+      # Only this definition's body benefits. The call itself still happened.
+      # : (HandLines::Claim, Judged) -> [String, Array[String]]?
+      def entry: (HandLines::Claim, Judged) -> [ String, Array[String] ]?
 
       # The argument must be the first thing evaluated after the guard.
       # Another call, a splat, or another write may change which value
@@ -293,8 +337,23 @@ module Sigfactory
 
       private
 
-      # : (Prism::Node, Symbol, String, String) -> bool
-      def accepts?: (Prism::Node, Symbol, String, String) -> bool
+      # A guard protects only its own body. Include all possible receivers
+      # even for constructors, which have no result method with a family.
+      # A module may be prepended indirectly or extend a single receiver.
+      # : (HandLines::Claim, Judged, Inputs, Results::Result) -> bool
+      def only_body?: (HandLines::Claim, Judged, Inputs, Results::Result) -> bool
+
+      # Evaluating a message must not publish self or exit before the write.
+      # : (Prism::StatementsNode?, Symbol) -> bool
+      def simple_raise?: (Prism::StatementsNode?, Symbol) -> bool
+
+      # Interpolation runs only on the failing branch. Permit a read of
+      # the rejected argument, never an assignment or an arbitrary send.
+      # : (Prism::Node, Symbol) -> bool
+      def message?: (Prism::Node, Symbol) -> bool
+
+      # : (Prism::Node, Symbol, String, String, ?initialization: bool, ?owner: String?) -> bool
+      def accepts?: (Prism::Node, Symbol, String, String, ?initialization: bool, ?owner: String?) -> bool
 
       # : (Prism::Node, String) -> bool
       def closed_case?: (Prism::Node, String) -> bool
