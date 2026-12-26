@@ -576,6 +576,7 @@ module Sigfactory
       return found unless texts.each_value.any? { _1.match?(/\bbind(?:_call)?\b/) }
 
       looked_up = Set.new #: Set[String]
+      dynamic = false
       texts.each do |path, text|
         next unless text.include?("instance_method")
 
@@ -593,6 +594,7 @@ module Sigfactory
           if argument.is_a?(Prism::SymbolNode) || argument.is_a?(Prism::StringNode)
             looked_up << argument.unescaped
           else
+            dynamic = true
             # Both the module and the method name may arrive through
             # locals. Keep the possible constants and names of this file.
             Trees.nodes(Trees.of(text).value).each do |part|
@@ -606,9 +608,18 @@ module Sigfactory
           found << on.name.to_s if on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode)
         end
       end
+      # A helper in a different file can return both the module and
+      # the name. Count its symbols and strings as possible lookups.
+      if dynamic
+        texts.each_value do |text|
+          Trees.nodes(Trees.of(text).value).each do |part|
+            looked_up << part.unescaped if part.is_a?(Prism::SymbolNode) || part.is_a?(Prism::StringNode)
+          end
+        end
+      end
       unless looked_up.empty?
         Redefined.definitions(texts).each do |place|
-          next unless looked_up.any? { gives?(place, _1) }
+          next unless place.names&.any? { |key| key.is_a?(String) ? looked_up.include?(key) : looked_up.any? { key.match?(_1) } }
 
           place.owners&.each { |owner| found << owner.split("::").last.to_s }
         end
