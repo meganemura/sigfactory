@@ -90,7 +90,7 @@ class ReflectTest < Minitest::Test
   end
 
   def test_query_assertions_require_an_unambiguous_chain_of_features
-    features = %w[test_helper rails/test_help active_record/testing/query_assertions]
+    features = %w[application_system_test_case test_helper rails/test_help active_record/testing/query_assertions]
     # -Itest, -Ilib:test, -Itest:lib, or a directory put first in Ruby.
     paths = %w[test lib:test test:lib helper caller]
     paths.product(features, [false, true]).each do |path, feature, collision|
@@ -100,12 +100,15 @@ class ReflectTest < Minitest::Test
         helper = File.join(root, "test/test_helper.rb")
         boot = "require_relative '../config/environment'\nrequire 'rails/test_help'\n"
         File.write(helper, (path == "helper" ? add : "") + boot)
-        File.write(File.join(root, "test/query_test.rb"), (path == "caller" ? add : "") + "require 'test_helper'\n")
+        system = feature == "application_system_test_case"
+        File.write(File.join(root, "test/application_system_test_case.rb"), "require 'test_helper'\n") if system
+        entry = system ? "application_system_test_case" : "test_helper"
+        File.write(File.join(root, "test/query_test.rb"), (path == "caller" ? add : "") + "require '#{entry}'\n")
         if collision
           first = case path
                   when "test" then "test"
                   when "lib:test" then "lib"
-                  when "test:lib" then feature == "test_helper" ? "lib" : "test"
+                  when "test:lib" then system || feature == "test_helper" ? "lib" : "test"
                   else "extra"
                   end
           other = File.join(root, first, "#{feature}.rb")
@@ -115,6 +118,29 @@ class ReflectTest < Minitest::Test
 
         direct = Sigfactory::Inputs.direct_test_loads?(root) && Sigfactory::Reflect.query_helper?(File.read(helper))
         assert_equal !collision && !%w[helper caller].include?(path), direct, [path, feature, collision].inspect
+      end
+    end
+  end
+
+  def test_late_changes_to_query_assertions_in_support_files
+    Dir.mktmpdir do |root|
+      Dir.mkdir(File.join(root, "test"))
+      helper = File.join(root, "test/test_helper.rb")
+      direct = -> { Sigfactory::Inputs.direct_test_loads?(root) }
+      changes = ["undef_method :assert_no_queries", "undef assert_queries_count", "def assert_no_queries = 1",
+                 "private :assert_queries_match", "alias_method :assert_no_queries, :other",
+                 "alias assert_no_queries other", "define_method('assert_no_queries_match') {}", "protected :assert_no_queries",
+                 "remove_method(:assert_queries_count)", "undef_method name"]
+      %w[lib app support test spec].each do |folder|
+        path = File.join(root, folder, "test_support.rb")
+        FileUtils.mkdir_p(File.dirname(path))
+        File.write(helper, "require 'rails/test_help'\nrequire_relative '../#{folder}/test_support'\n")
+        changes.each do |change|
+          File.write(path, "class ActiveSupport::TestCase; #{change}; end\n")
+          refute direct.call, [folder, change].inspect
+        end
+        File.write(path, "class QueryTest < ActiveSupport::TestCase\n  def probe = assert_no_queries { 1 }\nend\n")
+        assert direct.call, folder
       end
     end
   end

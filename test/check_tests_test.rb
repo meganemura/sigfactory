@@ -162,9 +162,21 @@ class CheckTestsTest < Minitest::Test
       assert_equal %w[5 10 14 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
 
       preamble = File.read(helper)
-      File.write(helper, preamble + "\nclass ActiveSupport::TestCase; undef_method :assert_no_queries; end\n")
+      support = File.join(dir, "lib/test_support.rb")
+      File.write(helper, preamble + "\nrequire_relative '../lib/test_support'\n")
+      File.write(support, "class ActiveSupport::TestCase; undef_method :assert_no_queries; end\n")
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_equal %w[5 10 14 17 18 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+
+      # Only the support file changes. Reuse neither decision on the
+      # strength of the same literal requires in the helper.
+      File.write(support, "class ActiveSupport::TestCase; def other = 1; end\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5 10 14 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+      File.write(support, "class ActiveSupport::TestCase; alias_method :assert_no_queries, :to_s; end\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5 10 14 17 18 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+      File.write(support, "")
       File.write(helper, preamble)
 
       fake = File.join(dir, "fake/active_record/testing")
