@@ -20,6 +20,10 @@ Follow [application and disclosure rules](../../../AGENTS.md#visibility). Separa
 
 Read `test/probes/README.md`, `bin/probe` and the changed module. For queue work run `ruby bin/queue soundness next --claim --as NAME`. See [field notes](references/cases.md) for examples.
 
+## Shared tuples
+
+When a guard tracks changes to a tuple inside an array, repeat the probe with parallel assignment. Slice the outer array and shift the inner tuple through the slice. Compare with a direct shift, a single assignment and a read-only slice. Use distinct element classes so the change is visible in the result.
+
 ## Traps
 
 - A missed matcher alone does not demonstrate an emitted wrong type. Record signature and actual value separately.

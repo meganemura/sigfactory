@@ -1,0 +1,1 @@
+- `sigfactory assumed --roots` lists shared conditions, affected types and checks. A local source review expires when the dependency lock changes.

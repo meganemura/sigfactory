@@ -1,0 +1,52 @@
+# Review shared assumptions
+
+Run `sigfactory assumed --roots` from the application root with inference enabled.
+This whole-project report combines the ordinary assumptions with the evidence
+from `assumed --leaks` for handwritten signatures. A signatures pass can take
+as long as a separate leak report. Keep the project unchanged during both passes.
+
+Each line gives the source, review status, number of supported types, one
+subject or source location, failure condition and a check. Start at the top.
+If a value might be missing, for example, check the caller that supplies it
+and put a guard there before relying on the types downstream.
+
+* A library entry groups shipped contracts with the same stated premise.
+  Check whether the application overrides the implementation.
+* Application entries include inference conditions and handwritten claims.
+  Two handwritten claims share a row only for the same kind of evidence,
+  location and reason. Without a location each keeps its own subject.
+* Unknown means that the readers could not establish a cause. An unknown
+  count means the reader supplied no number of affected types. Counts are
+  distinct subjects within each entry or the aggregate given by inference.
+  Several entries can support the same type. Do not add the counts together.
+
+Use `sigfactory assumed --roots --json` for one JSON object per line.
+Inspect `subjects` for all the affected names. The tool does not infer
+transitive dependencies between differently worded conditions. An agent
+can investigate these separately. A diagnostic may describe an unreachable
+call and still needs review.
+
+## Record a source check
+
+Keep `.sigfactory/premises.json` local. Copy the library entry's `id` as
+the key, and its `stamp` into the record. For example, after reading the
+locked source of a dependency of a fictional shop, a record might look like this.
+
+```json
+{
+  "replace-with-id": {
+    "stamp": "replace-with-stamp",
+    "gem": "shop_cart",
+    "version": "1.2.0",
+    "evidence": "Cart#items copies the array before returning it."
+  }
+}
+```
+
+For Ruby use `ruby` and its version. The stamp covers the running Ruby
+description and the entire Gemfile.lock including git revisions. The ID covers
+the condition and subjects. A change to either invalidates the review.
+Use the full version from the lock including any platform suffix. Review
+local path dependencies and application overrides again after source edits
+even if their versions stayed the same. A reviewed row stays visible and
+has no effect on generated signatures or checking.
