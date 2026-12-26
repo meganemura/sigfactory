@@ -34,6 +34,30 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_an_individual_receiver_can_replace_raise
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      require "json"
+      class Desk
+        private def take(value) = @seen = value
+        def run(text)
+          value = JSON.parse(text)
+          raise TypeError unless String === value
+          take(value)
+        end
+      end
+      DESK = Desk.new
+      DESK.define_singleton_method(:raise) { |*| nil }
+      DESK.run("29")
+    RUBY
+      class Desk
+        private def take: (String value) -> void
+        def run: (String text) -> void
+      end
+    RBS
+    assert_equal 0, status, err
+    assert_includes found.map(&:first), "value of Desk#take"
+  end
+
   def test_an_escaped_quote_does_not_introduce_a_union
     rules = Sigfactory::Leaks::Rules
     %w[String Integer Symbol nil].each do |name|

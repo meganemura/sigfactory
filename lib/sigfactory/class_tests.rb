@@ -65,6 +65,7 @@ module Sigfactory
 
     # @rbs @any: bool
     # @rbs @equal: bool
+    # @rbs @raise_replaced: bool
     # @rbs @timed: bool
     # @rbs @others: Hash[String, Set[String]]
 
@@ -77,6 +78,7 @@ module Sigfactory
     def initialize(texts, stand_ins, given)
       @any = ASKS.any? { given.call(_1) } || AssociationWrites.stood_in?(unmocked(texts), stand_ins - READ)
       @equal = given.call(:===)
+      @raise_replaced = given.call(:raise)
       @timed = stand_ins.any? { READ.include?(_1) } || texts.each_value.any? { _1.scrub.match?(TIMED) }
       @others = Hash.new { |all, name| all[name] = Set.new }
       texts.each_value { |text| constants(text) if text.match?(/\b[A-Z]\w*\s*(?:\|\|)?=\s*(?:::)?[A-Z]/) }
@@ -90,6 +92,10 @@ module Sigfactory
     # The checker may name Module#=== even when Ruby will run an override.
     #: (Prism::Node?) -> bool
     def other_answer?(receiver) = among?(receiver, EQUALS, @equal)
+
+    # A singleton method on the receiver can return instead of raising.
+    #: () -> bool
+    def raise_replaced? = @raise_replaced
 
     # Whether Active Support may be loaded.
     #: () -> bool

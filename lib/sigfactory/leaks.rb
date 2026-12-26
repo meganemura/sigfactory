@@ -692,6 +692,8 @@ module Sigfactory
 
       #: (Prism::StatementsNode?, String) -> bool
       def raises?(statements, path)
+        return false if @class_tests&.raise_replaced?
+
         stop = statements&.body
         call = stop&.first
         return false unless stop&.one? && call.is_a?(Prism::CallNode) && call.receiver.nil? && call.name == :raise && !call.block

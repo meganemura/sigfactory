@@ -13,3 +13,4 @@
 - A literal promise no longer accepts every value of its class in `assumed --leaks`.
 - Unresolved calls now give candidate locations for parameters with no matched calls.
 - Escaped quotes inside literal types no longer turn text into extra union alternatives.
+- Keep guard diagnostics when a replacement for `raise` may return.
