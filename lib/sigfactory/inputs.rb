@@ -44,6 +44,11 @@ module Sigfactory
     def self.direct_test_loads?(root)
       return false unless File.file?(File.join(root, QUERY_HELPER))
 
+      # A test runner can add -Itest before starting Ruby. These files
+      # would win even when neither the test nor its helper changes $:.
+      shadows = "{test,spec,lib}/{rails/test_help,active_record/testing/query_assertions}.{rb,so,bundle}"
+      return false unless Dir.glob(shadows, base: root).empty?
+
       direct = [%q[require "test_helper"], %q[require 'test_helper']]
       system = [%q[require "application_system_test_case"], %q[require 'application_system_test_case']]
       first = lambda do |source|
@@ -52,9 +57,13 @@ module Sigfactory
       base = "test/application_system_test_case.rb"
       through = File.file?(File.join(root, base)) && direct.include?(first.call(text(File.join(root, base))))
       Dir.glob("{test,spec}/**/*.rb", base: root).all? do |path|
-        next true if path == QUERY_HELPER
-
         source = text(File.join(root, path))
+        # The helper and later test code can revoke a method after
+        # inclusion. A literal removal of an unrelated name is harmless.
+        next false if source.match?(/\b(?:undef|undef_method|remove_method|remove_const)\b/) &&
+          source.match?(/\b(?:assert_(?:no_)?queries\w*|QueryAssertions|TestCase)\b/)
+        next false if source.match?(/\b(?:def|alias|define_method|private|protected)\s*\(?\s*[:'"]?(?:self\.)?assert_(?:no_)?queries/)
+        next true if path == QUERY_HELPER
         next true unless path.end_with?("_test.rb") || source.match?(%r{\b(?:test_helper|rails/test_help|application_system_test_case)\b})
 
         line = first.call(source)
