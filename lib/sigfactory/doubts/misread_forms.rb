@@ -234,7 +234,7 @@ module Sigfactory
 
         case node
         when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode
-          CollectionFlow.ends(node.value).each { |value| pairs << [node.name.to_s, read_name(value)] }
+          CollectionFlow.ends(node.value).each { |value| copy_sources(node.name.to_s, value, pairs) }
         when Prism::MultiWriteNode
           CollectionFlow.ends(node.value).each { |value| parallel_copies(node, value, pairs) }
         end
@@ -243,6 +243,23 @@ module Sigfactory
         before = on.size
         pairs.each { |pair| on.replace(on | pair) if on.intersect?(pair) }
         break if before == on.size
+      end
+    end
+
+    # A call can return its receiver, an argument or an element of a
+    # container. A later guard on either name can affect the other.
+    #: (String, Prism::Node, Array[[String, String]]) -> void
+    def self.copy_sources(name, source, pairs)
+      pairs << [name, read_name(source)]
+      return unless source.is_a?(Prism::CallNode) || source.is_a?(Prism::ArrayNode) || source.is_a?(Prism::HashNode)
+
+      Trees.nodes(source).each do |part|
+        case part
+        when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode
+          pairs << [name, read_name(part)]
+        when Prism::CallNode
+          pairs << [name, read_name(part)] if part.receiver.nil? || part.receiver.is_a?(Prism::SelfNode)
+        end
       end
     end
 
@@ -275,7 +292,7 @@ module Sigfactory
         parts.flat_map { CollectionFlow.ends(_1) }.each do |source|
           case target
           when Prism::LocalVariableTargetNode, Prism::InstanceVariableTargetNode
-            pairs << [target.name.to_s, read_name(source)]
+            copy_sources(target.name.to_s, source, pairs)
           when Prism::MultiTargetNode
             parallel_copies(target, source, pairs)
           end
