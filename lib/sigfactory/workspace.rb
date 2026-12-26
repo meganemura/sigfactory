@@ -1776,7 +1776,7 @@ module Sigfactory
       # Each member's own modules decide which classes are aside from it,
       # so one member's modules take no class away from another's.
       found = {} #: Hash[String, String]
-      later = mixed ? mixed.to_a.sort.join(" ") : ClosedWorld::ANY_MODULE
+      later = mixed ? (mixed | ClosedWorld.rebound(whole)).to_a.sort.join(" ") : ClosedWorld::ANY_MODULE
       found[ClosedWorld::MIXED] = later unless later.empty?
       grouping = GroupedScopes.found(texts) if counted
       found[GroupedScopes::KEY] = grouping if grouping
@@ -8269,7 +8269,7 @@ module Sigfactory
       known = ->(name) { (writer.declared.declared?(name) && !writer.declared.alias?(name)) || outer.include?(name) } #: ^(String) -> bool
       later = ClosedWorld.mixed_later(whole, ran: ran(facts), held: booted_names(facts), boot: ClosedWorld.boot(whole, hooks(facts), definitions))
       ClassChecks.new(whole, own: facts.namespaces.select { %w[class module].include?(_1.kind) }.to_set(&:name), known:, apart: held.fetch("apart"), shadowed: held.fetch("shadowed"), inside: held.fetch("inside"), later:,
-                             parameters: ->(name) { writer.declared.type_params(name).size }, equal: !replaced.call(:===), asked:)
+                             parameters: ->(name) { writer.declared.type_params(name).size }, equal: !replaced.call(:===), negation: !replaced.call(:!), asked:)
     end
 
     # The overloads of each method in signatures, by its name as the checker

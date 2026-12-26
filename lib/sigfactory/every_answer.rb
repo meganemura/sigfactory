@@ -616,7 +616,7 @@ module Sigfactory
       nodes = [result.value] #: Array[Prism::Node]
       nodes.each { nodes.concat(_1.compact_child_nodes) }
       old = first_name(nodes, old)
-      hands = old if old && old != name && NAMES.fetch(old, nil) == NAMES.fetch(name)
+      hands = old if old && old != name && NAMES.fetch(old, -1) == NAMES.fetch(name)
       defs = nodes.select { |each| each.is_a?(Prism::DefNode) && each.name.to_s == old }
       node = defs.first
       give.call(name, Written.new(key: "#{owner}##{old || name}", place: place, node: defs.one? && node.is_a?(Prism::DefNode) ? node : nil, result: result, missing: false, above: nil, hands: hands))
@@ -1032,7 +1032,7 @@ module Sigfactory
         when Prism::LocalVariableReadNode then written(node.name, truth)
         when Prism::CallNode
           name = node.name.to_s
-          if NAMES.fetch(name, nil) == (node.arguments&.arguments || []).size then (truth ? @truths : @asks) << name
+          if NAMES.fetch(name, -1) == (node.arguments&.arguments || []).size then (truth ? @truths : @asks) << name
           else @leans << name
           end
           ends(node.block, truth) if HANDING.include?(node.name)
@@ -1058,8 +1058,11 @@ module Sigfactory
       # @rbs node: Prism::Node?
       #: (Prism::Node?) -> Set[Symbol]
       def value(node)
+        # A nil pattern in a case can call the application's NilClass#==.
+        return Set[:nil] unless node
+
         case node
-        when nil, Prism::NilNode then Set[:nil]
+        when Prism::NilNode then Set[:nil]
         when Prism::TrueNode, Prism::FalseNode then Set[:bool]
         when Prism::ParenthesesNode then value(node.body)
         when Prism::StatementsNode then value(node.body.last)
@@ -1140,7 +1143,7 @@ module Sigfactory
         raise Unread if node.block || arguments.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
 
         name = node.name.to_s
-        raise Unread unless NAMES.fetch(name, nil) == arguments.size
+        raise Unread unless NAMES.fetch(name, -1) == arguments.size
 
         @asks << name
         Set[]
