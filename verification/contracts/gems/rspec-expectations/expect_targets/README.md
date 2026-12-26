@@ -11,3 +11,8 @@ The contract requires the reviewed forwarding definition on the host and the rev
 It assumes the sentinel keeps identity comparison and the two constructors keep their original classes.
 It makes no claim about what a matcher returns.
 The Lean model proves the classes of successful calls and checks the four cases from the isolated conformance.
+
+A nearer constant in the factory can shadow either constructor. The
+runtime check refuses both cases. A source that names the targets or
+the sentinel also withdraws the contract, since it can change lookup
+after boot.

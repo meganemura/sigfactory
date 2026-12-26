@@ -139,6 +139,15 @@ module Sigfactory
       end
       target = defining(owner, match[4].to_s.to_sym)
       target = Kernel.instance_method(:singleton_class).bind_call(owner) if match[2] || match[3] == "."
+      # The factory names both constructors without a leading ::. A
+      # constant on the factory itself wins over its enclosing module.
+      if key == "RSpec::Expectations::ExpectationTarget.for@0"
+        %i[ValueExpectationTarget BlockExpectationTarget].each do |name|
+          if Module.instance_method(:const_defined?).bind_call(owner, name, false)
+            return ["displaced", "the factory shadows #{name}"]
+          end
+        end
+      end
       # Syntax.enable_expect installs this nested def on the matcher
       # host with module_exec. Check that host, including its ancestors,
       # against the exact nested def before trusting the factory call.

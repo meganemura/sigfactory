@@ -115,6 +115,33 @@ class DefinitionsTest < Minitest::Test
 
   def running(key) = Sigfactory::Definitions.running(key, @file, SHEET, @dir)
 
+  def test_expectation_target_constants_cannot_be_shadowed_inside_the_factory
+    source = <<~RUBY
+      module RSpec
+        module Expectations
+          class ExpectationTarget
+            def self.for(value, block)
+              block ? BlockExpectationTarget.new(block) : ValueExpectationTarget.new(value)
+            end
+          end
+        end
+      end
+    RUBY
+    scope = Module.new
+    scope.module_eval(source, @file, 1)
+    definitions = Sigfactory::Definitions.dup
+    definitions.define_singleton_method(:constant) { |name| scope.const_get(name, false) }
+    factory = scope.const_get("RSpec::Expectations::ExpectationTarget")
+    check = -> { definitions.running("RSpec::Expectations::ExpectationTarget.for@0", @file, source, @dir) }
+    assert_equal ["active", nil], check.call
+    %i[ValueExpectationTarget BlockExpectationTarget].each do |name|
+      factory.const_set(name, Array)
+      assert_equal "displaced", check.call.first
+      factory.send(:remove_const, name)
+      assert_match Sigfactory::Workspace::SPELLED.fetch("RSpec::Matchers#expect"), "class RSpec::Expectations::ExpectationTarget; #{name} = Array; end"
+    end
+  end
+
   def test_expect_must_still_be_the_definition_installed_on_matchers
     source = <<~RUBY
       module RSpec
