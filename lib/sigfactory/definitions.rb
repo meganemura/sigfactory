@@ -148,6 +148,16 @@ module Sigfactory
           end
         end
       end
+      # DSL#page names Capybara lexically. A nested constant can
+      # redirect the call without replacing either method. The pool
+      # also uses Capybara::Session inside the singleton class.
+      if key == "Capybara::DSL#page@0"
+        outer = constant("Capybara") or return ["unloaded", "Capybara is missing"]
+        scopes = [owner, outer, Kernel.instance_method(:singleton_class).bind_call(outer)]
+        if scopes.any? { Module.instance_method(:const_defined?).bind_call(_1, :Capybara, false) }
+          return ["displaced", "a nested Capybara shadows the session provider"]
+        end
+      end
       # Syntax.enable_expect installs this nested def on the matcher
       # host with module_exec. Check that host, including its ancestors,
       # against the exact nested def before trusting the factory call.

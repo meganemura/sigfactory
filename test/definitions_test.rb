@@ -142,6 +142,34 @@ class DefinitionsTest < Minitest::Test
     end
   end
 
+  def test_page_requires_the_outer_session_provider
+    source = <<~RUBY
+      module Capybara
+        module DSL
+          def page = Capybara.current_session
+        end
+      end
+    RUBY
+    scope = Module.new
+    scope.module_eval(source, @file, 1)
+    definitions = Sigfactory::Definitions.dup
+    definitions.define_singleton_method(:constant) { |name| scope.const_get(name, false) }
+    outer = scope.const_get("Capybara")
+    check = -> { definitions.running("Capybara::DSL#page@0", @file, source, @dir) }
+    [outer.const_get(:DSL), outer, outer.singleton_class].each do |owner|
+      assert_equal ["active", nil], check.call
+      owner.const_set(:Capybara, Module.new { def self.current_session = 19 })
+      assert_equal "displaced", check.call.first
+      owner.send(:remove_const, :Capybara)
+    end
+    assert_equal ["active", nil], check.call
+    changed = Sigfactory::Workspace::SPELLED.fetch("Capybara::DSL#page")
+    assert_match changed, "module Capybara::DSL; module Capybara; end; end"
+    assert_match changed, "Capybara::DSL::Capybara = Fake"
+    refute_match changed, "include Capybara::DSL"
+    refute_match changed, "include ::Capybara::DSL"
+  end
+
   def test_expect_must_still_be_the_definition_installed_on_matchers
     source = <<~RUBY
       module RSpec

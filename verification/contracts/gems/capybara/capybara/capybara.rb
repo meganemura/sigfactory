@@ -95,6 +95,8 @@ module Contracts
     stands_on "capybara",
       "lib/capybara.rb" => [
         "def current_session",
+        "Capybara::<<self#session_pool: hash[name] = Capybara::Session.new(current_driver, app)",
+        "Capybara::<<self#specified_session: Thread.current.thread_variable_get :capybara_specified_session",
         'specified_session || session_pool["#{current_driver}:#{session_name}:#{app.object_id}"]'
       ],
       "lib/capybara/node/element.rb" => [
@@ -140,8 +142,8 @@ module Contracts
       "page" => "() -> ::Capybara::Session",
       "using_session" => "(*untyped) { (*untyped) -> untyped } -> untyped"
     ).freeze
-    gives "Capybara::DSL#page", DSL_EXACT.fetch("page"),
-      by: ["Capybara::DSL#page", "Capybara::<<self#current_session"]
+    gives "Capybara::DSL#page", DSL_EXACT.fetch("page"), makes: ["Capybara::Session"],
+      by: ["Capybara::DSL#page", "Capybara::<<self#current_session", "Capybara::<<self#specified_session", "Capybara::<<self#session_pool"]
 
     ELEMENT_EXACT = { "text" => SESSION_EXACT.fetch("text") }.freeze
     # The names the class bodies write as aliases, each with the method it

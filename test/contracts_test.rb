@@ -22,7 +22,7 @@ class ContractsTest < Minitest::Test
   def test_capybara_page_depends_on_both_the_dsl_and_the_session_lookup
     contract = C.shipped.find { |item| item.typed.any? { _1.method_name == "Capybara::DSL#page" } }
     assert_equal ["() -> ::Capybara::Session"], contract.typed.map(&:type)
-    assert_equal %w[Capybara::DSL#page@0 Capybara::<<self#current_session@0].sort, contract.premises.map(&:key).sort
+    assert_equal %w[Capybara::DSL#page@0 Capybara::<<self#current_session@0 Capybara::<<self#specified_session@0 Capybara::<<self#session_pool@0].sort, contract.premises.map(&:key).sort
     active = contract.premises.map { body(_1) }
     assert C.standing([contract], active).first.stands?
     contract.premises.each_with_index do |premise, index|
@@ -606,6 +606,7 @@ class ContractsTest < Minitest::Test
       activesupport/zoned_reads: ActiveSupport::TimeWithZone#yday
       activesupport/zoned_reads: ActiveSupport::TimeWithZone#year
       activesupport/zoned_reads: ActiveSupport::TimeWithZone#yesterday?
+      capybara/capybara: Capybara::DSL#page
       devise/devise: Devise::Controllers::Helpers#current_%{scope}
       devise/devise: guard Devise::Controllers::Helpers#authenticate_%{scope}!
       mocha/any_instance: Mocha::ClassMethods#any_instance
