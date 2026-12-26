@@ -21,3 +21,30 @@ the last argument. The list puts methods with the largest estimated number
 of affected calls first, then those with the most same-name calls. The
 estimate is an upper bound. Neither number measures a gain. Generate again
 before using reasons from a different revision.
+
+## Find a lost type even when the total goes up
+
+Save the entire signature tree outside the app before adding a batch.
+Keep the source files, Steepfile and inference settings fixed.
+
+```sh
+work=$(mktemp -d)
+cp -R sig "$work/before"
+# Edit handwritten declarations, then regenerate.
+bundle exec sigfactory rbs
+bundle exec ruby /path/to/sigfactory/bin/typing-loss "$work/before"
+```
+
+Exit 1 means at least one place is newly untyped. Read the JSON report
+even if the total improved. A parameter slot gives its kind and zero-based
+index or keyword name. Check any change in the number of places first,
+since a new parameter can add a place.
+
+For a single matching declaration the tool tries the earlier declaration
+in memory. If that brings the type back, `restoring_line` shows the hand
+file, line and previous RBS. Preserve the old argument when adding a
+result, for example. Replacing the whole line may discard a useful gain.
+The tool never edits files. A null line means it could not isolate the
+change. For an indirect loss, split only the suspected edits in a fresh
+copy and compare again. Verify the repair with full regeneration, checks,
+the same tests and a fresh comparison against the original tree.

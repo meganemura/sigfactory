@@ -1,0 +1,111 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Find a type lost after regeneration, even when more types were gained.
+# Only report a restoring line if swapping that one declaration in memory
+# restores the place. This says nothing about the next inference run.
+require_relative "../lib/sigfactory"
+require "json"
+
+module TypingLoss
+  module_function
+
+  def read(dir)
+    paths = Dir.glob("**/*.rbs", base: dir)
+    raise ArgumentError, "Expected a copy of sig/ including sigfactory/" unless paths.any? { _1.start_with?("sigfactory/") }
+
+    paths.to_h { [_1, Sigfactory::Inputs.text(File.join(dir, _1))] }
+  end
+
+  def missing(inventory, signatures)
+    places = Set.new
+    result = inventory.measure(signatures.values) { |key, slot| places << [key, slot] }
+    raise ArgumentError, result[:reason] unless result[:total]
+
+    [places, Sigfactory::TypeBreakdown.to_h(result)]
+  end
+
+  def members(nodes, owner = "", &block)
+    nodes.each do |node|
+      case node
+      when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module
+        name = node.name.to_s.delete_prefix("::")
+        name = "#{owner}::#{name}" unless owner.empty? || node.name.absolute?
+        members(node.members, name, &block)
+      when RBS::AST::Members::MethodDefinition
+        yield "#{owner}##{node.name}", node.location if node.instance?
+        yield "#{owner}.#{node.name}", node.location if node.singleton?
+      when RBS::AST::Members::InstanceVariable
+        yield "#{owner} #{node.name}", node.location
+      end
+    end
+  end
+
+  def index(signatures, wanted)
+    rows = Hash.new { |h, k| h[k] = [] }
+    signatures.each do |path, text|
+      members(RBS::Parser.parse_signature(text).last) do |key, location|
+        rows[key] << [path, location] if wanted.include?(key)
+      end
+    end
+    rows
+  end
+
+  def subject(key, slot) = slot&.first == "ivar" ? "#{key} #{slot.last}" : key
+
+  def report(files, before, after)
+    inventory = Sigfactory::TypeBreakdown.new(files)
+    old, prior = missing(inventory, before)
+    current, counts = missing(inventory, after)
+    lost = current - old
+    rows = lost.map { |key, slot| { subject: subject(key, slot), slot: slot || ["result"], restoring_line: nil } }
+    unless lost.empty?
+      wanted = rows.to_set { _1[:subject] }
+      original = index(before, wanted)
+      written = index(after.reject { |path, _| path.start_with?("sigfactory/") }, wanted)
+      lost.group_by { |key, slot| subject(key, slot) }.each do |name, places|
+        # Reopenings and multiple declarations can interact. Never point
+        # at a single line when several definitions could be responsible.
+        next unless original[name].one? && written[name].one?
+
+        _, previous = original[name].first
+        path, location = written[name].first
+        next if location.source == previous.source
+
+        copy = after.fetch(path).dup
+        copy[location.start_pos...location.end_pos] = previous.source
+        restored, = missing(inventory, after.merge(path => copy))
+        places.each do |key, slot|
+          next if restored.include?([key, slot])
+
+          row = rows.find { _1[:subject] == name && _1[:slot] == (slot || ["result"]) }
+          row[:restoring_line] = { path: "sig/#{path}", line: location.start_line, previous: previous.source }
+        end
+      end
+    end
+    { before: prior, after: counts, newly_untyped: rows,
+      limits: "Same Ruby sources on both sides. A new parameter can be a new place. " \
+              "A restoring line was tested only against saved RBS. No inference or callers checked. " \
+              "Null means unresolved. Repeat rbs, check, stats and leak checks after editing." }
+  end
+
+  def run(saved)
+    root = Dir.pwd
+    project = Sigfactory::Project.open(root)
+    facts = JSON.parse(File.read(".sigfactory/facts.json"))
+    folders = Sigfactory::TypeBreakdown.folders(facts.dig("inputs", "patterns") || []).map { "#{_1}/" }
+    paths = project.checked_files.select { _1.end_with?(".rb") && _1.start_with?(*folders) }
+    files = paths.to_h { [_1, Sigfactory::Inputs.text(_1)] }
+    raise ArgumentError, "No Ruby sources in scope" if files.empty?
+
+    files.each { |path, text| raise ArgumentError, "Invalid Ruby: #{path}" unless Sigfactory::Trees.of(text).success? }
+    report(files, read(saved), read("sig"))
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  abort "usage: bin/typing-loss SAVED_SIG_DIRECTORY" unless ARGV.one?
+  result = TypingLoss.run(ARGV.first)
+  puts JSON.pretty_generate(result)
+  exit 1 unless result[:newly_untyped].empty?
+end
