@@ -81,8 +81,10 @@ module Sigfactory
     # Group by the reason the rule gives, keeping the original row numbers.
     # A generic refusal at a call or write has no identifying detail beyond
     # its location. A wider type alone says nothing about another promise.
-    # : (Array[Leak]) -> Array[Array[Integer]]
-    def self.groups: (Array[Leak]) -> Array[Array[Integer]]
+    # For the human summary, repeated diagnostics within one source
+    # file share an example. Keep all other detail, including other sites.
+    # : (Array[Leak], ?by_file: bool) -> Array[Array[Integer]]
+    def self.groups: (Array[Leak], ?by_file: bool) -> Array[Array[Integer]]
 
     # These are one-based line numbers in the ungrouped JSON stream.
     # : (Array[Integer]) -> String

@@ -1,1 +1,2 @@
 - `sigfactory assumed --leaks` follows the returns of a single implementation even when another implementation may answer, and checks ordinary callers after reporting a call by name.
+- The human leak summary shares one example for repeated diagnostics in a source file, with the number of distinct places and every original JSON line number.
