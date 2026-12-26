@@ -16,7 +16,7 @@ Array.new(Integer(ENV["J"] || 3)) { Thread.new { while (n, f = (q.pop(true) resc
   o, = Open3.capture2e({ "RAILS_ENV" => "test", "SEEN" => seen }, *cmd, chdir: d)
   value = File.exist?(seen) ? File.read(seen) : "?? " + o.lines.grep(/Error|rror:/).first(2).join(" ").strip[0, 200]
   res = chk.map do |k|
-    e = { "BUNDLE_GEMFILE" => "#{WT}/Gemfile", "BUNDLE_PATH" => "#{ENV.fetch("SF_BUNDLE")}", "SIGFACTORY_CHECKER" => k }
+    e = { "BUNDLE_GEMFILE" => "#{WT}/Gemfile", "BUNDLE_PATH" => "#{ENV.fetch("SF_BUNDLE")}", "BUNDLE_WITHOUT" => "mutants", "SIGFACTORY_CHECKER" => k }
     o, s = Open3.capture2e(e, "bundle", "exec", "ruby", "-W0", "-I#{WT}/lib", "#{WT}/exe/sigfactory", "rbs", chdir: d)
     File.write("#{Dir.tmpdir}/cap-#{n.gsub(/\W+/, "_")}-#{k}.log", o)
     r = Dir["#{d}/sig/sigfactory/**/*.rbs"].flat_map { File.readlines(_1) }.grep(/def shown:/).map(&:strip).uniq
