@@ -3242,6 +3242,20 @@ module Sigfactory
       "ActiveSupport::CachingKeyGenerator#generate_key" => /\bCachingKeyGenerator\b|@(?:cache_keys|key_generator)\b/,
       "Rails::Application#key_generator" => /@key_generators\b/,
       # A test can install a nearer constant after the application boots.
+      "Capybara::DSL#page" => /
+        \b(?:const_set|autoload)\b
+        # RSpec takes a full name and Rails takes a module and a symbol.
+        # Only a literal naming a different constant is harmless here.
+        | \bstub_const\b (?! \s* \(? \s* (?:
+            ["'] (?:(?!Capybara\b)[A-Z]\w*::)* (?!Capybara\b)[A-Z]\w* ["']
+          | (?:[A-Z]\w*::)* [A-Z]\w* \s*,\s* :(?!Capybara\b)[A-Z]\w*
+        ) \s*, )
+        | \b(?:class|module)\s+(?:::)?(?:\w+\s*::\s*)*Capybara\b
+        | \bCapybara\b(?:\s|\\\n|\#[^\n]*\n)*(?:[,)]|in\b|\|\|=|&&=|=(?!=))
+        | (?<!:)[:'"]Capybara\b
+        | \bCapybara\s*::\s*DSL\s*(?:\.|::|&\.)
+        | \bcapybara_specified_session\b | @(?:session_pool|specified_session)\b
+      /x,
       "RSpec::Matchers#expect" => /\b(?:(?:Value|Block)?ExpectationTarget|UndefinedValue)\b/,
       "Rails::<<self#env" => /\bEnvironmentInquirer\b/
     }.freeze #: Hash[String, Regexp]
@@ -3266,7 +3280,7 @@ module Sigfactory
 
     # The methods whose name is a word of many an option, as `env: "test"`,
     # so spelling it says nothing. replaced_readers asks who takes the name.
-    COMMON_WORDS = ["Rails::<<self#env"].freeze #: Array[String]
+    COMMON_WORDS = ["Rails::<<self#env", "Capybara::DSL#page"].freeze #: Array[String]
 
     # The readers of a request's cookie jar, which lies in the request and
     # not in a variable that their own defs read (JarWrites).
