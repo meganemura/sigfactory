@@ -99,6 +99,8 @@ Keep declarations grounded in evidence. Record unknowns and excluded cases with 
 
 ## Say what a Lean proof holds for
 
+[Choosing a proof for a contract](proofs.md) covers sources, repeated writes, and how to check whether a premise can go.
+
 The machine of a gem user has no Lean. A proof helps that user only when it holds for every application: sigfactory then ships what the proof allows, and not the proof.
 
 - **Write the theorem for every application first.** State it over what the contract reads: the facts, each table of `RUN_TIME_VALUES` as an argument, and the premises as hypotheses. It names no value of the shop or of a target. `success_has_scalar` in `verification/contracts/gems/actionpack/strong_parameters/StrongParameters.lean` is such a theorem: it holds for every input.
