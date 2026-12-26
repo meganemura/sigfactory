@@ -23,10 +23,10 @@ orders = Order.where(staus: "paid")
 **ハル**: `where` は「こう探す予定」というメモを作るだけなんだ。
 データベースに聞きに行くのは、結果を使うとき。
 
-**ハル**: だから、エラーはあとから出る。
+**ハル**: だから、エラーはあとから出る。最初の一行を見てみよう。
 
 ```
-SQLite3::SQLException: no such column: orders.staus
+SQLite3::SQLException: no such column: orders.staus:
 ```
 
 **ソラ**: 画面を開いた人が、最初に気づくかもしれないんだ。

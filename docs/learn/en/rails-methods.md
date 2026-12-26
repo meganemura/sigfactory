@@ -86,7 +86,7 @@ end
 
 **Sora**: That is a nasty trick.
 
-**Haru**: The type goes away and becomes `untyped`. `sigfactory untyped` gives the reason.
+**Haru**: The type goes away and becomes `untyped`. Here is the reason from `sigfactory untyped`, with the method label omitted and the line wrapped.
 
 ```
 sigfactory types it only while

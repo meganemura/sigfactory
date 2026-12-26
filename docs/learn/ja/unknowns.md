@@ -23,7 +23,7 @@ end
 ```
 :::
 
-**ソラ**: `check` すると、こうなる。
+**ソラ**: `check` の警告を一つ見て。場所を省いて途中で改行したよ。
 
 ```
 [warning] Steep cannot check the call

@@ -86,7 +86,7 @@ end
 
 **ソラ**: 悪いことするなあ。
 
-**ハル**: すると、型は消えて `untyped` になる。`sigfactory untyped` に理由が出るよ。
+**ハル**: すると、型は消えて `untyped` になる。`sigfactory untyped` に理由が出るよ。先頭のメソッド名を省いて、途中で改行したよ。
 
 ```
 sigfactory types it only while

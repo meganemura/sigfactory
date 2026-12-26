@@ -23,7 +23,7 @@ end
 ```
 :::
 
-**Sora**: I ran `check`, and it said this.
+**Sora**: Here is one warning from `check`. I left out the location and wrapped the line.
 
 ```
 [warning] Steep cannot check the call

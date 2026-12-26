@@ -23,10 +23,10 @@ orders = Order.where(staus: "paid")
 **Haru**: `where` only writes down what to look for.
 Rails asks the database later, when you use the result.
 
-**Haru**: So the error comes later too.
+**Haru**: So the error comes later too. Here is its first line.
 
 ```
-SQLite3::SQLException: no such column: orders.staus
+SQLite3::SQLException: no such column: orders.staus:
 ```
 
 **Sora**: Then the first person to notice may be a user who opens the page.

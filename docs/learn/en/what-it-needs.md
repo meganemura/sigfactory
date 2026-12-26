@@ -3,7 +3,7 @@ title: "How it works · Chat 9: What an argument needs"
 ---
 
 ::: summary In this chat
-The type of an argument comes from what the calls pass. When sigfactory cannot find every call, it can write what the value must have, and not what it is.
+Calls can tell us the type of an argument. When its class is unknown, the body can still tell us which methods it needs.
 :::
 
 ## 1. Collect the calls
