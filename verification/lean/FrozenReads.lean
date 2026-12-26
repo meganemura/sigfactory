@@ -17,11 +17,9 @@ def store (h : Heap) (w : Nat × Cell) : Heap :=
 
 theorem fixed (ws : List (Nat × Cell)) (h : Heap) (i : Nat)
     (f : (h i).frozen = true) : ws.foldl store h i = h i := by
-  induction ws generalizing h with
-  | nil => rfl
-  | cons w rest ih =>
-    have eq : store h w i = h i := by simp [store, f]
-    rw [List.foldl_cons, ih _ (by rw [eq]; exact f), eq]
+  refine List.foldlRecOn (motive := fun heap => heap i = h i) ws store rfl ?_
+  intro heap ih w _
+  simp [store, ih, f]
 
 def read (h : Heap) (i : Nat) : List Nat → Option Cell
   | [] => some (h i)
