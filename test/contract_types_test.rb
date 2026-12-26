@@ -56,6 +56,23 @@ class ContractTypesTest < Minitest::Test
   # What the ledger says each call of a typed method stands on.
   def hypotheses(facts, *contracts) = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, Shop.outlines, contracts).hypotheses
 
+  def test_the_reviewed_session_readers_alone_do_not_type_page
+    contract = C.shipped.find { |item| item.typed.any? { _1.method_name == "Capybara::DSL#page" } } || flunk
+    member = contract.typed.first
+    page = F::Method.new(name: "page", singleton: false, visibility: "public", parameters: [])
+    library = Shop.facts.outside.find { _1.namespace.kind == "module" } || flunk
+    library = library.with(namespace: library.namespace.with(name: member.owner, defined_methods: [page], includes: [], extends: [], constants: []), app_methods: [])
+    bodies = contract.premises.map do |item|
+      F::Body.new(gem: item.gem, version: "3.40.0", path: item.path, key: item.key, digest: item.bodies.first, state: "active", detail: nil)
+    end
+    given = facts(held: { owner: member.owner, name: member.name, gem: member.gem, path: member.path })
+    given = given.with(bodies: bodies, outside: given.outside + [library])
+    assert C.standing([contract], bodies).first.stands?
+    entries = Sigfactory::Signatures.untyped(given, Shop.declarations, Shop.outlines, [contract])
+    assert entries.any? { |owner, entry| owner == member.owner && entry.subject == "method page" && entry.reason.include?("example group") }
+    assert_includes written(facts).fetch(FILE), TYPED
+  end
+
   # A library's helper_method writes a def that takes any arguments, so the
   # interface of a helper module would ask that of every view, and the
   # checker would refuse the views that answer with the contract's type. The

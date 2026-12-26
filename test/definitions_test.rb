@@ -115,10 +115,46 @@ class DefinitionsTest < Minitest::Test
 
   def running(key) = Sigfactory::Definitions.running(key, @file, SHEET, @dir)
 
+  def test_inner_groups_can_change_the_receiver_of_an_inherited_helper
+    %w[page expect].each do |name|
+      override = lambda do |body|
+        texts = {
+          "spec/support/other.rb" => "module Other; def #{name}(*) = 2; end",
+          "spec/features/book_spec.rb" => "RSpec.feature 'books' do; let(:shown) { #{name} }; context 'special' do; #{body}; end; end"
+        }
+        Sigfactory::Workspace.group_override(texts, Sigfactory::Redefined.definitions(texts), name)
+      end
+      [
+        "def #{name}(*) = 1", "define_method(:#{name}) { 1 }", "alias #{name} first",
+        "let(:#{name}) { 1 }", "let!('#{name}') { 2 }", "subject(:#{name}) { 3 }",
+        "given(:#{name}) { 2 }", "subject!(helper_name) { 1 }", "include Other",
+        "prepend Other", "describe('inside') { include ::Other }", "attr_reader :#{name}"
+      ].each { |body| assert override.call(body), body }
+      refute override.call("let(:title) { 1 }; subject { shown }; it { shown }")
+      refute override.call("include Unrelated; def title = 1")
+      text = { "spec/helper.rb" => "module RSpec::Rails::FeatureExampleGroup; def #{name}(*) = 2; end" }
+      assert Sigfactory::Workspace.group_override(text, Sigfactory::Redefined.definitions(text), name)
+    end
+  end
+
+  def test_session_readers_and_pool_can_change_after_boot
+    changed = Sigfactory::Workspace::SPELLED.fetch("Capybara::DSL#page")
+    %w[current_session specified_session session_pool].each do |reader|
+      assert_match changed, "def Capybara.#{reader} = 1"
+      assert_match changed, "class << Capybara; def #{reader} = 1; end"
+      assert_match changed, "Capybara.define_singleton_method(:#{reader}) { 1 }"
+      assert_match changed, "Capybara.singleton_class.define_method('#{reader}') { 1 }"
+      assert_match changed, "module Other; def #{reader} = 1; end"
+    end
+    assert_match changed, "Capybara.send(:session_pool).default_proc = proc { 1 }"
+    assert_match changed, "Capybara.send(:specified_session=, 1)"
+    refute_match changed, "let(:shown) { page }; it { expect(page).to eq(shown) }"
+  end
+
   def test_page_can_be_hidden_on_the_example_group
     override = lambda do |*sources|
       texts = sources.each_with_index.to_h { |text, i| ["spec/probe#{i}.rb", text] }
-      Sigfactory::Workspace.page_override(texts, Sigfactory::Redefined.definitions(texts))
+      Sigfactory::Workspace.group_override(texts, Sigfactory::Redefined.definitions(texts), "page")
     end
     assert override.call('RSpec.shared_context("extra") { def page = 42 }', 'RSpec.configure { |c| c.include_context "extra" }')
     assert override.call('RSpec.shared_context("extra") { let(:page) { 42 } }')

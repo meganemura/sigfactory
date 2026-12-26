@@ -36,7 +36,7 @@ Only where `test/test_helper.rb` includes `Capybara::DSL` directly in the body o
 - The returns are those of `rack_test` for the locked Capybara.
 - `visit` returns the driver's result and `within` returns its block, so both stay untyped.
 
-The shipped contract exposes only `Capybara::DSL#page`. It checks the
+The contract describes only `Capybara::DSL#page`. It checks the
 installed method and `Capybara.current_session` against their reviewed
 bodies. It assumes the pool and any explicitly selected session hold Capybara sessions. It does not include
 the DSL in a test class. The application must already do so.
@@ -51,3 +51,11 @@ A shared context can define a reader on an example group after boot.
 A reader on the example group's base class or a configured module can
 also answer before the DSL. The generated contract withdraws its result
 when it sees these competing definitions.
+
+The signature writer withholds the result of `page` even when all four
+reviewed methods are present. A memoized helper in an outer group runs on the inner group's instance.
+An inner `let`, named subject, method or mixin can therefore change the
+answer to `page` inside an inherited helper. The same applies to
+`expect`. A visible reference to `current_session`, `specified_session`
+or `session_pool` also withdraws the session type, since code after boot
+can replace a reader or write through the pool.
