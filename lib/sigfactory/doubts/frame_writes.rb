@@ -497,14 +497,16 @@ module Sigfactory
             # An unresolved send can also name a mutator.
             next unless LIST_DISPATCH.include?(method) || CollectionFlow::MUTATORS.include?(method)
 
-            # An intermediate call can return its receiver. This includes
-            # calling a bound method such as items.method(:itself).call.
-            loop do
-              names << on.slice
-              break unless on.is_a?(Prism::CallNode)
-
-              parent = WrittenValues.unwrapped(on.receiver) or break
-              on = parent
+            # The receiver can be a branch, or a call that hands back
+            # its receiver or an argument. Any list the expression
+            # reads could be the one changed, even through a bound method.
+            Trees.nodes(on).each do |read|
+              case read
+              when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode
+                names << read.name.to_s
+              when Prism::CallNode
+                names << read.name.to_s if read.receiver.nil? && read.arguments.nil?
+              end
             end
           end
         end
