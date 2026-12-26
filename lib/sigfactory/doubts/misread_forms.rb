@@ -234,17 +234,46 @@ module Sigfactory
 
         case node
         when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode
-          pairs << [node.name.to_s, read_name(node.value)]
+          CollectionFlow.ends(node.value).each { |value| pairs << [node.name.to_s, read_name(value)] }
         when Prism::MultiWriteNode
-          CollectionFlow.written_targets(node).each do |target, value|
-            pairs << [target.name.to_s, read_name(value)] if value
-          end
+          CollectionFlow.ends(node.value).each { |value| parallel_copies(node, value, pairs) }
         end
       end
       loop do
         before = on.size
         pairs.each { |pair| on.replace(on | pair) if on.intersect?(pair) }
         break if before == on.size
+      end
+    end
+
+    # The targets beside a rest argument take values from the corresponding
+    # ends. A rest target itself holds a new array, not the original value.
+    # @rbs node: Prism::MultiWriteNode | Prism::MultiTargetNode
+    # @rbs value: Prism::Node
+    # @rbs pairs: Array[[String, String]]
+    #: (Prism::MultiWriteNode | Prism::MultiTargetNode, Prism::Node, Array[[String, String]]) -> void
+    def self.parallel_copies(node, value, pairs)
+      return unless value.is_a?(Prism::ArrayNode)
+
+      left = node.lefts
+      right = node.rights
+      elements = value.elements
+      prefix = elements.take_while { !_1.is_a?(Prism::SplatNode) }
+      suffix = elements.reverse.take_while { !_1.is_a?(Prism::SplatNode) }
+      # The left targets take precedence if there are too few elements.
+      remaining = [elements.size - left.size, 0].max
+      tail = suffix.take(remaining)
+      (left + right.reverse).each_with_index do |target, index|
+        part = index < left.size ? prefix.at(index) : tail.at(index - left.size)
+
+        CollectionFlow.ends(part).each do |source|
+          case target
+          when Prism::LocalVariableTargetNode, Prism::InstanceVariableTargetNode
+            pairs << [target.name.to_s, read_name(source)]
+          when Prism::MultiTargetNode
+            parallel_copies(target, source, pairs)
+          end
+        end
       end
     end
 
