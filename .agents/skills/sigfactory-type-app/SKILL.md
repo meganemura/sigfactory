@@ -9,7 +9,7 @@ Reach the requested method coverage on a fixed file set. Tie each handwritten ty
 
 ## Evidence
 
-Run `bundle exec sigfactory check` and the suite on each revision. Require clean results and compare counts and denominators with `bundle exec sigfactory stats --json`. Run `bundle exec sigfactory assumed --leaks --json` after each correction. Diff leaks by subject and location. Explain new, cleared and remaining rows.
+Run `bundle exec sigfactory check` and the suite on each revision. Require clean results and compare counts and denominators with `bundle exec sigfactory stats --json`. Check drafts together. Run `bundle exec sigfactory assumed --leaks --json` after regenerating the corrected batch. Diff leaks by subject and location. Explain new, cleared and remaining rows.
 
 ## Constraints
 
@@ -17,7 +17,7 @@ Follow [application and disclosure rules](../../../AGENTS.md#visibility). Work i
 
 ## Start
 
-Read the project Steepfile, `config/sigfactory.rb` and `sig/`. Start with `bundle exec sigfactory check` and confirm inference is enabled for leaks.
+Read the project Steepfile, `config/sigfactory.rb` and `sig/`. Follow the [batch procedure](../../../docs/typing-session.md) and confirm inference is enabled for leaks.
 
 ## Traps
 
