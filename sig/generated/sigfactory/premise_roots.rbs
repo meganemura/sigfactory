@@ -1,0 +1,43 @@
+# Generated from lib/sigfactory/premise_roots.rb with RBS::Inline
+
+module Sigfactory
+  # The reporter only reads evidence. A human review never affects inference.
+  class PremiseRoots
+    class Invalid < StandardError
+    end
+
+    @groups: Hash[String, Array[String]]
+
+    @reviews: Hash[String, untyped]
+
+    @lock: String
+
+    @stamp: String
+
+    @hand: Hash[String, String]
+
+    @covered: Hash[String, bool]
+
+    # @rbs root: String
+    def initialize: (String root) -> void
+
+    # @rbs row: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> void
+    def add: (Hash[String, untyped]) -> void
+
+    # @rbs json: bool
+    # : (json: bool) -> Array[String]
+    def lines: (json: bool) -> Array[String]
+
+    private
+
+    # @rbs key: String
+    # @rbs names: Array[String]
+    # : (String, Array[String]) -> Hash[Symbol, untyped]
+    def entry: (String, Array[String]) -> Hash[Symbol, untyped]
+
+    # @rbs item: Hash[Symbol, untyped]
+    # : (Hash[Symbol, untyped]) -> String
+    def describe: (Hash[Symbol, untyped]) -> String
+  end
+end
