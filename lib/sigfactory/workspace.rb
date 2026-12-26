@@ -2163,7 +2163,8 @@ module Sigfactory
     # `<% raise TypeError %>` Ruby reads `% raise ` as the string "raise". So
     # a template that the facts hold compiled is read as that Ruby alone. Any
     # other keeps its text, since code may load what the template writes out,
-    # with the marks of its tags blanked and the Ruby in them in front.
+    # with the marks of its tags blanked and the Ruby in them in front. Where
+    # a tag cuts what the template writes, Raises.printed says what is missing.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     #: (Array[String], Facts) -> Hash[String, String]
@@ -2171,7 +2172,9 @@ module Sigfactory
       others, compiled, uncompiled = other_code(checked, facts)
       tags = uncompiled_code(uncompiled)
       written = uncompiled.to_h { |path, text| [path, tags.key?(path) ? "#{tags[path]}\n#{text.gsub(/<%[-=|#%]*|[-=]?%>/, "\n")}" : text] } #: Hash[String, String]
-      others.merge(by_own_names(compiled), written)
+      as_written = other_texts(checked)
+      read = by_own_names(compiled).merge(written) #: Hash[String, String]
+      others.merge(read.to_h { |path, text| [path, "#{text}\n#{Raises.printed(as_written.fetch(path))}"] })
     end
 
     # Every template as Ruby, by path. One that no handler gave the facts

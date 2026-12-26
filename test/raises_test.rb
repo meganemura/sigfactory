@@ -14,6 +14,24 @@ class RaisesTest < Minitest::Test
     end
   end
 
+  # A page may write Ruby that names its module, or its superclass, by a tag.
+  # Its text and the Ruby it compiles to show a cut call alone.
+  def test_a_module_that_a_tag_prints_has_no_name
+    ["@job.extend(<%= @name %>)", "@job.extend(Loud, <%= @name %>)", "@job.extend(Lo<%= @name %>ud)", "@job.extend(\n  <%= @name %>\n)", "@job.extend(pick(1), <%= @name %>)",
+     "  extend <%= @name %>\n", "class Thread; include <%= @name %>; end", "@job&.extend <%= @name %> if @loud", "if @loud then extend <%= @name %> end",
+     "<% if @loud %>include <%= @name %><% end %>"].each do |page|
+      assert_nil Sigfactory::Raises.lent({ "a.erb" => Sigfactory::Raises.printed(page) }, Set["Thread"]), page
+      assert_equal %w[raise fail], Sigfactory::Raises.free({ "a.erb" => Sigfactory::Raises.printed(page) }), page
+    end
+    ["We extend <%= @plan %> to you", "<p>Please include <%= @note %></p>", "<p>include <%= @count %> items</p>", "extended <%= @plan %>", "We extend (not) your plan, <%= @name %>.",
+     "<% @job.extend(Loud) %> and <%= @name %>", "<% @job.extend Loud %> and <%= @name %>", "class << <%= @name %>"].each do |page|
+      assert_empty Sigfactory::Raises.printed(page), page
+    end
+    ["class Shop::Order < <%= @base %>\nend", "class Order < Par<%= @part %>\nend"].each do |page|
+      assert_equal({ "Order" => Set[""] }, Sigfactory::Raises.lines({ "a.erb" => Sigfactory::Raises.printed(page) }).parents, page)
+    end
+  end
+
   # A module that a text gives to an object may end on a Thread, whose raise
   # returns. One in the body of a class the facts hold does not count: they
   # say what its superclasses are.

@@ -873,7 +873,8 @@ module Sigfactory
     # `<% raise TypeError %>` Ruby reads `% raise ` as the string "raise". So
     # a template that the facts hold compiled is read as that Ruby alone. Any
     # other keeps its text, since code may load what the template writes out,
-    # with the marks of its tags blanked and the Ruby in them in front.
+    # with the marks of its tags blanked and the Ruby in them in front. Where
+    # a tag cuts what the template writes, Raises.printed says what is missing.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # : (Array[String], Facts) -> Hash[String, String]

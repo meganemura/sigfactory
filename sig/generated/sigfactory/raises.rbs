@@ -205,6 +205,27 @@ module Sigfactory
     # of one: a module of `import_methods` lends the bodies of its methods.
     LENDERS: Array[Symbol]
 
+    # Words that code may stand behind on a line, where any other word before
+    # a mixer makes a sentence of it, as in `Please include`.
+    KEYWORDS: Array[String]
+
+    # A mixer whose arguments a tag of a template stands in: in parentheses,
+    # or on the line. The first word before it and what follows the last tag
+    # of the line say whether it is a sentence.
+    CUT_MIXER: Regexp
+
+    # A class whose superclass a tag stands in.
+    CUT_CLASS: Regexp
+
+    # Code for what a template writes out where a tag gives a mixer its
+    # module, or a class its superclass, as `job.extend(<%= name %>)` does. The
+    # Ruby that the template compiles to holds such a call as two strings, and
+    # neither says that something is missing. Here a call stands for the value
+    # that no text names.
+    # @rbs text: String -- a template as written
+    # : (String) -> String
+    def self.printed: (String) -> String
+
     # The calls that give a refinement, the one object that answers
     # import_methods.
     REFINERS: Array[String]

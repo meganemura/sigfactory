@@ -348,6 +348,40 @@ module Sigfactory
     # The calls that give an object the methods of a module, beside the send
     # of one: a module of `import_methods` lends the bodies of its methods.
     LENDERS = (ClosedWorld::MIXERS + %i[import_methods]).freeze #: Array[Symbol]
+
+    # Words that code may stand behind on a line, where any other word before
+    # a mixer makes a sentence of it, as in `Please include`.
+    KEYWORDS = %w[then else do begin ensure return and or not if unless while until when in].freeze #: Array[String]
+
+    # A mixer whose arguments a tag of a template stands in: in parentheses,
+    # or on the line. The first word before it and what follows the last tag
+    # of the line say whether it is a sentence.
+    CUT_MIXER = /(?:(?<word>\w+)[ \t]+)?(?<dot>\.\s*)?\b(?:#{LENDERS.join("|")})(?:\s*\((?:(?!%>)[^()]|(?<nest>\((?:[^()]|\g<nest>)*\)))*?<%|[ \t]+(?![=(])(?:(?!%>)[^\n])*?<%[^\n]*%>(?<rest>[^\n]*))/ #: Regexp
+
+    # A class whose superclass a tag stands in.
+    CUT_CLASS = /\bclass\s+(?:::)?(?:\w+::)*([A-Z]\w*)\s*<(?!<)[^\n;%]*<%/ #: Regexp
+
+    # Code for what a template writes out where a tag gives a mixer its
+    # module, or a class its superclass, as `job.extend(<%= name %>)` does. The
+    # Ruby that the template compiles to holds such a call as two strings, and
+    # neither says that something is missing. Here a call stands for the value
+    # that no text names.
+    # @rbs text: String -- a template as written
+    #: (String) -> String
+    def self.printed(text)
+      return "" unless text.include?("<%")
+
+      found = text.to_enum(:scan, CUT_CLASS).map { "class #{Regexp.last_match(1)} < printed.value; end" }
+      mixed = text.to_enum(:scan, CUT_MIXER).any? do
+        match = Regexp.last_match or next
+        next true if match[:dot] || match[:rest].nil?
+
+        (match[:word].nil? || KEYWORDS.include?(match[:word])) && !match[:rest].match?(/\A[ \t]*(?:<(?!%)|(?!(?:#{KEYWORDS.join("|")}|end)\b)[a-zA-Z]{2})/)
+      end
+      found << "printed.extend(printed.value)" if mixed
+      found.uniq.join("\n")
+    end
+
     # The calls that give a refinement, the one object that answers
     # import_methods.
     REFINERS = %w[refine refinements used_refinements].freeze #: Array[String]
