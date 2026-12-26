@@ -41,6 +41,15 @@ class LocalGemsTest < Minitest::Test
     assert_empty apart("require 'box'", PATH => "load file")
   end
 
+  def test_a_kernel_alias_and_repeated_separators_still_load_the_file
+    ["loader = Kernel; loader.load '#{CACHE}'", "loader = Kernel; loader.require './#{CACHE}'",
+     "load 'vendor//cache/kit/lib/price.rb'", "load 'vendor/./cache///kit/lib/price.rb'",
+     "require_relative '../vendor//cache/kit/lib/price'"].each do |code|
+      refute_includes apart(code), CACHE, code
+    end
+    assert_empty apart("loader = Kernel; loader.load file")
+  end
+
   def test_installed_gems_and_their_direct_loads
     path = "vendor/bundle/ruby/4.0.0/gems/kit-1.0/lib/price.rb"
     files = [path]
@@ -108,7 +117,7 @@ class LocalGemsTest < Minitest::Test
           cached = "vendor/cache/kit/lib/price.rb"
           abort "wrong copy" unless gem == File.join(root, "vendor/cache/kit")
           abort "foreign bundle" unless Sigfactory::Workspace.new("parts").local_gems.empty?
-          ["", "load '#{cached}'", "load ARGV.first"].each do |source|
+          ["", "loader = Kernel; loader.load 'vendor/cache/kit/lib/price.rb'", "load 'vendor//cache/kit/lib/price.rb'", "load '#{cached}'", "load ARGV.first"].each do |source|
             File.write("app.rb", source)
             files = Sigfactory::Workspace.new(root).other_texts([])
             abort "lost checkout" unless files.key?("parts/kit/lib/price.rb")

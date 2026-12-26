@@ -114,7 +114,13 @@ module Sigfactory
           return [EVERY] if LoadedFiles::RUN_NAMES.include?(node.unescaped)
         when Prism::CallNode
           next unless LoadedFiles::RUNS.include?(node.name) || LoadedFiles::TAKES.include?(node.name)
-          next if LoadedFiles::PRIVATE.include?(node.name) && !own?(node.receiver)
+          # Kernel.load and Kernel.require are callable through any
+          # alias of Kernel. Only discard a require for a group or key.
+          if node.name == :require && node.receiver
+            first = node.arguments&.arguments&.first
+            next if first.is_a?(Prism::SymbolNode)
+            next if node.receiver.slice.delete_prefix("::") == "Bundler" && first.is_a?(Prism::SplatNode) && first.expression&.slice == "Rails.groups"
+          end
 
           arg = node.arguments&.arguments&.at(node.name == :autoload ? 1 : 0)
           if EVALS.include?(node.name)
@@ -127,23 +133,23 @@ module Sigfactory
           elsif LoadedFiles::TAKES.include?(node.name) || EVALS.include?(node.name)
             return [EVERY]
           elsif arg.is_a?(Prism::CallNode) && arg.name == :expand_path && (first = arg.arguments&.arguments&.first).is_a?(Prism::StringNode)
-            found << first.unescaped
+            found << first.unescaped.squeeze("/")
             found << File.basename(first.unescaped)
           elsif arg.is_a?(Prism::StringNode)
-            name = arg.unescaped
+            name = arg.unescaped.squeeze("/")
             # A relative require starts beside the caller. A bare
             # require can start anywhere on the load path.
-            if name.start_with?("/") || name.match?(/[\[\]{}*?\\]/)
+            if name.include?("\0") || name.start_with?("/") || name.match?(/[\[\]{}*?\\]/)
               return [EVERY]
             elsif node.name == :require_relative
               found << File.expand_path(name, "/#{File.dirname(path)}").delete_prefix("/")
             elsif name.split("/").include?("..")
               found << File.basename(name)
             else
-              found << name
+              found << File.expand_path(name, "/").delete_prefix("/")
             end
           elsif arg.is_a?(Prism::InterpolatedStringNode) && basename_tail?(arg)
-            found << shape(arg)
+            found << shape(arg).squeeze("/")
           elsif arg.is_a?(Prism::CallNode) && Redefined.gem_bin?(arg)
             executable = arg.arguments&.arguments&.last
             return [EVERY] unless executable.is_a?(Prism::StringNode)
