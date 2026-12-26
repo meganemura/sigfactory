@@ -205,10 +205,15 @@ module Sigfactory
     def self.loaded(sources, outside)
       reached = {} #: Hash[String, String]
       until outside.empty?
-        patterns = sources.flat_map { RunPatterns.of(_1) }.uniq
-        break if patterns.empty?
+        patterns = sources.flat_map { RunPatterns.of(_1) }.map { _1.squeeze("/") }.uniq
+        # Kernel itself can be kept under another name, or the method
+        # selected through send. Count a path spelled in such a source.
+        indirect = sources.filter_map do |text|
+          text.b.squeeze("/").gsub("/./", "/") if text.b.match?(/\b(?:load|require|require_relative|send|__send__|public_send|method)\b/n)
+        end
+        break if patterns.empty? && indirect.empty?
 
-        found = outside.select { |path, _| run?(path, patterns) }
+        found = outside.select { |path, _| run?(path, patterns) || indirect.any? { named?(path, _1) } }
         break if found.empty?
 
         reached.merge!(found)

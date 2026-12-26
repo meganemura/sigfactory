@@ -15,12 +15,13 @@ class ToolFilesTest < Minitest::Test
 
   def test_a_plain_gem_can_load_a_file_from_another_folder
     %w[vendor/cache/kit/lib extras support extensions].product(
-      [%q{load "%s"}, %q{Kernel.load "./%s"}, %q{require_relative "../%s"}, %q{require "%s"}, %q{load File.join(root, "%s")}]
+      [%q{load "%s"}, %q{Kernel.load "./%s"}, %q{require_relative "../%s"}, %q{require "%s"}, %q{load File.join(root, "%s")}, %q{k = Kernel; k.load "%s"}, %q{send("lo" + "ad", "%s")}]
     ).each do |folder, loader|
       file = "#{folder}/price.rb"
       text = loader % file
       outside = { file => "load 'more/extra.rb'", "more/extra.rb" => "load '#{file}'", "test/unused.rb" => "raise" }
       assert_equal [file, "more/extra.rb"], Sigfactory::ToolFiles.loaded([text], outside).keys, text
+      assert_equal [file, "more/extra.rb"], Sigfactory::ToolFiles.loaded([text.gsub("/", "//")], outside).keys, text
       assert_empty Sigfactory::ToolFiles.loaded(["YAML.load(data)"], outside)
     end
     Dir.mktmpdir do |root|
