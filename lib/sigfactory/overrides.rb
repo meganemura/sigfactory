@@ -149,6 +149,7 @@ module Sigfactory
     # @rbs @definitions: Array[Redefined::Definition]
     # @rbs @unspelled: Hash[String, String]
     # @rbs @structs: Hash[String, String]
+    # @rbs @unowned: Array[Redefined::Definition]
     # @rbs @named: Hash[String, Array[Redefined::Definition]]
     # @rbs @open: Array[Redefined::Definition]
     # @rbs @first_open: Array[Redefined::Definition]
@@ -210,6 +211,9 @@ module Sigfactory
     #: (Hash[String, String], Array[Outline::Namespace], Set[String], ?unread: Hash[String, String], ?hooks: Array[String]) -> void
     def initialize(texts, outlines, settled, unread: {}, hooks: [])
       @definitions = Redefined.definitions(texts)
+      # A module made inside a method has no owner to index. Its named
+      # definitions still count where a class mixes in an unknown value.
+      @unowned = @definitions.select { _1.owners.nil? && !_1.settled && _1.names }
       @open, named = @definitions.reject { _1.owners.nil? }.partition { _1.names.nil? || _1.names.any?(Regexp) }
       @first_open = first_ones(@open)
       @named = {}
@@ -376,7 +380,9 @@ module Sigfactory
     #: (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?, ?values: bool) -> String?
     def place(name, singleton, listed, below, own: nil, values: false)
       mine = own && /\Aprepend of (?:::)?(?:\w+::)*#{Regexp.escape(last(own))}\z/
-      found = [*@named[name], *@first_open].find do |each|
+      candidates = [*@named[name], *@first_open]
+      candidates.concat(@unowned) if values
+      found = candidates.find do |each|
         # A module that a call makes (`Module.new { def title = 1 }`) has no
         # name, so a value may be it, and gives its methods to either side.
         made = values && !each.settled && each.label != "prepend"

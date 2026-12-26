@@ -68,6 +68,16 @@ class OverridesTest < Minitest::Test
     assert_nil overrides("module Kit\n  def title = 1\nend").place("title", false, ->(_) { false }, ->(owner) { owner == "Crate" }, values: true), "a module of a name says who mixes it in"
   end
 
+  def test_an_unowned_definition_only_counts_for_a_matching_name_and_a_value_mixin
+    %w[Module ::Module].product(["def title = 1", "define_method(:title) { 1 }"], [true, false]).each do |mod, write, side|
+      made = overrides("class Kit\n  def self.has = #{mod}.new { #{write} }\nend")
+      at = ->(name, values) { made.place(name, side, ->(_) { false }, ->(_) { false }, values:) }
+      assert_match(/ at lib\/late.rb:2$/, at.call("title", true))
+      assert_nil at.call("title", false)
+      assert_nil at.call("other", true)
+    end
+  end
+
   # A module whose methods code copies runs them on another object.
   def test_a_module_is_loose_where_its_methods_are_copied
     ["module Late\n  def self.title = 1\n  module_function :go\nend", "module Late\n  module_function\n  def go = 1\nend", "module Late\nend\nmodule Ref\n  refine(Box) { import_methods Late }\nend", "module Late\nend\nmodule Ref\n  refine(Box) { import_methods Outer::Late }\nend"].each { assert_equal Set["Late"], overrides(_1).loose, _1 }

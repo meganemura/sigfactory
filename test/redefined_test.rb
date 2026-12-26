@@ -648,6 +648,30 @@ class RedefinedTest < Minitest::Test
 
   # A gem's module that the text opens again has names the text does not
   # show, and no booted app says which modules those are.
+  # The def of a module with no name counts for what the module is mixed
+  # into, on the side that the mixer gives it.
+  def test_the_def_of_a_new_module_counts_where_the_module_is_mixed_in
+    late = "Module.new { def x = 2 }"
+    sides = {
+      "class Box\n  include(#{late})\nend\n" => [["Box"], false],
+      "class Box\n  extend(#{late})\nend\n" => [["Box"], true],
+      "class Box\n  singleton_class.include(#{late})\nend\n" => [["Box"], true],
+      "class Box\n  singleton_class.send(:include, #{late})\nend\n" => [["Box"], true],
+      "class Box\n  class << self\n    include(#{late})\n  end\nend\n" => [["Box"], true],
+      "Box.extend(#{late})\n" => [["Box"], true],
+      "Box.include(#{late})\n" => [["Box"], false],
+      "class Crate\n  Box.singleton_class.include(#{late})\nend\n" => [["Box", "Crate::Box"], true],
+      "class Box\n  late = #{late}\n  extend(late)\nend\n" => [nil, nil],
+      "class Box\n  Late = #{late}\nend\n" => [nil, nil],
+      "class Box\n  def mix(one) = one.extend(#{late})\nend\n" => [nil, nil],
+      "class Box\n  singleton_class.extend(#{late})\nend\n" => [nil, nil]
+    }
+    sides.each do |text, side|
+      found = Sigfactory::Redefined.definitions({ PATH => text }).select { _1.names == ["x"] }
+      assert_equal [side], found.map { [_1.owners, _1.singleton] }.uniq, text
+    end
+  end
+
   def test_a_prepend_on_an_unknown_receiver_puts_any_name_ahead_outside_an_app
     ["prepend on a receiver the text does not name", "prepend on self in the block of a hook", "prepend of a concern in the block of a hook"].each do |label|
       assert_equal [[PATH, 2]], places(KEPT.fetch(label)).keys, label

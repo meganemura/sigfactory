@@ -173,6 +173,8 @@ module Sigfactory
 
     @structs: Hash[String, String]
 
+    @unowned: Array[Redefined::Definition]
+
     @named: Hash[String, Array[Redefined::Definition]]
 
     @open: Array[Redefined::Definition]
@@ -183,13 +185,13 @@ module Sigfactory
 
     @unnamed: String?
 
-    @taken_any: String?
-
     @taken: Hash[String, String]
 
     @matchers: Set[Prism::Node]
 
     @spec_words: Set[String]
+
+    @taken_any: String?
 
     @spread: Hash[String?, String]
 
