@@ -15,5 +15,3 @@ The six on Lean look closely at what sigfactory proves, and at what it does not 
 If you already use RBS, there is also an article in plain prose: [sigfactory for people who use RBS](for-rbs-users.md).
 
 Each chat takes about five minutes.
-
-[日本語](ja/) · [sigfactory's numbers today](../) · [GitHub](https://github.com/meganemura/sigfactory)
