@@ -7,6 +7,7 @@ changes = {
   "Tray" => "finish(sql)",
   "Tin" => "[sql].first << 'tin'",
   "Crate" => "sql << 'crate'",
+  "Bin" => "other << 'bin'",
   "Chest" => nil
 }
 files = changes.to_h do |name, change|
@@ -30,7 +31,7 @@ files = changes.to_h do |name, change|
   if change
     source << <<~RUBY.gsub(/^(?=.)/, "  ")
       def self.make
-        sql = "select 'red' as size_"
+        #{name == "Bin" ? "other = " : ""}sql = "select 'red' as size_"
         #{change}
         row = connection.exec_query(sql).first
         #{name}.new(row)
