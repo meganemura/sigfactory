@@ -32,6 +32,26 @@ class TypingListTest < Minitest::Test
     "variables" => [{ "owner" => "::Item", "name" => "@amount", "reason" => "unknown store" }]
   }.freeze
 
+  def test_review_keeps_unmatched_claims_and_separates_sides
+    saved = JSON.parse(JSON.generate(TypingList.report(FILES, [RBS], RESULTS)))
+    hand = { "sig/hand/item.rbs" => <<~RBS }
+      class Item
+        def price: (Integer, tax: Integer) -> Integer
+        def self.price: (Integer) -> Integer
+        @amount: Integer
+      end
+    RBS
+    claims = TypingList.review(saved, hand).fetch(:claims)
+    assert_equal 6, claims.size
+    by_subject = claims.to_h { [_1[:subject], _1[:prior_reason]] }
+    assert_equal "unknown tax", by_subject.fetch("tax of Item#price")
+    assert_equal "unknown store", by_subject.fetch("@amount of Item")
+    assert_equal "unknown result", by_subject.fetch("the result of Item#price")
+    assert_nil by_subject.fetch("the result of Item.price")
+    assert_nil by_subject.fetch("parameter 1 of Item#price")
+    assert_match(/No reason/, by_subject.fetch("parameter 1 of Item.price"))
+  end
+
   def test_inventory
     report = TypingList.report(FILES, [RBS], RESULTS, "Item#price" => 7)
     rows = report[:files].fetch("lib/item.rb")

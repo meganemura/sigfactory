@@ -16,6 +16,22 @@ variable lists writes in method bodies. A missing reason means the saved
 rounds did not explain that place. A call with the same name may have
 another receiver. Dynamic calls can be absent.
 
+## Review handwritten claims before regenerating
+
+Keep the original list from the same source revision and scope. After
+writing signatures, run this from the app root.
+
+```sh
+bundle exec ruby /path/to/sigfactory/bin/typing-list --review "$work/list.json" > "$work/claims.json"
+```
+
+Read `prior_reason` next to each claim, even if the draft check was clean.
+For example, if an argument was untyped at a call, check the producer
+there before promising its type. Match by owner, method side and position
+or keyword, or by instance variable. A null reason means no matching gap.
+Already typed places, overloads and unsupported forms can have no match.
+This reads saved evidence only. Check bodies, callers and leaks separately.
+
 If you already saved `sigfactory untyped --lines --json`, pass the file as
 the last argument. The list puts methods with the largest estimated number
 of affected calls first, then those with the most same-name calls. The
