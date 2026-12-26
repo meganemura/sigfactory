@@ -158,11 +158,22 @@ jobs:
           BEFORE: ${{ github.event.before }}
           SHARD: ${{ matrix.shard }}
         run: |
-          # Adding a shop file usually shifts each later shop by one slot.
-          # Try one more shard for those rows. This is only a lookup hint:
-          # bin/probe assigns all cases and checks each row's full key.
-          added=$(git diff --name-only --diff-filter=A "$BEFORE" HEAD -- 'test/probes/*shop_cases.rb' | wc -l)
-          shifted=$(( (SHARD - added % 12 + 12) % 12 ))
+          # Shop files added in separate folders move different stretches
+          # of the list. Try one extra archive for the most common shift.
+          # This only guides the lookup. bin/probe checks every row as usual.
+          shifted=$(ruby -e '
+            def shops(ref)
+              names = IO.popen(["git", "ls-tree", "-rz", "--name-only", ref, "--", "test/probes"], &:read)
+              abort unless $?.success?
+              names.b.split("\0").grep(/shop_cases\.rb\z/).sort
+            end
+            before = shops(ENV.fetch("BEFORE")).each_with_index.to_h
+            shifts = shops("HEAD").each_with_index.filter_map do |file, index|
+              (index - before[file]) % 12 if before.key?(file)
+            end
+            offset = shifts.reject(&:zero?).tally.max_by(&:last)&.first || 0
+            puts (Integer(ENV.fetch("SHARD")) - offset) % 12
+          ') || shifted=$SHARD
           shards=("$SHARD")
           if [ "$shifted" != "$SHARD" ]; then shards+=("$shifted"); fi
           for shard in "${shards[@]}"; do
