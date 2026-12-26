@@ -13,7 +13,7 @@ Run `bundle exec bin/probe CASES.rb` with the switch off and on. Require no new 
 
 ## Constraints
 
-No expansion for coverage. Unknown dispatch stays untyped with a reason. Keep experimental switches default off. Obtain independent review before integration.
+Allow only shapes proved across all entry paths. No expansion for coverage. Unknown dispatch stays untyped with a reason. Keep experimental switches default off. Obtain independent review before integration.
 
 ## Start
 

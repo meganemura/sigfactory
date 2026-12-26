@@ -9,7 +9,7 @@ Trace one suspect type to a runtime witness. Preserve a regression, fix the narr
 
 ## Evidence
 
-`bundle exec bin/probe CASES.rb` should reproduce HOLE on base and pass after repair. Check adjacent spellings and a typed positive control. Run `bundle exec bin/test` and quantify lost precision with `bin/typediff BASE.json HEAD.json`. Report scope and untested paths even for a negative search.
+`bundle exec bin/probe CASES.rb` should reproduce HOLE on base and pass after repair. Check adjacent spellings and a typed positive control. Run `bundle exec bin/test` and quantify lost precision with `bin/typediff BASE.json HEAD.json`. Report scope and untested paths. Give the author the case file, source, emitted type and runtime value for a forward fix.
 For crashes, preserve the failing command and require normal completion on both checkers. Check annotations as well as returns. For leak repairs compare subject and location against a valid control, add a regression and request independent judgment.
 
 ## Constraints

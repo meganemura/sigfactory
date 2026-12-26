@@ -13,7 +13,7 @@ Resolve a runtime review against the merge and its first parent. Document a just
 
 ## Constraints
 
-Only authorized test copies. Use separate outputs, identical locks and suite settings. Release a blocked claim with the evidence. Never mark an incomplete comparison clean.
+Only authorized test copies. Use separate outputs, identical locks and suite settings. Return a blocked claim with method, call site and failing shape. Keep it open through the fix. Never mark an incomplete comparison clean.
 
 ## Start
 

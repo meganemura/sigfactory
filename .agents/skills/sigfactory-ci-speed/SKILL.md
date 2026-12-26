@@ -13,7 +13,7 @@ Time identical commands repeatedly on both revisions. Record Ruby, CPU quota, me
 
 ## Constraints
 
-Keep checks, gates, workloads and failure semantics intact. Measure peak memory and wall time, including setup.
+Keep every supported Ruby, test and check. Preserve signatures, results and diagnostics byte for byte. Require soundness review of cache keys. Measure peak memory and elapsed time including setup.
 
 ## Start
 
