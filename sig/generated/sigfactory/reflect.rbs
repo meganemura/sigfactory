@@ -1744,6 +1744,25 @@ module Sigfactory
     # : () -> Array[String]
     def self.stand_ins: () -> Array[String]
 
+    # What a test of a value's class may take for granted (ClassChecks), after
+    # stand_ins has loaded the classes of Rails. apart holds the classes and
+    # modules whose `===` is not Module's, as Time's, which takes a
+    # TimeWithZone, and those that nil, true, false, or every object is one
+    # of. nils holds the classes whose objects answer `nil?` themselves, but
+    # for a library's DelegateClass, whose object holds one of a class that
+    # the library names, as a Tempfile holds its File. And
+    # shadowed holds each name of a constant at the top that another module
+    # above a class of the app, or around it, holds too: a method of the
+    # class finds that one first.
+    # @rbs own: Set[String] -- the app's classes and modules
+    # : (Set[String]) -> Hash[Symbol, Array[String]]
+    def self.class_checks: (Set[String]) -> Hash[Symbol, Array[String]]
+
+    # @rbs own: Set[String]
+    # @rbs mods: Array[untyped]
+    # : (Set[String], Array[untyped]) -> Array[String]
+    def self.shadowed: (Set[String], Array[untyped]) -> Array[String]
+
     # The methods of Rails that hand their argument to an object which an
     # app can put another in the place of, where some class of the app holds
     # one that is not Rails' own: the sanitizer of a view, and the verifier

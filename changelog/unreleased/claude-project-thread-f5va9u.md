@@ -2,3 +2,9 @@
 - A line that you write under `sig/` and that names a generated interface, as `::Sigfactory::_Needs_title`, no longer makes that interface go away for every other parameter that has it. An interface that such a line names keeps its name and its methods, also where nothing else asks for them any more.
 - `sigfactory check` says so where a type that you wrote under `sig/` leaves out a nil which the code gives: for an instance variable (`@user: ::User` where the code writes `User.find_by(...)`) and for a parameter whose default is nil. The finding stands on the line of the signature and names the place in the code. Until now nothing said it, and the line took the findings behind it away.
 - `sigfactory assumed` lists each type that you wrote under `sig/` where a value with no type reaches it, or no value at all, with the places and with how many other places agree with the type.
+- With types from bodies on, a check at the head of a method gives the parameter its type.
+  After `raise TypeError unless Customer === customer`, or `customer.is_a?(Customer)`, or `customer.nil? || Customer === customer` for a parameter that may be nil, sigfactory writes `::Customer` (`::Customer?`), and `sigfactory check` refuses a caller that passes something else.
+  It is a demand on the callers, as an interface is, so every method that may answer in its place must ask for the same class.
+  It only reads a line that is there: sigfactory writes no such line.
+  `Customer === customer` stands on Ruby's own `===`, which the booted app shows; `is_a?` and `nil?` ask the value itself, and `sigfactory assumed` prints what that takes for granted, with the number of parameters.
+- A check ahead of `super` in the writer of an attribute of `ActiveSupport::CurrentAttributes` no longer takes the attribute's type away, nor the types that read it.

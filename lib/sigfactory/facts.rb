@@ -66,6 +66,9 @@ module Sigfactory
     :class_named, #: Array[Facts::ClassNamedWrite]
     :association_targets, #: Hash[String, Hash[String, String]]
     :stand_ins, #: Array[String]
+    # What a test of a class may take for granted (ClassChecks), by "apart",
+    # "shadowed", and "nils". nil where no app was booted.
+    :class_checks, #: Hash[String, Array[String]]?
     :core_places, #: Facts::CorePlaces?
     :every_answers, #: Hash[String, Facts::EveryAnswer]?
     :name_definers, #: Array[NameDefiners::Definer]
@@ -100,7 +103,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 144 #: Integer
+    FORMAT = 145 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -1292,6 +1295,7 @@ end
         class_named: class_named.map(&:to_h),
         association_targets: association_targets,
         stand_ins: stand_ins,
+        class_checks: class_checks,
         core_places: core_places&.to_h,
         every_answers: every_answers&.transform_values(&:to_h),
         name_definers: name_definers.map(&:to_h),
@@ -1441,6 +1445,7 @@ end
           end,
           association_targets: fetch("association_targets", Hash).to_h { |model, _| [model, self["association_targets"].fetch(model, Hash).to_h { |name, target| [name, Reader.new(target, "facts.association_targets.#{model}.#{name}").as(String)] }] },
           stand_ins: each("stand_ins") { _1.as(String) },
+          class_checks: self["class_checks"].value.nil? ? nil : %w[apart shadowed nils].to_h { |kind| [kind, self["class_checks"].names(kind)] },
           core_places: self["core_places"].value.nil? ? nil : self["core_places"].then { |found| CorePlaces.new(asked: found.fetch("asked", String), replaced: found.fetch("replaced", Hash).to_h { |name, _| [name, found["replaced"].names(name)] }) },
           every_answers: self["every_answers"].value.nil? ? nil : fetch("every_answers", Hash).keys.to_h { |name| [name, self["every_answers"][name].every_answer] },
           name_definers: each("name_definers") { _1.name_definer },

@@ -22,6 +22,7 @@ require_relative "helper_self"
 require_relative "test_helper_self"
 require_relative "init"
 require_relative "refusals/joined_tables"
+require_relative "class_checks"
 require_relative "literal_constants"
 require_relative "refusals/unsolved_values"
 require_relative "refusals/wide_arguments"
@@ -360,7 +361,7 @@ module Sigfactory
           kept, needs = needs.partition(&:kept)
           said << "gave #{count(needs.size, "parameter")} an interface of what the body needs" \
                   "#{", #{kept.size} one of what the object needs" unless kept.empty?}" \
-                  "#{", #{classes.size} the class that a library takes" unless classes.empty?}#{", #{handed.size} the type of the place it is handed on to" unless handed.empty?}; " \
+                  "#{", #{classes.size} the class that a library or a check takes" unless classes.empty?}#{", #{handed.size} the type of the place it is handed on to" unless handed.empty?}; " \
                   "#{asked.count { Interfaces.any?(_1) }} more take any value"
         end
         said << "wrote void for #{count(unread, "method")} whose value no call by name reads" unless unread.zero?
@@ -854,6 +855,11 @@ module Sigfactory
       unless facts.held_constants.empty?
         method = "#{count(facts.held_constants.size, "constant")} written with a literal"
         @out.puts(json ? JSON.generate({ method:, assumed: LiteralConstants::PREMISE }) : "#{method}: #{LiteralConstants::PREMISE}")
+      end
+      leaning = decisions.interfaces.select { |each| each.asks.any? { _1.start_with?("::") } && ClassChecks.leans?(text_of(each.path).to_s, each.line, each.parameter, each.asks) }
+      unless leaning.empty?
+        method = "#{count(leaning.size, "parameter")} whose class a check with is_a? or nil? settles"
+        @out.puts(json ? JSON.generate({ method:, assumed: ClassChecks::PREMISE }) : "#{method}: #{ClassChecks::PREMISE}")
       end
       if facts.infer_types && decisions.methods.any? { _1.type == "void" }
         method = "a method written -> void"
