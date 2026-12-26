@@ -30,6 +30,16 @@ class OutsideRendersTest < Minitest::Test
     end
   end
 
+  def test_a_reader_need_not_have_the_stored_renderers_name
+    ["@engine", "(@engine)", "@engine.itself", "if ready; @engine; end", "true ? @engine : nil"].product(
+      ["renderer", "self.renderer", "renderer.itself", "(r = renderer; r)"]
+    ).each do |value, receiver|
+      text = "class Maker; def initialize(page) = @engine = page; def renderer = #{value}; def go = #{receiver}.render(name); end"
+      assert_equal [true], OUTSIDE.scan(text).map(&:named), text
+      assert_equal [false], OUTSIDE.scan(text.sub("= page;", "= Markdown.new;")).map(&:named), text
+    end
+  end
+
   def test_a_receiver_that_the_words_around_call_a_controller
     {
       "HeldController.render(:show)" => [false, true],
