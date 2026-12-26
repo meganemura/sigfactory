@@ -142,6 +142,17 @@ class DefinitionsTest < Minitest::Test
     end
   end
 
+  def test_expect_can_be_replaced_on_the_group_after_boot
+    words = Sigfactory::Workspace::SPELLED.fetch("RSpec::Matchers#expect")
+    providers = ['RSpec.shared_context("near")', 'RSpec.shared_examples("near")', 'shared_examples_for("near")',
+                 'config.include_context "near"', 'RSpec::Core::ExampleGroup.class_eval']
+    writes = ["def expect(x) = x", "define_method(:expect) { |x| x }", "alias_method :expect, :echo", "let(:expect) { 1 }"]
+    providers.product(writes).each { |provider, write| assert_match words, "#{provider} { #{write} }" }
+    ["expect(1)", "expect { 1 }", "RSpec.describe(Thing) { it { expect(nil) } }", "class ExampleGroupName; end"].each do |text|
+      refute_match words, text
+    end
+  end
+
   def test_expect_must_still_be_the_definition_installed_on_matchers
     source = <<~RUBY
       module RSpec
