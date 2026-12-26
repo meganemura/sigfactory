@@ -1,0 +1,1 @@
+- Leave reads of dates and times untyped after the record receives unknown attributes that can survive a cast unchanged, including through parentheses and assignments.
