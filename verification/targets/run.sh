@@ -70,9 +70,11 @@ bundler_version=$(bundle --version | awk '{print $NF}')
 
 # The lock as the running Ruby and Bundler install it: the targets pin a
 # Ruby and a Bundler that a run may not have, and their gems install on
-# the ones here. Nothing else of the lock changes.
+# the ones here. The digest of the pinned Bundler goes with it: Bundler 4
+# takes a lock that has the digest of another Bundler for out of date.
+# Nothing else of the lock changes.
 local_lock() {
-  sed -i -e "/^RUBY VERSION\$/{n;s/.*/  ruby $ruby_version/}" -e "/^BUNDLED WITH\$/{n;s/.*/  $bundler_version/}" "$1"
+  sed -i -e "/^RUBY VERSION\$/{n;s/.*/  ruby $ruby_version/}" -e "/^BUNDLED WITH\$/{n;s/.*/  $bundler_version/}" -e "/^  bundler (/{/^  bundler ($bundler_version)/!d}" "$1"
 }
 
 if [[ ! -d $static ]]; then
@@ -125,6 +127,14 @@ if [[ ! -f $booted/.prepared ]]; then
         echo "bundle install changed the lock of $target" >&2
         exit 1
       fi
+    fi
+    # Writebook pins Ruby 3.4, and the mini_magick in its lock requires
+    # benchmark, which no bundle finds on Ruby 4.0 unless it names the gem.
+    # It is added here, behind the check of the lock, so that the copy
+    # boots. The app that is measured stays the pinned one.
+    if [[ $target == writebook ]] && ! grep -q '^    benchmark (' Gemfile.lock; then
+      printf '\ngem "benchmark"\n' >> Gemfile
+      BUNDLE_FROZEN=false bundle install --quiet
     fi
     # Lobsters' routes name a model constant, so its copy boots with a
     # schema; CodeTriage's runs on Postgres, which the copy never reaches.
