@@ -7,8 +7,8 @@ module Sigfactory
   module PatchForms
     # @rbs definition: PatchedSignatures::Def
     # @rbs added: Set[Integer]
-    #: (PatchedSignatures::Def, Set[Integer]) -> String?
-    def self.rewrite(definition, added)
+    #: (PatchedSignatures::Def, Set[Integer], PatchedSignatures::signatures, ?overrides_send: bool) -> String?
+    def self.rewrite(definition, added, signatures, overrides_send: false)
       body = definition.node.body
       return unless body.is_a?(Prism::StatementsNode)
 
@@ -30,6 +30,28 @@ module Sigfactory
       return unless assignment.name.to_s == key && call.receiver.is_a?(Prism::LocalVariableReadNode)
       return unless (choices = /\A\w+\?? \? "([a-z_]\w*)" : "([a-z_]\w*)"\z/.match(assignment.value.slice))
       return if choices[1] == choices[2]
+
+      # A case still leaves the result untyped when the receiver has
+      # no class or either branch returns an unknown value.
+      # An override can handle the name without calling either method.
+      return if overrides_send || signatures.keys.any? { |_, name| name == "public_send" }
+      method = signatures[[definition.owner, definition.name]]
+      return unless method && method.overloads.one?
+      function = method.overloads.fetch(0).method_type.type
+      return unless function.is_a?(RBS::Types::Function)
+      param = function.required_positionals.find { _1.name.to_s == receiver }
+      return unless param && param.type.is_a?(RBS::Types::ClassInstance)
+      owner = "::#{param.type.name.to_s.delete_prefix("::")}"
+      return unless choices.captures.all? do |name|
+        target = signatures[[owner, "mark_as_#{name}"]]
+        next false unless target && target.visibility != :private && target.overloads.one?
+
+        variant = target.overloads.fetch(0).method_type
+        branch = variant.type
+        branch.is_a?(RBS::Types::Function) && branch.required_positionals.empty? &&
+          branch.trailing_positionals.empty? && branch.required_keywords.empty? && !variant.block&.required &&
+          !branch.return_type.to_s.match?(/\b(?:untyped|void|top)\b/)
+      end
 
       lines = choices.captures.map { |name| "when \"#{name}\" then #{receiver}.mark_as_#{name}" }
       ["#{at}: The computed name hides both calls. Replace `#{call.slice}` with", "case #{key}", *lines, "else raise ArgumentError", "end"].join("\n")

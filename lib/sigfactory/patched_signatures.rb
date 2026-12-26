@@ -5,6 +5,7 @@ require "prism"
 require "rbs"
 require_relative "trees"
 require_relative "value_origins"
+require_relative "patch_forms"
 
 module Sigfactory
   # The signatures of the methods a change touches, as they were and as they
@@ -40,7 +41,7 @@ module Sigfactory
       :before, #: String?
       :after, #: String?
       :touched, #: bool
-      :definition, #: Def
+      :rewrite, #: String?
       :new_result, #: bool
       :notes #: Array[String]
     )
@@ -54,12 +55,13 @@ module Sigfactory
     # @rbs signed_before: Array[String]
     # @rbs signed_after: Array[String]
     # @rbs decisions: Results::Decisions
-    #: (before: Hash[String, String], after: Hash[String, String], signed_before: Array[String], signed_after: Array[String], decisions: Results::Decisions) -> Array[Row]
-    def self.rows(before:, after:, signed_before:, signed_after:, decisions:)
+    #: (before: Hash[String, String], after: Hash[String, String], signed_before: Array[String], signed_after: Array[String], decisions: Results::Decisions, ?added: Hash[String, Set[Integer]]) -> Array[Row]
+    def self.rows(before:, after:, signed_before:, signed_after:, decisions:, added: {})
       old = defs(before)
       new = defs(after)
       was = signed(signed_before)
       now = signed(signed_after)
+      overrides_send = new.keys.any? { |_, name| name == "public_send" }
       origins = ValueOrigins.new(after, decisions)
       (new.keys | old.keys).filter_map do |key|
         # A method that the change takes out stands where it stood.
@@ -76,7 +78,8 @@ module Sigfactory
         previous = was[key]
         unknown = member && member.overloads.any? { _1.method_type.type.return_type.to_s.match?(/\buntyped\b/) }
         fresh = !previous || previous.overloads.none? { _1.method_type.type.return_type.to_s.match?(/\buntyped\b/) }
-        Row.new(definition: at, new_result: !!unknown && fresh, owner: at.owner, name: at.name, path: at.path, line: at.line, before: sides[0], after: sides[1], touched:, notes:)
+        rewrite = PatchForms.rewrite(at, added.fetch(at.path, Set.new), now, overrides_send:) if unknown && fresh && touched
+        Row.new(rewrite:, new_result: !!unknown && fresh, owner: at.owner, name: at.name, path: at.path, line: at.line, before: sides[0], after: sides[1], touched:, notes:)
       end
     end
 

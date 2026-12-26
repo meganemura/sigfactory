@@ -52,18 +52,18 @@ module Sigfactory
 
       attr_reader touched(): bool
 
-      attr_reader definition(): Def
+      attr_reader rewrite(): String?
 
       attr_reader new_result(): bool
 
       attr_reader notes(): Array[String]
 
-      def self.new: (String owner, String name, String path, Integer line, String? before, String? after, bool touched, Def definition, bool new_result, Array[String] notes) -> instance
-                  | (owner: String, name: String, path: String, line: Integer, before: String?, after: String?, touched: bool, definition: Def, new_result: bool, notes: Array[String]) -> instance
+      def self.new: (String owner, String name, String path, Integer line, String? before, String? after, bool touched, String? rewrite, bool new_result, Array[String] notes) -> instance
+                  | (owner: String, name: String, path: String, line: Integer, before: String?, after: String?, touched: bool, rewrite: String?, new_result: bool, notes: Array[String]) -> instance
 
-      def self.members: () -> [ :owner, :name, :path, :line, :before, :after, :touched, :definition, :new_result, :notes ]
+      def self.members: () -> [ :owner, :name, :path, :line, :before, :after, :touched, :rewrite, :new_result, :notes ]
 
-      def members: () -> [ :owner, :name, :path, :line, :before, :after, :touched, :definition, :new_result, :notes ]
+      def members: () -> [ :owner, :name, :path, :line, :before, :after, :touched, :rewrite, :new_result, :notes ]
     end
 
     type signature = RBS::AST::Members::MethodDefinition
@@ -75,8 +75,8 @@ module Sigfactory
     # @rbs signed_before: Array[String]
     # @rbs signed_after: Array[String]
     # @rbs decisions: Results::Decisions
-    # : (before: Hash[String, String], after: Hash[String, String], signed_before: Array[String], signed_after: Array[String], decisions: Results::Decisions) -> Array[Row]
-    def self.rows: (before: Hash[String, String], after: Hash[String, String], signed_before: Array[String], signed_after: Array[String], decisions: Results::Decisions) -> Array[Row]
+    # : (before: Hash[String, String], after: Hash[String, String], signed_before: Array[String], signed_after: Array[String], decisions: Results::Decisions, ?added: Hash[String, Set[Integer]]) -> Array[Row]
+    def self.rows: (before: Hash[String, String], after: Hash[String, String], signed_before: Array[String], signed_after: Array[String], decisions: Results::Decisions, ?added: Hash[String, Set[Integer]]) -> Array[Row]
 
     # The rows as a diff of RBS, which a pull request shows in color. The
     # methods whose code did not change stand apart and last, since the patch

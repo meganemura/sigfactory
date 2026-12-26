@@ -9,16 +9,27 @@ module Sigfactory
 
       attr_reader source(): String
 
-      def self.new: (Leaks::Leak leak, String source) -> instance
-                  | (leak: Leaks::Leak, source: String) -> instance
+      attr_reader locals(): Array[String]
 
-      def self.members: () -> [ :leak, :source ]
+      attr_reader temporary(): String
 
-      def members: () -> [ :leak, :source ]
+      def self.new: (Leaks::Leak leak, String source, Array[String] locals, String temporary) -> instance
+                  | (leak: Leaks::Leak, source: String, locals: Array[String], temporary: String) -> instance
+
+      def self.members: () -> [ :leak, :source, :locals, :temporary ]
+
+      def members: () -> [ :leak, :source, :locals, :temporary ]
     end
 
     # : (Array[Leaks::Leak]) { (String) -> String? } -> Array[Entry]
     def self.entries: (Array[Leaks::Leak]) { (String) -> String? } -> Array[Entry]
+
+    # Only the complete scope tells a local read from a bare method call.
+    # : (String) -> Hash[Integer, Array[String]]
+    def self.local_reads: (String) -> Hash[Integer, Array[String]]
+
+    # : (String) -> String
+    def self.unused: (String) -> String
 
     # Match occurrences one for one. Prefer a surviving subject to a rename
     # so a second copy cannot consume the evidence for the original.
@@ -28,8 +39,8 @@ module Sigfactory
     # : (Entry) -> String
     def self.reason: (Entry) -> String
 
-    # : (String) -> String
-    def self.shape: (String) -> String
+    # : (Entry) -> String
+    def self.shape: (Entry) -> String
 
     # A guard belongs immediately before the value it checks. Avoid
     # guessing a class for structural types or evaluating a call twice.

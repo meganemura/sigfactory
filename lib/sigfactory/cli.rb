@@ -18,7 +18,6 @@ require_relative "hand_lines"
 require_relative "change"
 require_relative "leaks"
 require_relative "patched_signatures"
-require_relative "patch_forms"
 require_relative "patch_leaks"
 require_relative "reached_calls"
 require_relative "refusals/handed_nils"
@@ -313,7 +312,7 @@ module Sigfactory
       # A test calls the app and is no part of it. A migration runs once.
       texts = ruby_texts(project, every: true)
       signatures = Dir.glob(File.join(@workspace.root, Workspace::SIGNATURES, "**/*.rbs")).sort.map { File.read(_1, encoding: "UTF-8") }
-      rows = PatchedSignatures.rows(before: change.ruby_before(texts), after: texts, signed_before: change.signatures, signed_after: signatures, decisions: @decisions || Results::NONE)
+      rows = PatchedSignatures.rows(before: change.ruby_before(texts), after: texts, signed_before: change.signatures, signed_after: signatures, added: change.added, decisions: @decisions || Results::NONE)
       rows = rows.reject { _1.path.start_with?(*NO_APP_CODE) }
       if rows.empty?
         @err.puts "sigfactory: the change since #{ref} touches no method and alters no signature"
@@ -325,7 +324,7 @@ module Sigfactory
       reached = ReachedCalls.of(rows, calls) { |path, line| change.added.fetch(path, Set.new).include?(line) }
       @out.puts "", ReachedCalls.text(reached) { |path, line| text_of(path)&.lines&.at(line - 1) } unless reached.empty?
       unknown = rows.select { _1.touched && _1.new_result }
-      findings = unknown.filter_map { PatchForms.rewrite(_1.definition, change.added.fetch(_1.path, Set.new)) }
+      findings = unknown.filter_map(&:rewrite)
       findings.each { @out.puts "", _1 }
       rest = unknown.size - findings.size
       @err.puts "sigfactory: #{count(rest, "new untyped result")} with no known rewrite" if rest.positive?

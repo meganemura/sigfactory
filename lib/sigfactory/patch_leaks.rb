@@ -9,17 +9,44 @@ module Sigfactory
   module PatchLeaks
     Entry = Data.define(
       :leak, #: Leaks::Leak
-      :source #: String
+      :source, #: String
+      :locals, #: Array[String]
+      :temporary #: String
     )
 
     #: (Array[Leaks::Leak]) { (String) -> String? } -> Array[Entry]
     def self.entries(leaks, &read)
       files = {} #: Hash[String, Array[String]]
+      reads = {} #: Hash[String, Hash[Integer, Array[String]]]
+      temporary = {} #: Hash[String, String]
       leaks.map do |leak|
         path, _, number = leak.at.to_s.rpartition(":")
         lines = files[path] ||= (path.empty? ? "" : read.call(path).to_s).lines
-        Entry.new(leak:, source: lines[number.to_i - 1].to_s.strip)
+        by_line = reads[path] ||= local_reads(lines.join)
+        name = temporary[path] ||= unused(lines.join)
+        Entry.new(leak:, source: lines[number.to_i - 1].to_s.strip, locals: by_line.fetch(number.to_i, []), temporary: name)
       end
+    end
+
+    # Only the complete scope tells a local read from a bare method call.
+    #: (String) -> Hash[Integer, Array[String]]
+    def self.local_reads(text)
+      found = {} #: Hash[Integer, Array[String]]
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::LocalVariableReadNode)
+
+        (found[node.location.start_line] ||= []) << node.name.to_s
+      end
+      found
+    end
+
+    #: (String) -> String
+    def self.unused(text)
+      name = "value"
+      name = "checked_#{name}" while text.include?(name)
+      name
     end
 
     # Match occurrences one for one. Prefer a surviving subject to a rename
@@ -34,7 +61,7 @@ module Sigfactory
             next false unless old.leak.kind == item.leak.kind && old.leak.type == item.leak.type
 
             if rename
-              !item.source.empty? && shape(old.source) == shape(item.source) &&
+              !item.source.empty? && shape(old) == shape(item) &&
                 reason(old).sub(old.source, "<source>") == reason(item).sub(item.source, "<source>")
             else
               old.leak.subject == item.leak.subject && reason(old) == reason(item)
@@ -49,13 +76,13 @@ module Sigfactory
     #: (Entry) -> String
     def self.reason(entry) = entry.leak.what.gsub(Leaks::PLACE, "<location>")
 
-    #: (String) -> String
-    def self.shape(source)
+    #: (Entry) -> String
+    def self.shape(entry)
       # Keep constants, method names and literals. Renaming the local
       # passed to JSON.parse does not turn it into a different parser.
-      tokens = Prism.lex(source).value.map { _1[0] }
+      tokens = Prism.lex(entry.source).value.map { _1[0] }
       tokens.each_with_index.map do |token, index|
-        local = token.type == :IDENTIFIER && !%i[DOT AMPERSAND_DOT COLON_COLON].include?(tokens[index - 1]&.type) &&
+        local = token.type == :IDENTIFIER && entry.locals.include?(token.value) && !%i[DOT AMPERSAND_DOT COLON_COLON].include?(tokens[index - 1]&.type) &&
           tokens[index + 1]&.value != "("
         local ? "_" : token.value
       end.join(" ")
@@ -72,17 +99,19 @@ module Sigfactory
       return unless %w[result argument store].include?(leak.kind)
 
       source = entry.source
+      klass = "::#{type.delete_prefix("::")}"
+      temp = entry.temporary
       if leak.kind == "result" && source.match?(/\AJSON\.parse\([a-z_]\w*\)\z/)
-        return "#{at}: #{leak.subject} promises #{type}. Replace the final expression with\nvalue = #{source}\nraise(TypeError) unless #{type} === value\nvalue"
+        return "#{at}: #{leak.subject} promises #{type}. Replace the final expression with\n#{temp} = #{source}\nraise(::TypeError) unless #{klass} === #{temp}\n#{temp}"
       end
       local = source[/\A([a-z_]\w*)\z/, 1] || source[/\A(?:@[a-z_]\w*\s*=\s*)([a-z_]\w*)\z/, 1]
       name = leak.subject.split(/[.#]/).last
       if leak.kind == "argument" && name
         local = source[/\A(?:\w+\.)?#{Regexp.escape(name)}\(([a-z_]\w*)\)\z/, 1]
       end
-      return unless local && !%w[nil true false self].include?(local)
+      return unless local && entry.locals.include?(local)
 
-      "#{at}: #{leak.subject} promises #{type}, but #{leak.what}. Before this line, write `raise(TypeError) unless #{type} === #{local}`."
+      "#{at}: #{leak.subject} promises #{type}, but #{leak.what}. Before this line, write `raise(::TypeError) unless #{klass} === #{local}`."
     end
   end
 end

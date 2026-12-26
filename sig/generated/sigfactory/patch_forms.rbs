@@ -6,7 +6,7 @@ module Sigfactory
   module PatchForms
     # @rbs definition: PatchedSignatures::Def
     # @rbs added: Set[Integer]
-    # : (PatchedSignatures::Def, Set[Integer]) -> String?
-    def self.rewrite: (PatchedSignatures::Def, Set[Integer]) -> String?
+    # : (PatchedSignatures::Def, Set[Integer], PatchedSignatures::signatures, ?overrides_send: bool) -> String?
+    def self.rewrite: (PatchedSignatures::Def, Set[Integer], PatchedSignatures::signatures, ?overrides_send: bool) -> String?
   end
 end

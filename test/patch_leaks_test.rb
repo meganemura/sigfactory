@@ -8,7 +8,7 @@ class PatchLeaksTest < Minitest::Test
     leak = Sigfactory::Leaks::Leak.new(path: "sig/desk.rbs", line: 2, type: "String",
       subject: "the result of Desk##{name}", kind: "result", at: "lib/desk.rb:#{line}",
       what: "`#{code}`: ::#{parser}#parse gives `untyped`")
-    Sigfactory::PatchLeaks::Entry.new(leak:, source: code)
+    Sigfactory::PatchLeaks::Entry.new(leak:, source: code, locals: [input], temporary: "value")
   end
 
   def test_moves_and_renames_are_neither_fixes_nor_new_leaks
@@ -24,6 +24,19 @@ class PatchLeaksTest < Minitest::Test
     assert_equal [[extra], 0], Sigfactory::PatchLeaks.compare([entry], [extra, entry(line: 9)])
     other = entry(name: "label", parser: "YAML")
     assert_equal [[other], 1], Sigfactory::PatchLeaks.compare([entry], [other])
+  end
+
+  def test_a_bare_call_is_neither_a_local_rename_nor_safe_to_repeat
+    first, second = %w[first second].map do |name|
+      leak = entry(input: name, line: 3).leak
+      Sigfactory::PatchLeaks.entries([leak]) { "class Desk\n  def title\n    JSON.parse(#{name})\n  end\nend" }.first
+    end
+    assert_equal [[second], 1], Sigfactory::PatchLeaks.compare([first], [second])
+    call = first.leak.with(kind: "argument", subject: "text of Desk#save")
+    found = Sigfactory::PatchLeaks.entries([call]) { "class Desk\n  def run\n    save(label)\n  end\nend" }
+    assert_nil Sigfactory::PatchLeaks.advice(found.first)
+    found = Sigfactory::PatchLeaks.entries([call]) { "class Desk\n  def run(label)\n    save(label)\n  end\nend" }
+    assert_includes Sigfactory::PatchLeaks.advice(found.first), "raise(::TypeError) unless ::String === label"
   end
 
   def test_compare_written_results_even_without_a_generated_method_diff
@@ -47,8 +60,8 @@ class PatchLeaksTest < Minitest::Test
       write.call("lib/desk.rb", source.sub("    text\n", "    JSON.parse(text)\n"))
       code, out, err = Shop.sigfactory(root, "rbs", "--since", "HEAD")
       assert_equal 1, code, out + err
-      assert_includes out, "raise(TypeError) unless String === value"
-      write.call("lib/desk.rb", source.sub("    text\n", "    value = JSON.parse(text)\n    raise(TypeError) unless String === value\n    value\n"))
+      assert_includes out, "raise(::TypeError) unless ::String === value"
+      write.call("lib/desk.rb", source.sub("    text\n", "    value = JSON.parse(text)\n    raise(::TypeError) unless ::String === value\n    value\n"))
       code, out, err = Shop.sigfactory(root, "rbs", "--since", "HEAD")
       assert_equal 0, code, out + err
       refute_includes err, "new leak"
