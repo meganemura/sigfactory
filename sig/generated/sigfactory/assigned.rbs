@@ -117,8 +117,8 @@ module Sigfactory
     # @rbs templates: Array[Facts::Template]
     # @rbs library: Library
     # @rbs sends: Hash[String, Hash[Integer, Array[String]]]
-    # : (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> Array[Variable]
-    def self.variables: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> Array[Variable]
+    # : (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library, ?sends: Hash[String, Hash[Integer, Array[String]]], ?openings: Hash[String, String]?) -> Array[Variable]
+    def self.variables: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library, ?sends: Hash[String, Hash[Integer, Array[String]]], ?openings: Hash[String, String]?) -> Array[Variable]
 
     # The variables that initialize writes before any read, for every object
     # that `new` makes, by owner and name, each with the places that write
@@ -230,6 +230,10 @@ module Sigfactory
       BEFORE: Set[Symbol]
 
       AFTERWARDS: Set[Symbol]
+
+      # Calls through an unknown name can reach allocate. Keep their
+      # locations for a caller asking why a constructor was insufficient.
+      attr_reader openings: Hash[String, String]
 
       attr_reader classes: Hash[String, Body]
 
@@ -919,6 +923,8 @@ module Sigfactory
     # The reads of one variable of one class and its subclasses, and
     # whether each is settled.
     class Verdict
+      CONSTRUCTION: String
+
       @in_sight: bool
 
       @calls: Hash[[ String, Symbol ], Array[bool]]

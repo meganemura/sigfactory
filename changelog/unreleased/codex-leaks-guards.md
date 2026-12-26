@@ -1,0 +1,5 @@
+- `sigfactory assumed --leaks` recognizes a local returned immediately after a class check, a class returning itself beside an unchecked branch, and attribute writers that return their input.
+- `sigfactory assumed --leaks` points to calls that can bypass initialization and tells callers where to check an argument.
+- `sigfactory assumed --leaks` restores signatures for a namespace removed since the previous run, even if an inference round fails.
+- `sigfactory assumed --leaks` recognizes a checked local passed directly as the first positional or keyword argument.
+- `sigfactory assumed --leaks` keeps a result when a subclass can override a writer and an argument when a class test can be replaced.

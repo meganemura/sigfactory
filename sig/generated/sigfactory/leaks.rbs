@@ -31,14 +31,22 @@ module Sigfactory
 
       attr_reader seen(): [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ]
 
+      attr_reader records(): Set[String]
+
+      attr_reader classes(): Set[String]
+
+      attr_reader class_tests(): ClassTests
+
+      attr_reader writers(): Set[[ String, String, bool ]]
+
       attr_reader rounds(): Integer
 
-      def self.new: (Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Integer rounds) -> instance
-                  | (decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], rounds: Integer) -> instance
+      def self.new: (Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
+                  | (decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
 
-      def self.members: () -> [ :decisions, :more, :seen, :rounds ]
+      def self.members: () -> [ :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
 
-      def members: () -> [ :decisions, :more, :seen, :rounds ]
+      def members: () -> [ :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
     end
 
     # One way a wrong value may come to a written line. at is the place in the
@@ -86,11 +94,24 @@ module Sigfactory
     # The rule stops at a reason that nothing here can take away.
     HIDDEN: String
 
+    class Early < Data
+      attr_reader variables(): Array[Assigned::Variable]
+
+      attr_reader openings(): Hash[String, String]
+
+      def self.new: (Array[Assigned::Variable] variables, Hash[String, String] openings) -> instance
+                  | (variables: Array[Assigned::Variable], openings: Hash[String, String]) -> instance
+
+      def self.members: () -> [ :variables, :openings ]
+
+      def members: () -> [ :variables, :openings ]
+    end
+
     # @rbs signatures: Hash[String, String]
     # @rbs judged: Judged
     # @rbs &text: (String) -> String?
-    # : (Hash[String, String], Judged) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
-    def self.of: (Hash[String, String], Judged) { (String) -> String? } -> [ Array[HandLines::Claim], Array[Leak] ]
+    # : (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
+    def self.of: (Hash[String, String], Judged, Early) { (String) -> String? } -> [ Array[HandLines::Claim], Array[Leak] ]
 
     UNSEEN: String
 
@@ -110,6 +131,8 @@ module Sigfactory
 
     # What the rules say of a written line.
     class Rules
+      @early: Early
+
       @judged: Judged
 
       @methods: Hash[[ String, String, bool ], Results::Decision]
@@ -124,8 +147,8 @@ module Sigfactory
       DEFAULTED: Regexp
 
       # @rbs judged: Judged
-      # : (Judged) -> void
-      def initialize: (Judged) -> void
+      # : (Judged, Early) -> void
+      def initialize: (Judged, Early) -> void
 
       # @rbs claim: HandLines::Claim
       # @rbs line: HandLines::Line?
@@ -166,6 +189,12 @@ module Sigfactory
     class Roots
       @text: ^(String) -> String?
 
+      @classes: Set[String]
+
+      @records: Set[String]
+
+      @class_tests: ClassTests?
+
       @results: Hash[[ String, Integer ], Results::Result]
 
       @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
@@ -173,8 +202,8 @@ module Sigfactory
       # @rbs calls: Array[Parameters::Call]
       # @rbs results: Array[Results::Result]
       # @rbs &text: (String) -> String?
-      # : (Array[Parameters::Call], Array[Results::Result]) { (String) -> String? } -> void
-      def initialize: (Array[Parameters::Call], Array[Results::Result]) { (String) -> String? } -> void
+      # : (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?) { (String) -> String? } -> void
+      def initialize: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?) { (String) -> String? } -> void
 
       # @rbs claim: HandLines::Claim
       # @rbs path: String
@@ -182,7 +211,27 @@ module Sigfactory
       # : (HandLines::Claim, String, Integer) -> Array[[String?, String]]
       def of: (HandLines::Claim, String, Integer) -> Array[[ String?, String ]]
 
+      # The argument must be the first thing evaluated after the guard.
+      # Another call, a splat, or another write may change which value
+      # reaches this parameter. A line with two calls is ambiguous.
+      # : (HandLines::Claim, String, Integer) -> bool
+      def checked_argument?: (HandLines::Claim, String, Integer) -> bool
+
       private
+
+      # : (Prism::Node, Symbol, String, String) -> bool
+      def accepts?: (Prism::Node, Symbol, String, String) -> bool
+
+      # : (Prism::Node, String) -> bool
+      def closed_case?: (Prism::Node, String) -> bool
+
+      # : (Prism::StatementsNode?, String) -> bool
+      def raises?: (Prism::StatementsNode?, String) -> bool
+
+      # Accept only the very read tested on the returning path. A call
+      # repeated after a test may give a different value.
+      # : (Prism::Node, Prism::Node, String, String) -> bool
+      def checked?: (Prism::Node, Prism::Node, String, String) -> bool
 
       # The expressions of the claim at the line, with the def around them.
       # @rbs claim: HandLines::Claim

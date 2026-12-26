@@ -95,8 +95,8 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
     # @rbs judged: Declarations? -- the same with no line of the app's own, for the rules to judge those (Leaks)
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?judged: Declarations?) -> [Array[String], Results::Decisions, Array[String]]
-    def write_signatures: (Project, Facts, Declarations, Array[Outline::Namespace], ?judged: Declarations?) -> [ Array[String], Results::Decisions, Array[String] ]
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?judged: Declarations?, ?early: Leaks::Early?) -> [Array[String], Results::Decisions, Array[String]]
+    def write_signatures: (Project, Facts, Declarations, Array[Outline::Namespace], ?judged: Declarations?, ?early: Leaks::Early?) -> [ Array[String], Results::Decisions, Array[String] ]
 
     # The project and the declarations with the libraries the Steepfile
     # names, nil when there is no Steepfile or its collection is not

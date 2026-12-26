@@ -6595,8 +6595,6 @@ module Sigfactory
         project.locals_at(local_notes.notes)
         project.reread_signatures(write_wanted(read.call(reading.files_for(unwritten.call(decisions), hypotheses: @hypotheses))))
         asked = [project.results(typed), project.calls(typed) + project.template_calls, project.assignments(typed)] #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]
-        before.each { |path, text| File.write(File.join(@root, path), text) if text && held_text(path) != text }
-        (written_signatures - before.keys).each { File.delete(File.join(@root, _1)) }
         more = {} #: Hash[[String, String, String], Array[String]]
         said_names = names + page_names
         every_call = called + (seen ? seen[3] : [])
@@ -6613,7 +6611,22 @@ module Sigfactory
             end.each { |parameter, why| more[[method.owner.delete_prefix("::"), method.name, parameter]] = why }
           end
         end
-        @judged = Leaks::Judged.new(decisions:, more:, seen: asked, rounds:)
+        # A gem's callers may rely on contextual typing, so its published
+        # signature stays unchanged. Here we need only the writer's behavior.
+        writers = plain? ? KeptArguments.decide(methods, late, open: Set.new, ancestors: ancestors) : kept_arguments
+        # Keeping the input describes one implementation. An override
+        # may answer the same call and return an unrelated value.
+        writers = writers - methods.filter_map do |method|
+          next if method.family.empty? && !method.replaced && !method.taken
+
+          [method.owner, method.name, method.singleton] #: [String, String, bool]
+        end
+        # A constant read by its short name may find a different value
+        # under a surrounding namespace, or one assigned by a test.
+        nested = (outlines + facts.namespaces).map { _1.name.delete_prefix("::") }.grep(/::/).to_set { _1.split("::").last.to_s }
+        simple = classes.reject { _1.include?("::") || nested.include?(_1) || facts.stand_ins.include?(_1) }.to_a
+        known_classes = simple - ClosedWorld.constants_given(every_text.values, simple, beside: true)
+        @judged = Leaks::Judged.new(class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
         return Settled.new(decisions:, rounds:, touched: [], bounded:)
       end
       project.locals_at({})
