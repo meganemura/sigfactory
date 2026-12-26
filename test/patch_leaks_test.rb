@@ -3,6 +3,29 @@
 require "test_helper"
 
 class PatchLeaksTest < Minitest::Test
+  def entry(name: "title", line: 5, input: "text", parser: "JSON")
+    code = "#{parser}.parse(#{input})"
+    leak = Sigfactory::Leaks::Leak.new(path: "sig/desk.rbs", line: 2, type: "String",
+      subject: "the result of Desk##{name}", kind: "result", at: "lib/desk.rb:#{line}",
+      what: "`#{code}`: ::#{parser}#parse gives `untyped`")
+    Sigfactory::PatchLeaks::Entry.new(leak:, source: code)
+  end
+
+  def test_moves_and_renames_are_neither_fixes_nor_new_leaks
+    before = [entry]
+    [entry(line: 7), entry(name: "label"), entry(input: "raw"), entry(name: "label", input: "raw")].each do |item|
+      assert_equal [[], 0], Sigfactory::PatchLeaks.compare(before, [item])
+    end
+    assert_equal [[], 1], Sigfactory::PatchLeaks.compare(before, [])
+  end
+
+  def test_a_second_occurrence_is_new_and_a_different_parser_is_not_a_rename
+    extra = entry(name: "other")
+    assert_equal [[extra], 0], Sigfactory::PatchLeaks.compare([entry], [extra, entry(line: 9)])
+    other = entry(name: "label", parser: "YAML")
+    assert_equal [[other], 1], Sigfactory::PatchLeaks.compare([entry], [other])
+  end
+
   def test_compare_written_results_even_without_a_generated_method_diff
     Dir.mktmpdir do |root|
       write = lambda do |path, text|

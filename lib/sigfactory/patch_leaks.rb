@@ -34,7 +34,8 @@ module Sigfactory
             next false unless old.leak.kind == item.leak.kind && old.leak.type == item.leak.type
 
             if rename
-              !item.source.empty? && shape(old.source) == shape(item.source) && old.leak.subject != item.leak.subject
+              !item.source.empty? && shape(old.source) == shape(item.source) &&
+                reason(old).sub(old.source, "<source>") == reason(item).sub(item.source, "<source>")
             else
               old.leak.subject == item.leak.subject && reason(old) == reason(item)
             end
@@ -49,7 +50,16 @@ module Sigfactory
     def self.reason(entry) = entry.leak.what.gsub(Leaks::PLACE, "<location>")
 
     #: (String) -> String
-    def self.shape(source) = source.gsub(/\b[a-zA-Z_]\w*\b/, "_")
+    def self.shape(source)
+      # Keep constants, method names and literals. Renaming the local
+      # passed to JSON.parse does not turn it into a different parser.
+      tokens = Prism.lex(source).value.map { _1[0] }
+      tokens.each_with_index.map do |token, index|
+        local = token.type == :IDENTIFIER && !%i[DOT AMPERSAND_DOT COLON_COLON].include?(tokens[index - 1]&.type) &&
+          tokens[index + 1]&.value != "("
+        local ? "_" : token.value
+      end.join(" ")
+    end
 
     # A guard belongs immediately before the value it checks. Avoid
     # guessing a class for structural types or evaluating a call twice.
