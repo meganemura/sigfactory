@@ -323,8 +323,9 @@ module Sigfactory
     def assumed: (Array[String], json: bool) -> Integer
 
     # @rbs json: bool
-    # : (json: bool) -> Integer
-    def premise_roots: (json: bool) -> Integer
+    # @rbs inputs: bool
+    # : (json: bool, inputs: bool) -> Integer
+    def premise_roots: (json: bool, inputs: bool) -> Integer
 
     # The places where a type written by hand may be broken though all the
     # others hold, each at its line (Leaks). paths are signature files, and
