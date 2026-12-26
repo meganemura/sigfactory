@@ -163,9 +163,27 @@ class DefinitionsTest < Minitest::Test
       owner.send(:remove_const, :Capybara)
     end
     assert_equal ["active", nil], check.call
+    extra = Module.new
+    outer.const_get(:DSL).include(extra)
+    assert_equal ["active", nil], check.call
+    extra.const_set(:Capybara, Struct.new(:current_session).new(42))
+    assert_equal "displaced", check.call.first
+    extra.send(:remove_const, :Capybara)
+    assert_equal ["active", nil], check.call
+    more = Module.new
+    outer.const_get(:DSL).prepend(more)
+    assert_equal ["active", nil], check.call
+    more.const_set(:Capybara, Struct.new(:current_session).new(23))
+    assert_equal "displaced", check.call.first
+    more.send(:remove_const, :Capybara)
+    assert_equal ["active", nil], check.call
     changed = Sigfactory::Workspace::SPELLED.fetch("Capybara::DSL#page")
     assert_match changed, "module Capybara::DSL; module Capybara; end; end"
     assert_match changed, "Capybara::DSL::Capybara = Fake"
+    assert_match changed, "module Extra; Capybara, X = Fake, 1; end"
+    assert_match changed, "Capybara::DSL.include Extra"
+    assert_match changed, "Capybara::DSL.prepend Extra"
+    refute_match changed, "# Capybara runs the browser"
     refute_match changed, "include Capybara::DSL"
     refute_match changed, "include ::Capybara::DSL"
   end

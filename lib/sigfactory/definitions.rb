@@ -154,7 +154,13 @@ module Sigfactory
       if key == "Capybara::DSL#page@0"
         outer = constant("Capybara") or return ["unloaded", "Capybara is missing"]
         scopes = [owner, outer, Kernel.instance_method(:singleton_class).bind_call(outer)]
-        if scopes.any? { Module.instance_method(:const_defined?).bind_call(_1, :Capybara, false) }
+        # A constant defined by an included or prepended module also
+        # wins over the top-level binding. Check each table directly so
+        # Object's own Capybara does not count as a shadow.
+        ancestors = Module.instance_method(:ancestors)
+        present = Module.instance_method(:const_defined?)
+        identical = BasicObject.instance_method(:equal?)
+        if scopes.any? { |scope| ancestors.bind_call(scope).any? { |mod| !identical.bind_call(mod, Object) && present.bind_call(mod, :Capybara, false) } }
           return ["displaced", "a nested Capybara shadows the session provider"]
         end
       end
