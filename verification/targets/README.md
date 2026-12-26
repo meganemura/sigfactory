@@ -5,6 +5,24 @@ The research goals measure sigfactory on them ([docs/goals.md](../../docs/goals.
 
 In a comparison run, the templates job also checks the disposable copy with both body inference and template checking on. Read `full_check.json` in the templates artifact for the pinned target commit, both switches, the checker, counts and every diagnostic, including the reads folded under an earlier one. The run table still measures the individual settings.
 
+## Measure calls in tests
+
+In a disposable copy prepared by `gem_app.sh`, set `Sigfactory.check_tests = true` in `config/sigfactory.rb`.
+For a comparison with the daily test check, also enable `infer_types` and `check_templates`.
+From the root of the copy, with `root` set to the absolute path of this checkout, run
+
+```sh
+RAILS_ENV=test bundle exec ruby -I"$root/lib" "$root/verification/targets/test_calls.rb"
+```
+
+The command prepares the signatures as a check would, without running the test suite.
+It uses the same four call counts as `sigfactory stats` over Ruby files under `test/` and `spec/`.
+The percentage is the typed count divided by all four counts combined.
+If the checker skips a file, the command exits unsuccessfully and withholds the percentage.
+For an untyped chain such as `@order.user.name`, both calls count under `ivar` when both receivers are untyped.
+A checker that supplies no receiver chains reports these origins as `unknown`.
+These counts describe the expressions to investigate. They do not establish a type.
+
 ## Run the static portable check on a target
 
 `run.sh` prepares any of the four targets and runs `pipeline/run.sh` on it:
