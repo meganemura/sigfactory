@@ -36,7 +36,9 @@ permissions:
 # earlier pushes. A pull request or work branch only needs its latest run.
 # A call from the release workflow keeps the caller's group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A newer push can replace a pending push, but it omits the probes
+  # that run here at night. Keep the nightly run in its own group.
+  group: ${{ github.workflow == 'CI' && github.event_name == 'schedule' && 'nightly-ci' || format('{0}-{1}', github.workflow, github.ref) }}
   cancel-in-progress: ${{ github.workflow == 'CI' && github.ref != 'refs/heads/main' }}
 
 # Actions are pinned to a commit. A tag can be moved to another commit.
@@ -112,6 +114,9 @@ jobs:
     if: needs.changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     strategy:
+      # Share runners with pull requests at night. The largest other
+      # matrix is a release with two Rubies, two checkers and six shards.
+      max-parallel: ${{ github.workflow == 'CI' && github.event_name == 'schedule' && 3 || 24 }}
       matrix:
         ruby: ${{ fromJSON(github.workflow == 'CI' && github.event_name == 'pull_request' && '["4.1"]' || '["4.1", "4.0"]') }}
         # sigfactory checks with scarp where its gem is installed, as it is
@@ -247,6 +252,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      max-parallel: ${{ github.workflow == 'CI' && github.event_name == 'schedule' && 3 || 20 }}
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     env:
