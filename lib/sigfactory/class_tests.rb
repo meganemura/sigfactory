@@ -85,7 +85,7 @@ module Sigfactory
       @written = Set.new
       @dynamic = false
       @others = Hash.new { |all, name| all[name] = Set.new }
-      texts.each_value { |text| constants(text) if text.match?(/\bconst_set\b|\b[A-Z]\w*\s*(?:\|\||&&)?=/) }
+      texts.each_value { |text| constants(text) if text.match?(/\bconst_set\b|\b[A-Z]\w*\s*(?:\|\||&&)?[=,]/) }
     end
 
     # Whether a text may hold such a test. One with no call in it may.
@@ -154,15 +154,19 @@ module Sigfactory
         # Keep possible writes separate from aliases used by the type rules.
         case node
         when Prism::CallNode
-          if node.name == :const_set
-            key = node.arguments&.arguments&.first
+          args = node.arguments&.arguments || []
+          selector = args.first
+          indirect = %i[send __send__ public_send].include?(node.name) &&
+                     (selector.is_a?(Prism::SymbolNode) || selector.is_a?(Prism::StringNode)) && selector.unescaped == "const_set"
+          if node.name == :const_set || indirect
+            key = args[indirect ? 1 : 0]
             if key.is_a?(Prism::StringNode) || key.is_a?(Prism::SymbolNode)
               @written << key.unescaped.scrub
             else
               @dynamic = true
             end
           end
-        when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode
+        when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode
           @written << node.name.to_s
         when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode
           @written << node.target.name.to_s

@@ -34,6 +34,36 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_a_shadowed_constant_can_narrow_a_case_or_a_multiline_argument
+    ["Desk::String, rest = Integer, 2", "Desk.public_send(:const_set, :String, Integer)"].each do |replacement|
+      status, found, err, = leaks(<<~RUBY, <<~RBS)
+        require "json"
+        class Desk
+          def run(text)
+            value = JSON.parse(text)
+            store(
+              if String === value then value else "x" end
+            )
+            case value
+            when String then value
+            else "x"
+            end
+          end
+          private def store(value) = @saved = value
+        end
+        #{replacement}
+      RUBY
+        class Desk
+          def run: (::String text) -> ::String
+          private def store: (::String value) -> void
+        end
+      RBS
+      assert_equal 0, status, err
+      assert found.any? { _1.first == "value of Desk#store" && _1[2] == "lib/desk.rb:6" }, found.inspect
+      assert found.any? { _1.first == "the result of Desk#run" && _1[2] == "lib/desk.rb:9" }, found.inspect
+    end
+  end
+
   def test_a_guard_constant_can_be_supplied_by_an_ancestor
     ["prepend Paint", "const_set(:String, Integer)", "self.const_set('String', Integer)"].each do |replacement|
       status, found, err, = leaks(<<~RUBY, <<~RBS)

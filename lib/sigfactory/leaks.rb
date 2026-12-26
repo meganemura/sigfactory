@@ -664,14 +664,25 @@ module Sigfactory
       #: (Array[Parameters::Call]) -> Hash[[String, String], Array[String]]
       def guarded_sites(calls)
         sites = {} #: Hash[[String, String], Array[String]]
-        calls.group_by(&:path).each do |path, rows|
-          next unless rows.any? { _1.name == "===" }
+        paths = calls.group_by(&:path)
+        (paths.keys | @results.keys.map(&:first)).each do |path|
+          text = @text.call(path) || ""
+          next unless text.match?(/===|\b(?:when|in|is_a|kind_of|instance_of)\b/)
 
-          tree = Trees.of(@text.call(path) || "").value
+          rows = paths.fetch(path, [])
+          tree = Trees.of(text).value
           walk(tree, tree) do |node, body|
-            next unless node.is_a?(Prism::CallNode) && node.name == :===
-            next unless node.receiver.is_a?(Prism::ConstantReadNode) || node.receiver.is_a?(Prism::ConstantPathNode)
-            next unless @class_tests&.shadowed?(node.receiver)
+            tests = case node
+                    when Prism::WhenNode then node.conditions
+                    when Prism::InNode then [node.pattern]
+                    when Prism::CallNode
+                      if node.name == :=== then [node.receiver]
+                      elsif ClassTests::ASKS.include?(node.name) then node.arguments&.arguments || []
+                      else next
+                      end
+                    else next
+                    end
+            next unless tests.any? { |test| (test.is_a?(Prism::ConstantReadNode) || test.is_a?(Prism::ConstantPathNode)) && @class_tests&.shadowed?(test) }
 
             line = node.location.start_line
             place = "#{path}:#{line}"
@@ -681,7 +692,8 @@ module Sigfactory
               (sites[["result", key]] ||= []) << place
             end
             rows.each do |call|
-              next unless call.line.between?(line, body.location.end_line)
+              # A multiline call can begin before the guard in its argument.
+              next unless call.line.between?(body.location.start_line, body.location.end_line)
 
               call.reached.each { |key| (sites[["argument", key]] ||= []) << place }
             end

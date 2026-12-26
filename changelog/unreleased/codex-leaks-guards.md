@@ -17,3 +17,4 @@
 - Keep guards open when a constant may have been assigned through a module or `const_set`.
 - When looking for further leaks, avoid reporting an already examined call as unread.
 - Follow results of definitions in blocks, multiple assignments and cached entries in leak reports.
+- Include class tests in case branches and multiline argument expressions when checking shadowed constants.
