@@ -620,16 +620,14 @@ module Sigfactory
     def code_texts
       @code_texts ||= begin
         files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.reject { %w[.git .sigfactory].include?(_1.split("/").first) }
-        roots = local_gems | ToolFiles.locked(bundled)
-        libraries, files = files.partition { _1.start_with?(*roots) }
+        # As with gems outside the workspace, an unresolved load alone
+        # does not turn a bundle store into application source.
+        roots = local_gems
+        stored, files = files.partition { _1.start_with?(*roots) }
+        locked = ToolFiles.locked(bundled)
+        libraries, files = files.partition { _1.start_with?(*locked) }
         files.reject! { _1.match?(INSTALLED_GEMS) }
-        # An unresolved send must not pull the entire Ruby installation
-        # into the app. Keep the existing installed-gem boundary unless
-        # a text names the installation, including a relative path.
-        installed, libraries = libraries.partition { _1.match?(INSTALLED_GEMS) }
-        # A directory link gives a gem a second path that a load can
-        # spell. Keep the original texts when names are ambiguous.
-        if !libraries.empty? && files.any? { File.symlink?(File.join(@root, _1)) }
+        if !libraries.empty? && (files + libraries).any? { File.symlink?(File.join(@root, _1)) }
           files.concat(libraries)
           libraries.clear
         end
@@ -646,9 +644,10 @@ module Sigfactory
           listing = true if added.each_value.any? { LoadedFiles.unspelled?(_1) }
           paths |= listed(apart) if listing
           apart -= paths
-          if !installed.empty? && added.each_value.any? { _1.match?(%r{ruby/+\d+\.\d+\.\d+/}) }
-            libraries.concat(installed)
-            installed.clear
+          unless stored.empty?
+            direct = stored_files(added) & stored
+            paths.concat(direct)
+            stored -= direct
           end
           loaded = ToolFiles.loaded_gems(libraries, added, INSTALLED_GEMS)
           libraries -= loaded
@@ -659,8 +658,46 @@ module Sigfactory
         # The texts hold a shell script as the Ruby in it, or as Ruby where
         # it happens to parse, so ToolFiles gets it as it is written too.
         commands = files.select { _1.match?(ToolFiles::COMMANDS) && File.extname(_1) != ".rb" && File.file?(File.join(@root, _1)) }.map { File.binread(File.join(@root, _1)) }.grep_v(/\A#!.*ruby/)
-        [found, ToolFiles.of(found, commands:).merge(libraries)] #: [Hash[String, String], Set[String]]
+        [found, ToolFiles.of(found, commands:).merge(libraries).merge(stored)] #: [Hash[String, String], Set[String]]
       end
+    end
+
+    # Follow written paths from the caller and the project root. Use
+    # the real path so a directory link inside or outside a gem counts.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Array[String]
+    def stored_files(texts)
+      root = File.realpath(@root)
+      found = [] #: Array[String]
+      texts.each do |file, text|
+        next unless text.include?("/") || text.match?(LoadedFiles::WORDS)
+
+        tree = Trees.of(text)
+        names = text.scan(/[^\s"'\x60(){}\[\],;]+/).grep(/\//).map(&:to_s)
+        if tree.success?
+          nodes = [tree.value] #: Array[Prism::Node]
+          nodes.each do |node|
+            nodes.concat(node.compact_child_nodes)
+            names << node.unescaped if node.is_a?(Prism::StringNode)
+          end
+        end
+        names.uniq.each do |name|
+          next if name.empty? || name.start_with?("~") || name.include?("\0") || name.include?("\n")
+          [root, File.dirname(File.join(root, file))].each do |base|
+            full = File.expand_path(name, base)
+            next unless full.start_with?("#{root}/")
+
+            [full, "#{full}.rb"].each do |candidate|
+              next unless File.file?(candidate)
+
+              found << File.realpath(candidate).delete_prefix("#{root}/")
+            end
+          rescue SystemCallError, ArgumentError
+            next
+          end
+        end
+      end
+      found.uniq
     end
 
     # Reflect.library_folders reads each activated gem at its full path.
@@ -677,10 +714,16 @@ module Sigfactory
       stores.select! { |dir| dir.start_with?("#{root}/") && File.directory?(dir) && File.realpath(dir) == dir }
       return [] if stores.empty?
 
+      lock = bundled
+      return [] unless lock
+
+      locked = Bundler::LockfileParser.new(lock).specs.map(&:full_name).to_set
       Gem.loaded_specs.values.filter_map do |spec|
+        next unless locked.include?(spec.full_name)
         path = File.expand_path(spec.full_gem_path)
         next unless stores.any? { path.start_with?("#{_1}/") }
         next unless File.directory?(path) && File.realpath(path) == path
+        next if path.start_with?("#{Bundler.app_cache}/") && !File.file?(File.join(path, ".bundlecache"))
 
         "#{path.delete_prefix("#{root}/")}/"
       end
