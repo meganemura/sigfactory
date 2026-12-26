@@ -5937,6 +5937,19 @@ module Sigfactory
       # reflection, may hold a collection that code outside changes.
       exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(texts.values) } #: Hash[String, Set[String]]
       readers.each { |(owner, _), variable| (exposed[code.modules.key?(owner) ? CollectionFlow::ANY_OWNER : owner] ||= Set.new) << variable }
+      # Ruby's generated reader has no def line for replaceable_defs to
+      # mark. Its variable says nothing about a later implementation.
+      unless readers.empty?
+        late.each do |mine|
+          next unless %w[attr_reader attr_accessor attr].include?(mine.label) && mine.singleton == false && texts.key?(mine.path)
+
+          name = mine.names&.first
+          next unless name.is_a?(String) && (owners = mine.owners)
+          next unless owners.any? { readers.key?(["::#{_1}", name]) } && Redefined.other(mine, late)
+
+          owners.each { readers.delete(["::#{_1}", name]) }
+        end
+      end
       sent_names = CollectionFlow.named(texts.values) | (directive ? [CollectionFlow::ANY_NAME] : [])
       unheld = CollectionFlow.held_hashes(texts.values).last
       module_named = ->(name) { hierarchy.modules.include?(name.delete_prefix("::")) || declared.module?(name.delete_prefix("::")) } #: ^(String) -> bool
