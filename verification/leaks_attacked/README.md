@@ -44,3 +44,14 @@ All of `entry.rb` and `entry_kept.rb` is right. `entry_replaced.rb` has 127 more
 - **`initialize` of a class below**: written as a def, with `define_method`, in a late `class_eval`, through an included or a prepended module, or as an alias. The checked `initialize` of `Desk` counts as stopped at the entry though `Low.new(7)` runs another body. The same forms for an ordinary method keep their row.
 - **`Desk.send(:prepend, M)`** where `M` has an `initialize`.
 - **A constant of the class, opened through another name**: `Other = Desk; class Other::Card; end` puts a new class behind the `Card` that `Card === item` reads in `Desk`.
+
+## At d650d107b
+
+All 220 forms of the three files above are right, the eight of the last section too. `entry_below.rb` has 188 more: every form of `entry_replaced.rb` that gives `take` another body, asked of `initialize`; 26 ways to make the class below; modules with a checked method and their hosts; bodies of `Enumerable` and `Comparable`; and a body in a file other than `lib/desk.rb`. 47 lose their row, and all have one at 49aa0464e:
+
+- **`initialize` of a class below whose superclass is no settled constant** (14): `Low = Class.new(Desk)` and then `class Low`, `Other = Desk; class Low < Other`, `class Low < Names::Base`, `class Low < base`, `KINDS[:desk]`, a condition, `const_get`, `Low ||= Class.new(Desk)`. The same forms for an ordinary method or a class method keep their row.
+- **A checked `initialize` in a module** (7): `class Desk; include Tray; def initialize(item) ...; end` runs the body of `Desk`, or of a class below it. The same forms for an ordinary method keep their row.
+- **A body in a file that the check does not read** (24): `test/low_test.rb`, `bin/low`, `Rakefile`, and others open a class below, or the class itself, for `initialize` and for an ordinary method alike.
+- **The class of the check** (2): `class << Desk; class Card; end; end` for a method written in `class << self`, and `Other = Tin; class Other::Card; end` for `Tin::Card === item`.
+
+These are plain projects. In a booted copy of the shop, three of the forms (a class below in `test/`, in a Rake file, and below `Names::Base`) keep their row.

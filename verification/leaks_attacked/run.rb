@@ -6,7 +6,8 @@
 # while every other line holds. `sigfactory assumed --leaks` has to print a
 # row for that line. FORMS is a list of [name, code, signature, subject,
 # expression]: the subject as the command names it, and an expression that
-# is true where Ruby breaks the line.
+# is true where Ruby breaks the line. The code is a text, or a Hash of texts
+# by path.
 checkout, file, pattern = ARGV
 $LOAD_PATH.unshift("#{checkout}/lib", "#{checkout}/test")
 require "minitest"
@@ -27,11 +28,11 @@ Array.new(4) do
     while (at, form = (queue.pop(true) rescue nil))
       name, ruby, rbs, subject, wrong = form
       said[at] = Dir.mktmpdir do |dir|
-        { "desk.gemspec" => GEMSPEC, "lib/desk.rb" => ruby, "sig/hand/desk.rbs" => rbs, "Steepfile" => STEEPFILE, "config/sigfactory.rb" => "Sigfactory.infer_types = true\n" }.each do |path, text|
+        { "desk.gemspec" => GEMSPEC, **(ruby.is_a?(Hash) ? ruby : { "lib/desk.rb" => ruby }), "sig/hand/desk.rbs" => rbs, "Steepfile" => STEEPFILE, "config/sigfactory.rb" => "Sigfactory.infer_types = true\n" }.each do |path, text|
           FileUtils.mkdir_p(File.dirname("#{dir}/#{path}"))
           File.write("#{dir}/#{path}", text)
         end
-        broken = IO.popen([{ "RUBYOPT" => nil }, RbConfig.ruby, "-W0", "-rjson", "-I#{dir}/lib", "-e", "require 'desk'; p((#{wrong}) ? true : false)"], err: %i[child out], &:read).strip
+        broken = IO.popen([{ "RUBYOPT" => nil }, RbConfig.ruby, "-W0", "-rjson", "-I#{dir}/lib", "-e", "require 'desk'; p((#{wrong}) ? true : false)"], err: %i[child out], chdir: dir, &:read).strip
         _, out, err = Shop.sigfactory(dir, "assumed", "--leaks", "--json")
         rows = out.lines.map { JSON.parse(_1) }
         mine = rows.select { _1["subject"] == subject }
