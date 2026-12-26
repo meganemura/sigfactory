@@ -95,6 +95,19 @@ class TimesBesideOtherCodeTest < Minitest::Test
     end
   end
 
+  def test_a_checked_prepend_to_a_library_module_depends_on_where_it_is_mixed_in
+    driver = Shop.facts.namespaces.find { _1.kind == "module" }.with(name: "Library::Driver", includes: [], extends: [], prepends: [], defined_methods: [])
+    code = "module Reset\n  def reset! = nil\nend\nLibrary::Driver.prepend Reset\n"
+    %w[test/browser_test.rb spec/browser_spec.rb].each do |path|
+      assert kept?({ path => code }, held: [driver])
+      refute kept?({ path => code })
+      refute kept?({ path => code + "Time.include Library::Driver\n" }, held: [driver])
+      refute kept?({ path => code + "Time.prepend choose_module\n" }, held: [driver])
+      refute kept?({ path => "Library::Driver = Time\n" + code.sub("reset!", "change") }, held: [driver])
+      refute kept?({ path => code + "module Library::Driver\n  def change = nil\nend\n" }, held: [driver])
+    end
+  end
+
   def test_a_class_that_the_booted_app_does_not_hold
     migration = "class AddNotes < ActiveRecord::Migration[8.1]\n  def change = nil\nend\n"
     assert kept?({ "db/migrate/1_add_notes.rb" => migration })

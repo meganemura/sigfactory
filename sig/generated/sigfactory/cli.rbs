@@ -14,6 +14,8 @@ module Sigfactory
 
     @project: Project?
 
+    @round_checks: ScarpProject::reports?
+
     @guards: Array[Guards::Guard]?
 
     @queried: Set[String]?
@@ -61,6 +63,11 @@ module Sigfactory
     # : (Array[String]) -> Integer
     def run: (Array[String]) -> Integer
 
+    # Use today's declarations of the libraries on both sides. No config,
+    # rails runner or executable from the base revision is run.
+    # : (Facts) -> Array[PatchLeaks::Entry]?
+    def patch_entries: (Facts) -> Array[PatchLeaks::Entry]?
+
     private
 
     # Says what to write where the config sets a switch by an old name. It
@@ -84,6 +91,22 @@ module Sigfactory
 
     # : () -> Integer
     def rbs: () -> Integer
+
+    # Writes the signatures and prints the ones that the change since the ref
+    # gave another form, with the calls outside the change that now take a
+    # value they did not take before. It is for an agent that has to put
+    # those right before it hands its work on; the text also fits a pull
+    # request as it is. What is no part of that goes to standard error.
+    # Whether such a call breaks is the check's to say.
+    # @rbs ref: String
+    # : (String) -> Integer
+    def signatures_since: (String) -> Integer
+
+    # : (Change, Facts, Hash[String, String]) -> Integer
+    def leaks_since: (Change, Facts, Hash[String, String]) -> Integer
+
+    # The folders whose code is not the app's own to a reader of a patch.
+    NO_APP_CODE: Array[String]
 
     # Writes the signatures, and, where config/sigfactory.rb turns types
     # from bodies on, runs the rounds that type the app's own methods and
@@ -246,6 +269,9 @@ module Sigfactory
     # : () -> Integer
     def init: () -> Integer
 
+    # : (InitProgress) -> Integer
+    def prepare_project: (InitProgress) -> Integer
+
     # What the text of a plain project does not settle, by the class or
     # module it is written in, or by its file at the top: no booted app
     # says what such code defines, as it does for an app's own code.
@@ -305,6 +331,10 @@ module Sigfactory
     # @rbs json: bool
     # : (Array[String], json: bool) -> Integer
     def leaks: (Array[String], json: bool) -> Integer
+
+    # Both commands must judge the same written types with the same rules.
+    # : (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [Array[HandLines::Claim], Array[Leaks::Leak], Integer]?
+    def leak_report: (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [ Array[HandLines::Claim], Array[Leaks::Leak], Integer ]?
 
     # A written type belongs to no checked file, so only a run over the whole
     # project lists it.
@@ -439,6 +469,10 @@ module Sigfactory
     # @rbs frozen: bool
     # : (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace], Results::Decisions]?
     def prepare: (frozen: bool) -> [ Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace], Results::Decisions ]?
+
+    # A signature diff needs this checker pass only if callers can see a new result.
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
+    def prepare_calls: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
 
     # Gives the project what sigfactory writes into the code for the
     # checker, and returns the lines of the code that runs before a row is

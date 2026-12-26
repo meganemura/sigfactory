@@ -11,6 +11,9 @@ require_relative "../outline"
 require_relative "../redefined"
 require_relative "../trees"
 require_relative "reassigned"
+require_relative "collection_flow"
+require_relative "written_values"
+require_relative "../next_values"
 
 module Sigfactory
   # Pure: the app's Ruby texts in, the defs whose locals code may write
@@ -455,6 +458,88 @@ module Sigfactory
       names ? names.any? { HELD.include?(_1) } : !Assigned::Code.affixed?(name, HELD)
     end
 
+    # A bound method can be called later in the expression, including
+    # through a variable or a block supplied to another call.
+    LIST_DISPATCH = (SENDERS + %i[method public_method]).freeze #: Array[Symbol]
+
+    # Active Support runs an assertion string in the binding of its block.
+    # A bare name in the string can be a local of that frame even though
+    # Prism sees a call when it parses the string on its own.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Set[String]
+    def self.changed_lists(call)
+      names = Set.new #: Set[String]
+      strings(call.arguments&.arguments&.first).each do |code|
+        next unless code.is_a?(Prism::StringNode)
+
+        tree = Trees.parse(code.unescaped)
+        next unless tree.success?
+
+        nodes = [tree.value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          case node
+          when Prism::InstanceVariableWriteNode then names << node.name.to_s
+          when Prism::CallNode
+            on = WrittenValues.unwrapped(node.receiver)
+            next unless on
+
+            method = node.name
+            if LIST_DISPATCH.include?(method)
+              (node.arguments&.arguments || []).each do |argument|
+                sent = CollectionFlow.literal_name(argument)
+                break unless sent
+
+                method = sent
+                break unless LIST_DISPATCH.include?(method)
+              end
+            end
+            # An unresolved send can also name a mutator.
+            next unless LIST_DISPATCH.include?(method) || CollectionFlow::MUTATORS.include?(method)
+
+            # The receiver can be a branch, or a call that hands back
+            # its receiver or an argument. Any list the expression
+            # reads could be the one changed, even through a bound method.
+            Trees.nodes(on).each do |read|
+              case read
+              when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode
+                names << read.name.to_s
+              when Prism::CallNode
+                names << read.name.to_s if read.receiver.nil? && read.arguments.nil?
+              end
+            end
+          end
+        end
+      end
+      names
+    end
+
+    # @rbs body: Prism::Node
+    # @rbs lines: Set[Integer]
+    #: (Prism::Node, Set[Integer]) -> Integer?
+    def self.changed_read(body, lines)
+      writes = {} #: Hash[String, Prism::CallNode]
+      nodes = [body] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes.reject { |child| SCOPES.any? { child.is_a?(_1) } })
+        next unless node.is_a?(Prism::CallNode) && BindingUses::ASSERTIONS.include?(node.name)
+
+        changed_lists(node).each { |name| writes[name] ||= node }
+      end
+      return if writes.empty?
+
+      nodes.each do |node|
+        next unless node.is_a?(Prism::LocalVariableReadNode) || node.is_a?(Prism::InstanceVariableReadNode)
+
+        call = writes[node.name.to_s]
+        next unless call && node.location.start_offset > call.location.start_offset
+
+        NextValues.carriers(body, body, lines)
+        return call.location.start_line
+      end
+      nil
+    end
+
     # The defs of a text whose locals may be written so: each one that reads
     # a local where place says that any frame may be, or where an assertion of
     # the text runs a string in a frame of the text, and otherwise each one
@@ -472,6 +557,7 @@ module Sigfactory
       result = Trees.of(text)
       return found unless result.success?
 
+      assertions = BindingUses::ASSERTIONS.any? { text.include?(_1.to_s) }
       own = result.value.breadth_first_search { |node| node.is_a?(Prism::CallNode) && asserts?(node) }&.location&.start_line
       queue = [result.value] #: Array[Prism::Node]
       while (node = queue.pop)
@@ -485,6 +571,9 @@ module Sigfactory
         body = body_of(node)
         next unless body
 
+        if assertions && (changed = changed_read(body, lines))
+          defs[node.location.start_line] = "an assertion string at line #{changed} can change a value the method reads"
+        end
         by_place = place.is_a?(Place) ? (place.label unless place.blocks && !gives_frame?(body, known)) : place
         at = by_place || own || runs_string(body, known)
         next unless at
@@ -573,6 +662,6 @@ module Sigfactory
       own
     end
 
-    private_class_method :named?, :reach, :asserts?, :own_frame?, :number?, :gives_id?, :strings, :names?, :computed?, :body_of, :runs_string, :reads, :hands_on?, :gives_frame?
+    private_class_method :changed_lists, :changed_read, :named?, :reach, :asserts?, :own_frame?, :number?, :gives_id?, :strings, :names?, :computed?, :body_of, :runs_string, :reads, :hands_on?, :gives_frame?
   end
 end

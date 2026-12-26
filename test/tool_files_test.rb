@@ -13,6 +13,28 @@ class ToolFilesTest < Minitest::Test
     "lib/capistrano/sync.rb" => "namespace(:sync) { send(name) }\n"
   }.freeze #: Hash[String, String]
 
+  def test_a_plain_gem_can_load_a_file_from_another_folder
+    %w[vendor/cache/kit/lib extras support extensions].product(
+      [%q{load "%s"}, %q{Kernel.load "./%s"}, %q{require_relative "../%s"}, %q{require "%s"}, %q{load File.join(root, "%s")}, %q{k = Kernel; k.load "%s"}, %q{send("lo" + "ad", "%s")}]
+    ).each do |folder, loader|
+      file = "#{folder}/price.rb"
+      text = loader % file
+      outside = { file => "load 'more/extra.rb'", "more/extra.rb" => "load '#{file}'", "test/unused.rb" => "raise" }
+      assert_equal [file, "more/extra.rb"], Sigfactory::ToolFiles.loaded([text], outside).keys, text
+      assert_equal [file, "more/extra.rb"], Sigfactory::ToolFiles.loaded([text.gsub("/", "//")], outside).keys, text
+      assert_empty Sigfactory::ToolFiles.loaded(["YAML.load(data)"], outside)
+    end
+    Dir.mktmpdir do |root|
+      path = "vendor/cache/kit/lib/price.rb"
+      FileUtils.mkdir_p([File.join(root, "lib"), File.dirname(File.join(root, path))])
+      File.write(File.join(root, "box.gemspec"), "")
+      File.write(File.join(root, "lib/box.rb"), "class Box; def start = load '#{path}'; end")
+      File.write(File.join(root, path), "class Box; def extra = put(7); end")
+      project = Sigfactory::Workspace.new(root)
+      assert_includes project.send(:left_out, ["lib/box.rb"]).keys, path
+    end
+  end
+
   def test_a_file_of_settings_is_no_code
     assert_equal [".npmrc"], apart(".npmrc" => "# wait a week\nmin-release-age=3\n\n[scope]\nregistry=https://npm.example/\n")
     # The Ruby that a Procfile hands to a program, as the texts hold it.

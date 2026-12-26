@@ -115,6 +115,57 @@ class DefinitionsTest < Minitest::Test
 
   def running(key) = Sigfactory::Definitions.running(key, @file, SHEET, @dir)
 
+  def test_inner_groups_can_change_the_receiver_of_an_inherited_helper
+    %w[page expect].each do |name|
+      override = lambda do |body|
+        texts = {
+          "spec/support/other.rb" => "module Other; def #{name}(*) = 2; end",
+          "spec/features/book_spec.rb" => "RSpec.feature 'books' do; let(:shown) { #{name} }; context 'special' do; #{body}; end; end"
+        }
+        Sigfactory::Workspace.group_override(texts, Sigfactory::Redefined.definitions(texts), name)
+      end
+      [
+        "def #{name}(*) = 1", "define_method(:#{name}) { 1 }", "alias #{name} first",
+        "let(:#{name}) { 1 }", "let!('#{name}') { 2 }", "subject(:#{name}) { 3 }",
+        "given(:#{name}) { 2 }", "subject!(helper_name) { 1 }", "include Other",
+        "prepend Other", "describe('inside') { include ::Other }", "attr_reader :#{name}"
+      ].each { |body| assert override.call(body), body }
+      refute override.call("let(:title) { 1 }; subject { shown }; it { shown }")
+      refute override.call("include Unrelated; def title = 1")
+      text = { "spec/helper.rb" => "module RSpec::Rails::FeatureExampleGroup; def #{name}(*) = 2; end" }
+      assert Sigfactory::Workspace.group_override(text, Sigfactory::Redefined.definitions(text), name)
+    end
+  end
+
+  def test_session_readers_and_pool_can_change_after_boot
+    changed = Sigfactory::Workspace::SPELLED.fetch("Capybara::DSL#page")
+    %w[current_session specified_session session_pool].each do |reader|
+      assert_match changed, "def Capybara.#{reader} = 1"
+      assert_match changed, "class << Capybara; def #{reader} = 1; end"
+      assert_match changed, "Capybara.define_singleton_method(:#{reader}) { 1 }"
+      assert_match changed, "Capybara.singleton_class.define_method('#{reader}') { 1 }"
+      assert_match changed, "module Other; def #{reader} = 1; end"
+    end
+    assert_match changed, "Capybara.send(:session_pool).default_proc = proc { 1 }"
+    assert_match changed, "Capybara.send(:specified_session=, 1)"
+    refute_match changed, "let(:shown) { page }; it { expect(page).to eq(shown) }"
+  end
+
+  def test_page_can_be_hidden_on_the_example_group
+    override = lambda do |*sources|
+      texts = sources.each_with_index.to_h { |text, i| ["spec/probe#{i}.rb", text] }
+      Sigfactory::Workspace.group_override(texts, Sigfactory::Redefined.definitions(texts), "page")
+    end
+    assert override.call('RSpec.shared_context("extra") { def page = 42 }', 'RSpec.configure { |c| c.include_context "extra" }')
+    assert override.call('RSpec.shared_context("extra") { let(:page) { 42 } }')
+    assert override.call("class RSpec::Core::ExampleGroup; def page = 42; end")
+    configured = "RSpec.configure { |c| c.include OtherPages }"
+    assert override.call("module OtherPages; def page = 42; end", configured)
+    refute override.call("module OtherPages; def title = 42; end", configured)
+    refute override.call("class Book; def page = 42; end", configured)
+    refute override.call('RSpec.shared_context("extra") { def title = 42 }')
+  end
+
   def test_expectation_target_constants_cannot_be_shadowed_inside_the_factory
     source = <<~RUBY
       module RSpec
@@ -140,6 +191,80 @@ class DefinitionsTest < Minitest::Test
       factory.send(:remove_const, name)
       assert_match Sigfactory::Workspace::SPELLED.fetch("RSpec::Matchers#expect"), "class RSpec::Expectations::ExpectationTarget; #{name} = Array; end"
     end
+  end
+
+  def test_expect_can_be_replaced_on_the_group_after_boot
+    words = Sigfactory::Workspace::SPELLED.fetch("RSpec::Matchers#expect")
+    providers = ['RSpec.shared_context("near")', 'RSpec.shared_examples("near")', 'shared_examples_for("near")',
+                 'config.include_context "near"', 'RSpec::Core::ExampleGroup.class_eval']
+    writes = ["def expect(x) = x", "define_method(:expect) { |x| x }", "alias_method :expect, :echo", "let(:expect) { 1 }"]
+    providers.product(writes).each { |provider, write| assert_match words, "#{provider} { #{write} }" }
+    ["expect(1)", "expect { 1 }", "RSpec.describe(Thing) { it { expect(nil) } }", "class ExampleGroupName; end"].each do |text|
+      refute_match words, text
+    end
+  end
+
+  def test_page_requires_the_outer_session_provider
+    source = <<~RUBY
+      module Capybara
+        module DSL
+          def page = Capybara.current_session
+        end
+      end
+    RUBY
+    scope = Module.new
+    scope.module_eval(source, @file, 1)
+    definitions = Sigfactory::Definitions.dup
+    definitions.define_singleton_method(:constant) { |name| scope.const_get(name, false) }
+    outer = scope.const_get("Capybara")
+    check = -> { definitions.running("Capybara::DSL#page@0", @file, source, @dir) }
+    [outer.const_get(:DSL), outer, outer.singleton_class].each do |owner|
+      assert_equal ["active", nil], check.call
+      owner.const_set(:Capybara, Module.new { def self.current_session = 19 })
+      assert_equal "displaced", check.call.first
+      owner.send(:remove_const, :Capybara)
+    end
+    assert_equal ["active", nil], check.call
+    extra = Module.new
+    outer.const_get(:DSL).include(extra)
+    assert_equal ["active", nil], check.call
+    extra.const_set(:Capybara, Struct.new(:current_session).new(42))
+    assert_equal "displaced", check.call.first
+    extra.send(:remove_const, :Capybara)
+    assert_equal ["active", nil], check.call
+    more = Module.new
+    outer.const_get(:DSL).prepend(more)
+    assert_equal ["active", nil], check.call
+    more.const_set(:Capybara, Struct.new(:current_session).new(23))
+    assert_equal "displaced", check.call.first
+    more.send(:remove_const, :Capybara)
+    assert_equal ["active", nil], check.call
+    changed = Sigfactory::Workspace::SPELLED.fetch("Capybara::DSL#page")
+    assert_match changed, "module Capybara::DSL; module Capybara; end; end"
+    assert_match changed, "Capybara::DSL::Capybara = Fake"
+    assert_match changed, "module Extra; Capybara, X = Fake, 1; end"
+    assert_match changed, "(x, Capybara::DSL::Capybara) = [1, Fake]"
+    assert_match changed, "for Capybara::DSL::Capybara in [Fake]; end"
+    assert_match changed, "for Capybara # shadow\n in [Fake]; end"
+    assert_match changed, "Capybara::DSL.const_set(%s[Capybara], Fake)"
+    assert_match changed, "extra.const_set(name, Fake)"
+    assert_match changed, "extra.autoload(name, path)"
+    assert_match changed, "stub_const(name, Fake)"
+    assert_match changed, 'stub_const("Shelf::Capybara", Fake)'
+    assert_match changed, "stub_const(Shelf, :Capybara, Fake)"
+    refute_match changed, 'stub_const("Shelf::LIMIT", 3)'
+    refute_match changed, "stub_const(Shelf, :LIMIT, 3)"
+    assert_match changed, "Capybara::DSL.include Extra"
+    assert_match changed, "Capybara::DSL.prepend Extra"
+    assert_match changed, "module ExtraShelf::Capybara; end"
+    assert_match changed, "class ::Outer::ExtraShelf::Capybara; end"
+    assert_match changed, "Capybara::DSL.send(:include, ExtraShelf)"
+    assert_match changed, "Capybara::DSL.__send__(:prepend, ExtraShelf)"
+    assert_match changed, 'Capybara::DSL.const_set("Capybara", Fake)'
+    assert_match changed, "Capybara::DSL.const_set(:Capybara, Fake)"
+    refute_match changed, "# Capybara runs the browser"
+    refute_match changed, "include Capybara::DSL"
+    refute_match changed, "include ::Capybara::DSL"
   end
 
   def test_expect_must_still_be_the_definition_installed_on_matchers

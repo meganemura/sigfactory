@@ -649,6 +649,13 @@ module Sigfactory
     # : (Array[String], Declarations) -> Array[Facts::Reference]
     def unknown_references: (Array[String], Declarations) -> Array[Facts::Reference]
 
+    # Resolving an integration test class can load action_controller/test_case,
+    # which installs test methods on real controllers. Leave names written
+    # only in tests until after reading the application's controllers.
+    # ActiveJob::TestHelper likewise extends the base job with a test adapter.
+    # : (Array[String], Array[Facts::Reference]) -> Array[String]
+    def test_references: (Array[String], Array[Facts::Reference]) -> Array[String]
+
     # The calls whose block Rails runs once the framework it names loads,
     # or before each request in development and once at boot otherwise.
     # An app defines a class there, such as one that extends Action Text,
@@ -1353,6 +1360,12 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Array[String], Array[String], Facts) -> Hash[String, Set[String]]
     def own_writers: (Array[String], Array[String], Facts) -> Hash[String, Set[String]]
+
+    # A helper inherited from the outer group still runs on an instance
+    # of the innermost group. Its methods and memoized helpers, and those
+    # of modules mixed into it, can answer before the library does.
+    # : (Hash[String, String], Array[Redefined::Definition], String) -> String?
+    def self.group_override: (Hash[String, String], Array[Redefined::Definition], String) -> String?
 
     # The words that take a type away wherever a text of the app spells
     # them. `CachingKeyGenerator.new(own).generate_key(salt)` gives what
@@ -2426,6 +2439,8 @@ module Sigfactory
     # @rbs changed: Set[String] -- the variables (BlockSelf.changed)
     # : (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[String, Integer, String]], Set[String]) -> Array[Results::Assignment]
     def on_tests: (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[ String, Integer, String ]], Set[String]) -> Array[Results::Assignment]
+
+    attr_reader inference_round: Integer?
 
     # What the rules said of the written lines in a settle with judged.
     attr_reader judged: Leaks::Judged?

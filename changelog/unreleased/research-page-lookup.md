@@ -1,0 +1,1 @@
+- When the reviewed Capybara DSL and session lookup are active, Sigfactory types `page` as a Capybara session.

@@ -25,6 +25,7 @@ diff <(cd "$here/en" && ls) <(cd "$here/ja" && ls)
 mkdir -p "$out"
 node "$DIALOGUE/bin/dialogue.js" build "$here/en" --out "$out"
 node "$DIALOGUE/bin/dialogue.js" build "$here/ja" --out "$out/ja"
+ruby "$here/navigation.rb" "$out"
 
 # The chats once had their number in the file name, and people may hold a
 # link to one. Each old address leads to the chat that took its place.

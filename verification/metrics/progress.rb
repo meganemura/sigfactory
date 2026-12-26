@@ -65,6 +65,11 @@ module Dashboard
 
   DEMO = File.read(File.join(__dir__, "behavior.html")).freeze
 
+  def self.navigation(home: "./", icon: "./sigfactory.svg", learn: "./learn/")
+    prefix = home == "./" ? "" : home
+    %(<nav class="site-nav"><strong><a href="#{home}"><img src="#{icon}" alt="" width="36" height="36">sigfactory</a></strong><a href="#{prefix}#generate">Install</a><a href="#{prefix}#generation">Coverage</a><a href="#{learn}">Learn</a><a href="#{REPOSITORY}">GitHub</a>#{switch("en")}</nav>)
+  end
+
   def self.progress(runs, targets, samples: {}, history: [], preliminary: false)
     rows = coverage_rows(runs, "shop")
     run, report = rows.reverse.find { |r, data| r.official? && data["status"] == "checked" }
@@ -79,7 +84,7 @@ module Dashboard
     list = gaps.sort_by { |_, count| -count }.map { |name, count| "<li>#{name} <strong>#{count}</strong></li>" }.join
     <<~HTML
       <header class="intro">
-        <nav><strong><a href="./"><img src="./sigfactory.svg" alt="" width="36" height="36">sigfactory</a></strong><a href="#generate">Install</a><a href="#generation">Coverage</a><a href="./learn/">Learn</a><a href="#{REPOSITORY}">GitHub</a>#{switch("en")}</nav>
+        #{navigation}
         <img class="hero-mark" src="./sigfactory.svg" alt="" width="256" height="256">
         <h1>More types. <span>Fewer assumptions.</span></h1>
         <p class="mission">Find a misspelled column in a Rails query. sigfactory reads your app and writes type signatures (RBS) for the checker.</p>
