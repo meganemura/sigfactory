@@ -912,13 +912,51 @@ module Sigfactory
           # The run is over before anything asks, so no line is ever sure.
           value.empty? ? silent << row : rows << row.with(decision: row.decision.with(asks: value, passes:, reason: nil, kept: true), later: true)
         end
-        rows.concat(here, free.map do |row|
+        rows.concat(here, free.filter_map do |row|
           called = [key, *family].flat_map { |each| needs.some(each, row.place).to_h.values.flat_map(&:to_a) }.uniq.select { known.everyone.call(_1) }
+          if called == ["to_s"] && skips_string?(definition.node, row.decision.parameter)
+            refused << row.decision.with(reason: "a path through the method does not ask the parameter for to_s")
+            next
+          end
           row.with(decision: row.decision.with(asks: [TOP, *called.sort], reason: nil))
         end)
         refused.concat(silent.map(&:decision))
       end
       [rows, refused]
+    end
+
+    # An early return or a short circuit can accept even a BasicObject.
+    # A call that converts the parameter before that point still needs to_s.
+    # @rbs node: Prism::DefNode
+    # @rbs name: String
+    #: (Prism::DefNode, String) -> bool
+    def self.skips_string?(node, name)
+      body = node.body
+      return false unless body.is_a?(Prism::StatementsNode)
+
+      unused = ->(part) { !part || Trees.nodes(part).none? { _1.is_a?(Prism::LocalVariableReadNode) && _1.name.to_s == name } } #: ^(Prism::Node?) -> bool
+      # A skipped conversion need not be the last expression. Keep looking
+      # for a later use that the caller cannot skip.
+      optional = false
+      body.body.each do |part|
+        case part
+        when Prism::IfNode, Prism::UnlessNode
+          return false unless unused.call(part.predicate)
+
+          exit = part.statements&.body&.first
+          return true if exit.is_a?(Prism::ReturnNode) && unused.call(exit)
+
+          other = part.is_a?(Prism::IfNode) ? part.subsequent : part.else_clause
+          return false unless unused.call(part.statements) || unused.call(other)
+        when Prism::AndNode, Prism::OrNode
+          return false unless unused.call(part.left)
+        else
+          return false unless unused.call(part)
+          next
+        end
+        optional = true unless unused.call(part)
+      end
+      optional
     end
 
     # What is asked beside a class: the methods that its signature shows are
