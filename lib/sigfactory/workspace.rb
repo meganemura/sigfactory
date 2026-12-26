@@ -671,6 +671,7 @@ module Sigfactory
       root = File.realpath(@root)
       found = [] #: Array[String]
       endings = Set.new #: Set[String]
+      spellings = Set.new #: Set[String]
       texts.each do |file, text|
         next unless text.include?("/") || text.match?(LoadedFiles::WORDS)
 
@@ -688,10 +689,18 @@ module Sigfactory
               arg = node.arguments&.arguments&.at(node.name == :autoload ? 1 : 0)
               if arg && !arg.is_a?(Prism::StringNode)
                 parts = [arg] #: Array[Prism::Node]
+                literals = [] #: Array[Prism::StringNode]
                 parts.each do |part|
                   parts.concat(part.compact_child_nodes)
+                  literals << part if part.is_a?(Prism::StringNode)
                   value = RunPatterns.written_path(part, directory)
                   endings << File.basename(value) if value && !value.include?("\0")
+                end
+                # A helper may assemble even the filename from pieces.
+                # Consider their spelling in source order without running it.
+                if literals.size > 1
+                  joined = literals.sort_by { _1.location.start_offset }.map(&:unescaped).join
+                  spellings << joined.delete("/")
                 end
               end
             end
@@ -715,10 +724,11 @@ module Sigfactory
           end
         end
       end
-      unless endings.empty?
+      unless endings.empty? && spellings.empty?
         found.concat(stored.select do |candidate|
           !candidate.match?(INSTALLED_GEMS) &&
-            (endings.include?(File.basename(candidate)) || endings.include?(File.basename(candidate, ".rb")))
+            (endings.include?(File.basename(candidate)) || endings.include?(File.basename(candidate, ".rb")) ||
+             spellings.include?(candidate.delete("/")) || spellings.include?(candidate.delete("/").delete_suffix(".rb")))
         end)
       end
       found.uniq

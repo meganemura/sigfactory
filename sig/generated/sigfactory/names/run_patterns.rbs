@@ -56,8 +56,9 @@ module Sigfactory
     # them with the same node as interpolation. Only join known parts.
     # @rbs node: Prism::Node
     # @rbs directory: String
-    # : (Prism::Node, String) -> String?
-    def self.written_path: (Prism::Node, String) -> String?
+    # @rbs array_separator: String
+    # : (Prism::Node, String, ?String) -> String?
+    def self.written_path: (Prism::Node, String, ?String) -> String?
 
     DISPATCH: Regexp
 
