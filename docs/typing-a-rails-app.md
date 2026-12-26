@@ -3,15 +3,22 @@
 Use this procedure when a Rails app already [runs sigfactory](../README.md#quick-start).
 Aim to leave the next maintainer as few signatures and assumptions to check as possible.
 
-1. **Make a repeatable copy.** Pin the app revision, Ruby, lockfile and checker.
+1. **Make a repeatable copy.** Pin the app revision, Ruby, lockfile,
+   sigfactory revision and checker.
    Boot in the test environment. Use a disposable offline
    environment with no secrets and prefetch the locked dependencies first.
+   Keep temporary gem caches and extra source checkouts outside the app.
+   Bundler can copy a local dependency's source into the project, where
+   sigfactory may read its Ruby files as part of the app.
    Run the app's tests with a fixed seed and save the names of any failing tests.
 2. **Record what sigfactory can derive.** Enable
    `Sigfactory.infer_types = true` in `config/sigfactory.rb`. Run
    `bundle exec sigfactory rbs`, then `bundle exec sigfactory check`.
    Save the diagnostics, generated signatures and the counts of typed and
-   untyped places. Start each comparison from a copy of this baseline,
+   untyped places. Check `.sigfactory/results.json` for paths into temporary
+   copies of dependencies. If they appear, rebuild the baseline in a clean
+   copy with the same lockfile. Keep all source files shipped with the app.
+   Start each comparison from a copy of this baseline,
    including the entire generated signature directory. Handwritten signatures
    may refer to interfaces in `sig/sigfactory/_needs.rbs`.
 3. **Pick one missing type.** Run `bundle exec sigfactory untyped --lines`.
@@ -42,7 +49,8 @@ Aim to leave the next maintainer as few signatures and assumptions to check as p
    record which value would break it and where to verify it. A row marked
    `unread` is still open. Even with no rows, a signature can depend on
    other signatures. A class check on an array says nothing about later
-   writes to its elements.
+   writes to its elements. Use [`bundle exec sigfactory assumed --roots`](premise-roots.md)
+   to find assumptions shared by several signatures.
 6. **Compare the copies.** Regenerate, check and rerun the same tests.
    Compare the types at each place and the failing test names. Separate
    handwritten types from derived ones. If an unrelated type disappears,
