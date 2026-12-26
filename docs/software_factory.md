@@ -1,7 +1,7 @@
 # Run a role with any coding agent
 
 Copy the first block to start a goal or the second to schedule a recurring check.
-Use the repository checkout and the permissions granted for the task. A prompt grants no additional access.
+Use the checkout and the Ruby versions specified in CI and the fixture. Respect the permissions granted for the task. A prompt grants no additional access.
 
 ## Typing rules
 

@@ -2,7 +2,7 @@
 
 ## Reproduce an existing result on the shop
 
-Run the commands from the repository root. Use Ruby 3.4, the Bundler versions from the two lockfiles, and Lean 4.36.0 on `PATH`. Install the verifier and fixture bundles separately. For a separate checkout, give the receiving agent the matching `verification/` sources, including any uncommitted experiments it needs to reproduce. Keep run output under `tmp/`.
+Run the commands from the repository root. Use the Ruby version of the verified job in `.github/workflows/ci.yml`, the Bundler versions from the two lockfiles, and Lean 4.36.0 on `PATH`. Install the verifier and fixture bundles separately. For a separate checkout, give the receiving agent the matching `verification/` sources, including any uncommitted experiments it needs to reproduce. Keep run output under `tmp/`.
 
 ~~~sh
 BUNDLE_FROZEN=true bundle install

@@ -2,8 +2,9 @@
 
 ## Group the sites first
 
-- From the reasons in the `untyped.jsonl` of the `signatures-*` artifacts, or from `bin/typediff --reasons RESULTS`, list where the slots of the cause come from, grouped by shape: the code around the site, who calls it, and how. Post the grouping on the issue, as counts and shapes in invented names, before you write code. It often shows that one or two sites hold most of the slots.
-- The latest Targets documents live on the `targets` branch (`runs/<run>/<target>.json` holds `kpi.slots.causes`) and in the run's `signatures-*` / `numbers-*` artifacts. A cause that leaves one app at 0 typed slots is often one open definition, not hundreds of sites: run `Redefined.places` on that app's `app/` and `lib/` texts and count the reasons before grouping.
+- Group `bin/typediff --reasons RESULTS` privately by shape and caller. Rank guards by affected output. Reconcile the scope with CLI `TypeBreakdown` before reporting aggregate changes.
+- For an authorized guard study, compare fixed inputs and controls with isolated probe caches. Track which known necessary conditions the cases detect and retain a witness for each miss. Runtime values can refute a claim but cannot justify widening it.
+
 ## Write the allowlist
 
 - Enumerate every way into the code the rule types. For a method, that is every call of its name anywhere in the checked texts, not only the calls in the defs of its own class. Each of these must either be on your list and proved, or keep the slot untyped with a reason:
@@ -98,5 +99,5 @@
   ~~~
 
   For a plain project, `bin/typediff --base main --head BRANCH DIR` with the switch exported does both sides.
-- Report typed slots per app before and after, the count of the cause before and after, and the next cause the freed slots stop at. A gain of zero is a result: say it on the issue before handing on, with the next cause, so the next rule starts there.
+- Report aggregate slot counts before and after, even for zero gain. Keep the next blocking cause in the private analysis.
 - A switch can move a member it does not decide: the rounds read the previous round's types, so a new type changes the next round's input and the loop can stop on another round. Explain each such move, and check that the new type holds every write the code makes.

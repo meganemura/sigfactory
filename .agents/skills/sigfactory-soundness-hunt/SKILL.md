@@ -23,4 +23,4 @@ Read `test/probes/README.md`, `bin/probe` and the changed module. For queue work
 ## Traps
 
 - A missed matcher alone does not demonstrate an emitted wrong type. Record signature and actual value separately.
-- Try direct, reflective and inherited dispatch, including replacements after load.
+- Use distinct local `SIGFACTORY_PROBE_CACHE` directories for nested copies. Git can identify both as the parent.
