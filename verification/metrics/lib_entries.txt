@@ -17,6 +17,7 @@ Redefined metrics/prepend_selectors.rb
 SchemaFile readers/schema_file/compare.rb
 Stats inference/memo_compare.rb
 Stats inference/memo_trace.rb
+Stats targets/test_calls.rb
 TreeDigest contracts/shipped.rb
 TreeDigest dependencies/tree_digest.rb
 TypeBreakdown targets/declaration_coverage.rb

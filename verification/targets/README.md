@@ -19,6 +19,24 @@ Its `permitted_classes` name what the task's own dump holds, and `safe_load_stre
 - The kept numbers name the patch by a digest (`target_patch` in a document, `patch` in a row of `kpi.jsonl` and `generation.jsonl`). The page draws a vertical line where it came or changed: the step there is the patch's, and no gain of sigfactory.
 - To put it on a copy of your own: `ruby verification/targets/target_patch.rb apply verification/targets/lobsters <copy>`.
 
+## Measure calls in tests
+
+In a disposable copy prepared by `gem_app.sh`, set `Sigfactory.check_tests = true` in `config/sigfactory.rb`.
+For a comparison with the daily test check, also enable `infer_types` and `check_templates`.
+From the root of the copy, with `root` set to the absolute path of this checkout, run
+
+```sh
+RAILS_ENV=test bundle exec ruby -I"$root/lib" "$root/verification/targets/test_calls.rb"
+```
+
+The command prepares the signatures as a check would, without running the test suite.
+It uses the same four call counts as `sigfactory stats` over Ruby files under `test/` and `spec/`.
+The percentage is the typed count divided by all four counts combined.
+If the checker skips a file, the command exits unsuccessfully and withholds the percentage.
+For an untyped chain such as `@order.user.name`, both calls count under `ivar` when both receivers are untyped.
+A checker that supplies no receiver chains reports these origins as `unknown`.
+These counts describe the expressions to investigate. They do not establish a type.
+
 ## Run the static portable check on a target
 
 `run.sh` prepares any of the four targets and runs `pipeline/run.sh` on it:
