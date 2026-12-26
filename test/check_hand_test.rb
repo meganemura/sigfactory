@@ -48,6 +48,22 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_one_location_for_two_methods
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("lib/item.rb", "class Item\n  def label = 'ok'\nend\n")
+        File.write("sig/sigfactory/item.rbs", "class Item\nend\n")
+        File.write("sig/hand/item.rbs", "class Item\n  def self?.label: () -> String\nend\n")
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        assert_includes out.string, "no evidence collected for the result of Item.label"
+        refute_includes out.string, "Item#label"
+      end
+    end
+  end
+
   def test_draft
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
