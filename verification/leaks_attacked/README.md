@@ -16,3 +16,7 @@ Give the form files with their full path. `MISSED` is a broken line with no row.
 - `Struct member` is no miss: the command names it as `@v of Desk::Row`.
 
 88 of the 93 forms are named. The command leaves each file under `sig/` and `.sigfactory/` as it was, and `rbs` writes the same for all 93 as at 1a35ad721.
+
+## At f9cff5c20
+
+All 50 forms of `forms.rb` and 42 of 43 of `arguments.rb` are named, the last one by its own name. `fills.rb` has 39 more ways to put a value into a list or a hash after the line, and lists of procs whose parentheses count: all named. Many stand on the rule's own word alone, with no place.

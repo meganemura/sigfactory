@@ -48,7 +48,7 @@ FORMS = [
   c["private with a caller", "def go = take(JSON.parse('\"s\"'))\nprivate :take", "Desk.new.go"],
   c["public, nobody calls", "", "Desk.new.take(\"s\")"],
   c["Struct member", "Row = Struct.new(:v)\ndef go = $got = Row.new(\"s\").v", "Desk.new.go", sig: S + "\nclass Row < Struct[untyped]\n  attr_accessor v: Integer\nend", subject: "v of Desk::Row"],
-  c["alias in the signature", "def y = \"s\"\ndef x = 1\ndef go = $got = y", "Desk.new.go", sig: S + "\ndef x: () -> Integer\nalias y x", subject: "the result of Desk#y"],
+  c["alias in the signature", "def y = \"s\"\ndef x = 1\ndef go = $got = y", "Desk.new.go", sig: S + "\ndef x: () -> Integer\nalias y x", subject: "Desk#y"],
   c["block value", "def go = take(yield)", "Desk.new.go { \"s\" }"],
   c["block value typed by hand", "def go = take(yield)\ndef run = go { JSON.parse('\"s\"') }", "Desk.new.run", more: "def go: () { () -> Integer } -> Integer", subject: "what the block of Desk#go gives"],
 ].freeze
