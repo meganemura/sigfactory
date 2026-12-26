@@ -49,8 +49,8 @@ module Sigfactory
     # : (Hash[String, String], Hash[String, String]) -> Hash[String, String]
     def self.renames: (Hash[String, String], Hash[String, String]) -> Hash[String, String]
 
-    # : (PatchedSignatures::Def) -> [String, bool, String?, String?]
-    def self.identity: (PatchedSignatures::Def) -> [ String, bool, String?, String? ]
+    # : (PatchedSignatures::Def) -> [String, bool, String]
+    def self.identity: (PatchedSignatures::Def) -> [ String, bool, String ]
 
     # : (PatchedSignatures::Def) -> String
     def self.method_name: (PatchedSignatures::Def) -> String

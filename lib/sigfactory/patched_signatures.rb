@@ -222,6 +222,24 @@ module Sigfactory
       end
     end
 
+    # The range of an endless def can stop at a heredoc opener.
+    # Keep the body through the last terminator, including interpolation.
+    #: (Prism::DefNode) -> String
+    def self.source(node)
+      text = node.slice
+      return text unless text.include?("<<")
+
+      span = node.location
+      Trees.nodes(node).each do |part|
+        case part
+        when Prism::StringNode, Prism::InterpolatedStringNode, Prism::XStringNode, Prism::InterpolatedXStringNode
+          closing = part.closing_loc
+          span = span.join(closing) if closing && closing.end_offset > span.end_offset
+        end
+      end
+      span.slice
+    end
+
     # @rbs one: Def?
     # @rbs other: Def?
     #: (Def?, Def?) -> bool
@@ -230,15 +248,16 @@ module Sigfactory
 
       # Most defs of an app stand as they were, and lexing them all takes
       # longer than the rest of the work.
-      one.node.slice == other.node.slice || code(one.node) == code(other.node)
+      left = source(one.node)
+      right = source(other.node)
+      left == right || code(left) == code(right)
     end
     private_class_method :same?
 
     # The code of a def as its tokens say it, with no comment and no layout.
-    # @rbs node: Prism::DefNode
-    #: (Prism::DefNode) -> String
-    def self.code(node)
-      Prism.lex(node.slice).value.map { _1[0] }.reject { %i[COMMENT NEWLINE IGNORED_NEWLINE EOF].include?(_1.type) }.map(&:value).join(" ")
+    #: (String) -> String
+    def self.code(text)
+      Prism.lex(text).value.map { _1[0] }.reject { %i[COMMENT NEWLINE IGNORED_NEWLINE EOF].include?(_1.type) }.map(&:value).join(" ")
     end
     private_class_method :code
 

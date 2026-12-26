@@ -111,10 +111,12 @@ module Sigfactory
       names
     end
 
-    #: (PatchedSignatures::Def) -> [String, bool, String?, String?]
+    #: (PatchedSignatures::Def) -> [String, bool, String]
     def self.identity(definition)
       node = definition.node
-      [definition.owner, definition.name.start_with?("self."), node.parameters&.slice, node.body&.slice]
+      offset = node.name_loc.end_offset - node.location.start_offset
+      code = PatchedSignatures.source(node).byteslice(offset..).to_s
+      [definition.owner, definition.name.start_with?("self."), code]
     end
 
     #: (PatchedSignatures::Def) -> String

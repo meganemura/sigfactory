@@ -115,15 +115,19 @@ module Sigfactory
     # : (Prism::Node, String, bool) { (String, String, Prism::DefNode) -> void } -> void
     def self.walk: (Prism::Node, String, bool) { (String, String, Prism::DefNode) -> void } -> void
 
+    # The range of an endless def can stop at a heredoc opener.
+    # Keep the body through the last terminator, including interpolation.
+    # : (Prism::DefNode) -> String
+    def self.source: (Prism::DefNode) -> String
+
     # @rbs one: Def?
     # @rbs other: Def?
     # : (Def?, Def?) -> bool
     def self.same?: (Def?, Def?) -> bool
 
     # The code of a def as its tokens say it, with no comment and no layout.
-    # @rbs node: Prism::DefNode
-    # : (Prism::DefNode) -> String
-    def self.code: (Prism::DefNode) -> String
+    # : (String) -> String
+    def self.code: (String) -> String
 
     # The methods the signature files write.
     # @rbs texts: Array[String]

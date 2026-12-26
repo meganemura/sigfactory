@@ -35,6 +35,24 @@ class PatchLeaksTest < Minitest::Test
     end
   end
 
+  def test_a_rename_compares_the_heredoc_body_even_after_an_endless_definition
+    ["def old\n    <<~DOC\n      before\n    DOC\n  end", "def old = <<~DOC\n    before\n  DOC"].each do |body|
+      [body, body.sub("before", 'before #{1}')].each do |method|
+        text = "class Desk\n  #{method}\nend\n"
+        before = { "lib/desk.rb" => text }
+        same = { "lib/desk.rb" => text.sub("old", "fresh") }
+        changed = { "lib/desk.rb" => text.sub("old", "fresh").sub("before", "after") }
+        assert_equal({ "Desk#old" => "Desk#fresh" }, Sigfactory::PatchLeaks.renames(before, same))
+        assert_empty Sigfactory::PatchLeaks.renames(before, changed)
+
+        signed = ["class Desk\n  def old: () -> String\nend"]
+        rows = Sigfactory::PatchedSignatures.rows(before:, after: { "lib/desk.rb" => text.sub("before", "after") },
+          signed_before: signed, signed_after: signed, decisions: Sigfactory::Results::NONE)
+        assert_equal [true], rows.map(&:touched)
+      end
+    end
+  end
+
   def test_a_second_occurrence_is_new_and_a_different_parser_is_not_a_rename
     extra = entry(name: "other")
     assert_equal [[extra], 0], Sigfactory::PatchLeaks.compare([entry], [extra, entry(line: 9)])
