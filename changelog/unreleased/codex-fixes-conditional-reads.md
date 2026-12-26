@@ -1,1 +1,2 @@
 - Keep record writers untyped when another use of a query string can change which keys its rows contain.
+- Leave a parameter untyped when an early return or a short circuit can skip its only conversion to a string.
