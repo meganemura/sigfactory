@@ -326,8 +326,8 @@ module Sigfactory
       def guarded_write?: (HandLines::Claim, Inputs?) -> bool
 
       # Only this definition's body benefits. The call itself still happened.
-      # : (HandLines::Claim, Judged) -> [String, Array[String]]?
-      def entry: (HandLines::Claim, Judged) -> [ String, Array[String] ]?
+      # : (HandLines::Claim, Judged) { (String) -> void } -> [String, Array[String]]?
+      def entry: (HandLines::Claim, Judged) { (String) -> void } -> [ String, Array[String] ]?
 
       # The argument must be the first thing evaluated after the guard.
       # Another call, a splat, or another write may change which value
@@ -340,8 +340,8 @@ module Sigfactory
       # A guard protects only its own body. Include all possible receivers
       # even for constructors, which have no result method with a family.
       # A module may be prepended indirectly or extend a single receiver.
-      # : (HandLines::Claim, Judged, Inputs, Results::Result) -> bool
-      def only_body?: (HandLines::Claim, Judged, Inputs, Results::Result) -> bool
+      # : (HandLines::Claim, Judged, Inputs, Results::Result) -> String?
+      def competing_body: (HandLines::Claim, Judged, Inputs, Results::Result) -> String?
 
       # Evaluating a message must not publish self or exit before the write.
       # : (Prism::StatementsNode?, Symbol) -> bool

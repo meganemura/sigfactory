@@ -100,6 +100,8 @@ class LeaksTest < Minitest::Test
     assert_equal 0, status, err
     assert_includes rows.map(&:first), "item of Desk#initialize"
 
+    assert rows.any? { _1.last.include?("check at lib/desk.rb:3") && _1.last.include?("Rakefile:1") }, rows.inspect
+
     status, rows, err, = leaks(source + "class Table; #{other}; end", signature)
     assert_equal 0, status, err
     refute_includes rows.map(&:first), "item of Desk#initialize"
@@ -135,6 +137,13 @@ class LeaksTest < Minitest::Test
       assert_equal 0, status, err
       assert_includes rows.map(&:first), "item of Desk#take"
     end
+    status, rows, err, = leaks(source + "[Desk].each { |k| k.include(Process) }", signature)
+    assert_equal 0, status, err
+    hints = rows.map(&:last).grep(/constant from a mixin/)
+    assert_equal 1, hints.size, rows.inspect
+    assert_includes hints.first, "lib/desk.rb:4"
+    assert_includes hints.first, "Use `::Status === item`"
+
     status, rows, err, = leaks(source.sub("Status ===", "::Status ===") + "class Desk; include Process; end", signature)
     assert_equal 0, status, err
     refute_includes rows.map(&:first), "item of Desk#take"
