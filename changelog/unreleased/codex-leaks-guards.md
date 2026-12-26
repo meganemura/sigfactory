@@ -15,3 +15,4 @@
 - Escaped quotes inside literal types no longer turn text into extra union alternatives.
 - Keep guard diagnostics when a replacement for `raise` may return.
 - Keep guards open when a constant may have been assigned through a module or `const_set`.
+- When looking for further leaks, avoid reporting an already examined call as unread.

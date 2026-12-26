@@ -680,6 +680,25 @@ class LeaksBehindTest < Minitest::Test
     end
   end
 
+  def test_replaying_a_call_does_not_turn_it_into_an_unread_site
+    first = ["desk.rb", 3, "save"]
+    second = ["desk.rb", 8, "save"]
+    original = Sigfactory::UnsharedObjects::Kept.new(Set[first], Set.new, Set[first, second], Set.new, true, false)
+    key = ["::Desk", false]
+    rows = Sigfactory::Leaks.behind(Method.new(open: nil), [], [Call.new("desk.rb", 3)]) do |_, _, calls, _, gone|
+      held = Sigfactory::Leaks.remaining({ key => original }, *key, gone).fetch(key)
+      missing = (held.calls | held.maybe).find { |path, line, _| calls.none? { _1.path == path && _1.line == line } }
+      reason = if missing
+                 "unread at #{missing[0]}:#{missing[1]}"
+               elsif calls.any?
+                 "untyped at desk.rb:3"
+               end
+      [Row.new("item", reason)]
+    end
+    assert_equal ["unread at desk.rb:8", "untyped at desk.rb:3"], rows.fetch("item")
+    assert_equal Set[first, second], original.maybe
+  end
+
   def test_each_reason_is_named_in_its_turn
     calls = [Call.new("lib/a.rb", 1), Call.new("lib/b.rb", 2)]
     assert_equal({ "name" => ["the value passed at lib/a.rb:1 is untyped", "the value passed at lib/b.rb:2 is untyped", "a file that the check does not read names it"] }, behind(calls, unread: true))

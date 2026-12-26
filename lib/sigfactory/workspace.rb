@@ -6606,9 +6606,10 @@ module Sigfactory
           asked_methods.each do |method|
             next unless lines.include?([method.owner.delete_prefix("::"), method.name])
 
-            Leaks.behind(method, said_names, every_call) do |one, some_names, some_calls, unread|
-              if own then Parameters.decide([one], some_calls, some_names, elsewhere: (unread_calls if unread), fitted:, defaults: literals, kept: unshared)
-              else Parameters.decide_public([one], some_calls, some_names, unread ? unread_words : {}, defaults: literals, kept: unshared)
+            Leaks.behind(method, said_names, every_call) do |one, some_names, some_calls, unread, gone|
+              remaining = Leaks.remaining(unshared, one.owner, !own && one.name.start_with?("self."), gone)
+              if own then Parameters.decide([one], some_calls, some_names, elsewhere: (unread_calls if unread), fitted:, defaults: literals, kept: remaining)
+              else Parameters.decide_public([one], some_calls, some_names, unread ? unread_words : {}, defaults: literals, kept: remaining)
               end
             end.each { |parameter, why| more[[method.owner.delete_prefix("::"), method.name, parameter]] = why }
           end

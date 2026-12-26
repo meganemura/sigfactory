@@ -57,6 +57,22 @@ module Sigfactory
     )
 
     PLACE = /(?<![\w\/.])([\w\/.\-]+\.\w+):(\d+)/ #: Regexp
+    # Replaying the rule without a call must also remove it from the
+    # independent list of possible sites. Otherwise the replay reports the
+    # very call just removed as one that the checker failed to read.
+    #: (Hash[[String, bool], UnsharedObjects::Kept], String, bool, Set[[String, Integer]]) -> Hash[[String, bool], UnsharedObjects::Kept]
+    def self.remaining(held, owner, singleton, gone)
+      return held if gone.empty?
+
+      key = [owner, singleton] #: [String, bool]
+      sites = held.fetch(key, nil)
+      return held unless sites
+
+      calls = sites.calls.reject { gone.include?([_1, _2]) }.to_set
+      maybe = sites.maybe.reject { gone.include?([_1, _2]) }.to_set
+      { key => sites.with(calls:, maybe:) }
+    end
+
 
     # Every reason that keeps a method's parameters untyped, one after the
     # other: what the first one names is taken away and the rule is asked
@@ -67,14 +83,14 @@ module Sigfactory
     # @rbs method: Parameters::Method
     # @rbs names: Array[Parameters::Name]
     # @rbs calls: Array[Parameters::Call]
-    # @rbs &decide: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool unread) -> Array[Parameters::Decision]
-    #: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
+    # @rbs &decide: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool unread, Set[[String, Integer]] gone) -> Array[Parameters::Decision]
+    #: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[String, Integer]]) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
     def self.behind(method, names, calls, limit: 40)
       found = Hash.new { |all, key| all[key] = [] } #: Hash[String, Array[String]]
       gone = Set.new #: Set[[String, Integer]]
       unread = true
       limit.times do
-        rows = yield(method, names.reject { gone.include?([_1.path, _1.line]) }, calls.reject { gone.include?([_1.path, _1.line]) }, unread)
+        rows = yield(method, names.reject { gone.include?([_1.path, _1.line]) }, calls.reject { gone.include?([_1.path, _1.line]) }, unread, gone)
         fresh = Set.new #: Set[[String, Integer]]
         left = rows.filter_map do |row|
           reason = row.reason or next
