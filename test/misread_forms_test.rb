@@ -45,6 +45,13 @@ class MisreadFormsTest < Minitest::Test
 
   def test_a_receiver_read_through_another_name
     defs = ->(body) { Sigfactory::MisreadForms.scan("def get(x); #{body}; end").defs.keys }
+    ["*, y, z = [x]", "a, *, y, z = [1, x]", "a, *rest, y, z = [1, x]", "*, y, z = [*xs, x]"].each do |copy|
+      assert_equal [1], defs.call("#{copy}; x&.to_s and return 0; y"), copy
+      assert_equal [1], defs.call("#{copy}; y&.to_s and return 0; x"), copy
+    end
+    ["*, y, z = [x]", "a, *, y, z = [1, x]", "*, y, z = [x, 2]"].each do |copy|
+      assert_empty defs.call("#{copy}; x&.to_s and return 0; z"), copy
+    end
     ["y, *rest = [x, 2]", "*, y = [2, x]", "_, *, y = [1, 2, x]", "y, * = [x, *xs]", "*, y = [*xs, x]",
      "y = begin; x; end", "y = (x if true)", "y = (x unless false)", "y = true ? x : 2", "y = (false || x)"].each do |copy|
       assert_equal [1], defs.call("#{copy}; y&.to_s and return 0; x"), copy
