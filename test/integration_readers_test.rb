@@ -25,6 +25,18 @@ class IntegrationReadersTest < Minitest::Test
     end
   end
 
+  def test_only_names_exclusive_to_the_tests_wait_for_the_test_helper
+    Dir.mktmpdir do |dir|
+      shop = Sigfactory::Workspace.new(dir)
+      Probe.write(dir, "test/parcel_test.rb", "class ParcelTest < ActionDispatch::IntegrationTest; end")
+      Probe.write(dir, "app/reader.rb", "def session = ::ActionDispatch::IntegrationTest.new")
+      names = %w[::ActionDispatch::IntegrationTest ::ActionDispatch::TestRequest].map { Sigfactory::Facts::Reference.new(path: _1, nesting: []) }
+      assert_equal ["ActionDispatch::IntegrationTest"], shop.test_references(["test/parcel_test.rb"], names)
+      assert_empty shop.test_references(["test/parcel_test.rb", "app/reader.rb"], names)
+      assert_empty shop.test_references(["app/reader.rb"], names)
+    end
+  end
+
   def facts
     shop = Shop.facts
     base = shop.outside.find { _1.namespace.name == "ActiveSupport::TestCase" }

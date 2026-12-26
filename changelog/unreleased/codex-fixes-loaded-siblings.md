@@ -1,0 +1,1 @@
+- Allow for private method calls in files that a gem loads from outside its checked folders.
