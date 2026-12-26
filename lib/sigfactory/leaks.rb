@@ -33,6 +33,8 @@ module Sigfactory
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
     Judged = Data.define(
+      :hierarchy, #: Receivers::Hierarchy
+      :nested, #: Set[String]
       :inventory, #: Array[Redefined::Definition]
       :named, #: Hash[[String, Integer], String]
       :other_each, #: bool
@@ -333,7 +335,7 @@ module Sigfactory
     #: (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
     def self.of(signatures, judged, early, &text)
       claims = HandLines.claims(signatures, true)
-      roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, judged.class_tests, &text)
+      roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, judged.class_tests, judged.nested, &text)
       seen = HandLines.of(signatures, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column], _1] }
       guards = roots.guarded_sites(judged.seen[1])
       rules = Rules.new(judged, early)
@@ -710,6 +712,7 @@ module Sigfactory
       # @rbs @class_tests: ClassTests?
       # @rbs @records: Set[String]
       # @rbs @classes: Set[String]
+      # @rbs @nested: Set[String]
       # @rbs @text: ^(String) -> String?
 
       attr_reader :caller_checks #: Set[[HandLines::Claim, String]]
@@ -717,8 +720,9 @@ module Sigfactory
       # @rbs calls: Array[Parameters::Call]
       # @rbs results: Array[Results::Result]
       # @rbs &text: (String) -> String?
-      #: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?) { (String) -> String? } -> void
-      def initialize(calls, results, classes, records, class_tests = nil, &text)
+      #: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?, ?Set[String]) { (String) -> String? } -> void
+      def initialize(calls, results, classes, records, class_tests = nil, nested = Set.new, &text)
+        @nested = nested
         @caller_checks = Set.new
         @class_tests = class_tests
         @records = records
@@ -932,10 +936,17 @@ module Sigfactory
 
         # The checker may see only the ordinary def. Count every way the
         # application can install another body, including on one object.
+        # Constructors have no result method carrying the override family.
+        # A module can be prepended indirectly, even through send.
+        possible = Set[claim.owner, Redefined::ANY, Redefined::OBJECT]
+        if claim.name == "initialize"
+          possible.merge(Receivers.descendants(judged.hierarchy, claim.owner))
+          possible.merge(judged.hierarchy.modules)
+        end
         candidates = judged.inventory.select do |definition|
           next false if !definition.singleton.nil? && definition.singleton != claim.singleton
           owners = definition.owners
-          next false if owners && (owners & [claim.owner, Redefined::ANY, Redefined::OBJECT]).empty?
+          next false if owners && owners.none? { possible.include?(_1.delete_prefix("::")) }
 
           # As in ClosedWorld, a prepend contributes its module's own
           # definitions and a computed load contributes the loaded texts.
@@ -1118,6 +1129,9 @@ module Sigfactory
           next false unless test.is_a?(Prism::CallNode) && test.name == :=== && !test.block
           next false unless test.receiver.is_a?(Prism::ConstantReadNode) || test.receiver.is_a?(Prism::ConstantPathNode)
 
+          # A namespace opened through a constant alias may hide the
+          # top-level guard class even if the checker reports that class.
+          next false if test.receiver.is_a?(Prism::ConstantReadNode) && @nested.include?(test.receiver.name.to_s)
           next false if @class_tests&.other_answer?(test.receiver)
 
           args = test.arguments&.arguments
