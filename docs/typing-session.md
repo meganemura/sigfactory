@@ -77,7 +77,9 @@ method. For example, a constructor might call only `cart.id` and save
 signature. After regeneration the reader may lose `items`. Check that
 every producer supports both operations and their result types before
 writing an interface under `sig/hand/`. Check forwarded arguments and
-overridden framework readers in the same way.
+overridden framework readers in the same way. When the list includes
+`possible_readers`, inspect their `possible_callers` too. Look for
+inherited and dynamic reads separately.
 
 ## 3. Check each batch without regenerating
 
@@ -99,6 +101,20 @@ even with a clean diff. Dynamic calls, untyped receivers and declarations
 with no body can hide errors. Keep an uncertain draft outside `sig/` until
 you can support it. Repeat the draft check after edits. Avoid
 `check --frozen` here because a changed declaration can trigger inference.
+
+If the [comparison tool](typing-list.md) in your checkout supports
+`--draft`, check for directly displaced types before paying for another
+full run.
+
+```sh
+time bundle exec ruby "$tools/typing-loss" --draft "$work/before"
+```
+
+Check for `"draft": true` in the output. Exit 1 means a place lost its
+type. Repair direct losses now. Without this option, skip this step.
+An ordinary comparison before regeneration can miss a lost result
+because its old generated declaration is still present. Always repeat
+the comparison after regeneration to find indirect losses.
 
 ## 4. Regenerate and compare individual places
 
