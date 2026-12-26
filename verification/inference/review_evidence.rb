@@ -1,0 +1,90 @@
+# frozen_string_literal: true
+
+# Run with bundle exec ruby -Ilib verification/inference/review_evidence.rb
+# and one argument. Use the lib directory of the revision under review.
+# "claims" probes a stronger property than counting distinct subjects.
+require "tmpdir"
+
+def report(rows)
+  Dir.mktmpdir do |dir|
+    reader = Sigfactory::PremiseRoots.new(dir)
+    rows.each { reader.add(_1) }
+    reader.lines(json: true).map { JSON.parse(_1) }
+  end
+end
+
+def roots
+  require "sigfactory/premise_roots"
+  hand = { "of" => "A#price", "agree" => 0, "message" => "no value seen" }
+  unread = { "subject" => "B#price", "kind" => "unread", "at" => "b.rb:1", "what" => "no reader" }
+  inputs = [hand, unread, unread.merge("subject" => "C#price"), unread.merge("at" => "b.rb:2")]
+  inputs.permutation.each do |rows|
+    unknown = report(rows).select { _1["status"] == "unknown" }
+    raise "uncovered claim lost" unless unknown.any? { _1.fetch("subjects").include?(hand["of"]) }
+    inputs.drop(1).each do |item|
+      raise "unread link lost: #{item}" unless unknown.any? do |root|
+        root["site"] == item["at"] && root.fetch("subjects").include?(item["subject"])
+      end
+    end
+  end
+  puts "24 orders retain the uncovered claim and every unread link"
+end
+
+def claims
+  require "sigfactory/premise_roots"
+  require "sigfactory/hand_lines"
+  text = "class X\n  def f: () -> String\n       | (untyped) -> Integer\nend\n"
+  rows = Sigfactory::HandLines.claims("x.rbs" => text).map do |c|
+    { "path" => c.path, "line" => c.line, "column" => c.column, "subject" => c.subject,
+      "type" => c.type, "kind" => "unread", "what" => "a line of this form is not asked about" }
+  end
+  raise "expected two different return claims" unless rows.map { _1["type"] } == %w[String Integer]
+  both = report(rows)
+  rows.each do |row|
+    abort "removing #{row} leaves identical evidence" if report(rows - [row]) == both
+  end
+  puts "each overloaded return changes the evidence"
+end
+
+def patch
+  require "sigfactory/patch_leaks"
+  leak = Sigfactory::Leaks::Leak.new(path: "x.rbs", line: 2, type: "String", subject: "X#f",
+    kind: "result", at: "x.rb:1", what: "nil")
+  same = Sigfactory::PatchLeaks::Entry.new(leak:, source: "nil", locals: {}, ending: nil, temporary: "value")
+  rename = same.with(leak: leak.with(subject: "X#g"))
+  (0..3).each do |old|
+    (0..4).each do |size|
+      [same, rename].repeated_permutation(size) do |current|
+        fresh, removed = Sigfactory::PatchLeaks.compare([same] * old, current)
+        raise "lost occurrence" unless fresh.size == [size - old, 0].max && removed == [old - size, 0].max
+        raise "rename consumed a surviving subject" unless fresh.count(same) == [current.count(same) - old, 0].max
+      end
+    end
+  end
+  puts "124 comparisons conserve occurrences across exact matches and renames"
+end
+
+# Exercise the actual cutoff on a synthetic dependency. The next step is
+# a model of a reader of a, not a claim about a particular application.
+def rounds
+  require "sigfactory"
+  a, b = %w[a b].map do |name|
+    Sigfactory::Results::Decision.new(owner: "X", name:, singleton: false, type: "::String", reason: nil, pure: false)
+  end
+  before = Sigfactory::Results::Decisions.new(methods: [a, b], variables: [], parameters: [])
+  step = lambda do |rows|
+    x, y = rows.methods
+    rows.with(methods: [x.with(type: nil), y.with(type: x.type)])
+  end
+  after = step.call(before)
+  kept = Sigfactory::Workspace.allocate.send(:unsettled, before, after)
+  p cutoff: kept.methods.map(&:type), rechecked: step.call(kept).methods.map(&:type)
+end
+
+case ARGV
+when ["rounds"] then rounds
+when ["roots"] then roots
+when ["claims"] then claims
+when ["patch"] then patch
+else abort "choose roots, claims, patch or rounds"
+end
