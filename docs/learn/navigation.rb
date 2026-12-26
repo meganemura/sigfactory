@@ -1,0 +1,34 @@
+# frozen_string_literal: true
+
+# Add the same navigation as the dashboard after Dialogue builds the chats.
+require_relative "../../verification/metrics/dashboard"
+
+out = ARGV.fetch(0)
+%w[en ja].each do |language|
+  ja = language == "ja"
+  folder = ja ? File.join(out, "ja") : out
+  nav = Dashboard.navigation(home: ja ? "../../ja/" : "../", icon: "assets/sigfactory.svg", learn: "./")
+  if ja
+    nav, missing = Japanese.page(nav)
+    abort "Missing navigation translations: #{missing.join(', ')}" unless missing.empty?
+  end
+  FileUtils.cp(File.join(__dir__, "../sigfactory.svg"), File.join(folder, "assets"))
+  style = Dashboard::NAV_STYLE + File.read(File.join(__dir__, "navigation.css"))
+  File.write(File.join(folder, "assets/navigation.css"), style)
+
+  Dir.glob("*.html", base: folder).each do |file|
+    path = File.join(folder, file)
+    html = File.read(path)
+    next if html.include?('http-equiv="refresh"')
+
+    # Keep the same lesson when the reader switches languages.
+    links = nav.sub(Dashboard.switch(language), Dashboard.switch(language, file: file))
+    html.sub!("</head>", %(<link rel="stylesheet" href="assets/navigation.css">\n</head>))
+    if file == "index.html"
+      html.sub!(%r{<header class="bar">.*?</header>}m, "")
+      html.sub!(%r{<h2 class="series-title">(.*?)</h2>}m) { %(<h1 class="series-title">#{$1}</h1>) }
+    end
+    abort "Missing body in #{path}" unless html.sub!(/<body[^>]*>/) { |body| "#{body}\n<header class=\"site-header\">#{links}</header>" }
+    File.write(path, html)
+  end
+end

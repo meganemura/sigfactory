@@ -15,5 +15,3 @@ Rails を少し書いたことがあるソラが質問し、sigfactory に詳し
 RBS をすでに使っている人には、会話ではなく文章で読める「[RBS を使っている人に向けた sigfactory の紹介](for-rbs-users.md)」もあります。
 
 1 話は 5 分くらいで読めます。
-
-[English](../) ・ [sigfactory の今の数字](../../ja/) ・ [GitHub](https://github.com/meganemura/sigfactory)
