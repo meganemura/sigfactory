@@ -2424,3 +2424,85 @@ end Sigfactory.Promises.Flow
 
 #print axioms Sigfactory.Promises.Flow.reads_after_entry
 #print axioms Sigfactory.Promises.Flow.needs_unchanged_input
+
+namespace Sigfactory.Promises.Flow
+
+/-- One possible dispatch and constant lookup. Several choices can share
+    a body when the same short name may denote different classes. A body
+    with no raising check passes the inputs through unchanged. -/
+structure EntryChoice where
+  body : Def
+  accepted : Option Ty
+  deriving DecidableEq, Repr
+
+def EntryChoice.run (choice : EntryChoice) (args : List Cls) : Option (List Cls) :=
+  match choice.accepted with
+  | none => some args
+  | some accepted => enter accepted args
+
+def entryLeaks (written : Ty) (choices : List EntryChoice) : List EntryChoice :=
+  choices.filter fun choice =>
+    match choice.accepted with
+    | none => true
+    | some accepted => accepted.any fun c => decide (c ∉ written)
+
+/-- The translation must include the body and guard actually selected.
+    It may include other choices that Ruby never selects. -/
+theorem entry_dispatch_complete {written : Ty} {choices : List EntryChoice}
+    {choice : EntryChoice} {args values : List Cls}
+    (possible : choice ∈ choices) (passed : choice.run args = some values)
+    (broken : ∃ c ∈ values, c ∉ written) :
+    choice ∈ entryLeaks written choices := by
+  refine List.mem_filter.mpr ⟨possible, ?_⟩
+  cases h : choice.accepted with
+  | none => rfl
+  | some accepted =>
+    simp only [EntryChoice.run, h] at passed
+    obtain ⟨c, hc, bad⟩ := broken
+    have fits := (reads_after_entry (written := accepted) (fun _ hx => hx) passed).2
+    exact List.any_eq_true.mpr ⟨c, fits c hc, decide_eq_true bad⟩
+
+private theorem outside_finite_type (written : Ty) : ∃ n : Cls, ∀ c ∈ written, c < n := by
+  induction written with
+  | nil => exact ⟨0, by simp⟩
+  | cons x xs ih =>
+    obtain ⟨n, hn⟩ := ih
+    refine ⟨max (x + 1) n, ?_⟩
+    intro c hc
+    rcases List.mem_cons.mp hc with rfl | h
+    · exact Nat.le_max_left _ _
+    · exact Nat.lt_of_lt_of_le (hn c h) (Nat.le_max_right _ _)
+
+/-- For this model with unrestricted inputs, a singleton suffices to
+    witness each listed choice. This does not prove the choice reachable
+    in the Ruby program that supplied the overapproximation. -/
+theorem entry_singleton_witness {written : Ty} {choices : List EntryChoice}
+    {choice : EntryChoice} (listed : choice ∈ entryLeaks written choices) :
+    choice ∈ choices ∧ ∃ c ∉ written, choice.run [c] = some [c] := by
+  obtain ⟨possible, openChoice⟩ := List.mem_filter.mp listed
+  refine ⟨possible, ?_⟩
+  cases h : choice.accepted with
+  | none =>
+    obtain ⟨n, hn⟩ := outside_finite_type written
+    exact ⟨n, fun mem => Nat.lt_irrefl n (hn n mem), by simp [EntryChoice.run, h]⟩
+  | some accepted =>
+    simp only [h] at openChoice
+    obtain ⟨c, hc, bad⟩ := List.any_eq_true.mp openChoice
+    exact ⟨c, of_decide_eq_true bad, by simp [EntryChoice.run, h, enter, hc]⟩
+
+theorem needs_other_body :
+    entryLeaks [2] [⟨1, some [2]⟩] = [] ∧
+    entryLeaks [2] [⟨1, some [2]⟩, ⟨3, none⟩] = [⟨3, none⟩] ∧
+    (EntryChoice.mk 3 none).run [7] = some [7] ∧ (7 : Cls) ∉ [2] := by decide
+
+theorem needs_constant_lookup :
+    entryLeaks [2] [⟨1, some [2]⟩] = [] ∧
+    entryLeaks [2] [⟨1, some [2]⟩, ⟨1, some [7]⟩] = [⟨1, some [7]⟩] ∧
+    (EntryChoice.mk 1 (some [7])).run [7] = some [7] ∧ (7 : Cls) ∉ [2] := by decide
+
+end Sigfactory.Promises.Flow
+
+#print axioms Sigfactory.Promises.Flow.entry_dispatch_complete
+#print axioms Sigfactory.Promises.Flow.entry_singleton_witness
+#print axioms Sigfactory.Promises.Flow.needs_other_body
+#print axioms Sigfactory.Promises.Flow.needs_constant_lookup
