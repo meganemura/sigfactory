@@ -116,6 +116,12 @@ theorem rack_status_code_gives_an_integer (rename : Nat → Nat) (table obsolete
   cases value <;> simp only [rackStatusCode] <;>
     exact status_code_gives_an_integer table obsolete toI to_i_gives_an_integer _
 
+/-- The redirect gives the status it assigned. -/
+theorem redirect_gives_what_it_assigned (stops : Bool) (proposed : Outcome) (value : Value)
+    (h : redirectTo stops proposed = .returns value) : proposed = .returns value := by
+  cases stops <;> simp [redirectTo] at h
+  exact h
+
 /-- Every redirect that returns, through any forwarders, gives an Integer. -/
 theorem redirect_gives_an_integer (chain : List Bool) (stops : Bool) (rename : Nat → Nat)
     (table obsolete : List (Nat × Int)) (toI : Value → Outcome)
@@ -126,20 +132,11 @@ theorem redirect_gives_an_integer (chain : List Bool) (stops : Bool) (rename : N
   | raises => rfl
   | returns value =>
     have inner := forwards_give_the_inner_result chain _ value h
-    have proposed : extractStatus (rackStatusCode rename table obsolete toI) option = .returns value := by
-      cases stops <;> simp [redirectTo] at inner
-      exact inner
-    rw [← proposed]
+    rw [← redirect_gives_what_it_assigned stops _ value inner]
     cases option with
     | absent => rfl
     | inOptions v => exact rack_status_code_gives_an_integer rename table obsolete toI to_i_gives_an_integer v
     | inResponseOptions v => exact rack_status_code_gives_an_integer rename table obsolete toI to_i_gives_an_integer v
-
-/-- The redirect gives the status it assigned. -/
-theorem redirect_gives_what_it_assigned (stops : Bool) (proposed : Outcome) (value : Value)
-    (h : redirectTo stops proposed = .returns value) : proposed = .returns value := by
-  cases stops <;> simp [redirectTo] at h
-  exact h
 
 theorem head_gives_true (stops : Bool) (value : Value) (h : head stops = .returns value) :
     value = .true_ := by
@@ -179,10 +176,7 @@ theorem first_overload_gives_an_integer (chain : List Bool) (stops : Bool) (rena
   | raises => rfl
   | returns value =>
     have inner := forwards_give_the_inner_result chain _ value h
-    have proposed : extractStatus (rackStatusCode rename table obsolete toI) option = .returns value := by
-      cases stops <;> simp [redirectTo] at inner
-      exact inner
-    rw [← proposed]
+    rw [← redirect_gives_what_it_assigned stops _ value inner]
     cases option with
     | absent => rfl
     | inOptions v => simp [firstOverload] at shown
