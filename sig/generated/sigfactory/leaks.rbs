@@ -327,6 +327,12 @@ module Sigfactory
 
       private
 
+      # A guard protects only its own body. Include all possible receivers
+      # even for constructors, which have no result method with a family.
+      # A module may be prepended indirectly or extend a single receiver.
+      # : (HandLines::Claim, Judged, Inputs, Results::Result) -> bool
+      def only_body?: (HandLines::Claim, Judged, Inputs, Results::Result) -> bool
+
       # Evaluating a message must not publish self or exit before the write.
       # : (Prism::StatementsNode?, Symbol) -> bool
       def simple_raise?: (Prism::StatementsNode?, Symbol) -> bool

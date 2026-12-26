@@ -934,32 +934,7 @@ module Sigfactory
 
         return if judged.named.key?([result.path, result.line])
 
-        # The checker may see only the ordinary def. Count every way the
-        # application can install another body, including on one object.
-        # Constructors have no result method carrying the override family.
-        # A module can be prepended indirectly, even through send.
-        possible = Set[claim.owner, Redefined::ANY, Redefined::OBJECT]
-        if claim.name == "initialize"
-          possible.merge(Receivers.descendants(judged.hierarchy, claim.owner))
-          possible.merge(judged.hierarchy.modules)
-        end
-        candidates = judged.inventory.select do |definition|
-          next false if !definition.singleton.nil? && definition.singleton != claim.singleton
-          owners = definition.owners
-          next false if owners && owners.none? { possible.include?(_1.delete_prefix("::")) }
-
-          # As in ClosedWorld, a prepend contributes its module's own
-          # definitions and a computed load contributes the loaded texts.
-          next !definition.label.start_with?("prepend", Redefined::COMPUTED_LOAD) unless definition.names
-
-          ClosedWorld.gives?(definition, claim.name)
-        end
-        only = candidates.first
-        return unless candidates.one? && only && only.def && only.path == result.path && only.line == result.line
-
-        methods = inputs.methods.select { _1.owner == owner && _1.name == claim.name && _1.singleton == claim.singleton }
-        return if methods.empty? && claim.name != "initialize"
-        return if methods.any? { _1.overloaded || _1.replaced || _1.over || !_1.family.empty? || !_1.ahead.empty? }
+        return unless only_body?(claim, judged, inputs, result)
 
         tree = Trees.of(@text.call(result.path) || "").value
         nodes = [] #: Array[Prism::DefNode]
@@ -1089,6 +1064,40 @@ module Sigfactory
       end
 
       private
+
+      # A guard protects only its own body. Include all possible receivers
+      # even for constructors, which have no result method with a family.
+      # A module may be prepended indirectly or extend a single receiver.
+      #: (HandLines::Claim, Judged, Inputs, Results::Result) -> bool
+      def only_body?(claim, judged, inputs, result)
+        methods = inputs.methods.select { _1.owner == result.owner && _1.name == claim.name && _1.singleton == claim.singleton }
+        return false if methods.empty? && claim.name != "initialize"
+        return false if methods.any? { _1.overloaded || _1.replaced || _1.over || !_1.family.empty? || !_1.ahead.empty? }
+
+        hierarchy = judged.hierarchy
+        receivers = Set[claim.owner, Redefined::ANY, Redefined::OBJECT]
+        receivers.merge(Receivers.descendants(hierarchy, claim.owner))
+        candidates = judged.inventory.select do |definition|
+          # As in ClosedWorld, a prepend contributes its module's own
+          # definitions and a computed load contributes the loaded texts.
+          if definition.names
+            next false unless ClosedWorld.gives?(definition, claim.name)
+          else
+            next false if definition.label.start_with?("prepend", Redefined::COMPUTED_LOAD)
+          end
+
+          owners = definition.owners
+          next true unless owners
+
+          owners.any? do |owner|
+            name = owner.delete_prefix("::")
+            (receivers.include?(name) && (definition.singleton.nil? || definition.singleton == claim.singleton)) ||
+              (hierarchy.modules.include?(name) && !definition.singleton)
+          end
+        end
+        only = candidates.first
+        candidates.one? && !only.nil? && only.def && only.path == result.path && only.line == result.line
+      end
 
       # Evaluating a message must not publish self or exit before the write.
       #: (Prism::StatementsNode?, Symbol) -> bool
