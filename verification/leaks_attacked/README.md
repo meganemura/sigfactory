@@ -36,3 +36,11 @@ This head counts a parameter as stopped at the entry when the first statement of
 - **The check of a list does not run**: `item.each { |n| raise unless String === n }` where a module that is prepended to `Array` has an `each` of its own.
 
 A changed `raise` or `===`, reads ahead of the check, `rescue`, `ensure`, and a plain write behind it all keep their row.
+
+## At 75eac92fa
+
+All of `entry.rb` and `entry_kept.rb` is right. `entry_replaced.rb` has 127 more forms, most of them other ways to put a body, a `raise`, or a class test in the place of the one that the text shows. Eight lose their row, and all have one at 49aa0464e:
+
+- **`initialize` of a class below**: written as a def, with `define_method`, in a late `class_eval`, through an included or a prepended module, or as an alias. The checked `initialize` of `Desk` counts as stopped at the entry though `Low.new(7)` runs another body. The same forms for an ordinary method keep their row.
+- **`Desk.send(:prepend, M)`** where `M` has an `initialize`.
+- **A constant of the class, opened through another name**: `Other = Desk; class Other::Card; end` puts a new class behind the `Card` that `Card === item` reads in `Desk`.
