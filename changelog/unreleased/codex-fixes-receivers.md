@@ -1,1 +1,2 @@
+- Read the actual parent and hidden methods of a class even when it overrides `superclass` or `is_a?`.
 - Omit the list of implementing classes when code can bind a module method to an object outside that list.
