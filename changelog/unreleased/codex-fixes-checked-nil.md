@@ -1,0 +1,1 @@
+- Omit a false string argument error in calls such as `JSON.parse(raw) if raw` at the start of a method or immediately after a `NilClass` and `String` check on a required parameter. Keep the error where a trace callback can change the parameter.

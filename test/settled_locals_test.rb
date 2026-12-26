@@ -5,14 +5,79 @@ require "test_helper"
 # The refusals of a nil that the lines above the read rule out.
 class SettledLocalsTest < Minitest::Test
   # The place of the read is written as «name».
-  def settled?(text, message = nil)
+  def settled?(text, message = nil, exposed: false)
     at = text.index("«") or raise "no place"
     plain = text.delete("«»")
     line = text[0...at].count("\n") + 1
     column = at - (text[0...at].rindex("\n") || -1) - 1
     message ||= plain[at..].start_with?("tip") ? "Cannot pass a value of type `nil` as an argument of type `::String`" : "Type `nil` does not have method `x`"
     row = Sigfactory::Diagnostic.new(path: "a.rb", line:, column:, severity: "error", id: "Ruby::NoMethod", message:, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
-    Sigfactory::SettledLocals.new(->(name, owner) { name == "total=" && owner != "Bill" }) { plain }.settled?(row)
+    Sigfactory::SettledLocals.new(->(name, owner) { name == "total=" && owner != "Bill" }, exposed: -> { exposed }) { plain }.settled?(row)
+  end
+
+  def test_a_trace_in_another_file_can_expose_the_checked_parameter
+    source = <<~RUBY
+      class Probe
+        def self.const_missing(name)
+          $saved.local_variable_set(:raw, nil)
+          const_set(name, self)
+        end
+        def self.take(value) = value
+        def self.get(raw)
+          raise TypeError unless NilClass === raw || String === raw
+          Absent.take(raw) if raw
+        end
+      end
+    RUBY
+    trace = <<~RUBY
+      watch = TracePoint.new(:call) { |ev| $saved = ev.binding if ev.method_id == :get && ev.self == Probe }
+      watch.enable { Probe.get("hello") }
+    RUBY
+    message = "Cannot pass a value of type `(::NilClass | ::String)` as an argument of type `::String`"
+    row = Sigfactory::Diagnostic.new(path: "lib/probe.rb", line: 9, column: 16, severity: "error", id: "Ruby::ArgumentTypeMismatch", message:, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
+    facts = Struct.new(:models, :binding_writer, :block_binding_writer).new([], nil, nil)
+    [nil, "lib/driver.rb", "driver.rb"].each do |path|
+      Dir.mktmpdir do |root|
+        FileUtils.mkdir_p(File.join(root, "lib"))
+        File.write(File.join(root, row.path), path ? source : source.sub("$saved.local_variable_set(:raw, nil)", "nil"))
+        File.write(File.join(root, path), trace) if path
+        reader = Sigfactory::CLI.new(root: root).send(:settled_locals, facts)
+        assert_equal path.nil?, reader.settled?(row), path.to_s
+      end
+    end
+  end
+
+  def test_nil_class_in_a_tested_string_argument
+    message = "Cannot pass a value of type `(::NilClass | ::String)` as an argument of type `::String`"
+    prefix = "def parse(raw)\n  raise TypeError unless NilClass === raw || String === raw\n"
+    ["JSON.parse(«raw») if raw", "if raw; accept(«raw»); end"].each do |body|
+      [message, message.sub("type `::String`", "type `::string`"), message.sub("::NilClass | ::String", "::String | ::NilClass")].each do |reported|
+        assert settled?("#{prefix}#{body}\nend", reported)
+        refute settled?("#{prefix}#{body}\nend", reported, exposed: true)
+      end
+    end
+    ["$b = send(:binding); Absent.take(«raw») if raw",
+     "$b = __send__('binding'); Absent.take(«raw») if raw",
+     "$b = method(:binding).call; Absent.take(«raw») if raw",
+     "$b = send(key); Absent.take(«raw») if raw",
+     "$b = capture; Absent.take(«raw») if raw",
+     "save { }; Absent.take(«raw») if raw",
+     "@update = -> { raw = nil }; Reader.parse(«raw») if raw",
+     "save { raw, other = pair }; Reader.parse(«raw») if raw",
+     "save(binding); Reader.parse(«raw») if raw",
+     "accept(«raw»)", "accept(«raw») unless raw", "accept(«raw») if other",
+     "if raw; raw = nil; accept(«raw»); end", "accept(raw = nil, «raw») if raw",
+     "(raw = nil).accept(«raw») if raw", "run { accept(«raw») } if raw",
+     "if raw; before; accept(«raw»); end", "if !raw; accept(«raw»); end",
+     "if raw; accept(other, «raw»); end", "accept(«raw») if raw.nil?",
+     "if raw; lambda { |raw| accept(«raw») }; end", "unless raw; accept(«raw»); end",
+     "if raw; 1; else; accept(«raw»); end"].each do |body|
+      refute settled?("#{prefix}#{body}\nend", message), body
+    end
+    refute settled?("def get(raw, retained = send(:binding)); Absent.take(«raw») if raw; end", message)
+    refute settled?("def get(raw); send(:binding); Absent.take(«raw») if raw; end", message)
+    refute settled?("def get(raw); raise unless send(:binding) || String === raw; Absent.take(«raw») if raw; end", message)
+    refute settled?("#{prefix}accept(«raw») if raw\nend", message.sub("type `::String`", "type `::Integer`"))
   end
 
   def test_a_line_above_settles_the_local
