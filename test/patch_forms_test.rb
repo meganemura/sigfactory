@@ -26,7 +26,10 @@ class PatchFormsTest < Minitest::Test
     assert_nil rewrite(body + "class Order\n  alias public_send dispatch\nend\n", added: Set[4])
     assert_nil rewrite(body, added: Set[4], parent: "BasicObject")
     assert_nil rewrite(body, added: Set[4], parent: "Proxy")
+    assert_nil rewrite(body, before: "Order = Class.new(BasicObject)", added: Set[5])
+    assert_nil rewrite(body, before: "if true; class Order < BasicObject; end; end", added: Set[5])
     overrides = [
+      "def method_missing(*) = 42",
       "alias_method(\n :public_send, :route)",
       "define_method(\n 'public_send') { 42 }",
       "define_method(name) { 42 }",
@@ -48,8 +51,9 @@ class PatchFormsTest < Minitest::Test
 
   private
 
-  def rewrite(body, parent: "Object", extra: "", override: false, receiver: "Order", added: Set[2], previous: nil, result: "untyped", path: "app/controllers/search_controller.rb")
-    text = { path => "class SearchController\n#{body}\nend\nclass Order < #{parent}\n  #{extra}\nend\n" }
+  def rewrite(body, before: nil, parent: nil, extra: "", override: false, receiver: "Order", added: Set[2], previous: nil, result: "untyped", path: "app/controllers/search_controller.rb")
+    text = { path => "class SearchController\n#{body}\nend\nclass Order#{" < #{parent}" if parent}\n  #{extra}\nend\n" }
+    text[path] = "#{before}\n#{text.fetch(path)}" if before
     signature = ->(type) { "class SearchController\n  def query: (#{receiver} order, bool paid) -> #{type}\nend\nclass Order\n#{"  def public_send: (String) -> Integer\n" if override}  def mark_as_paid: () -> String\n  def mark_as_due: () -> String\nend\n" }
     rows = Sigfactory::PatchedSignatures.rows(before: {}, after: text,
       signed_before: previous ? [signature.call(previous)] : [], signed_after: [signature.call(result)],

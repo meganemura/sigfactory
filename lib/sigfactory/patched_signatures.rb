@@ -155,11 +155,15 @@ module Sigfactory
     def self.overrides_dispatch?(node)
       case node
       when Prism::DefNode
-        return true if node.name == :public_send
+        return true if %i[public_send method_missing].include?(node.name)
+      when Prism::ConstantReadNode, Prism::ConstantPathNode
+        # A conditional class definition or Class.new(BasicObject)
+        # can supply the superclass before a class is reopened.
+        return true if node.name == :BasicObject
       when Prism::StringNode, Prism::SymbolNode
         # A method name used as data can reach alias_method or
         # define_method through send, a bound method or a helper.
-        return true if node.unescaped.match?(/\b(?:public_send|alias_method|define_method|define_singleton_method|undef_method|remove_method)\b/)
+        return true if node.unescaped.match?(/\b(?:public_send|method_missing|BasicObject|alias_method|define_method|define_singleton_method|undef_method|remove_method)\b/)
       when Prism::AliasMethodNode
         return true unless other_name?(node.new_name)
       when Prism::CallNode
