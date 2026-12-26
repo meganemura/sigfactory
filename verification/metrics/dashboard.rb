@@ -252,7 +252,8 @@ module Dashboard
       row = JSON.parse(line)
       Run.new(name: row.fetch("run"), at: Time.strptime(row.fetch("run")[0, 16], "%Y-%m-%dT%H%M%z"), sigfactory: row["sigfactory"],
               targets: row.fetch("targets"), history_line: number)
-    end.sort_by(&:at)
+    end.sort_by(&:name)
+    # KeepRuns sorts full names, including the suffix when two runs share a minute.
     # Older runs lose their detailed reports but keep their row in kpi.jsonl.
     rows.each_with_index.map do |run, index|
       index < rows.size - KeepRuns::KEPT ? run : run.with(history_line: nil)

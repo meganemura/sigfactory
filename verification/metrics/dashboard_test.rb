@@ -16,6 +16,14 @@ class DashboardTest < Minitest::Test
     assert_includes link.call(oldest), "kpi.jsonl#L#{history.size}"
     assert_includes link.call(kept), "runs/#{kept.name}/crates.json"
   end
+  def test_reports_from_the_same_minute_expire_in_run_name_order
+    history = (0..KeepRuns::KEPT).map { |i| line(format("2026-01-01T0000Z-%07x", i), {}) }
+    runs = Dashboard.runs("\n" + history.reverse.join)
+    expired, kept = runs.sort_by(&:name)
+    assert_equal history.size + 1, expired.history_line
+    assert_nil kept.history_line
+  end
+
 
   def test_a_request_for_a_type_counts_as_graded
     counts = { "places" => 4, "real" => 1, "false" => 0, "unsure" => 1, "asks" => 1, "ungraded" => 1 }
