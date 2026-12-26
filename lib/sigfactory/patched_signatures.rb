@@ -128,6 +128,10 @@ module Sigfactory
       case node
       when Prism::DefNode
         return true if node.name == :public_send
+      when Prism::StringNode, Prism::SymbolNode
+        # A method name used as data can reach alias_method or
+        # define_method through send, a bound method or a helper.
+        return true if node.unescaped.match?(/\b(?:public_send|alias_method|define_method|define_singleton_method|undef_method|remove_method)\b/)
       when Prism::AliasMethodNode
         return true unless other_name?(node.new_name)
       when Prism::CallNode
