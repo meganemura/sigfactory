@@ -1,0 +1,1 @@
+- Checking Rails integration tests no longer adds the public testing replacements for private streaming methods to the application's controller actions. The tests still see the integration session's methods.

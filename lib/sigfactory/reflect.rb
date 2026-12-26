@@ -351,8 +351,17 @@ def self.check_scripts = @check_scripts
       # models it is asked about, as their first record would.
       answers = Answers.new(asked.fetch("answers")).read
       # What the checked code names that the booted app does not answer yet.
+      all_references = referenced
+      test_names = [] #: Array[Hash[String, untyped]]
+      if referenced && (deferred = asked["test_references"]) && !deferred.empty?
+        test_names, referenced = referenced.partition { deferred.include?(_1.fetch("path").delete_prefix("::")) }
+      end
+      # Reading a library constant may autoload a test case, which puts
+      # public testing methods on controllers. Read their actions first.
+      actions = controllers(root) unless test_names.empty?
       old_names = (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting"), old: true) }.uniq
       unresolved = (referenced || []).reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) || reader.resolve(_1.fetch("path"), _1.fetch("nesting"), old: true) }
+      unresolved += test_names
       patches = declared ? reader.patches(namespaces, declared) : [] #: Array[Hash[Symbol, untyped]]
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       # Before the views are read: a library may define their methods as the
@@ -410,7 +419,7 @@ def self.check_scripts = @check_scripts
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
                                                                     typed + enclosing + expanded_classes(expansions) + named_classes(asked["named_classes"]) + [*object&.fetch(:superclass)] + endpoint_classes(endpoints) +
                                                                     value_classes([{ attributes: (forms || []).flat_map { _1.fetch(:attributes) }, virtual_attributes: [] }]) + graphql_values(graphql) + graphql_definitions),
-        referenced: referenced,
+        referenced: all_references,
         indexed: indexed(reader, referenced || []),
         lineages: lineages(namespaces, reader, referenced || []),
         installations: installations(root, inputs),
@@ -428,7 +437,7 @@ def self.check_scripts = @check_scripts
         association_targets: association_targets(models),
         views: view_classes,
         tested_view: tested_view,
-        controllers: controllers(root),
+        controllers: actions || controllers(root),
         templates: compiled,
         answers: answers,
         infer_types: Sigfactory.infer_types,
