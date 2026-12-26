@@ -45,9 +45,23 @@ module CheckHand
     copy
   end
 
-  def mirror(root, dir, hand)
+  def draft_names(hand)
     names = Set.new
-    hand.each { |path, text| declarations(path, text) { |key, _| names << key } }
+    hand.each do |path, text|
+      declarations(path, text) do |key, _|
+        owner, kind, name = key
+        names << key
+        next unless kind == :singleton_instance
+
+        names << [owner, :instance, name]
+        names << [owner, :singleton, name]
+      end
+    end
+    names
+  end
+
+  def mirror(root, dir, hand)
+    names = draft_names(hand)
     (Dir.children(root) - %w[sig .git .sigfactory]).each do |name|
       File.symlink(File.join(root, name), File.join(dir, name))
     end
