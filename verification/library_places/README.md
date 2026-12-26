@@ -29,4 +29,5 @@ That run also gave rows for `Time` and `IO` that the repository does not hold, w
 - A definition of the application that may answer the call takes the row out, as it does for every other reading of a call.
 - A gem may write a method again on a class below Ruby's, as `ActiveSupport::SafeBuffer` does with `String#+`, and a value typed as a String may be one. Reflect asks the booted application which of the methods something outside Ruby answers, on the class or below it (`core_places` in the facts), and those rows go. With no booted application, no row stands.
 - The methods that end the process, write files, or sleep are not called (`UNSAFE` in `samples.rb`) and have no row but the ones read by hand.
+- What a place needs may hang on another argument. `io.ioctl(command, value)` takes a number, true, false, or nil for some commands, so that place has no row (`NONE` in `rows.rb`).
 - The values are a sample. A value that is not on the list and comes back where the row says it cannot would make the row too narrow; `rows.rb` therefore widens a row to every conversion that Ruby tries at that place on some value.

@@ -30,6 +30,12 @@ ANY = {
   "::NilClass" => %w[#===], "::TrueClass" => %w[#===], "::Kernel" => %w[#puts #print], "::IO" => %w[#puts #print #write #<<]
 }.flat_map { |owner, names| names.map { ["#{owner}#{_1}", 0] } }.push(["::IO.write", 1], ["::IO.binwrite", 1]).freeze
 
+# Where no row holds, though the samples gave one. What the last argument of
+# ioctl must be hangs on the command: `io.ioctl(0x5451, 1)` takes a number,
+# true, false, and nil as they are, and the samples try commands that fail
+# with each of these.
+NONE = [["::IO#ioctl", 1]].freeze
+
 VALUES = Samples::VALUES.transform_values(&:call).freeze
 
 def of?(part, value)
@@ -90,7 +96,7 @@ end
 candidates = JSON.parse(File.read(ARGV.fetch(0))).group_by { _1["name"] }
 runs = ARGV.drop(1).map { JSON.parse(File.read(_1)) }
 rows = runs.map { |run| run["rows"].to_h { [[_1["method"], _1["place"]], _1] } }
-written = rows.map(&:keys).reduce(:&).flat_map do |method, place|
+written = (rows.map(&:keys).reduce(:&) - NONE).flat_map do |method, place|
   types = candidates.fetch(method).flat_map { _1["calls"] }.filter_map { |call| [call[place]] if place < call.size }.map(&:first)
   parts = types.any?(&:nil?) ? nil : types.flatten.uniq
   seen = rows.map { _1.fetch([method, place])["shapes"] }
