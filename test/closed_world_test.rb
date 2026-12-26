@@ -30,6 +30,18 @@ class ClosedWorldTest < Minitest::Test
     end
   end
 
+  def test_both_the_module_and_method_name_can_come_from_locals
+    defs = "module Quoted; def quote = total; end; module Plain; def title = 1; end"
+    [":quote", "'quote'", "(:quote)", "name()", "true ? :quote : :other"].product(
+      ["instance_method", "public_instance_method"], ["bind(self).call", "bind_call(self)"]
+    ).each do |key, take, invoke|
+      text = "source = Quoted; key = #{key}; source.#{take}(key).#{invoke}"
+      owners = Sigfactory::ClosedWorld.rebound("a.rb" => text, "b.rb" => defs)
+      assert_includes owners, "Quoted", text
+      refute_includes owners, "Plain", text
+    end
+  end
+
   def test_a_def_another_definition_may_replace_is_named_with_its_reason
     texts = { "lib/box.rb" => "class Box\n  def x = 1\n  define_method(:x) { 2 }\n  def y = 3\nend\n" }
 

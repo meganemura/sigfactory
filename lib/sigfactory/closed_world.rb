@@ -590,7 +590,18 @@ module Sigfactory
           # A local or another constant can hold the module. A literal
           # method name still identifies the definitions it can supply.
           argument = node.arguments&.arguments&.at(SENDS.include?(node.name) ? 1 : 0)
-          looked_up << argument.unescaped if argument.is_a?(Prism::SymbolNode) || argument.is_a?(Prism::StringNode)
+          if argument.is_a?(Prism::SymbolNode) || argument.is_a?(Prism::StringNode)
+            looked_up << argument.unescaped
+          else
+            # Both the module and the method name may arrive through
+            # locals. Keep the possible constants and names of this file.
+            Trees.nodes(Trees.of(text).value).each do |part|
+              case part
+              when Prism::ConstantReadNode, Prism::ConstantPathNode then found << part.name.to_s
+              when Prism::SymbolNode, Prism::StringNode then looked_up << part.unescaped
+              end
+            end
+          end
           on = node.receiver
           found << on.name.to_s if on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode)
         end
