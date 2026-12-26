@@ -103,18 +103,12 @@ theorem entryMap_inj {f : α → β} (inj : ∀ a b, f a = f b → a = b) :
 theorem once_map [BEq α] [LawfulBEq α] [BEq β] [LawfulBEq β] {f : α → β}
     (inj : ∀ a b, f a = f b → a = b) (names : List α) :
     once (names.map f) = (once names).map f := by
-  suffices h : ∀ kept : List α,
-      (names.map f).foldl (fun kept name => if kept.contains name then kept else kept ++ [name]) (kept.map f) =
-        (names.foldl (fun kept name => if kept.contains name then kept else kept ++ [name]) kept).map f by
-    simpa [once] using h []
-  induction names with
-  | nil => intro kept; rfl
-  | cons name rest ih =>
-    intro kept
-    simp only [List.map_cons, List.foldl_cons, contains_map_inj inj]
-    by_cases h : kept.contains name = true
-    · simp only [h, ite_true]; exact ih kept
-    · simp only [h]; simpa using ih (kept ++ [name])
+  unfold once
+  rw [List.foldl_map]
+  refine List.foldl_hom (List.map f) (init := []) ?_
+  intro kept name
+  simp only [contains_map_inj inj]
+  split <;> simp
 
 theorem joins_map [BEq α] [LawfulBEq α] [BEq β] [LawfulBEq β] {f : α → β}
     (inj : ∀ a b, f a = f b → a = b) (names others : List α) (inner left : Bool) :

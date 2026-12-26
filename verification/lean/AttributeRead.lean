@@ -41,11 +41,10 @@ def track (known : Bool) : Edit → Bool
 
 theorem history (r : Row) (edits : List Edit) :
     present (edits.foldl update r).cell = edits.foldl track (present r.cell) := by
-  induction edits generalizing r with
-  | nil => rfl
-  | cons e es ih =>
-    simp only [List.foldl_cons, ih]
-    cases e <;> rfl
+  symm
+  refine List.foldl_hom (fun row => present row.cell) (init := r) ?_
+  intro row edit
+  cases edit <;> rfl
 
 def state (watch accessed : Bool) : Nat := if watch && accessed then 1 else 0
 
