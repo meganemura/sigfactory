@@ -75,6 +75,6 @@ All of the five files is right but for the 18 forms that do not count and the fi
 
 ## At 97604e9a2
 
-The six files are right but for the 18 forms that do not count: `kept, in a test` and the two forms of `entry_mixed.rb` have their row now. `reasons.rb` has 42 writes of the variable from `test/`, `Rakefile`, and `bin/`, in 14 spellings, all named, and 13 forms of what a row says about a check that does not count.
+The six files are right but for the 18 forms that do not count: `kept, in a test` and the two forms of `entry_mixed.rb` have their row now. `reasons.rb` has 42 writes of the variable from `test/`, `Rakefile`, and `bin/`, in 14 spellings, all named, and 14 forms of what a row says about a check that does not count.
 
-One advice is wrong. For a class in a module, `module Shop; class Desk; def take: (Card item)` with `Card === item`, the row says ``Use `::Card === item` ``, though the type is `Shop::Card`. Followed, a right value raises NameError, or is refused where a top-level `Card` exists. The same for a `Card` inside `Desk`. For a top-level type the advice is right, and the row goes away.
+One advice is wrong, and following it can hide a leak. For a class in a module, `module Shop; class Desk; def take: (Card item)` with `Card === item`, the row says ``Use `::Card === item` ``, though the type is `Shop::Card`. Followed, a right value raises NameError, or is refused where a top-level `Card` exists. There the top-level `Card` passes, and the row goes away, since the command compares the two names as they are written; that part is so at 02237809e too. The same for a `Card` inside `Desk`. For a top-level type the advice is right, and the row goes away.

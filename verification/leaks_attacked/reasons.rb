@@ -34,4 +34,6 @@ FORMS << ["outside: a test's own variable", { "lib/desk.rb" => KT, "test/t.rb" =
 # The advice followed: a right value has to pass, or Ruby says what is wrong.
 FORMS << ["own: Card inside Desk", "class Desk\n  class Card\n  end\n  def take(item)\n    raise unless Card === item\n    $seen = item\n  end\nend\n", "class Desk\n  class Card\n  end\n  def take: (Card item) -> untyped\nend\n", I, "(Desk.new.take(7) rescue 0); $seen == 7"]
 FORMS << ["followed: ::Card for a nested Card", NEST["::Card"], NSIG["Card"], NI, "(Shop::Desk.new.take(Shop::Card.new); false) rescue $!.is_a?(NameError)"]
-FORMS << ["followed: ::Card with both", "class Card\nend\n" + NEST["::Card"], "class Card\nend\n" + NSIG["Card"], NI, "(Shop::Desk.new.take(Shop::Card.new); false) rescue $!.is_a?(RuntimeError)"]
+
+FORMS << ["followed: the top Card comes in", "class Card\nend\n" + NEST["::Card"], "class Card\nend\n" + NSIG["Card"], NI, "Shop::Desk.new.take(Card.new); $seen.instance_of?(::Card)"]
+FORMS << ["followed: the top Card comes in, full name", "class Card\nend\n" + NEST["::Card"], "class Card\nend\n" + NSIG["::Shop::Card"], NI, "Shop::Desk.new.take(Card.new); $seen.instance_of?(::Card)"]
