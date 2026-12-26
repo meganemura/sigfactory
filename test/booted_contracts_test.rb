@@ -1563,6 +1563,48 @@ end
     end
   RUBY
 
+  def test_factory_collections_use_the_strategy_on_the_receiver
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "test/factories/customers.rb", TRAITS)
+      Probe.write(dir, "config/initializers/factories.rb", "Rails.application.config.after_initialize { FactoryBot.find_definitions }\n")
+      Probe.write(dir, "app/services/made_customers.rb", <<~RUBY)
+        class MadeCustomers
+          include FactoryBot::Syntax::Methods
+          def plain = create_list(:customer, 2).fetch(1).nme
+          def pair = create_pair(:customer).fetch(1).nme
+        end
+        class LocalCustomers < MadeCustomers
+          private def create(*) = 7
+          def list = create_list(:customer, 2).fetch(1).nme
+          def pair = create_pair(:customer).fetch(1).nme
+          def other = build_list(:customer, 2).fetch(1).nme
+        end
+        module LocalStrategy
+          def build(*) = 8
+        end
+        class MixedCustomers
+          include FactoryBot::Syntax::Methods
+          include LocalStrategy
+          def list = build_list(:customer, 2).fetch(1).nme
+          def pair = build_pair(:customer).fetch(1).nme
+          def other = create_pair(:customer).fetch(1).nme
+        end
+        class ExtendedCustomers
+          extend FactoryBot::Syntax::Methods
+          def self.create(*) = 9
+          def self.list = create_list(:customer, 2).fetch(1).nme
+          def self.pair = create_pair(:customer).fetch(1).nme
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/made_customers.rb")
+      assert_equal [3, 4, 10, 20], out.scan(/made_customers\.rb:(\d+):\d+: \[error\] Type `.*` does not have method `nme`/).flatten.map(&:to_i).sort, out
+    end
+  end
+
   # Here :kept_on names :late, which only the second factory defines so that
   # it skips the save: which one it finds depends on who ran first with it.
   NAMING_TRAITS = <<~RUBY

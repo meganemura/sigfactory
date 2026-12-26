@@ -1005,7 +1005,7 @@ module Sigfactory
       # what a call on it gives.
       GIVEN: Array[String]
 
-      @shared: Hash[String, Array[String]]
+      @helper_views: Hash[String, Array[Facts::View]]
 
       @nil_names: Set[String]?
 
@@ -1014,6 +1014,8 @@ module Sigfactory
       @before_enumerable: Hash[String, Array[[ String, String ]]]
 
       @asked: Hash[String, Array[String]]
+
+      @strategy_collections: Array[[ String, String ]]?
 
       @contracted: Hash[[ String, String ], String]
 
@@ -1053,8 +1055,6 @@ module Sigfactory
       @late: Hash[String, Array[[ Regexp, String ]]]
 
       @below: Hash[[ String, bool ], Hash[String?, String]]
-
-      @helper_views: Hash[String, Array[Facts::View]]
 
       @handed_parameters: Hash[[ String, String ], String]
 
@@ -1101,6 +1101,8 @@ module Sigfactory
       @facts: Facts
 
       @models: Hash[String, Model]
+
+      @shared: Hash[String, Array[String]]
 
       @mixed_helper_holders: Hash[String, Array[String]]?
 
@@ -1755,6 +1757,13 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> String?
       def contract_type: (String, Facts::Method) -> String?
+
+      # Both collection methods send the singular strategy to self.
+      # An application method can answer that send before the DSL does.
+      # Shadow the result only on the affected receiver, retaining the
+      # DSL's parameters and the types on unrelated classes.
+      # : (String, bool) -> Array[[String, String]]
+      def strategy_shadows: (String, bool) -> Array[[ String, String ]]
 
       # The methods, with their types, that a contract gives the class a
       # library made for a model, as `Model::ActiveRecord_Relation`, or
@@ -3146,6 +3155,12 @@ module Sigfactory
       # @rbs method: String
       # : (String, String) -> String?
       def definer: (String, String) -> String?
+
+      # The facts list mixins in declaration order. A later include
+      # wins over an earlier one, and a class's extensions come before
+      # its superclass's own methods.
+      # : (String, bool, ?Set[[String, bool]]) -> Array[[String, Symbol]]
+      def strategy_lookup: (String, bool, ?Set[[ String, bool ]]) -> Array[[ String, Symbol ]]
 
       # Where Ruby looks for a method of the class or module named after
       # the class or module itself, as far as the facts and the signatures

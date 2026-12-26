@@ -1596,6 +1596,7 @@ module Sigfactory
       # @rbs @model_class_methods: Array[[String, String]]?
       # @rbs @before_enumerable: Hash[String, Array[[String, String]]]
       # @rbs @asked: Hash[String, Array[String]]
+      # @rbs @strategy_collections: Array[[String, String]]?
       # @rbs @contracted: Hash[[String, String], String]
       # @rbs @params_with_keys: Hash[String, Hash[String, String]]?
       # @rbs @answered: Hash[String, Array[String]]
@@ -2792,6 +2793,32 @@ module Sigfactory
       # @rbs method: Facts::Method
       #: (String, Facts::Method) -> String?
       def contract_type(owner, method) = @contracted[[method.singleton ? "#{owner}#{SINGLETON}" : owner, method.name]]
+
+      # Both collection methods send the singular strategy to self.
+      # An application method can answer that send before the DSL does.
+      # Shadow the result only on the affected receiver, retaining the
+      # DSL's parameters and the types on unrelated classes.
+      #: (String, bool) -> Array[[String, String]]
+      def strategy_shadows(owner, singleton)
+        host = "FactoryBot::Syntax::Methods"
+        collections = @strategy_collections ||= @contracted.keys.filter_map do |from, name|
+          next unless from == host && name.end_with?("_list", "_pair")
+
+          [name, name.delete_suffix("_list").delete_suffix("_pair")]
+        end #: Array[[String, String]]
+        return [] if collections.empty? || owner == host || outside?(owner)
+
+        return [] unless ancestors_of(owner, singleton).include?([host, :instance])
+
+        before = strategy_lookup(owner, singleton).take_while { |ancestor, _| ancestor != host }
+        collections.filter_map do |name, strategy|
+          next unless before.any? { |ancestor, kind| answers?(ancestor, kind, strategy) || answers?(ancestor, kind, "send") }
+          next if before.any? { |ancestor, kind| answers?(ancestor, kind, name) }
+
+          method = contracted_method(host, name) or next
+          [name, "#{Signatures.parameters(method.parameters)} #{LIBRARY_BLOCK} -> untyped"]
+        end
+      end
 
       # The methods, with their types, that a contract gives the class a
       # library made for a model, as `Model::ActiveRecord_Relation`, or
@@ -5503,6 +5530,25 @@ module Sigfactory
       end
 
 
+      # The facts list mixins in declaration order. A later include
+      # wins over an earlier one, and a class's extensions come before
+      # its superclass's own methods.
+      #: (String, bool, ?Set[[String, bool]]) -> Array[[String, Symbol]]
+      def strategy_lookup(owner, singleton, seen = Set.new)
+        return [] unless seen.add?([owner, singleton])
+
+        space = namespace_named(owner)
+        chain = [] #: Array[[String, Symbol]]
+        space&.prepends&.reverse_each { chain.concat(strategy_lookup(_1, false, seen)) } unless singleton
+        chain << [owner, singleton ? :singleton : :instance]
+        mixed = singleton ? space&.extends : space&.includes
+        mixed&.reverse_each { chain.concat(strategy_lookup(_1, false, seen)) }
+        if (above = space&.superclass)
+          chain.concat(strategy_lookup(above, singleton, seen))
+        end
+        chain
+      end
+
       # Where Ruby looks for a method of the class or module named after
       # the class or module itself, as far as the facts and the signatures
       # say: for an instance method, the modules it mixes in and its
@@ -7833,7 +7879,8 @@ module Sigfactory
       #: () -> Array[String]
       def answered_methods
         own = @writer.controller_helpers?(@name) ? @writer.answered("#{@name}#{SINGLETON}") : [] #: Array[[String, String]]
-        answered_lines(false, @writer.answered_on(@name)) + answered_lines(true, own)
+        answered_lines(false, @writer.answered_on(@name) + @writer.strategy_shadows(@name, false)) +
+          answered_lines(true, own + @writer.strategy_shadows(@name, true))
       end
 
       # @rbs singleton: bool
