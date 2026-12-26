@@ -26,6 +26,14 @@ abbrev Site := Nat
 /-- A union of classes. A value is known here by its class alone. -/
 abbrev Ty := List Cls
 
+/-- Whom a check asks. `value.is_a?(User)` asks the value, whose class may
+    have an `is_a?` of its own. `User === value` asks the class, which is an
+    object of a class `c` that it has to itself. -/
+inductive Asked where
+  | value (n : Name)
+  | object (c : Cls) (n : Name)
+  deriving Repr
+
 inductive Expr where
   /-- A literal, nil, or the bare object that `new` makes. `User.new(x)`
       is this, then a `call` of `initialize` with x, then the object. -/
@@ -40,8 +48,9 @@ inductive Expr where
   /-- `x = value; next` -/
   | bind (value next : Expr)
   | branch (test yes no : Expr)
-  /-- `raise unless value.is_a?(User)`, and then the value. -/
-  | check (type : Ty) (value : Expr)
+  /-- `raise unless value.is_a?(User)`, or `raise unless User === value`, and
+      then the value. -/
+  | check (site : Site) (asked : Asked) (type : Ty) (value : Expr)
   /-- `receiver.name(arg)`. `names` holds the names a `send` can take, or is
       none where the text does not show them. -/
   | call (site : Site) (receiver : Expr) (names : Option (List Name)) (arg : Expr)
@@ -85,6 +94,7 @@ inductive Event where
   | entered (site : Site) (d : Def) (v : Cls)
   | gave (d : Def) (v : Cls)
   | came (site : Site) (type : Ty) (v : Cls)
+  | passed (site : Site) (type : Ty) (v : Cls)
   | changed (site : Site) (w : World)
 
 structure Frame where
@@ -94,6 +104,14 @@ structure Frame where
 def allowed : Option (List Name) → Name → Prop
   | none, _ => True
   | some ns, n => n ∈ ns
+
+/-- The class of the object that a check on `v` asks. -/
+def Asked.who (v : Cls) : Asked → Cls
+  | .value _ => v
+  | .object c _ => c
+
+def Asked.name : Asked → Name
+  | .value n | .object _ n => n
 
 def came (site : Site) (v : Cls) : Option Ty → List Event
   | none => []
@@ -124,10 +142,25 @@ inductive Run (p : Program) : World → Frame → Expr → List Event → World 
       Run p w f c t w' (some v) → Run p w' f a t' w'' out → Run p w f (.branch c a b) (t ++ t') w'' out
   | no {w f c a b t w' v t' w'' out} :
       Run p w f c t w' (some v) → Run p w' f b t' w'' out → Run p w f (.branch c a b) (t ++ t') w'' out
-  | checkStop {w f type a t w' out} : Run p w f a t w' out → Run p w f (.check type a) t w' none
-  | check {w f type a t w' v} :
-      Run p w f a t w' (some v) → (∃ c ∈ type, v = c ∨ (v, c) ∈ p.above) →
-      Run p w f (.check type a) t w' (some v)
+  | checkStop {w f site asked type a t w' out} :
+      Run p w f a t w' out → Run p w f (.check site asked type a) t w' none
+  /-- Ruby's own method answers, by the class of the value. -/
+  | check {w f site asked type a t w' v} :
+      Run p w f a t w' (some v) → (∀ d, ¬ w' (asked.who v) asked.name d) →
+      (∃ c ∈ type, v = c ∨ (v, c) ∈ p.above) →
+      Run p w f (.check site asked type a) t w' (some v)
+  /-- A def answers in its place. It is given some object `u`, does what its
+      body does, and may say yes of any value. -/
+  | checkOwn {w f site asked type a t w' v u d body t' w'' x} :
+      Run p w f a t w' (some v) → w' (asked.who v) asked.name d → p.body d = body →
+      Run p w' ⟨asked.who v, [u]⟩ body t' w'' (some x) →
+      Run p w f (.check site asked type a)
+        (t ++ (.entered site d u :: (t' ++ gave d (some x)) ++ [.passed site type v])) w'' (some v)
+  /-- The def that answers said no, raised, or never came back. -/
+  | checkOwnStop {w f site asked type a t w' v u d body t' w'' out} :
+      Run p w f a t w' (some v) → w' (asked.who v) asked.name d → p.body d = body →
+      Run p w' ⟨asked.who v, [u]⟩ body t' w'' out →
+      Run p w f (.check site asked type a) (t ++ (.entered site d u :: (t' ++ gave d out))) w'' none
   | receiverStop {w f site r ns a t w'} : Run p w f r t w' none → Run p w f (.call site r ns a) t w' none
   | argStop {w f site r ns a t w' s t' w''} :
       Run p w f r t w' (some s) → Run p w' f a t' w'' none → Run p w f (.call site r ns a) (t ++ t') w'' none
@@ -156,12 +189,13 @@ inductive Run (p : Program) : World → Frame → Expr → List Event → World 
 def Has (p : Program) (v : Cls) (t : Ty) : Prop := ∃ c ∈ t, v = c ∨ (v, c) ∈ p.above
 
 /-- An event keeps the promises: the value is one that the line promises, a
-    value of a library is what its signature says, and no name got another
-    def. -/
+    value of a library is what its signature says, what passed a check is what
+    the check says, and no name got another def. -/
 def Keeps (p : Program) (pr : Promises) : Event → Prop
   | .entered _ d v => ∀ t, pr.takes d = some t → Has p v t
   | .gave d v => ∀ t, pr.gives d = some t → Has p v t
   | .came site t v => pr.trusts site = true → Has p v t
+  | .passed _ t v => Has p v t
   | .changed _ w => ∀ c n d, w c n d ↔ p.world c n d
 
 /-! ### The list, from the text alone -/
@@ -174,6 +208,8 @@ inductive Leak where
   | result (d : Def)
   /-- A library's signature is taken at its word here. -/
   | signature (site : Site)
+  /-- The check here may be answered by a method that is not Ruby's own. -/
+  | question (site : Site)
   /-- Unread code here may define methods. -/
   | defines (site : Site)
   deriving DecidableEq, Repr
@@ -182,6 +218,7 @@ def Event.place : Event → Leak
   | .entered site d _ => .arg site d
   | .gave d _ => .result d
   | .came site _ _ => .signature site
+  | .passed site _ _ => .question site
   | .changed site _ => .defines site
 
 def under (p : Program) (c b : Cls) : Bool := c == b || p.above.contains (c, b)
@@ -199,6 +236,11 @@ def targets (p : Program) (receiver : Option Ty) (ns : Option (List Name)) : Lis
   (p.answers.filter fun row =>
     (match receiver with | none => true | some t => (classes p t).contains row.1) &&
     (match ns with | none => true | some ns => ns.contains row.2.1)).map (·.2.2)
+
+/-- The defs that may answer a check in place of Ruby's own method. -/
+def answering (p : Program) (value : Option Ty) : Asked → List Def
+  | .value n => targets p value (some [n])
+  | .object c n => targets p (some [c]) (some [n])
 
 /-- Each type of a list joined, none where one is not known. -/
 def join : List (Option Ty) → Option Ty
@@ -230,7 +272,7 @@ def typeOf (p : Program) (pr : Promises) : Scope → Expr → Option Ty
   | g, .seq _ b => typeOf p pr g b
   | g, .bind a b => typeOf p pr ⟨g.self, typeOf p pr g a :: g.locals⟩ b
   | g, .branch _ a b => join [typeOf p pr g a, typeOf p pr g b]
-  | _, .check t _ => some t
+  | _, .check _ _ t _ => some t
   | g, .call _ r ns _ => callType p pr (typeOf p pr g r) ns
   | _, .unread _ => none
 
@@ -248,7 +290,10 @@ def leaksIn (p : Program) (pr : Promises) : Scope → Expr → List Leak
   | g, .seq a b => leaksIn p pr g a ++ leaksIn p pr g b
   | g, .bind a b => leaksIn p pr g a ++ leaksIn p pr ⟨g.self, typeOf p pr g a :: g.locals⟩ b
   | g, .branch c a b => leaksIn p pr g c ++ (leaksIn p pr g a ++ leaksIn p pr g b)
-  | g, .check _ a => leaksIn p pr g a
+  | g, .check site asked _ a =>
+    let own := answering p (typeOf p pr g a) asked
+    leaksIn p pr g a ++ ((own.filter fun d => (pr.takes d).isSome).map (.arg site) ++
+      if own.isEmpty then [] else [.question site])
   | g, .call site r ns a =>
     leaksIn p pr g r ++ (leaksIn p pr g a ++
       ((targets p (typeOf p pr g r) ns).filter fun d => !agrees p (typeOf p pr g a) (pr.takes d)).map (.arg site))
@@ -418,7 +463,7 @@ theorem good_seq {t w v k t' w' out k'} (h : Good p pr t w (some v) k)
   · have ⟨a, b⟩ := allKeep_append.mp all
     have := h.2 a; exact (next this.1 (this.2 v rfl)).2 b
 
-theorem good_stop {t w k k'} (h : Good p pr t w none k) : Good p pr t w none k' :=
+theorem good_stop {t w out k k'} (h : Good p pr t w out k) : Good p pr t w none k' :=
   ⟨h.1, fun all => ⟨(h.2 all).1, by intro v eq; cases eq⟩⟩
 
 /-- A body that was entered, with the value it gives back. -/
@@ -451,6 +496,24 @@ theorem good_body {site s n d body v t w out} (row : (s, n, d) ∈ p.answers) (h
     subst eq
     exact b (.gave d u) (List.mem_singleton_self _)
   · exact ⟨.inr ⟨fine, arg fine⟩, fun all => absurd (all _ (List.mem_cons_self ..)) fine⟩
+
+theorem mem_answering {v d k} {asked : Asked} (row : (asked.who v, asked.name, d) ∈ p.answers) (hv : Fine p v k) :
+    d ∈ answering p k asked := by
+  cases asked with
+  | value n => exact mem_targets row hv (show allowed (some [n]) n from List.mem_singleton_self _)
+  | object c n =>
+    exact mem_targets (r := some [c]) row (fun t eq => by cases eq; exact ⟨c, List.mem_singleton_self _, .inl rfl⟩)
+      (show allowed (some [n]) n from List.mem_singleton_self _)
+
+/-- The body of a def that answers a check, whatever object it is given. -/
+theorem asked_body {site s n d body u t w out} (ord : ordered p = true) (row : (s, n, d) ∈ p.answers)
+    (here : p.body d = body) (listed : (pr.takes d).isSome → Leak.arg site d ∈ leaks p pr)
+    (inside : Fine p u (pr.takes d) → Good p pr t w out (typeOf p pr (scopeOf p pr d) body)) :
+    Good p pr (.entered site d u :: (t ++ gave d out)) w out (pr.gives d) :=
+  good_body row here ord (fun bad => listed (by
+    cases eq : pr.takes d with
+    | none => exact absurd (by intro t ht; rw [eq] at ht; cases ht) bad
+    | some _ => rfl)) inside
 
 theorem run_good (ord : ordered p = true) {w f e t w' out} (run : Run p w f e t w' out) :
     ∀ g, Same p w → Fits p f g → (∀ l ∈ leaksIn p pr g e, l ∈ leaks p pr) →
@@ -517,14 +580,40 @@ theorem run_good (ord : ordered p = true) {w f e t w' out} (run : Run p w f e t 
     exact ⟨h.1, fun all => ⟨(h.2 all).1, fun v eq => fine_join (by simp) ((h.2 all).2 v eq)⟩⟩
   | checkStop _ ih =>
     intro g sw fg sub
-    have h := ih g sw fg sub
+    have h := ih g sw fg fun l m => sub l (List.mem_append_left _ m)
     exact ⟨h.1, fun all => ⟨(h.2 all).1, by intro v eq; cases eq⟩⟩
-  | check _ passed ih =>
+  | check _ _ passed ih =>
     intro g sw fg sub
-    have h := ih g sw fg sub
+    have h := ih g sw fg fun l m => sub l (List.mem_append_left _ m)
     refine ⟨h.1, fun all => ⟨(h.2 all).1, ?_⟩⟩
     intro v eq t ht
     cases eq; cases ht; exact passed
+  | @checkOwn w f site asked type a t w' v u d body t' w'' x _ answers here _ iha ihb =>
+    intro g sw fg sub
+    refine good_seq (iha g sw fg fun l m => sub l (List.mem_append_left _ m)) fun s1 fv => ?_
+    have row := (s1 _ _ _).mp answers
+    have own := mem_answering row fv
+    have h := asked_body (pr := pr) (site := site) (u := u) ord row here (fun some_line => sub _
+      (List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨d, List.mem_filter.mpr ⟨own, some_line⟩, rfl⟩))))
+      (fun fine => ihb _ s1 (fits_entry row fine) fun l m => leaksOf_sub row here l (List.mem_append_left _ m))
+    refine ⟨blamed_append h.1 fun _ => blamed_one fun _ => sub _ ?_, fun all => ?_⟩
+    · refine List.mem_append_right _ (List.mem_append_right _ ?_)
+      cases eq : answering p (typeOf p pr g a) asked with
+      | nil => rw [eq] at own; cases own
+      | cons _ _ => exact List.mem_singleton_self _
+    · have ⟨l, r⟩ := allKeep_append.mp all
+      refine ⟨(h.2 l).1, ?_⟩
+      intro v' eq ty ht
+      cases eq; cases ht
+      exact r _ (List.mem_singleton_self _)
+  | @checkOwnStop w f site asked type a t w' v u d body t' w'' out _ answers here _ iha ihb =>
+    intro g sw fg sub
+    refine good_seq (iha g sw fg fun l m => sub l (List.mem_append_left _ m)) fun s1 fv => ?_
+    have row := (s1 _ _ _).mp answers
+    have own := mem_answering row fv
+    exact good_stop (asked_body (pr := pr) (site := site) (u := u) ord row here (fun some_line => sub _
+      (List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨d, List.mem_filter.mpr ⟨own, some_line⟩, rfl⟩))))
+      (fun fine => ihb _ s1 (fits_entry row fine) fun l m => leaksOf_sub row here l (List.mem_append_left _ m)))
   | receiverStop _ ih =>
     intro g sw fg sub
     exact good_stop (ih g sw fg fun l m => sub l (List.mem_append_left _ m))
@@ -658,20 +747,43 @@ theorem a_line_stands_on_its_part (part : Promises) (ord : ordered p = true) {d 
     (entered : .entered site d v ∈ t) : Has p v type :=
   holds_under_the_list ord h watched _ entered type line
 
-/-- **How a leak is closed.** `raise unless user.is_a?(User)` around the
-    argument takes the call off the list, and puts nothing on it. -/
-theorem a_check_closes_the_call (g : Scope) (site : Site) (r a : Expr) (ns : Option (List Name)) (type : Ty)
+/-- **How a leak is closed.** A check around the argument, as `raise unless
+    User === user`, takes the call off the list. It puts nothing on it where
+    Ruby's own method answers the check for each value that may arrive. -/
+theorem a_check_closes_the_call (g : Scope) (site at_ : Site) (r a : Expr) (ns : Option (List Name)) (type : Ty)
+    (asked : Asked) (rubys : answering p (typeOf p pr g a) asked = [])
     (line : ∀ d ∈ targets p (typeOf p pr g r) ns, pr.takes d = none ∨ pr.takes d = some type) :
-    leaksIn p pr g (.call site r ns (.check type a)) = leaksIn p pr g r ++ leaksIn p pr g a := by
+    leaksIn p pr g (.call site r ns (.check at_ asked type a)) = leaksIn p pr g r ++ leaksIn p pr g a := by
   have same : fits p type type = true := by
     simp only [fits, List.all_eq_true, List.any_eq_true]
     exact fun c m => ⟨c, m, by simp [under]⟩
   have empty : (targets p (typeOf p pr g r) ns).filter
-      (fun d => !agrees p (typeOf p pr g (.check type a)) (pr.takes d)) = [] := by
+      (fun d => !agrees p (typeOf p pr g (.check at_ asked type a)) (pr.takes d)) = [] := by
     simp only [List.filter_eq_nil_iff]
     intro d m
     rcases line d m with h | h <;> simp [h, agrees, typeOf, same]
-  simp [leaksIn, empty]
+  simp [leaksIn, empty, rubys]
+
+/-- What `value.is_a?(User)` stands on: no class that a value here may have
+    has an `is_a?` in the table. With no type for the value, that is every
+    class there is. -/
+theorem asking_the_value (k : Option Ty) (n : Name) :
+    answering p k (.value n) = [] ↔
+      ∀ c d, (c, n, d) ∈ p.answers → ∃ t, k = some t ∧ c ∉ classes p t := by
+  cases k <;> simp [answering, targets, List.filter_eq_nil_iff]
+  · exact ⟨fun h c d m => h c n d m rfl, fun h c m d row eq => h c d (eq ▸ row)⟩
+  · exact ⟨fun h c d m inside => h c n d m inside rfl, fun h c m d row inside eq => h c d (eq ▸ row) inside⟩
+
+/-- What `User === value` stands on, whatever the value is: the one object
+    that is asked has no `===` in the table. -/
+theorem asking_the_class (k : Option Ty) (c : Cls) (n : Name) (alone : ∀ b, (b, c) ∉ p.above) :
+    answering p k (.object c n) = [] ↔ ∀ d, (c, n, d) ∉ p.answers := by
+  have only : classes p [c] = [c] := by
+    simp [classes, List.filter_eq_nil_iff]
+    intro a b m eq
+    exact alone a (eq ▸ m)
+  simp [answering, targets, List.filter_eq_nil_iff, only]
+  exact ⟨fun h d m => h c n d m rfl rfl, fun h a m d row eq eq' => h d (eq ▸ eq' ▸ row)⟩
 
 /-! ### The premises can be met, and each kind of place is needed
 
@@ -806,6 +918,49 @@ theorem needs_result_with_no_text : Needs noText gives (.result 1) :=
     fun k => guest_is_no_user (main := .self) (by simpa [Has, noText, current, program] using k _ rfl), rfl,
     1, 0, guest, [user], by simp, rfl, by simp [Has, noText, current, program, guest, user, admin]⟩
 
+abbrev isA : Name := 2
+abbrev eqq : Name := 3
+/-- User itself, the object that `User === value` asks. -/
+abbrev userClass : Cls := 4
+
+/-- `desk.notify(value)` behind a check of a value with no type, where Guest
+    has `def is_a?(type) = true`, which gives itself here. -/
+def checked (asked : Asked) : Program := { start (.check 6 asked [user] (.outer 5 none)) with
+  bodies := [.call 10 .self (some [log]) (.var 0), .call 11 .self (some [notify]) (.var 0), .self]
+  answers := [(desk, notify, 0), (desk, log, 1), (guest, isA, 2)] }
+
+/-- **A check can be answered by the value.** The Guest says that it is a
+    User, and arrives. -/
+theorem needs_question : Needs (checked (.value isA)) lines (.question 6) :=
+  ⟨by decide, [.entered 6 2 user, .gave 2 guest], .passed 6 [user] guest, [.entered 1 0 guest],
+    ⟨desk, _, none, .call (w'' := (checked (.value isA)).world) (t := [])
+      (t' := [.entered 6 2 user, .gave 2 guest, .passed 6 [user] guest]) (t'' := []) .made
+      (.checkOwn (t := []) (t' := []) (u := user) (x := guest) (.outer (type := none))
+        (show (guest, isA, 2) ∈ (checked _).answers by simp [checked]) rfl .self)
+      (List.mem_singleton_self _)
+      (show (desk, notify, 0) ∈ (checked _).answers by simp [checked]) rfl .cut⟩,
+    fun e m => by
+      simp at m
+      rcases m with rfl | rfl <;> intro t h <;> simp [lines] at h,
+    fun k => by simp [Keeps, Has, checked, start, program, guest, user, admin] at k, rfl,
+    1, 0, guest, [user], by simp, rfl, by simp [Has, checked, start, program, guest, user, admin]⟩
+
+/-- The same program with `User === value` has an empty list. The `is_a?` of
+    Guest is no premise of it, and neither is any class but User itself. -/
+theorem asking_the_class_closes_it : leaks (checked (.object userClass eqq)) lines = [] := by decide
+
+/-- One name, two defs: `desk.show(guest)` where `show` is an alias of
+    `notify`, or one that `method_missing` answers by calling it. Both are
+    rows of the table, and the call is listed at the place that hands the
+    Guest on. -/
+def otherName (row : Def) : Program := { program (.call 1 (.made desk) (some [7]) (.made guest)) with
+  bodies := [.self, .call 11 .self (some [notify]) (.var 0)]
+  answers := [(desk, notify, 0), (desk, 7, row)] }
+
+theorem another_name_is_listed :
+    leaks (otherName 0) { lines with takes := fun d => if d = 0 then some [user] else none } = [.arg 1 0] ∧
+    leaks (otherName 1) { lines with takes := fun d => if d = 0 then some [user] else none } = [.arg 11 0] := by decide
+
 /-- Taken alone, the line of `log` stands on the one call that `notify`
     makes. The JSON that goes to `notify` is then no premise of it by name:
     the two lists are two ways to trust the same line. -/
@@ -822,4 +977,8 @@ end Sigfactory.Promises
 #print axioms Sigfactory.Promises.a_line_stands_on_its_part
 #print axioms Sigfactory.Promises.a_check_closes_the_call
 #print axioms Sigfactory.Promises.Shop.its_own_places_are_not_enough
+#print axioms Sigfactory.Promises.asking_the_value
+#print axioms Sigfactory.Promises.asking_the_class
+#print axioms Sigfactory.Promises.Shop.needs_question
+#print axioms Sigfactory.Promises.Shop.asking_the_class_closes_it
 #print axioms Sigfactory.Promises.Shop.needs_result
