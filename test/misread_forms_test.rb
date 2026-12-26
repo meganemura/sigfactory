@@ -43,6 +43,16 @@ class MisreadFormsTest < Minitest::Test
     ["order.note ||= (kept = 1)", "order&.note ||= 1", "order&.note = (kept = 1)"].each { |line| assert_empty scan("def get(order) = (#{line})").defs, line }
   end
 
+  def test_a_receiver_read_through_another_name
+    defs = ->(body) { Sigfactory::MisreadForms.scan("def get(x); #{body}; end").defs.keys }
+    ["y = x; y&.to_s and return 0; x", "y = x; x&.to_s and return 0; y", "(y = x)&.to_s and return 0; y",
+     "y = x; z = y; z&.to_s and return 0; x", "y = x; z = y; x&.to_s and return 0; z",
+     "x&.to_s and return 0; { x: }[:x]", "x&.to_s and (case @a when 1 then return 0 else return 1 end); x",
+     "self.top&.to_s and return 0; top", "top()&.to_s and return 0; top", "top&.to_s and return 0; @top",
+     "@top&.to_s and return 0; top"].each { assert_equal [1], defs.call(_1), _1 }
+    ["y = 2; x&.to_s and return 0; y", "x&.to_s and return 0; @x", "x&.to_s and (case @a when 1 then return 0 end); x"].each { assert_empty defs.call(_1), _1 }
+  end
+
   def test_a_local_read_after_a_chain_of_three_terms
     defs = ->(guard) { Sigfactory::MisreadForms.scan("def got(x); #{guard}; x; end").defs.keys }
     ["1", "0", "x", "x.size"].product(["return 4 if true", "raise unless false", "4", "4 if true", "nil"]).each do |middle, last|
