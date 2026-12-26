@@ -6,6 +6,7 @@ require "set"
 require_relative "../next_values"
 require_relative "../parameters"
 require_relative "../trees"
+require_relative "collection_flow"
 
 module Sigfactory
   # Pure: a Ruby text and the calls the checker found in it in, the defs that hold a form which the checkers read
@@ -76,7 +77,7 @@ module Sigfactory
       return NextValues::NONE unless blocks || safe || taken.any? || left.any?
 
       reason = ->(node, ends) { "it takes the value of a multiple assignment" if node.is_a?(Prism::MultiWriteNode) && taken[node.location.start_offset] == ends }
-      within = found(text) { |node| reason.(node, false) || (misread(node) if blocks) || (unread_write(node) if safe) || ("it leaves with a safe call and `and`" if node.is_a?(Prism::AndNode) && left.include?(node.location.start_offset)) }
+      within = found(text) { |node| reason.(node, false) || (misread(node) if blocks) || (unread_write(node) if safe) || ("it reads a receiver again after a safe call with `and`" if node.is_a?(Prism::AndNode) && left.include?(node.location.start_offset)) }
       return within unless taken.value?(true)
 
       # Where the def alone gives the value, no write in it holds it.
@@ -197,7 +198,7 @@ module Sigfactory
         nodes = [[scope, false]] #: Array[[Prism::Node, bool]]
         nodes.each do |node, again|
           again ||= [Prism::BlockNode, Prism::LambdaNode, Prism::WhileNode, Prism::UntilNode, Prism::ForNode].any? { node.is_a?(_1) }
-          if node.is_a?(Prism::AndNode) && leaves?(node.right)
+          if node.is_a?(Prism::AndNode) && (leaves?(node.right) || chain?(node))
             ands << [node, again]
           elsif node.is_a?(Prism::OrNode) && leaves?(node.right)
             # !(a&.m and b) or return leaves on the same path.
@@ -209,14 +210,108 @@ module Sigfactory
           node.compact_child_nodes.each { |child| NextValues::SCOPES.any? { child.is_a?(_1) } ? scopes << child : nodes << [child, again] }
         end
         ands.each do |one, again|
-          on = safe_receivers(one.left)
+          on = safe_receivers(one.left).uniq
           next if on.empty?
 
           at = one.location
-          found << at.start_offset if nodes.any? { |node, _| (again || node.location.start_offset >= at.end_offset) && on.include?(node.slice) }
+          copy_names(on, nodes, at.end_offset)
+          found << at.start_offset if nodes.any? { |node, _| (again || node.location.start_offset >= at.end_offset) && on.include?(read_name(node)) }
         end
       end
       found
+    end
+
+    # The receiver can be read through a copy made before the exit,
+    # including a copy made by the receiver expression itself.
+    # @rbs on: Array[String]
+    # @rbs nodes: Array[[Prism::Node, bool]]
+    # @rbs finish: Integer
+    #: (Array[String], Array[[Prism::Node, bool]], Integer) -> void
+    def self.copy_names(on, nodes, finish)
+      pairs = [] #: Array[[String, String]]
+      nodes.each do |node, _|
+        next if node.location.end_offset > finish
+
+        case node
+        when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode
+          CollectionFlow.ends(node.value).each { |value| pairs << [node.name.to_s, read_name(value)] }
+        when Prism::MultiWriteNode
+          CollectionFlow.ends(node.value).each { |value| parallel_copies(node, value, pairs) }
+        end
+      end
+      loop do
+        before = on.size
+        pairs.each { |pair| on.replace(on | pair) if on.intersect?(pair) }
+        break if before == on.size
+      end
+    end
+
+    # The targets beside a rest argument take values from the corresponding
+    # ends. A rest target itself holds a new array, not the original value.
+    # @rbs node: Prism::MultiWriteNode | Prism::MultiTargetNode
+    # @rbs value: Prism::Node
+    # @rbs pairs: Array[[String, String]]
+    #: (Prism::MultiWriteNode | Prism::MultiTargetNode, Prism::Node, Array[[String, String]]) -> void
+    def self.parallel_copies(node, value, pairs)
+      return unless value.is_a?(Prism::ArrayNode)
+
+      left = node.lefts
+      right = node.rights
+      elements = value.elements
+      prefix = elements.take_while { !_1.is_a?(Prism::SplatNode) }
+      suffix = elements.reverse.take_while { !_1.is_a?(Prism::SplatNode) }
+      # If only one element remains for two trailing targets, it goes
+      # to the first of them. A splat of unknown length can shift it.
+      remaining = [elements.size - left.size, 0].max
+      fixed = prefix.size == elements.size
+      (left + right).each_with_index do |target, index|
+        parts = if index < left.size
+                  [prefix.at(index)].compact
+                elsif fixed
+                  [elements.at(index + [remaining - right.size, 0].max)].compact
+                else
+                  suffix.take(right.size - (index - left.size))
+                end
+        parts.flat_map { CollectionFlow.ends(_1) }.each do |source|
+          case target
+          when Prism::LocalVariableTargetNode, Prism::InstanceVariableTargetNode
+            pairs << [target.name.to_s, read_name(source)]
+          when Prism::MultiTargetNode
+            parallel_copies(target, source, pairs)
+          end
+        end
+      end
+    end
+
+    # A bare call may read the variable of its name. Match top, top()
+    # and self.top with @top. A local is distinct even in a short hash.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> String
+    def self.read_name(node)
+      case node
+      when Prism::ParenthesesNode
+        return read_name(node.body) if node.body
+      when Prism::StatementsNode
+        return read_name(node.body.last) unless node.body.empty?
+      when Prism::LocalVariableReadNode, Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode
+        return node.name.to_s
+      end
+      return "@#{node.name}" if node.is_a?(Prism::CallNode) && node.arguments.nil? && !node.block && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+
+      node.slice
+    end
+
+    # In x&.size and 1 and y the checkers can lose nil from the local
+    # even when y does not leave. A literal boolean or nil in the middle
+    # keeps both paths, as does a read of an instance variable.
+    # @rbs node: Prism::AndNode
+    #: (Prism::AndNode) -> bool
+    def self.chain?(node)
+      inner = conjunction(node.left) or return false
+      case inner.right
+      when Prism::TrueNode, Prism::FalseNode, Prism::NilNode then false
+      else safe_receivers(inner.left).any? { _1.match?(/\A[[:lower:]_][[:alnum:]_]*\z/) }
+      end
     end
 
     # @rbs node: Prism::Node?
@@ -245,8 +340,8 @@ module Sigfactory
         on = node.receiver or return []
         safe ||= node.safe_navigation?
         found = safe_receivers(on, safe)
-        safe ? [on.slice, *found] : found
-      else safe && node ? [node.slice] : []
+        safe ? [read_name(on), *found] : found
+      else safe && node ? [read_name(node)] : []
       end
     end
 
@@ -256,6 +351,11 @@ module Sigfactory
     def self.leaves?(node)
       case node
       when Prism::AndNode, Prism::OrNode then leaves?(node.right)
+      when Prism::IfNode then leaves?(node.statements) && leaves?(node.subsequent)
+      when Prism::UnlessNode then leaves?(node.statements) && leaves?(node.else_clause)
+      when Prism::CaseNode then leaves?(node.else_clause) && node.conditions.all? { leaves?(_1) }
+      when Prism::WhenNode, Prism::ElseNode then leaves?(node.statements)
+      when Prism::RescueModifierNode then leaves?(node.expression) && leaves?(node.rescue_expression)
       when Prism::BeginNode then leaves?(node.statements)
       when Prism::ParenthesesNode then leaves?(node.body)
       when Prism::StatementsNode then leaves?(node.body.last)

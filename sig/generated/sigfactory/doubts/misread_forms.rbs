@@ -114,6 +114,35 @@ module Sigfactory
     # : (Prism::Node) -> Set[Integer]
     def self.left_behind: (Prism::Node) -> Set[Integer]
 
+    # The receiver can be read through a copy made before the exit,
+    # including a copy made by the receiver expression itself.
+    # @rbs on: Array[String]
+    # @rbs nodes: Array[[Prism::Node, bool]]
+    # @rbs finish: Integer
+    # : (Array[String], Array[[Prism::Node, bool]], Integer) -> void
+    def self.copy_names: (Array[String], Array[[ Prism::Node, bool ]], Integer) -> void
+
+    # The targets beside a rest argument take values from the corresponding
+    # ends. A rest target itself holds a new array, not the original value.
+    # @rbs node: Prism::MultiWriteNode | Prism::MultiTargetNode
+    # @rbs value: Prism::Node
+    # @rbs pairs: Array[[String, String]]
+    # : (Prism::MultiWriteNode | Prism::MultiTargetNode, Prism::Node, Array[[String, String]]) -> void
+    def self.parallel_copies: (Prism::MultiWriteNode | Prism::MultiTargetNode, Prism::Node, Array[[ String, String ]]) -> void
+
+    # A bare call may read the variable of its name. Match top, top()
+    # and self.top with @top. A local is distinct even in a short hash.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String
+    def self.read_name: (Prism::Node) -> String
+
+    # In x&.size and 1 and y the checkers can lose nil from the local
+    # even when y does not leave. A literal boolean or nil in the middle
+    # keeps both paths, as does a read of an instance variable.
+    # @rbs node: Prism::AndNode
+    # : (Prism::AndNode) -> bool
+    def self.chain?: (Prism::AndNode) -> bool
+
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> Prism::AndNode?
     def self.conjunction: (Prism::Node?) -> Prism::AndNode?
