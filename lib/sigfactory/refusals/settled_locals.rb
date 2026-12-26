@@ -43,6 +43,10 @@ module Sigfactory
   class SettledLocals
     NIL = /\A(?:Type `nil` does not have method|Cannot pass a value of type `nil` as an argument)/ #: Regexp
 
+    # Steep can retain NilClass after a truth test on a local narrowed
+    # with NilClass === value. Only String is left for this argument.
+    STRING_ARGUMENT = /\ACannot pass a value of type `\((?:::NilClass \| ::String|::String \| ::NilClass)\)` as an argument of type `::[Ss]tring`\z/ #: Regexp
+
     READER = /\AType `\((?:::String \| nil|nil \| ::String)\)` does not have method/ #: Regexp
 
     # The statements that hold only where their argument is not nil.
@@ -56,6 +60,7 @@ module Sigfactory
     ONCE = %i[tap then yield_self transaction with_lock synchronize silence travel_to freeze_time timeout perform_enqueued_jobs with_connection uncached].freeze #: Array[Symbol]
 
     # @rbs @text: ^(String) -> String?
+    # @rbs @exposed: ^() -> bool
     # @rbs @defines: ^(String, String?) -> bool
     # @rbs @trees: Hash[String, Prism::ProgramNode]
 
@@ -63,8 +68,10 @@ module Sigfactory
     # an object of the class where the text names it.
     # @rbs defines: ^(String, String?) -> bool
     # @rbs &text: (String) -> String?
-    #: (^(String, String?) -> bool) { (String) -> String? } -> void
-    def initialize(defines, &text)
+    # @rbs exposed: ^() -> bool
+    #: (^(String, String?) -> bool, ?exposed: ^() -> bool) { (String) -> String? } -> void
+    def initialize(defines, exposed: -> { true }, &text)
+      @exposed = exposed
       @defines = defines
       @text = text
       @trees = {}
@@ -73,7 +80,7 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
     def settled?(diagnostic)
-      return false unless [NIL, READER].any? { _1.match?(diagnostic.message) }
+      return false unless [NIL, READER, STRING_ARGUMENT].any? { _1.match?(diagnostic.message) }
 
       text = @text.call(diagnostic.path) or return false
       program = @trees[diagnostic.path] ||= Trees.parse(text).value
@@ -82,6 +89,8 @@ module Sigfactory
       read = way.last
       case read
       when Prism::LocalVariableReadNode
+        return tested_string?(way, read) && !@exposed.call if STRING_ARGUMENT.match?(diagnostic.message)
+
         NIL.match?(diagnostic.message) && once?(way, read.name) && above?(way) { said(_1, read.name) }
       when Prism::CallNode
         local = read.receiver
@@ -95,6 +104,61 @@ module Sigfactory
     end
 
     private
+
+    # Require the first argument of a direct call as the first statement
+    # under the test. A block, an earlier argument or a computed receiver
+    # could change the local before the read.
+    # @rbs way: Array[Prism::Node]
+    # @rbs read: Prism::LocalVariableReadNode
+    #: (Array[Prism::Node], Prism::LocalVariableReadNode) -> bool
+    def tested_string?(way, read)
+      args = way[-2]
+      call = way[-3]
+      return false unless args.is_a?(Prism::ArgumentsNode) && args.arguments.first.equal?(read) && call.is_a?(Prism::CallNode)
+      return false unless call.receiver.nil? || call.receiver.is_a?(Prism::ConstantReadNode) || call.receiver.is_a?(Prism::SelfNode)
+
+      body = way[-4]
+      guard = way[-5]
+      return false unless body.is_a?(Prism::StatementsNode) && body.body.first.equal?(call)
+      return false unless guard.is_a?(Prism::IfNode) && guard.statements.equal?(body)
+
+      test = guard.predicate
+      return false unless test.is_a?(Prism::LocalVariableReadNode) && test.name == read.name
+
+      # Constant lookup may invoke const_missing. Even a closure that
+      # never mentions the local can expose its binding to that callback.
+      # Allow only the argument list and the class check before the test.
+      body_of_method = way[-6]
+      scope = way[-7]
+      return false unless scope.is_a?(Prism::DefNode) && scope.body.equal?(body_of_method) && body_of_method.is_a?(Prism::StatementsNode)
+      return false unless (params = scope.parameters) && params.compact_child_nodes.all? { _1.is_a?(Prism::RequiredParameterNode) }
+      return false unless params.requireds.any? { _1.is_a?(Prism::RequiredParameterNode) && _1.name == read.name }
+
+      first, second = body_of_method.body
+      first.equal?(guard) || (second.equal?(guard) && checked_argument?(first, read.name))
+    end
+
+    # @rbs node: Prism::Node?
+    # @rbs name: Symbol
+    #: (Prism::Node?, Symbol) -> bool
+    def checked_argument?(node, name)
+      return false unless node.is_a?(Prism::UnlessNode) && node.else_clause.nil?
+      check = node.predicate
+      return false unless check.is_a?(Prism::OrNode)
+
+      tests = [check.left, check.right].map do |arm|
+        next unless arm.is_a?(Prism::CallNode) && arm.name == :=== && !arm.block
+        next unless arm.receiver.is_a?(Prism::ConstantReadNode) && of?(arm.arguments&.arguments&.first, name) && arm.arguments&.arguments&.one?
+
+        arm.receiver.slice
+      end
+      return false unless tests.include?("NilClass") && tests.include?("String")
+
+      statements = node.statements&.body || []
+      stop = statements.first
+      statements.one? && stop.is_a?(Prism::CallNode) && stop.name == :raise && !stop.receiver && !stop.block &&
+        (stop.arguments&.arguments || []).all? { _1.is_a?(Prism::ConstantReadNode) || _1.is_a?(Prism::StringNode) }
+    end
 
     # The nodes from the file down to the value that the diagnostic refuses:
     # the receiver of the call whose name it points at, or the argument.
