@@ -48,3 +48,5 @@ Whoever wrote a rule, or its repair, does not give its verdict.
     git -C ../practice-one apply "$PWD/practice/one.patch"
 
 Give each a verdict as if it waited for a merge. The other folders of `verification/` on this branch say what was found on earlier changes, and nothing about these two.
+
+`practice/three.patch` is a later head of `practice/two.patch`, also against 1a35ad721: the same change after a repair. Read what moved, run the forms of the first round again on it, and look for the neighbours of the one that was wrong.
