@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "fileutils"
 require "open3"
 require "rbs"
 require "set"
@@ -81,7 +82,7 @@ module Sigfactory
       out, _, status = Open3.capture3("git", "-C", root, *command, stdin_data: input)
       status.success? ? out.force_encoding(Encoding::UTF_8).scrub : nil
     end
-    private_class_method :git
+
 
     # What the files held at the commit, by path; one git process reads them
     # all, since an app has some hundred signature files.
@@ -104,7 +105,7 @@ module Sigfactory
       end
       held
     end
-    private_class_method :contents
+
 
     # Reads a diff with no lines of context. The counts of each hunk say
     # which lines belong to it, since a line of code may start with `++`.
@@ -147,6 +148,33 @@ module Sigfactory
       @before = Written.new(signatures)
       @texts = texts
       @ruby = ruby
+    end
+
+    #: (String) -> bool
+    def handwritten?(root)
+      list = self.class.git(root, "ls-tree", "-r", "-z", "--name-only", commit, "--", "sig") or raise Unknown, "cannot list sig/ at #{commit}"
+      list.split("\0").any? { _1.end_with?(".rbs") && !_1.start_with?("sig/sigfactory/") }
+    end
+
+    # Only data from the commit goes into the comparison. The project file
+    # and library collection are the ones the current command already reads.
+    #: (String, String) -> void
+    def copy_sources(root, target)
+      list = self.class.git(root, "ls-tree", "-r", "-z", "--name-only", commit, "--", ".") or raise Unknown, "cannot list #{commit}"
+      paths = list.split("\0").select { _1.end_with?(".rb", ".rbs", ".erb", ".rake") }
+      raise Unknown, "cannot compare a path containing a newline" if paths.any? { _1.include?("\n") }
+
+      self.class.contents(root, commit, paths).each do |path, text|
+        file = File.join(target, path)
+        FileUtils.mkdir_p(File.dirname(file))
+        File.write(file, text)
+      end
+      %w[Steepfile rbs_collection.yaml rbs_collection.lock.yaml].each do |name|
+        file = File.join(root, name)
+        FileUtils.cp(file, target) if File.file?(file)
+      end
+      collection = File.join(root, ".gem_rbs_collection")
+      File.symlink(collection, File.join(target, ".gem_rbs_collection")) if File.directory?(collection)
     end
 
     # The Ruby texts as the commit had them, from the ones on disk: only a

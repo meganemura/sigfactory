@@ -61,6 +61,11 @@ module Sigfactory
     # : (Array[String]) -> Integer
     def run: (Array[String]) -> Integer
 
+    # Use today's declarations of the libraries on both sides. No config,
+    # rails runner or executable from the base revision is run.
+    # : (Facts) -> Array[PatchLeaks::Entry]?
+    def patch_entries: (Facts) -> Array[PatchLeaks::Entry]?
+
     private
 
     # Says what to write where the config sets a switch by an old name. It
@@ -94,6 +99,9 @@ module Sigfactory
     # @rbs ref: String
     # : (String) -> Integer
     def signatures_since: (String) -> Integer
+
+    # : (Change, Facts) -> Integer
+    def leaks_since: (Change, Facts) -> Integer
 
     # The folders whose code is not the app's own to a reader of a patch.
     NO_APP_CODE: Array[String]
@@ -314,6 +322,10 @@ module Sigfactory
     # @rbs json: bool
     # : (Array[String], json: bool) -> Integer
     def leaks: (Array[String], json: bool) -> Integer
+
+    # Both commands must judge the same written types with the same rules.
+    # : (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [Array[HandLines::Claim], Array[Leaks::Leak], Integer]?
+    def leak_report: (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [ Array[HandLines::Claim], Array[Leaks::Leak], Integer ]?
 
     # A written type belongs to no checked file, so only a run over the whole
     # project lists it.

@@ -1,0 +1,39 @@
+# Generated from lib/sigfactory/patch_leaks.rb with RBS::Inline
+
+module Sigfactory
+  # A location explains a leak to the reader. It cannot identify a leak
+  # across edits, since inserting a line moves every location below it.
+  module PatchLeaks
+    class Entry < Data
+      attr_reader leak(): Leaks::Leak
+
+      attr_reader source(): String
+
+      def self.new: (Leaks::Leak leak, String source) -> instance
+                  | (leak: Leaks::Leak, source: String) -> instance
+
+      def self.members: () -> [ :leak, :source ]
+
+      def members: () -> [ :leak, :source ]
+    end
+
+    # : (Array[Leaks::Leak]) { (String) -> String? } -> Array[Entry]
+    def self.entries: (Array[Leaks::Leak]) { (String) -> String? } -> Array[Entry]
+
+    # Match occurrences one for one. Prefer a surviving subject to a rename
+    # so a second copy cannot consume the evidence for the original.
+    # : (Array[Entry], Array[Entry]) -> [Array[Entry], Integer]
+    def self.compare: (Array[Entry], Array[Entry]) -> [ Array[Entry], Integer ]
+
+    # : (Entry) -> String
+    def self.reason: (Entry) -> String
+
+    # : (String) -> String
+    def self.shape: (String) -> String
+
+    # A guard belongs immediately before the value it checks. Avoid
+    # guessing a class for structural types or evaluating a call twice.
+    # : (Entry) -> String?
+    def self.advice: (Entry) -> String?
+  end
+end

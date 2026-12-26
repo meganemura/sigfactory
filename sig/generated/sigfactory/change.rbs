@@ -68,6 +68,14 @@ module Sigfactory
     # : (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String]) -> void
     def initialize: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String]) -> void
 
+    # : (String) -> bool
+    def handwritten?: (String) -> bool
+
+    # Only data from the commit goes into the comparison. The project file
+    # and library collection are the ones the current command already reads.
+    # : (String, String) -> void
+    def copy_sources: (String, String) -> void
+
     # The Ruby texts as the commit had them, from the ones on disk: only a
     # file that the change names had another text, or none.
     # @rbs now: Hash[String, String]

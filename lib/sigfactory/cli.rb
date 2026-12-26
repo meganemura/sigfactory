@@ -5,6 +5,7 @@ require "digest"
 require "fileutils"
 require "json"
 require "optparse"
+require "tmpdir"
 require_relative "refusals/answering_classes"
 require_relative "asked_first"
 require_relative "assigned"
@@ -18,6 +19,7 @@ require_relative "change"
 require_relative "leaks"
 require_relative "patched_signatures"
 require_relative "patch_forms"
+require_relative "patch_leaks"
 require_relative "reached_calls"
 require_relative "refusals/handed_nils"
 require_relative "refusals/module_self"
@@ -217,6 +219,19 @@ module Sigfactory
       2
     end
 
+    # Use today's declarations of the libraries on both sides. No config,
+    # rails runner or executable from the base revision is run.
+    #: (Facts) -> Array[PatchLeaks::Entry]?
+    def patch_entries(facts)
+      texts = signature_texts
+      return [] if texts.empty?
+
+      project = open_project
+      read_as(project, facts)
+      result = leak_report(texts, project, declarations(project), facts, outlines(project, facts)) or return nil
+      PatchLeaks.entries(result[1]) { text_of(_1) }
+    end
+
     private
 
     # Says what to write where the config sets a switch by an old name. It
@@ -294,7 +309,7 @@ module Sigfactory
     def signatures_since(ref)
       change = Change.since(@workspace.root, ref)
       prepared = prepare(frozen: false) or return 2
-      project, = prepared
+      project, facts, = prepared
       # A test calls the app and is no part of it. A migration runs once.
       texts = ruby_texts(project, every: true)
       signatures = Dir.glob(File.join(@workspace.root, Workspace::SIGNATURES, "**/*.rbs")).sort.map { File.read(_1, encoding: "UTF-8") }
@@ -302,7 +317,7 @@ module Sigfactory
       rows = rows.reject { _1.path.start_with?(*NO_APP_CODE) }
       if rows.empty?
         @err.puts "sigfactory: the change since #{ref} touches no method and alters no signature"
-        return 0
+        return leaks_since(change, facts)
       end
 
       @out.puts PatchedSignatures.text(rows)
@@ -314,10 +329,37 @@ module Sigfactory
       findings.each { @out.puts "", _1 }
       rest = unknown.size - findings.size
       @err.puts "sigfactory: #{count(rest, "new untyped result")} with no known rewrite" if rest.positive?
-      findings.empty? ? 0 : 1
+      status = leaks_since(change, facts)
+      status.zero? && !findings.empty? ? 1 : status
     rescue Change::Unknown => e
       @err.puts "sigfactory: #{e.message}"
       2
+    end
+
+    #: (Change, Facts) -> Integer
+    def leaks_since(change, facts)
+      return 0 if signature_texts.empty? && !change.handwritten?(@workspace.root)
+      unless facts.infer_types
+        @err.puts "sigfactory: comparing written types requires Sigfactory.infer_types = true"
+        return 2
+      end
+
+      @err.puts "sigfactory: comparing Ruby and RBS with the current app's boot facts and libraries on both sides"
+      before = Dir.mktmpdir do |dir|
+        change.copy_sources(@workspace.root, dir)
+        File.write(File.join(dir, "base.gemspec"), "") if @workspace.plain?
+        CLI.new(root: dir, stdout: @out, stderr: @err, contracts: @workspace.contracts).patch_entries(facts)
+      end
+      return 2 unless before
+
+      after = patch_entries(facts) or return 2
+      fresh, fixed = PatchLeaks.compare(before, after)
+      messages = fresh.filter_map { PatchLeaks.advice(_1) }.uniq
+      messages.each { @out.puts _1 }
+      @err.puts "sigfactory: #{count(fixed, "leak")} removed" if fixed.positive?
+      other = fresh.count { PatchLeaks.advice(_1).nil? }
+      @err.puts "sigfactory: #{count(other, "new leak")} without a known rewrite" if other.positive?
+      messages.empty? ? 0 : 1
     end
 
     # The folders whose code is not the app's own to a reader of a patch.
@@ -950,21 +992,29 @@ module Sigfactory
         return 2
       end
 
-      judged = Declarations.read(@workspace.root, project.libraries(SIGNATURE), cache: File.join(@workspace.root, Workspace::CACHE), own: false)
-      early = Leaks::Early.new(variables: [], openings: {})
-      # A round can remove the last file under a namespace. Restore the
-      # whole tree even when a later round fails.
-      @workspace.holding_signatures { write_signatures(project, facts, declared, sources, judged:, early:) }
-      answer = @workspace.judged or return 2
-      claims, found = Leaks.of(texts, answer, early) { text_of(_1) }
+      result = leak_report(texts, project, declared, facts, sources) or return 2
+      claims, found, rounds = result
       unless paths.empty?
         claims = claims.select { paths.include?(_1.path) }
         found = found.select { paths.include?(_1.path) }
       end
       found.each { @out.puts(json ? JSON.generate(_1.to_h) : "#{_1.path}:#{_1.line}: #{_1.kind} to #{_1.subject}: #{_1.what}#{" (#{_1.at})" if _1.at}") }
       open = found.map { [_1.path, _1.line, _1.subject] }.uniq.size
-      @err.puts "#{count(claims.size, "type")} written by hand; #{open} with a leak, #{count(found.size, "leak")} at #{count(found.filter_map(&:at).uniq.size, "place")}; #{count(answer.rounds, "round")}"
+      @err.puts "#{count(claims.size, "type")} written by hand; #{open} with a leak, #{count(found.size, "leak")} at #{count(found.filter_map(&:at).uniq.size, "place")}; #{count(rounds, "round")}"
       0
+    end
+
+    # Both commands must judge the same written types with the same rules.
+    #: (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [Array[HandLines::Claim], Array[Leaks::Leak], Integer]?
+    def leak_report(texts, project, declared, facts, sources)
+      judged = Declarations.read(@workspace.root, project.libraries(SIGNATURE), cache: File.join(@workspace.root, Workspace::CACHE), own: false)
+      early = Leaks::Early.new(variables: [], openings: {})
+      # A round can remove the last file under a namespace. Restore the
+      # whole tree even when a later round fails.
+      @workspace.holding_signatures { write_signatures(project, facts, declared, sources, judged:, early:) }
+      answer = @workspace.judged or return nil
+      claims, found = Leaks.of(texts, answer, early) { text_of(_1) }
+      [claims, found, answer.rounds]
     end
 
     # A written type belongs to no checked file, so only a run over the whole
