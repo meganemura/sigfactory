@@ -935,23 +935,28 @@ module Sigfactory
       return false unless body.is_a?(Prism::StatementsNode)
 
       unused = ->(part) { !part || Trees.nodes(part).none? { _1.is_a?(Prism::LocalVariableReadNode) && _1.name.to_s == name } } #: ^(Prism::Node?) -> bool
-      body.body.each_with_index do |part, index|
-        last = index == body.body.size - 1
+      # A skipped conversion need not be the last expression. Keep looking
+      # for a later use that the caller cannot skip.
+      optional = false
+      body.body.each do |part|
         case part
         when Prism::IfNode, Prism::UnlessNode
           return false unless unused.call(part.predicate)
 
-          other = part.is_a?(Prism::IfNode) ? part.subsequent : part.else_clause
-          return true if last && (unused.call(part.statements) || unused.call(other))
-
           exit = part.statements&.body&.first
           return true if exit.is_a?(Prism::ReturnNode) && unused.call(exit)
+
+          other = part.is_a?(Prism::IfNode) ? part.subsequent : part.else_clause
+          return false unless unused.call(part.statements) || unused.call(other)
         when Prism::AndNode, Prism::OrNode
-          return true if last && unused.call(part.left)
+          return false unless unused.call(part.left)
+        else
+          return false unless unused.call(part)
+          next
         end
-        return false unless unused.call(part)
+        optional = true unless unused.call(part)
       end
-      false
+      optional
     end
 
     # What is asked beside a class: the methods that its signature shows are
