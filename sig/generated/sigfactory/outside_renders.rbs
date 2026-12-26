@@ -61,8 +61,9 @@ module Sigfactory
     end
 
     # @rbs text: String
-    # : (String) -> Array[Found]
-    def self.scan: (String) -> Array[Found]
+    # @rbs inherited: Hash[Symbol, Set[Symbol]]
+    # : (String, ?Hash[Symbol, Set[Symbol]]) -> Array[Found]
+    def self.scan: (String, ?Hash[Symbol, Set[Symbol]]) -> Array[Found]
 
     # Whether the text hands a controller's class, or what that class gives,
     # to anything but a call on it.
@@ -92,10 +93,24 @@ module Sigfactory
     # : (Prism::Node?) -> bool
     def self.asked_in_turn?: (Prism::Node?) -> bool
 
+    # A class can inherit its initializer from another file. Reopenings
+    # and qualified names share the last component of the class name.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Hash[Symbol, Set[Symbol]]
+    def self.stored_in: (Array[String]) -> Hash[Symbol, Set[Symbol]]
+
+    # A caller can hand a service ApplicationController.renderer without
+    # the controller's name appearing anywhere in the service's file.
+    # @rbs scope: Prism::Node
+    # : (Prism::Node) -> Set[Symbol]
+    def self.kept: (Prism::Node) -> Set[Symbol]
+
     # @rbs node: Prism::Node
     # @rbs around: String -- the def that holds the node, or the whole text
-    # : (Prism::Node, String) -> Array[Found]
-    def self.walk: (Prism::Node, String) -> Array[Found]
+    # @rbs stored: Set[Symbol]
+    # @rbs inherited: Hash[Symbol, Set[Symbol]]
+    # : (Prism::Node, String, Hash[Symbol, Set[Symbol]], ?Set[Symbol]) -> Array[Found]
+    def self.walk: (Prism::Node, String, Hash[Symbol, Set[Symbol]], ?Set[Symbol]) -> Array[Found]
 
     # Whether the words around the receiver of a call say that it may render
     # a page of the app, and nil for a call on self.
