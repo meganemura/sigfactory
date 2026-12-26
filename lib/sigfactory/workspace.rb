@@ -619,7 +619,10 @@ module Sigfactory
     #: () -> [Hash[String, String], Set[String]]
     def code_texts
       @code_texts ||= begin
-        files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.reject { %w[.git .sigfactory].include?(_1.split("/").first) || _1.match?(INSTALLED_GEMS) }
+        files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.reject { %w[.git .sigfactory].include?(_1.split("/").first) }
+        roots = local_gems | ToolFiles.locked(bundled)
+        libraries, files = files.partition { _1.start_with?(*roots) }
+        files.reject! { _1.match?(INSTALLED_GEMS) }
         written = files.select { File.basename(_1) == CALLS }.flat_map { copies(File.dirname(_1)) }.to_set
         gone = @replaced
         files = files.reject { written.include?(_1) || (gone && _1.start_with?(gone)) }
@@ -633,14 +636,42 @@ module Sigfactory
           listing = true if added.each_value.any? { LoadedFiles.unspelled?(_1) }
           paths |= listed(apart) if listing
           apart -= paths
+          loaded = ToolFiles.loaded_gems(libraries, added, INSTALLED_GEMS)
+          libraries -= loaded
+          paths.concat(loaded)
           added = paths.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
           found.merge!(added)
         end
         # The texts hold a shell script as the Ruby in it, or as Ruby where
         # it happens to parse, so ToolFiles gets it as it is written too.
         commands = files.select { _1.match?(ToolFiles::COMMANDS) && File.extname(_1) != ".rb" && File.file?(File.join(@root, _1)) }.map { File.binread(File.join(@root, _1)) }.grep_v(/\A#!.*ruby/)
-        [found, ToolFiles.of(found, lock: bundled, commands:)] #: [Hash[String, String], Set[String]]
+        [found, ToolFiles.of(found, commands:).merge(libraries)] #: [Hash[String, String], Set[String]]
       end
+    end
+
+    # Reflect.library_folders reads each activated gem at its full path.
+    # Only count a copy in this bundle's store, never the store itself,
+    # an unrelated checkout, or a directory named vendor/cache alone.
+    #: () -> Array[String]
+    def local_gems
+      return [] unless defined?(Bundler) && Bundler.respond_to?(:app_cache)
+
+      root = File.realpath(@root)
+      return [] unless File.realpath(Bundler.root.to_s) == root
+
+      stores = [Bundler.app_cache, Bundler.bundle_path].map { File.expand_path(_1.to_s) }
+      stores.select! { |dir| dir.start_with?("#{root}/") && File.directory?(dir) && File.realpath(dir) == dir }
+      return [] if stores.empty?
+
+      Gem.loaded_specs.values.filter_map do |spec|
+        path = File.expand_path(spec.full_gem_path)
+        next unless stores.any? { path.start_with?("#{_1}/") }
+        next unless File.directory?(path) && File.realpath(path) == path
+
+        "#{path.delete_prefix("#{root}/")}/"
+      end
+    rescue SystemCallError, ArgumentError, Bundler::BundlerError
+      []
     end
 
     # The text of the lock that Bundler reads in the app's folder.

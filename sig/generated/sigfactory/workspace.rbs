@@ -293,6 +293,12 @@ module Sigfactory
     # : () -> [Hash[String, String], Set[String]]
     def code_texts: () -> [ Hash[String, String], Set[String] ]
 
+    # Reflect.library_folders reads each activated gem at its full path.
+    # Only count a copy in this bundle's store, never the store itself,
+    # an unrelated checkout, or a directory named vendor/cache alone.
+    # : () -> Array[String]
+    def local_gems: () -> Array[String]
+
     # The text of the lock that Bundler reads in the app's folder.
     # : () -> String?
     def bundled: () -> String?

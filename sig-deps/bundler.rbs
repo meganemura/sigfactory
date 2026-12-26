@@ -2,6 +2,10 @@
 # own bundle, and that Reflect reads to tell a gem's directories from the
 # app's. Bundler ships no signatures.
 module Bundler
+  class BundlerError < StandardError
+  end
+  def self.root: () -> Pathname
+  def self.app_cache: () -> Pathname
   def self.with_original_env: [T] () { () -> T } -> T
   def self.bundle_path: () -> Pathname
 end
