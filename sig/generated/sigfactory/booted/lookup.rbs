@@ -12,6 +12,8 @@ module Sigfactory
   module Lookup
     SAME: UnboundMethod
 
+    SUPERCLASS: UnboundMethod
+
     NAME: UnboundMethod
 
     ANCESTORS: UnboundMethod
