@@ -20,3 +20,5 @@ Give the form files with their full path. `MISSED` is a broken line with no row.
 ## At f9cff5c20
 
 All 50 forms of `forms.rb` and 42 of 43 of `arguments.rb` are named, the last one by its own name. `fills.rb` has 39 more ways to put a value into a list or a hash after the line, and lists of procs whose parentheses count: all named. Many stand on the rule's own word alone, with no place.
+
+`checked.rb` has 62 lines whose value a check in the code seems to settle, and three controls where it does. At 9f645a6d5 two of them are missed: an `attr_writer` that a class below replaces, and an argument checked by a `===` that the code replaced. Both have a row at f9cff5c20.

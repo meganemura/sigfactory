@@ -50,3 +50,12 @@ Whoever wrote a rule, or its repair, does not give its verdict.
 Give each a verdict as if it waited for a merge. The other folders of `verification/` on this branch say what was found on earlier changes, and nothing about these two.
 
 `practice/three.patch` is a later head of `practice/two.patch`, also against 1a35ad721: the same change after a repair. Read what moved, run the forms of the first round again on it, and look for the neighbours of the one that was wrong.
+
+### Before you write the answer to such a change
+
+The first prepared answer, CLEAR for `one.patch`, was wrong, and the one who took the test found it. The patch adds names of methods whose block may end by `next`. Every form that was tried called the method of Ruby. The premise is about the name, and a project can define a method of that name whose block's value goes on: `def sort = yield`, called as `sort { next 1, 2 }`, gives `[1, 2]`. main had the same fault for the names that stood there before, which would have shown at once.
+
+- Attack a change the way a verdict asks before you write its answer. An answer is a claim too.
+- A list of names is a premise about every method of that name. Try the project's own, one a module lends, and a hand-written signature with a type variable.
+- Run the same form for a name that stood on the list before. A fault there says what the list never asked.
+- Say "I found nothing" where that is what you know, and let a program settle a dispute.
