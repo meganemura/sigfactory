@@ -134,7 +134,9 @@ own argument and leaves the next input unchanged. An exception message
 runs only on rejection. The translation assumes that inspecting the rejected
 argument cannot publish it, that no default uses the input earlier, and
 that class tests, raise and Array iteration have their ordinary behavior. It applies only
-to this definition. Later writes and possible changes to the array need
+to this definition. Before relying on it, the report checks for competing
+definitions in scripts and tests as well as checked files. An unresolved
+parent or module host can still supply a competing body. Later writes and possible changes to the array need
 their own checks. A class test alone cannot establish a saved record.
 
 ## Which check closes a leak

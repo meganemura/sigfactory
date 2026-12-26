@@ -81,6 +81,50 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_entry_checks_need_known_parents_even_outside_the_checked_directory
+    source = "class Desk\n  def initialize(item)\n    raise unless String === item\n    @item = item\n  end\nend\n"
+    signature = "class Desk\n  def initialize: (String item) -> void\nend\n"
+    other = "def initialize(item) = @item = item"
+    [
+      "Base = Desk; class Small < Base; #{other}; end",
+      "Small = Class.new(Desk); class Small; #{other}; end",
+      "def base = Desk; class Small < base; #{other}; end"
+    ].each do |extra|
+      status, rows, err, = leaks(source + extra, signature)
+      assert_equal 0, status, err
+      assert_includes rows.map(&:first), "item of Desk#initialize", extra
+    end
+    status, rows, err, = leaks(source, signature) do |dir|
+      File.write(File.join(dir, "Rakefile"), "class Desk; #{other}; end")
+    end
+    assert_equal 0, status, err
+    assert_includes rows.map(&:first), "item of Desk#initialize"
+
+    status, rows, err, = leaks(source + "class Table; #{other}; end", signature)
+    assert_equal 0, status, err
+    refute_includes rows.map(&:first), "item of Desk#initialize"
+    assert_includes err, "1 parameter checked at entry"
+  end
+
+  def test_a_guard_on_a_module_cannot_speak_for_its_host
+    source = <<~RUBY
+      module Tray
+        def initialize(item)
+          raise unless String === item
+          @item = item
+        end
+      end
+      class Desk
+        include Tray
+        def initialize(item) = @item = item
+      end
+    RUBY
+    signature = "module Tray\n  def initialize: (String item) -> void\nend\nclass Desk\n  include Tray\nend\n"
+    status, rows, err, = leaks(source, signature)
+    assert_equal 0, status, err
+    assert_includes rows.map(&:first), "item of Tray#initialize"
+  end
+
   def test_a_guard_constant_can_be_supplied_by_an_ancestor
     ["prepend Paint", "const_set(:String, Integer)", "self.const_set('String', Integer)"].each do |replacement|
       status, found, err, = leaks(<<~RUBY, <<~RBS)
@@ -517,6 +561,27 @@ class LeaksTest < Minitest::Test
     status, rows, err, = leaks(source, signature)
     assert_equal 0, status, err
     assert_includes rows.map(&:first), "item of Desk#take"
+  end
+
+  def test_a_guard_can_find_a_class_under_the_singleton_class
+    source = <<~RUBY
+      class Card; end
+      class Desk
+        class << self
+          def take(item)
+            raise unless Card === item
+            item
+          end
+        end
+      end
+      class << Desk
+        class Card; end
+      end
+    RUBY
+    signature = "class Card\nend\nclass Desk\n  def self.take: (Card item) -> void\nend\n"
+    status, rows, err, = leaks(source, signature)
+    assert_equal 0, status, err
+    assert_includes rows.map(&:first), "item of Desk.take"
   end
 
   def test_entry_guards_need_a_unique_body_and_an_unchanged_frame

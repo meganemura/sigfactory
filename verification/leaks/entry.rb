@@ -61,7 +61,23 @@ module Entry
         checked = shape == :rest ? "item.size" : guard.read
         original = "class Desk\n  def #{definition}(#{guard.parameters})\n    #{guard.check}\n    $seen = #{checked}\n  end\nend\n"
         alternatives = own ? class_placements(guard) : placements(name, guard)
-        alternatives.map do |place, replacement|
+        method = "def #{definition}(#{guard.parameters}) = $seen = #{guard.read}"
+        parents = {
+          renamed: "Base = Desk; class Small < Base",
+          computed: "def parent = Desk; class Small < parent",
+          assigned: "Small = Class.new(Desk); class Small"
+        }
+        parents.each { |kind, start| alternatives[kind] = "#{start}; #{method}; end" }
+        # Exercise the same dispatch with a guarded module on the host,
+        # and with the replacement loaded only by the external caller.
+        hosts = own ? [:class] : %i[class module]
+        variants = alternatives.map { |place, body| [place, body, :class, nil] }
+        hosts.product([:subclass, *parents.keys], [nil, "test/small_test.rb"]).each do |host, place, file|
+          next if host == :class && !file
+
+          variants << [place, alternatives.fetch(place), host, file]
+        end
+        variants.map do |place, replacement, host, file|
           single = !own && %i[singleton extended].include?(place)
           receiver = single ? "OBJECT" : "Small.allocate"
           receiver = "Small" if own
@@ -77,8 +93,18 @@ module Entry
             test = expected ? "#{call}; $seen == 7" : "begin; #{call}; false; rescue TypeError, RuntimeError; $seen.nil?; end"
             "$seen = nil; raise #{call.inspect} unless (#{test})"
           end
-          example = Examples::Example.new("#{shape}/#{definition}/#{place}", original + replacement + "\n", signature, 2, checks.join("; ") + "; true")
-          [example, subject, expected, calls.size]
+          code = original
+          rbs = signature
+          if host == :module
+            code = original.sub("class Desk", "module Tray") + "class Desk; include Tray; end\n"
+            rbs = signature.sub("class Desk", "module Tray") + "class Desk\n  include Tray\nend\n"
+          end
+          sources = file ? { "lib/desk.rb" => code, file => replacement } : code + replacement + "\n"
+          checks.unshift("load #{file.inspect}") if file
+          label = [shape, definition, place, host, file].compact.join("/")
+          example = Examples::Example.new(label, sources, rbs, 2, checks.join("; ") + "; true")
+          target = host == :module ? subject.sub("Desk#", "Tray#") : subject
+          [example, target, expected, calls.size]
         end
       end
     end
