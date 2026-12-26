@@ -26,3 +26,13 @@ All 50 forms of `forms.rb` and 42 of 43 of `arguments.rb` are named, the last on
 ## At bce4af1f7
 
 `named.rb` has 31 more lines for a parameter that no call reaches, or that something calls by its name. All 30 that Ruby breaks are named, and the one that holds has no row. The four older files answer as they did at 92b0f154f. The one row that goes away for a parameter with no caller, "what else the rule says ... was not asked", gives way to one that names the def.
+
+## At 2769812de
+
+This head counts a parameter as stopped at the entry when the first statement of the method is `raise unless String === item`. `entry.rb` has 73 forms in which such a check stands and the body still reads another value, or, in the three controls, does not. `entry_kept.rb` has 20 for the instance variable that `initialize` writes behind the check. Before the change (49aa0464e) every broken form has a row. At 2769812de 13 forms of `entry.rb` lose theirs:
+
+- **The local gets another value where no statement shows it**: text given to `instance_eval` or `class_eval`, `eval` called through `send` or `__send__`, and a block or a proc of the method whose `binding` another method writes through.
+- **Another body answers the call**: `def` in a `class_eval` block, `define_method` on the class, `alias` and `alias_method` over the name, a def in `Class.new(Desk)`, and a def on one object.
+- **The check of a list does not run**: `item.each { |n| raise unless String === n }` where a module that is prepended to `Array` has an `each` of its own.
+
+A changed `raise` or `===`, reads ahead of the check, `rescue`, `ensure`, and a plain write behind it all keep their row.

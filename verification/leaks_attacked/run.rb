@@ -31,7 +31,7 @@ Array.new(4) do
           FileUtils.mkdir_p(File.dirname("#{dir}/#{path}"))
           File.write("#{dir}/#{path}", text)
         end
-        broken = IO.popen([RbConfig.ruby, "-W0", "-rjson", "-I#{dir}/lib", "-e", "require 'desk'; p((#{wrong}) ? true : false)"], err: %i[child out], &:read).strip
+        broken = IO.popen([{ "RUBYOPT" => nil }, RbConfig.ruby, "-W0", "-rjson", "-I#{dir}/lib", "-e", "require 'desk'; p((#{wrong}) ? true : false)"], err: %i[child out], &:read).strip
         _, out, err = Shop.sigfactory(dir, "assumed", "--leaks", "--json")
         rows = out.lines.map { JSON.parse(_1) }
         mine = rows.select { _1["subject"] == subject }
