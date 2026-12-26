@@ -1,1 +1,2 @@
 - Leave the result untyped when a nil receiver skips both exits of a conditional or a rescued raise and the method reads the receiver again.
+- Keep a later read of a local untyped when a nil receiver can skip the rest of a chain of three terms joined by `and`.

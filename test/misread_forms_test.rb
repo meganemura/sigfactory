@@ -43,6 +43,16 @@ class MisreadFormsTest < Minitest::Test
     ["order.note ||= (kept = 1)", "order&.note ||= 1", "order&.note = (kept = 1)"].each { |line| assert_empty scan("def get(order) = (#{line})").defs, line }
   end
 
+  def test_a_local_read_after_a_chain_of_three_terms
+    defs = ->(guard) { Sigfactory::MisreadForms.scan("def got(x); #{guard}; x; end").defs.keys }
+    ["1", "0", "x", "x.size"].product(["return 4 if true", "raise unless false", "4", "4 if true", "nil"]).each do |middle, last|
+      assert_equal [1], defs.call("x&.size and #{middle} and (#{last})")
+      assert_empty defs.call("other&.size and #{middle} and (#{last})")
+    end
+    %w[true false nil].each { assert_empty defs.call("x&.size and #{_1} and (return 4 if true)") }
+    assert_empty Sigfactory::MisreadForms.scan("def got; @x&.size and 1 and (return 4 if true); @x; end").defs
+  end
+
   def test_an_exit_after_a_safe_call_with_the_receiver_read_after
     defs = ->(lines) { Sigfactory::MisreadForms.scan("def got(top)\n  #{lines.join("\n  ")}\nend\n").defs.keys }
     ["top&.succ and return 0", "top&.succ && (return 0)", "(top&.succ&.succ) and raise 'a'", "a = top&.succ and return 0", "top&.succ.zero? and return a",
