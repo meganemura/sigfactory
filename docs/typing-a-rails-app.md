@@ -4,14 +4,16 @@ Use this procedure when a Rails app already [runs sigfactory](../README.md#quick
 Aim to leave the next maintainer as few signatures and assumptions to check as possible.
 
 1. **Make a repeatable copy.** Pin the app revision, Ruby, lockfile and checker.
-   Boot in the test environment. For unfamiliar code, use a disposable offline
+   Boot in the test environment. Use a disposable offline
    environment with no secrets and prefetch the locked dependencies first.
    Run the app's tests with a fixed seed and save the names of any failing tests.
 2. **Record what sigfactory can derive.** Enable
    `Sigfactory.infer_types = true` in `config/sigfactory.rb`. Run
    `bundle exec sigfactory rbs`, then `bundle exec sigfactory check`.
    Save the diagnostics, generated signatures and the counts of typed and
-   untyped places. Keep any existing handwritten signatures in both runs.
+   untyped places. Start each comparison from a copy of this baseline,
+   including the entire generated signature directory. Handwritten signatures
+   may refer to interfaces in `sig/sigfactory/_needs.rbs`.
 3. **Pick one missing type.** Run `bundle exec sigfactory untyped --lines`.
    Start with a line that affects several callers. Read the implementation,
    callers, defaults and rescue paths. Check unsaved records and omitted
