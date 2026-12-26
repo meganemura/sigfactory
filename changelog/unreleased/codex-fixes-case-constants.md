@@ -1,0 +1,1 @@
+- Leave a case result untyped when the bare class name in a `when` can name a different class through a constant assignment.
