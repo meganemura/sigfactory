@@ -13,6 +13,7 @@ out = ARGV.fetch(0)
     abort "Missing navigation translations: #{missing.join(', ')}" unless missing.empty?
   end
   FileUtils.cp(File.join(__dir__, "../sigfactory.svg"), File.join(folder, "assets"))
+  FileUtils.cp(File.join(__dir__, "navigation.js"), File.join(folder, "assets"))
   style = Dashboard::NAV_STYLE + File.read(File.join(__dir__, "navigation.css"))
   File.write(File.join(folder, "assets/navigation.css"), style)
 
@@ -23,6 +24,9 @@ out = ARGV.fetch(0)
 
     # Keep the same lesson when the reader switches languages.
     links = nav.sub(Dashboard.switch(language), Dashboard.switch(language, file: file))
+    label = ja ? "メニュー" : "Menu"
+    links.sub!("</strong>", %(</strong><button class="menu-toggle" popovertarget="learn-menu" aria-label="#{label}"><span></span></button>))
+    html.sub!("</head>", %(<script type="module" src="assets/navigation.js"></script>\n</head>))
     html.sub!("</head>", %(<link rel="stylesheet" href="assets/navigation.css">\n</head>))
     if file == "index.html"
       html.sub!(%r{<header class="bar">.*?</header>}m, "")
