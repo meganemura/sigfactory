@@ -36,6 +36,12 @@ was missed or a cache was counted, correct the setup and start over.
 Keep the whole generated tree, including interfaces the drafts may use.
 Save an untouched copy of this baseline for comparisons.
 
+For a 95% target, calculate the gap once. With 200 places and 45
+untyped, 155 are typed and 35 more are needed to reach 190. Count places,
+not lines of RBS. A declaration can fill several places or replace one
+that was already typed. Track the remaining gap after each full run.
+Report how far you fell short if the evidence runs out.
+
 ## 2. Draft all supportable signatures by file
 
 Open `list.json`. Its `counts.untyped` must match `types.untyped` in
@@ -100,6 +106,10 @@ Budget the remaining time using your baseline timings. In a four-hour
 trial aim for one baseline, one combined run, a repair run if needed and
 a final confirmation. Reserve enough time for leak checks and the suite.
 Count actual inference runs, including those triggered by other commands.
+Leak analysis can run another series of rounds even when it leaves the
+generated files unchanged. Time it separately. Before starting another
+batch, check that you can still run generation, checks, leak analysis
+and the suite on the exact version you intend to report.
 
 ```sh
 time bundle exec sigfactory rbs
@@ -155,4 +165,6 @@ and after, with separate class, interface and void counts. The
 `type_coverage` field measures method results alone. Separate handwritten
 from derived types. Include gains, losses, active and waiting time, full
 runs, known wrong types, unchecked places and remaining assumptions.
-Never present an unverified draft as a confirmed gain.
+List existing test failures separately. A matching failure set still
+leaves the suite red. Exclude unsupported declarations and broad fillers
+from the result. Never present an unverified draft as a confirmed gain.
