@@ -9,7 +9,7 @@ Three things must be true, and they are the goal:
 
 1. **It is useful.** A person or an agent changes the code safely, on the strength of the types. `sigfactory check` runs with Steep or scarp, and every line it prints is a real fault of the code or a real gap in what the application states. A false "may be nil" is a bug of sigfactory, even when the type that caused it is right. A refactoring tool can rename nine of ten of the names that the application is free to change.
 2. **Every place has a type.** sigfactory derives the types that the code shows. An agent writes the rest. A person writes almost none.
-3. **What the types take on trust is little and weak.** sigfactory lists, by line, every place where a written type can break. What can be closed is closed. A person reads only the premises that are left.
+3. **What the types take on trust is little and weak.** sigfactory lists, by line, every place where a written type can break. What can be closed is closed. A person reads only the premises about the application that are left. A fact about a gem or Ruby is checked once against its source.
 
 An agent can write a type in every place without sigfactory. What sigfactory adds is the third point: a complete and short list of what those types believe.
 
@@ -28,12 +28,18 @@ A type that sigfactory derives only because a promise stands somewhere else rest
 A **leak** is a place where a promise can break: a call that hands over a value with no type, a read that may come before the first write, code that nobody read. [Types written as promises](../verification/promises/README.md) lists the kinds, with a Lean proof that the list is complete in its model.
 A **premise** is what somebody has to believe because a leak stays open, or because a derived type stands on it. Several leaks can come down to one premise.
 A weak premise is one that a reader can judge at a glance and that ordinary code does not break, such as "no gem replaces this reader of Rails". "This method is only called with a User" is a strong one.
+Premises are of two kinds, and each kind has a list of its own:
+
+- **About the application.** What its own code, its data, or its callers do. Nobody can settle these once for every application, so a person reads them.
+- **About a gem or Ruby.** What the code of a library does, such as "this method of Active Record never gives nil". It is checked once against the source of the version in the application's lock, and the lines that show it are written beside it. From then on it can serve every application on that version. Another version is checked again.
+
+A fact about a gem or Ruby that nobody has checked so stands in the application's list and is counted there. So does a premise that speaks of both. Moving a premise to the other list takes the lines of the source, never a word.
 
 There are three ways to deal with a leak:
 
 - **Give the value a type**, by a derived type or by another promise. The leaks of that promise then count too.
 - **Check the value** where it leaks, with one line in the application's code, such as `raise TypeError unless User === user`. The check goes at the leak and not everywhere. [Which check closes a leak](../verification/promises/README.md#which-check-closes-a-leak) says how to write it.
-- **Leave it open**, and its premise goes on the list that a person reads.
+- **Leave it open**, and its premise goes on one of the two lists above.
 
 sigfactory and an agent may offer a check or another change to the application's code. They never make one that nobody asked for, and a check never refuses a value that the application takes in its normal work.
 
@@ -50,9 +56,10 @@ On Writebook and on Campfire:
 
 - every place has a type, derived or promised;
 - the application's own tests pass as they did before any check was added;
-- at most 20 premises per application are left for a person to read.
+- at most 20 premises about the application itself are left for a person to read;
+- every fact about a gem or Ruby that the types rest on is checked against the source of the locked version, with the lines that show it. One that is not checked counts among the 20.
 
-The 20 is a placeholder. The number is set again once the premises of both applications have been counted. Until then it says the direction, and no work is refused or accepted by it.
+The 20 is a placeholder, per application. It leaves out the checked facts about gems and Ruby, since their number says how many libraries an application uses and not how much its own code leaves open. The number is set again once the premises of both applications have been counted. Until then it says the direction, and no work is refused or accepted by it.
 
 ## What a type says
 
@@ -150,7 +157,7 @@ Five measures say how far an application is. A missing result is unknown and nev
 | --- | --- | --- |
 | Places with a derived type | Together with the promised ones, every place | Yes, on all four targets |
 | Places with a promised type | As above, always shown apart | Not yet. The targets are measured with no promises, and the last line of `sigfactory check` adds the two kinds up |
-| Leaks open, and premises left for a person to read | No leak that a check or a type could close, and at most 20 premises (provisional) | Not yet. `sigfactory assumed` lists premises and the promises that a value with no type reaches, and no run counts the leaks of an application |
+| Leaks open, and premises left for a person to read | No leak that a check or a type could close, at most 20 premises about the application (provisional), and every fact about a gem or Ruby checked against its source | Not yet. `sigfactory assumed` lists premises and the promises that a value with no type reaches, and no run counts the leaks of an application |
 | False findings | 0 | Yes, on CodeTriage, Lobsters, and Writebook |
 | Names that can be renamed safely | 90% of the free names | Yes, on the same three |
 
@@ -174,7 +181,9 @@ A place that loses its type because the type was wrong is progress.
 ### Leaks and premises
 
 Count, for each application, the leaks that are open, by line, and the premises that they and the derived types come down to. Give for each premise how many places rest on it, and whether it speaks of the application, a library, or Ruby.
-A premise is counted once, however many places rest on it, and one on a library counts too. Joining two different premises into one sentence does not make the list shorter.
+Give two numbers: the premises about the application, with every unchecked fact about a gem or Ruby among them, and the facts about gems and Ruby that are checked. Only the first is held to the 20, and the second is always shown beside it.
+A premise is counted once, however many places rest on it. Joining two different premises into one sentence does not make the list shorter.
+A premise that a check in the application settles, such as `raise TypeError unless User === user`, is no longer one and is not counted.
 A promise with no leak of its own can still lean on one that leaks, so the two are counted together ([why](../verification/promises/README.md#a-line-with-no-leak-of-its-own-is-not-yet-true)).
 What a tool could not read is a leak. A list that passes something over without a word is worse than a long one.
 
