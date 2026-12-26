@@ -165,6 +165,8 @@ module Sigfactory
     # : (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
     def self.of: (Hash[String, String], Judged, Early) { (String) -> String? } -> [ Array[HandLines::Claim], Array[Leak] ]
 
+    NO_WRITE: String
+
     UNSEEN: String
 
     # What a call that reached no method may still bring to a parameter: nil

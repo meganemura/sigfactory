@@ -299,6 +299,15 @@ module Sigfactory
             end
           end
         end
+        if claim.kind == "store" && claim.singleton && said.any? { _1.first == "unread" }
+          writes = judged.seen[2].select { _1.singleton && _1.owner == "::#{claim.owner}" && _1.name == claim.name }
+          unless writes.empty?
+            said.reject! { _1.last == NO_WRITE }
+            writes.each do |write|
+              found << ["unread", "#{write.path}:#{write.line}", "check this write of `#{write.type}` on the class object and reads before initialization"]
+            end
+          end
+        end
         found.concat(said)
         key = claim.name == "initialize" ? "::#{claim.owner}.new" : "::#{claim.owner}#{claim.singleton ? "." : "#"}#{claim.name}"
         guards.fetch([claim.kind, key], []).each do |at|
@@ -319,6 +328,7 @@ module Sigfactory
       [claims.reject { %w[reader writer].include?(_1.kind) }, leaks]
     end
 
+    NO_WRITE = "no write of it was read, so a read of it may give nil" #: String
     UNSEEN = "no value was compared with it" #: String
 
     # What a call that reached no method may still bring to a parameter: nil
@@ -463,7 +473,7 @@ module Sigfactory
       #: (HandLines::Claim) -> String
       def unasked(claim)
         case claim.kind
-        when "store" then "no write of it was read, so a read of it may give nil"
+        when "store" then NO_WRITE
         when "argument" then "no rule follows the callers of this parameter"
         else "no rule was asked about it"
         end

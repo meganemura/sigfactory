@@ -34,6 +34,23 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_a_class_object_write_is_not_an_absent_write
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def self.title
+          @title ||= "example"
+        end
+      end
+    RUBY
+      class Desk
+        self.@title: String?
+      end
+    RBS
+    assert_equal 0, status, err
+    assert found.any? { |_, kind, place, why| kind == "unread" && place == "lib/desk.rb:3" && why.include?("class object") }, found.inspect
+    refute found.any? { _1.last.include?("no write") }
+  end
+
   def test_a_shadowed_constant_can_narrow_a_case_or_a_multiline_argument
     ["Desk::String, rest = Integer, 2", "Desk.public_send(:const_set, :String, Integer)"].each do |replacement|
       status, found, err, = leaks(<<~RUBY, <<~RBS)
