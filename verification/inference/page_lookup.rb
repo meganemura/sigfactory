@@ -8,6 +8,7 @@ require "sigfactory"
 changed = Sigfactory::Workspace::SPELLED.fetch("Capybara::DSL#page")
 sources = [
   "Capybara::DSL::Capybara = Fake",
+  "module ExtraShelf; end; module ExtraShelf::Capybara; def self.current_session = 42; end; Capybara::DSL.send(:include, ExtraShelf)",
   "(x, Capybara::DSL::Capybara) = [1, Fake]",
   "for Capybara::DSL::Capybara in [Fake]; end",
   "Capybara::DSL.const_set(%s[Capybara], Fake)",
