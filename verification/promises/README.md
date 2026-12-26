@@ -326,3 +326,27 @@ Neither check alone suffices (`Example.intersection`).
 The equivalence ranges over all observations satisfying the stated path
 guarantees. Using it for a program requires evidence for those guarantees,
 including class identity and the effects of intervening calls.
+
+## What a checked call adds
+
+[CheckedCall.lean](CheckedCall.lean) gives the exact condition under which
+a call with a checked argument adds no place except a receiver readiness
+check to the places already listed for the receiver and argument.
+The result concerns the list, so a place already on it stays there.
+
+When the question and target argument places are fresh, `fresh` gives
+three necessary and sufficient conditions.
+
+- Ruby's own method answers the check. For a class object, only descendants
+  answering this particular name can add targets (`classReceiver`).
+- The argument already has a known type in the model, or every class the
+  check admits has no required fields. A class test alone cannot prove
+  that an object finished initialization.
+- At each possible target, the checked type fits the parameter, if declared.
+  Other methods impose no condition. An Admin can go to a parameter of
+  type User even if another method takes only a Guest.
+
+`localCall` suffices without freshness. For repeated places, `checked`
+also accounts for checks already listed inside the receiver or argument.
+`original`, `originalValue` and `originalClass` recover the statements of
+`a_check_closes_the_call`, `asking_the_value` and `asking_the_class`.
