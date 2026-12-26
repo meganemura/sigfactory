@@ -269,6 +269,19 @@ class InterfacesTest < Minitest::Test
 
   def refusal(type = "::Integer", taken = "::Sigfactory::_Needs_name") = "Cannot pass a value of type `#{type}` as an argument of type `#{taken}`"
 
+  def test_an_empty_collection_in_a_test_does_not_refute_a_body_requirement
+    workspace = Sigfactory::Workspace.new(Dir.pwd)
+    warning = Sigfactory::Diagnostic.new(path: "test/order_test.rb", line: 1, column: 12, severity: "warning",
+      id: "Ruby::UnannotatedEmptyCollection", message: "Empty hash doesn't have type annotation",
+      model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
+    refusal = warning.with(id: "Ruby::ArgumentTypeMismatch", message: self.refusal, severity: "error")
+    kept = [refusal, warning.with(path: "app/order.rb"), warning.with(severity: "error")]
+    [warning, warning.with(path: "spec/order_spec.rb", message: "Empty array doesn't have type annotation")].each do |row|
+      assert_empty workspace.send(:said, [row])
+    end
+    kept.each { |row| assert_equal 1, workspace.send(:said, [row]).size }
+  end
+
   def test_a_line_stays_where_the_call_surely_ends_in_an_exception
     assert_nil refuted(line: 2)
     assert_nil refuted(line: 2, message: refusal("(bool | nil)", "(::Sigfactory::_Needs_name | false)"))

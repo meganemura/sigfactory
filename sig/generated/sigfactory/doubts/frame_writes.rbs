@@ -239,6 +239,10 @@ module Sigfactory
     # : (Prism::Node?, ?Hash[Integer, Array[String]]) -> bool
     def self.computed?: (Prism::Node?, ?Hash[Integer, Array[String]]) -> bool
 
+    # A bound method can be called later in the expression, including
+    # through a variable or a block supplied to another call.
+    LIST_DISPATCH: Array[Symbol]
+
     # Active Support runs an assertion string in the binding of its block.
     # A bare name in the string can be a local of that frame even though
     # Prism sees a call when it parses the string on its own.
