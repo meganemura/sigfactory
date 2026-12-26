@@ -150,6 +150,50 @@ class LeaksTest < Minitest::Test
     assert_includes err, "1 parameter checked at entry"
   end
 
+  def test_a_mixin_in_evaluated_text_or_on_the_singleton_class
+    source = "class Status; end\nclass Desk\n  def take(item)\n    raise unless Status === item\n    item\n  end\nend\n"
+    signature = "class Status\nend\nclass Desk\n  def take: (Status item) -> void\nend\n"
+    status, rows, err, = leaks(source + 'Desk.class_eval("include Process")', signature)
+    assert_equal 0, status, err
+    assert_includes rows.map(&:first), "item of Desk#take"
+    own = source.sub("  def take", "  class << self\n  def take") + "end\nDesk.extend(Process)\n"
+    status, rows, err, = leaks(own, signature.sub("def take", "def self.take"))
+    assert_equal 0, status, err
+    assert_includes rows.map(&:first), "item of Desk.take"
+  end
+
+  def test_unchecked_writes_are_located_even_after_a_constructor_check
+    source = <<~RUBY
+      class Desk
+        attr_reader :item
+        def initialize(item)
+          raise unless String === item
+          @item = item
+        end
+      end
+    RUBY
+    signature = "class Desk\n  @item: String\n  def item: () -> untyped\n  def initialize: (untyped item) -> void\nend\n"
+    status, rows, err, = leaks(source, signature) do |dir|
+      FileUtils.mkdir_p(File.join(dir, "test"))
+      File.write(File.join(dir, "test/setup.rb"), <<~RUBY)
+        class Small < Desk
+          def initialize(item) = @item = item
+        end
+        class Desk
+          attr_writer :item
+        end
+        def fill(d) = d.instance_variable_set(:@item, 7)
+        def change(d) = d.instance_eval { @item = 7 }
+        def dynamic(d, key) = d.instance_variable_set(key, 7)
+        def read(d) = d.instance_variable_get(:@item)
+        def elsewhere(d) = d.instance_variable_set(:@other, 7)
+      RUBY
+    end
+    assert_equal 0, status, err
+    sites = rows.select { _1.first == "@item of Desk" }.map { _1[2] }
+    assert_equal [2, 5, 7, 8, 9].map { "test/setup.rb:#{_1}" }, sites.sort
+  end
+
   def test_a_guard_on_a_module_cannot_speak_for_its_host
     source = <<~RUBY
       module Tray
