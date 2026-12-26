@@ -1,1 +1,1 @@
-- Leave the results of Capybara's `page` and RSpec's `expect` untyped when a nested example group can replace them. Also withdraw the session type when application code can replace Capybara's session readers or change its pool.
+- Leave Capybara's `page` untyped because an inherited helper can receive a different value in a nested example group. Also withdraw RSpec's `expect` result when a group can replace the method.
