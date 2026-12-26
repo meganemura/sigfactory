@@ -18,8 +18,10 @@ class RecordersTest < Minitest::Test
   RUBY
 
   # Starts the process again with the script and its arguments alone, as
-  # Bundler does where the lock names another version of it.
+  # Bundler does where the lock names another version of it. Bundler runs
+  # the script by its first line.
   AGAIN = <<~RUBY
+    #!/usr/bin/env ruby
     exec({ "STARTED" => "1" }, RbConfig.ruby, __FILE__, *ARGV) unless ENV["STARTED"]
     APP_PATH = File.expand_path("../config/application", __dir__)
     require_relative "../config/boot"
