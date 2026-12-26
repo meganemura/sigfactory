@@ -1,0 +1,36 @@
+# Generated from lib/sigfactory/doubts/date_writes.rb with RBS::Inline
+
+module Sigfactory
+  # A date or time cast can return an object unchanged, for example the
+  # number in a parsed JSON body. Find reads on the record that received
+  # the unknown attributes. The reader on other records keeps its type.
+  # Pure, given a text, the checker's calls and the names from the facts.
+  module DateWrites
+    MAKES: Array[Symbol]
+
+    FILLS: Array[Symbol]
+
+    TEMPORAL: Regexp
+
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def self.columns: (Facts) -> Set[String]
+
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs columns: Set[String]
+    # : (String, Array[Parameters::Call], Set[String]) -> NextValues::Found
+    def self.scan: (String, Array[Parameters::Call], Set[String]) -> NextValues::Found
+
+    # Two occurrences of Order.new can give different records. Only
+    # assignments between them give a reason to follow the same write.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String
+    def self.reference: (Prism::Node?) -> String
+
+    # A row passed as a whole or through ** has no list of known values.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.unknown?: (Prism::CallNode) -> bool
+  end
+end
