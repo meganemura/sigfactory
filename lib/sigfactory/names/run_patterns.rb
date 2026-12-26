@@ -86,22 +86,23 @@ module Sigfactory
     # them with the same node as interpolation. Only join known parts.
     # @rbs node: Prism::Node
     # @rbs directory: String
-    #: (Prism::Node, String) -> String?
-    def self.written_path(node, directory)
+    # @rbs array_separator: String
+    #: (Prism::Node, String, ?String) -> String?
+    def self.written_path(node, directory, array_separator = "/")
       case node
       when Prism::StringNode then return node.unescaped
       when Prism::EmbeddedStatementsNode, Prism::ParenthesesNode
         body = node.is_a?(Prism::EmbeddedStatementsNode) ? node.statements : node.body
-        return written_path(body.body.fetch(0), directory) if body.is_a?(Prism::StatementsNode) && body.body.size == 1
+        return written_path(body.body.fetch(0), directory, array_separator) if body.is_a?(Prism::StatementsNode) && body.body.size == 1
 
         return nil
       when Prism::ArrayNode
-        # File.join flattens nested arrays of components.
+        # Array#join uses its delimiter at every nesting level.
         parts = node.elements
-        separator = "/"
+        separator = array_separator
       when Prism::SplatNode
         expression = node.expression
-        return expression && written_path(expression, directory)
+        return expression && written_path(expression, directory, array_separator)
       when Prism::InterpolatedStringNode
         parts = node.parts
         separator = ""
@@ -115,15 +116,12 @@ module Sigfactory
           delimiter = args.first
           return nil if delimiter && !delimiter.is_a?(Prism::StringNode)
 
-          components = receiver.elements.filter_map { written_path(_1, directory) }
-          return components.join(delimiter.is_a?(Prism::StringNode) ? delimiter.unescaped : "") if components.size == receiver.elements.size
-
-          return nil
+          return written_path(receiver, directory, delimiter.is_a?(Prism::StringNode) ? delimiter.unescaped : "")
         end
         if node.name == :join && receiver&.slice.to_s.delete_prefix("::") == "File"
           parts = args
         elsif receiver && %i[freeze to_s to_path itself].include?(node.name)
-          return written_path(receiver, directory)
+          return written_path(receiver, directory, array_separator)
         elsif node.name == :new && receiver&.slice.to_s.delete_prefix("::") == "Pathname" && args.size == 1
           return written_path(args.fetch(0), directory)
         elsif receiver && %i[+ / join].include?(node.name)
@@ -134,7 +132,7 @@ module Sigfactory
         separator = node.name == :+ && !receiver.is_a?(Prism::ArrayNode) ? "" : "/"
       else return nil
       end
-      strings = parts.filter_map { written_path(_1, directory) }
+      strings = parts.filter_map { written_path(_1, directory, array_separator) }
       strings.join(separator) if strings.size == parts.size
     end
 
