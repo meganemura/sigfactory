@@ -7956,7 +7956,7 @@ module Sigfactory
         Set.new([*named.keys, *inside.keys.filter_map(&:last)]) unless any || inside.any? { |(_, name), _| name.nil? }
       end)
       looks = ->(call) { hashes.reads?(call) || hashes.keeps?(call) } #: ^(PlainHashes::keyed) -> bool
-      needs = Needs.new(texts, targets, once:, replaced:, listed: on_lists, others: apart.values, takes:, library:, told:, stored:, apart: apart_from, looks:, checks: class_checks(facts, writer, replaced, whole), wants: ->(path, call, spots) { !plain? ? handed.types(path, call, spots) : [] })
+      needs = Needs.new(texts, targets, once:, replaced:, listed: on_lists, others: apart.values, takes:, library:, told:, stored:, apart: apart_from, looks:, checks: class_checks(facts, writer, replaced, whole, definitions), blank: blank(facts, whole), wants: ->(path, call, spots) { !plain? ? handed.types(path, call, spots) : [] })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
                                                  narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), kinds:, looks:, library:,
                                                  landed: ->(key, call, place) { needs.landed(key, call, place) }, listed: on_lists, uses: ->(definition, place) { needs.uses(definition, place) }, stored:)
@@ -8000,14 +8000,41 @@ module Sigfactory
       rows.map(&:decision) + refused
     end
 
+    # Whether an object that runs a method may lack Kernel's raise, so that
+    # what stands behind a `raise` may run: one of a class below BasicObject.
+    # Where there is such a class, a method of any module may run on one.
+    # @rbs facts: Facts
+    # @rbs whole: Hash[String, String]
+    #: (Facts, Hash[String, String]) -> ^(String) -> bool
+    def blank(facts, whole)
+      named = facts.other_raises.filter_map { _1.delete_suffix("#raise") if _1.end_with?("#raise") }.to_set
+      # A class that no boot made counts by its last name, and so does each
+      # class that names one of these as its superclass.
+      above = whole.each_value.flat_map { |text| text.scan(/\bclass\s+([\w:]+)\s*<\s*([\w:]+)/) }.uniq.map { |name, over| [name.to_s.split("::").last.to_s, over.to_s.split("::").last.to_s] }
+      last = Set["BasicObject", "ProxyObject", *named.map { _1.split("::").last.to_s }]
+      loop do
+        more = above.select { |name, over| last.include?(over) && !last.include?(name) }
+        break if more.empty?
+
+        last.merge(more.map(&:first))
+      end
+      none = last.size == 2
+      modules = facts.namespaces.select { _1.kind == "module" }.to_set(&:name)
+      lambda do |key|
+        owner = key[/\A(?:::)?(.+)#/, 1] or next false
+        !none && (last.include?(owner.split("::").last.to_s) || modules.include?(owner))
+      end
+    end
+
     # What a test of a value's class says of it, nil where no app was booted
     # to say how its classes answer one.
     # @rbs facts: Facts
     # @rbs writer: Signatures::Writer
     # @rbs replaced: ^(Symbol) -> bool
     # @rbs whole: Hash[String, String] -- every text of the app
-    #: (Facts, Signatures::Writer, ^(Symbol) -> bool, Hash[String, String]) -> ClassChecks?
-    def class_checks(facts, writer, replaced, whole)
+    # @rbs definitions: Array[Redefined::Definition]
+    #: (Facts, Signatures::Writer, ^(Symbol) -> bool, Hash[String, String], Array[Redefined::Definition]) -> ClassChecks?
+    def class_checks(facts, writer, replaced, whole, definitions)
       held = facts.class_checks or return nil
       # Active Support's own two say of Time and the numbers alone that they are one.
       others = facts.stand_ins - ClassTests::READ
@@ -8015,7 +8042,8 @@ module Sigfactory
       asked -= [:nil?] if asked.include?(:nil?) && StandIns.named?(whole, held.fetch("nils"))
       outer = facts.outside.to_a.select { %w[class module].include?(_1.namespace.kind) }.to_set { _1.namespace.name }
       known = ->(name) { (writer.declared.declared?(name) && !writer.declared.alias?(name)) || outer.include?(name) } #: ^(String) -> bool
-      ClassChecks.new(whole, own: facts.namespaces.select { %w[class module].include?(_1.kind) }.to_set(&:name), known:, apart: held.fetch("apart"), shadowed: held.fetch("shadowed"),
+      later = ClosedWorld.mixed_later(whole, ran: ran(facts), held: booted_names(facts), boot: ClosedWorld.boot(whole, hooks(facts), definitions))
+      ClassChecks.new(whole, own: facts.namespaces.select { %w[class module].include?(_1.kind) }.to_set(&:name), known:, apart: held.fetch("apart"), shadowed: held.fetch("shadowed"), inside: held.fetch("inside"), later:,
                              parameters: ->(name) { writer.declared.type_params(name).size }, equal: !replaced.call(:===), asked:)
     end
 

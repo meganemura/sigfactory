@@ -856,7 +856,9 @@ module Sigfactory
         method = "#{count(facts.held_constants.size, "constant")} written with a literal"
         @out.puts(json ? JSON.generate({ method:, assumed: LiteralConstants::PREMISE }) : "#{method}: #{LiteralConstants::PREMISE}")
       end
-      leaning = decisions.interfaces.select { |each| each.asks.any? { _1.start_with?("::") } && ClassChecks.leans?(text_of(each.path).to_s, each.line, each.parameter, each.asks) }
+      classed = decisions.interfaces.select { |each| each.asks.any? { _1.start_with?("::") } }
+      asked = ClassChecks::Asked.new(classed.empty? ? {} : project.checked_files.select { Project.ruby?(_1) }.to_h { [_1, text_of(_1).to_s] })
+      leaning = classed.select { asked.leans?(_1.path, _1.line, _1.parameter, _1.asks) }
       unless leaning.empty?
         method = "#{count(leaning.size, "parameter")} whose class a check with is_a? or nil? settles"
         @out.puts(json ? JSON.generate({ method:, assumed: ClassChecks::PREMISE }) : "#{method}: #{ClassChecks::PREMISE}")

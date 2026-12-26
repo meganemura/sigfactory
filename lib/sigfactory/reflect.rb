@@ -4260,7 +4260,8 @@ def self.check_scripts = @check_scripts
     # the library names, as a Tempfile holds its File. And
     # shadowed holds each name of a constant at the top that another module
     # above a class of the app, or around it, holds too: a method of the
-    # class finds that one first.
+    # class finds that one first. inside holds the same of every module, by
+    # the full name there, since code run later may mix one in.
     # @rbs own: Set[String] -- the app's classes and modules
     #: (Set[String]) -> Hash[Symbol, Array[String]]
     def self.class_checks(own)
@@ -4282,7 +4283,27 @@ def self.check_scripts = @check_scripts
       rescue NameError
         true
       end - [NilClass]
-      { apart: (apart | values).filter_map(&name).uniq.sort, shadowed: shadowed(own, all.select { own.include?(name.call(_1)) }), nils: nils.filter_map(&name).uniq.sort }
+      { apart: (apart | values).filter_map(&name).uniq.sort, inside: inside(all.grep_v(Class)), shadowed: shadowed(own, all.select { own.include?(name.call(_1)) }), nils: nils.filter_map(&name).uniq.sort }
+    end
+
+    # @rbs mods: Array[untyped]
+    #: (Array[untyped]) -> Array[String]
+    def self.inside(mods)
+      mods.flat_map do |mod|
+        named = Namespaces::MODULE_NAME.bind_call(mod)
+        ask(mod, :constants).filter_map { |each| "#{named}::#{each}" if Object.const_defined?(each, false) && other_constant?(mod, each) }
+      end.uniq.sort
+    end
+
+    # Whether a module holds another value than the top under a name. One
+    # that neither has loaded may be another.
+    # @rbs mod: untyped
+    # @rbs name: Symbol
+    #: (untyped, Symbol) -> bool
+    def self.other_constant?(mod, name)
+      return true if ask(mod, :autoload?, name) || Object.autoload?(name, false)
+
+      !ask(mod, :const_get, name).equal?(Object.const_get(name, false))
     end
 
     # @rbs own: Set[String]

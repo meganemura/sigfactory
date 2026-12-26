@@ -18,7 +18,8 @@ module Sigfactory
   #
   # The class is the one that Ruby finds from the def: in the bodies written
   # around it, and then at the top, where the booted app says that no module
-  # above the class holds another constant of the name. Any other name says
+  # above the class holds another constant of the name, and no text may put
+  # one there or give the constant another value. Any other name says
   # nothing. It knows Prism and nothing of Steep, Rails, or files.
   class ClassChecks
     # What a check that asks the value takes for granted.
@@ -72,11 +73,13 @@ module Sigfactory
     # @rbs known: ^(String) -> bool -- whether a signature declares a class or a module at the top of that name
     # @rbs apart: Array[String] -- those whose `===` is not Ruby's own, or takes any object
     # @rbs shadowed: Array[String] -- the names at the top that a class of the app may find in a module above it first
+    # @rbs inside: Array[String] -- each constant of a module that a name at the top has too, by its full name there
+    # @rbs later: Set[String]? -- the last names of the modules that code run after the boot mixes in, nil for any
     # @rbs parameters: ^(String) -> Integer -- how many type parameters a class has
     # @rbs equal: bool -- whether no code of the app gives a class or a module a `===`
     # @rbs asked: Array[Symbol] -- the tests that count of those that the value answers itself
-    # : (Hash[String, String] texts, own: Set[String], known: ^(String) -> bool, apart: Array[String], shadowed: Array[String], ?parameters: ^(String) -> Integer, ?equal: bool, ?asked: Array[Symbol]) -> void
-    def initialize: (Hash[String, String] texts, own: Set[String], known: ^(String) -> bool, apart: Array[String], shadowed: Array[String], ?parameters: ^(String) -> Integer, ?equal: bool, ?asked: Array[Symbol]) -> void
+    # : (Hash[String, String] texts, own: Set[String], known: ^(String) -> bool, apart: Array[String], shadowed: Array[String], ?inside: Array[String], ?later: Set[String]?, ?parameters: ^(String) -> Integer, ?equal: bool, ?asked: Array[Symbol]) -> void
+    def initialize: (Hash[String, String] texts, own: Set[String], known: ^(String) -> bool, apart: Array[String], shadowed: Array[String], ?inside: Array[String], ?later: Set[String]?, ?parameters: ^(String) -> Integer, ?equal: bool, ?asked: Array[Symbol]) -> void
 
     # What is sure of a value where a condition came out true, or false: each
     # entry holds the types of which the value has one.
@@ -100,14 +103,63 @@ module Sigfactory
     # : (Prism::node) -> bool
     def self.guard?: (Prism::node) -> bool
 
-    # Whether a def asks a parameter itself for one of the classes, or for
-    # nil, so that a type of these asks stands on PREMISE.
-    # @rbs text: String
-    # @rbs line: Integer -- where the def starts
-    # @rbs parameter: String
-    # @rbs types: Array[String]
-    # : (String, Integer, String, Array[String]) -> bool
-    def self.leans?: (String, Integer, String, Array[String]) -> bool
+    # What the defs of some texts ask values themselves, for a caller that
+    # says which types stand on PREMISE. It goes by names alone, so it may
+    # say yes of a type that needs no premise, and never no of one that does.
+    class Asked
+      # One def: where it is, the last names of the classes it asks values
+      # for, with nil for `nil?`, each beside the name of the value, and the
+      # methods it calls.
+      class Row < Data
+        attr_reader path(): untyped
+
+        attr_reader line(): untyped
+
+        attr_reader name(): untyped
+
+        attr_reader parameters(): untyped
+
+        attr_reader asks(): untyped
+
+        attr_reader calls(): untyped
+
+        def self.new: (untyped path, untyped line, untyped name, untyped parameters, untyped asks, untyped calls) -> instance
+                    | (path: untyped, line: untyped, name: untyped, parameters: untyped, asks: untyped, calls: untyped) -> instance
+
+        def self.members: () -> [ :path, :line, :name, :parameters, :asks, :calls ]
+
+        def members: () -> [ :path, :line, :name, :parameters, :asks, :calls ]
+      end
+
+      @rows: Array[untyped]
+
+      @takers: Hash[String?, Set[String]]
+
+      # @rbs texts: Hash[String, String]
+      # : (Hash[String, String]) -> void
+      def initialize: (Hash[String, String]) -> void
+
+      # Whether a parameter's types may stand on what a value answers: in its
+      # def, on the parameter or a local, or in a method that the def may hand
+      # it on to.
+      # @rbs path: String
+      # @rbs line: Integer -- where the def starts
+      # @rbs parameter: String
+      # @rbs types: Array[String]
+      # : (String, Integer, String, Array[String]) -> bool
+      def leans?: (String, Integer, String, Array[String]) -> bool
+
+      private
+
+      # The names of the methods that ask a value for a class, or call one
+      # that does.
+      # : (String?) -> Set[String]
+      def takers: (String?) -> Set[String]
+
+      # A parameter that the def writes may hold another one's value.
+      # : (String, Prism::DefNode) -> untyped
+      def row: (String, Prism::DefNode) -> untyped
+    end
 
     # A node and all the ones in it.
     # @rbs node: Prism::node

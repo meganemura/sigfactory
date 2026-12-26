@@ -133,37 +133,41 @@ module Sigfactory
 
     # Reads one def's body for one parameter and one of the three values.
     class Reading
-      @tested: tested
-
-      @block: Symbol?
-
-      @through: Through?
-
-      @leaving: Set[Symbol]
-
-      @uses: Rests::Uses?
-
-      @shared: Set[Symbol]
-
-      @jumps: Array[Way]
-
-      @flags: Hash[Symbol, bool]
-
-      @ends: Array[Way]
-
-      @once: ^(Prism::CallNode) -> bool
-
-      @apart: ^(String) -> bool
-
-      @listed: ^(Symbol) -> bool
-
-      @replaced: ^(Symbol) -> bool
-
-      @told: ^(Prism::CallNode) -> bool
+      @reading: Symbol
 
       @passed: ^(Prism::CallNode, ^(Prism::node) -> bool) -> [ Hash[String, bool], Set[String] ]
 
-      @reading: Symbol
+      @told: ^(Prism::CallNode) -> bool
+
+      @replaced: ^(Symbol) -> bool
+
+      @listed: ^(Symbol) -> bool
+
+      @apart: ^(String) -> bool
+
+      @once: ^(Prism::CallNode) -> bool
+
+      @held: Set[Symbol]
+
+      @given: bool
+
+      @ends: Array[Way]
+
+      @flags: Hash[Symbol, bool]
+
+      @jumps: Array[Way]
+
+      @shared: Set[Symbol]
+
+      @uses: Rests::Uses?
+
+      @leaving: Set[Symbol]
+
+      @through: Through?
+
+      @block: Symbol?
+
+      @tested: tested
 
       # The variables that hold the parameter on every run that ends.
       attr_reader kept: Set[Symbol]
@@ -469,7 +473,7 @@ module Sigfactory
 
     @leaving: Set[Symbol]
 
-    @listed: ^(Symbol) -> bool
+    @apart: ^(String) -> bool
 
     @uses: Hash[[ String, Integer, String ], Rests::Uses]
 
@@ -489,11 +493,13 @@ module Sigfactory
 
     @takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [ String, bool ]]
 
+    @blank: ^(String) -> bool
+
     @checks: ClassChecks?
 
-    @apart: ^(String) -> bool
-
     @told: ^(String, Prism::CallNode, place?) -> bool
+
+    @listed: ^(Symbol) -> bool
 
     @replaced: ^(Symbol) -> bool
 
@@ -537,8 +543,9 @@ module Sigfactory
     # @rbs apart: ^(String) -> bool -- whether a constant is a class of exceptions that a missing method raises none of
     # @rbs looks: ^(Prism::CallNode) -> bool -- whether a call only looks for its first argument in a hash (PlainHashes)
     # @rbs checks: ClassChecks? -- what a test of a value's class says of it
-    # : (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?listed: ^(Symbol) -> bool, ?others: Array[String], ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place, Array[String]?) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool, ?stored: Stored?, ?apart: ^(String) -> bool, ?looks: ^(Prism::CallNode) -> bool, ?checks: ClassChecks?) -> void
-    def initialize: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?listed: ^(Symbol) -> bool, ?others: Array[String], ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [ String, bool ]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[ String, bool ]], ?library: ^(String, place, Array[String]?) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool, ?stored: Stored?, ?apart: ^(String) -> bool, ?looks: ^(Prism::CallNode) -> bool, ?checks: ClassChecks?) -> void
+    # @rbs blank: ^(String) -> bool -- whether an object that runs a method may have no `raise` of Kernel's, as one of a class below BasicObject
+    # : (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?listed: ^(Symbol) -> bool, ?others: Array[String], ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place, Array[String]?) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool, ?stored: Stored?, ?apart: ^(String) -> bool, ?looks: ^(Prism::CallNode) -> bool, ?checks: ClassChecks?, ?blank: ^(String) -> bool) -> void
+    def initialize: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?listed: ^(Symbol) -> bool, ?others: Array[String], ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [ String, bool ]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[ String, bool ]], ?library: ^(String, place, Array[String]?) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool, ?stored: Stored?, ?apart: ^(String) -> bool, ?looks: ^(Prism::CallNode) -> bool, ?checks: ClassChecks?, ?blank: ^(String) -> bool) -> void
 
     # What the runs of each public method ask of the variable that keeps a
     # parameter in every object an initialize has made, by the method's key,

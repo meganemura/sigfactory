@@ -67,7 +67,7 @@ module Sigfactory
     :association_targets, #: Hash[String, Hash[String, String]]
     :stand_ins, #: Array[String]
     # What a test of a class may take for granted (ClassChecks), by "apart",
-    # "shadowed", and "nils". nil where no app was booted.
+    # "shadowed", "inside", and "nils". nil where no app was booted.
     :class_checks, #: Hash[String, Array[String]]?
     :core_places, #: Facts::CorePlaces?
     :every_answers, #: Hash[String, Facts::EveryAnswer]?
@@ -1445,7 +1445,7 @@ end
           end,
           association_targets: fetch("association_targets", Hash).to_h { |model, _| [model, self["association_targets"].fetch(model, Hash).to_h { |name, target| [name, Reader.new(target, "facts.association_targets.#{model}.#{name}").as(String)] }] },
           stand_ins: each("stand_ins") { _1.as(String) },
-          class_checks: self["class_checks"].value.nil? ? nil : %w[apart shadowed nils].to_h { |kind| [kind, self["class_checks"].names(kind)] },
+          class_checks: self["class_checks"].value.nil? ? nil : %w[apart shadowed inside nils].to_h { |kind| [kind, self["class_checks"].names(kind)] },
           core_places: self["core_places"].value.nil? ? nil : self["core_places"].then { |found| CorePlaces.new(asked: found.fetch("asked", String), replaced: found.fetch("replaced", Hash).to_h { |name, _| [name, found["replaced"].names(name)] }) },
           every_answers: self["every_answers"].value.nil? ? nil : fetch("every_answers", Hash).keys.to_h { |name| [name, self["every_answers"][name].every_answer] },
           name_definers: each("name_definers") { _1.name_definer },

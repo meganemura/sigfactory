@@ -24,7 +24,8 @@ module Sigfactory
   #
   # The class is the one that Ruby finds from the def: in the bodies written
   # around it, and then at the top, where the booted app says that no module
-  # above the class holds another constant of the name. Any other name says
+  # above the class holds another constant of the name, and no text may put
+  # one there or give the constant another value. Any other name says
   # nothing. It knows Prism and nothing of Steep, Rails, or files.
   class ClassChecks
     # What a check that asks the value takes for granted.
@@ -67,16 +68,23 @@ module Sigfactory
     # @rbs known: ^(String) -> bool -- whether a signature declares a class or a module at the top of that name
     # @rbs apart: Array[String] -- those whose `===` is not Ruby's own, or takes any object
     # @rbs shadowed: Array[String] -- the names at the top that a class of the app may find in a module above it first
+    # @rbs inside: Array[String] -- each constant of a module that a name at the top has too, by its full name there
+    # @rbs later: Set[String]? -- the last names of the modules that code run after the boot mixes in, nil for any
     # @rbs parameters: ^(String) -> Integer -- how many type parameters a class has
     # @rbs equal: bool -- whether no code of the app gives a class or a module a `===`
     # @rbs asked: Array[Symbol] -- the tests that count of those that the value answers itself
-    #: (Hash[String, String] texts, own: Set[String], known: ^(String) -> bool, apart: Array[String], shadowed: Array[String], ?parameters: ^(String) -> Integer, ?equal: bool, ?asked: Array[Symbol]) -> void
-    def initialize(texts, own:, known:, apart:, shadowed:, parameters: ->(_) { 0 }, equal: true, asked: QUESTIONS)
+    #: (Hash[String, String] texts, own: Set[String], known: ^(String) -> bool, apart: Array[String], shadowed: Array[String], ?inside: Array[String], ?later: Set[String]?, ?parameters: ^(String) -> Integer, ?equal: bool, ?asked: Array[Symbol]) -> void
+    def initialize(texts, own:, known:, apart:, shadowed:, inside: [], later: Set.new, parameters: ->(_) { 0 }, equal: true, asked: QUESTIONS)
       @texts = texts
       @own = own
       @known = known
       @apart = apart.to_set
-      @shadowed = shadowed.to_set
+      # A module that comes in later is above the class then.
+      brought = inside.filter_map do |full|
+        *, holder, name = full.split("::")
+        name if later.nil? || later.include?(holder.to_s)
+      end #: Array[String]
+      @shadowed = (shadowed + brought).to_set
       @parameters = parameters
       @equal = equal
       @asked = asked
@@ -143,20 +151,70 @@ module Sigfactory
         (call.arguments&.arguments || []).all? { |each| constant?(each) || each.is_a?(Prism::StringNode) }
     end
 
-    # Whether a def asks a parameter itself for one of the classes, or for
-    # nil, so that a type of these asks stands on PREMISE.
-    # @rbs text: String
-    # @rbs line: Integer -- where the def starts
-    # @rbs parameter: String
-    # @rbs types: Array[String]
-    #: (String, Integer, String, Array[String]) -> bool
-    def self.leans?(text, line, parameter, types)
-      names = types.filter_map { _1[/\A::([\w:]+)/, 1]&.split("::")&.last }
-      below(Trees.of(text).value).select { _1.is_a?(Prism::DefNode) && _1.location.start_line == line }.any? do |definition|
-        below(definition).any? do |call|
-          value, constant = test(call) if call.is_a?(Prism::CallNode) && call.name != :===
-          !value.nil? && value.slice == parameter && (constant.nil? || names.include?(constant.slice.split("::").last))
+    # What the defs of some texts ask values themselves, for a caller that
+    # says which types stand on PREMISE. It goes by names alone, so it may
+    # say yes of a type that needs no premise, and never no of one that does.
+    class Asked
+      # One def: where it is, the last names of the classes it asks values
+      # for, with nil for `nil?`, each beside the name of the value, and the
+      # methods it calls.
+      Row = Data.define(:path, :line, :name, :parameters, :asks, :calls) #: untyped
+
+      # @rbs @rows: Array[untyped]
+      # @rbs @takers: Hash[String?, Set[String]]
+
+      # @rbs texts: Hash[String, String]
+      #: (Hash[String, String]) -> void
+      def initialize(texts)
+        @takers = {}
+        @rows = texts.flat_map do |path, text|
+          ClassChecks.below(Trees.of(text).value).filter_map { row(path, _1) if _1.is_a?(Prism::DefNode) }
         end
+      end
+
+      # Whether a parameter's types may stand on what a value answers: in its
+      # def, on the parameter or a local, or in a method that the def may hand
+      # it on to.
+      # @rbs path: String
+      # @rbs line: Integer -- where the def starts
+      # @rbs parameter: String
+      # @rbs types: Array[String]
+      #: (String, Integer, String, Array[String]) -> bool
+      def leans?(path, line, parameter, types)
+        names = [nil, *types.filter_map { _1[/\A::([\w:]+)/, 1]&.split("::")&.last }] #: Array[String?]
+        @rows.select { _1.path == path && _1.line == line }.any? do |row|
+          names.any? do |name|
+            row.asks.any? { |value, asked| asked == name && (value == parameter || !row.parameters.include?(value)) } || row.calls.any? { takers(name).include?(_1) }
+          end
+        end
+      end
+
+      private
+
+      # The names of the methods that ask a value for a class, or call one
+      # that does.
+      #: (String?) -> Set[String]
+      def takers(name)
+        @takers[name] ||= begin
+          found = @rows.select { |row| row.asks.any? { _1.last == name } }.to_set(&:name)
+          loop do
+            more = @rows.reject { found.include?(_1.name) }.select { |row| row.calls.any? { found.include?(_1) } }
+            break found if more.empty?
+
+            found.merge(more.map(&:name))
+          end
+        end
+      end
+
+      # A parameter that the def writes may hold another one's value.
+      #: (String, Prism::DefNode) -> untyped
+      def row(path, definition)
+        inside = ClassChecks.below(definition)
+        calls = inside.filter_map { _1 if _1.is_a?(Prism::CallNode) } #: Array[Prism::CallNode]
+        written = inside.filter_map { _1.name.to_s if _1.is_a?(Prism::LocalVariableWriteNode) }
+        parameters = definition.parameters&.slice.to_s.scan(/[a-z_]\w*/).flatten - written
+        asks = calls.reject { _1.name == :=== }.filter_map { ClassChecks.test(_1) }.map { |value, constant| [value.slice, constant&.slice&.split("::")&.last] }
+        Row.new(path:, line: definition.location.start_line, name: definition.name.to_s, parameters:, asks:, calls: calls.map { _1.name == :new ? "initialize" : _1.name.to_s })
       end
     end
 
@@ -242,6 +300,10 @@ module Sigfactory
       return nil if base.nil? && !written.start_with?("::") && @shadowed.include?(head.to_s)
 
       full = [*base, head, *rest].join("::")
+      parts = full.split("::")
+      # A constant that a text writes is another one, or the class itself.
+      return nil if parts.each_with_index.any? { |part, at| (found = held.writes[part]) && found != [parts.take(at + 1).join("::")] }
+
       full if @own.include?(full) || @known.call(full)
     end
 
@@ -284,7 +346,8 @@ module Sigfactory
           if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
             around = [ClassChecks.opened(node, around), *around]
             name = around.fetch(0)
-            found << name unless @own.include?(name) || @known.call(name)
+            # A class inside another one is there only where the boot made it.
+            found << name unless @own.include?(name) || (!name.include?("::") && @known.call(name))
           end
           node.compact_child_nodes.each { queue << [_1, around] }
         end

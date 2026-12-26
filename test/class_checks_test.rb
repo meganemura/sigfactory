@@ -58,6 +58,12 @@ class ClassChecksTest < Minitest::Test
     "raise unless User === x || y.nil?" => [[], [nil, false, "a"]],
     "raise unless User === x\nrescue RuntimeError\n  1" => [[], [nil, false, "a"]],
     "(raise unless User === x) rescue 1" => [[], [nil, false, "a"]],
+    "@n = @n.to_i + 1\nraise unless User === x\nrescue RuntimeError\n  x = User.new\n  retry" => [[], [nil, false, "a"]],
+    "begin\n  raise unless User === x\nrescue RuntimeError\n  x = User.new\n  retry\nend" => [[], [nil, false, "a"]],
+    "o = x\nbegin\n  raise unless User === o\nrescue RuntimeError\n  o = User.new\n  retry\nend" => [[], [nil, false, "a"]],
+    "x.go\nrescue NoMethodError\n  x = Class.new { def go = 1 }.new\n  retry" => [[], [nil, false, "a"]],
+    "[1].each do\n  unless User === x\n    x = User.new\n    redo\n  end\nend" => [[], [nil, false, "a"]],
+    "raise unless User === x\nrescue ArgumentError\n  retry" => [%w[::User], []],
     "[].each { raise unless User === x }" => [[], [nil, false, "a"]],
     "-> { raise unless User === x }" => [[], [nil, false, "a"]],
     "raise unless User === x if y" => [[], [nil, false, "a"]],
@@ -135,6 +141,20 @@ class ClassChecksTest < Minitest::Test
     ["class Q::User; end", "class Q\n  User = Guest\nend", "User = Guest", "Q.const_set(:User, Guest)", "Object.const_set(name, Guest)", "stub_const(\"User\", Guest)", "Object.send(:remove_const, :User)"].each do |text|
       assert_empty value("raise unless User === x", others: { "b.rb" => text }), text
     end
+    # So may a new class, or a value that is none.
+    ["Struct.new(:a)", "Class.new", "Data.define(:a)", "/a/", "->(_) { true }", "\"a\"", "(1..3)"].each do |made|
+      assert_empty value("raise unless User === x", others: { "b.rb" => "class Q\n  User = #{made}\nend" }), made
+      assert_empty value("raise unless User === x", others: { "b.rb" => "Q.class_eval \"User = #{made.delete("\"")}\"" }), made
+    end
+    assert_empty value("raise unless User === x", others: { "b.rb" => "class Q\n  User, Other = Guest, 1\nend" })
+    # The class itself may be made so.
+    assert_equal %w[::User], value("raise unless User === x", others: { "b.rb" => "User = Struct.new(:a)" })
+    assert_empty value("raise unless User === x", others: { "b.rb" => "User = Struct.new(:a)\nUser = Struct.new(:b)" })
+    # A module that comes in later may bring one.
+    assert_equal %w[::User], value("raise unless User === x", inside: ["Names::User"], later: Set["Other"])
+    assert_empty value("raise unless User === x", inside: ["Names::User"], later: Set["Names"])
+    assert_empty value("raise unless User === x", inside: ["Names::User"], later: nil)
+    assert_equal %w[::User], value("raise unless ::User === x", inside: ["Names::User"], later: nil)
     assert_equal %w[::User], value("raise unless User === x", others: { "b.rb" => "class User\n  def go = 1\nend" })
   end
 
@@ -155,11 +175,15 @@ class ClassChecksTest < Minitest::Test
   end
 
   def test_which_checks_stand_on_the_premise
-    leans = ->(body, types = ["::User"]) { Checks.leans?("class Q\n  def m(x, y)\n#{body}\n  end\nend\n", 2, "x", types) }
+    leans = ->(body, types = ["::User"]) { Checks::Asked.new({ "q.rb" => "class Q\n  def m(x, y)\n#{body}\n  end\n  def ask(z) = (raise unless z.is_a?(User))\n  def far(z) = ask(z)\nend\n" }).leans?("q.rb", 2, "x", types) }
     assert leans.("raise unless x.is_a?(User)")
     assert leans.("raise unless User === x || x.nil?")
     refute leans.("raise unless User === x")
     refute leans.("raise unless y.is_a?(User) && User === x")
     refute leans.("raise unless User === x\nx.is_a?(String)")
+    # Through a local, and in a method that the value is handed on to.
+    assert leans.("other = x\nraise unless other.is_a?(User)")
+    assert leans.("ask(x)")
+    assert leans.("far(x)")
   end
 end

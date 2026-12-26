@@ -16,6 +16,8 @@ module Sigfactory
     # The values that hold no class or module.
     PLAIN: Array[Class]
 
+    @writes: Hash[String, Array[String?]]
+
     @anywhere: Set[String]
 
     @full: Set[String]
@@ -25,6 +27,11 @@ module Sigfactory
 
     # Whether any constant may.
     attr_reader any: bool
+
+    # The full name of each write of a constant, by its last name: nil where
+    # the text does not show the module, or gives it something else than a new
+    # class of its own.
+    attr_reader writes: Hash[String, Array[String?]]
 
     # @rbs trees: Array[Prism::Node]
     # : (Array[Prism::Node]) -> void
@@ -84,6 +91,11 @@ module Sigfactory
     # @rbs value: Prism::Node
     # : (Prism::Node) -> bool
     def other?: (Prism::Node) -> bool
+
+    # Whether a value is a class or a module that the constant names.
+    # @rbs value: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def made?: (Prism::Node?) -> bool
 
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
