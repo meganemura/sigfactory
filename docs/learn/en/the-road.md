@@ -16,6 +16,10 @@ On 26 December 2026, the [goals](https://github.com/meganemura/sigfactory/blob/m
 
 **Haru**: That's one test of usefulness. We want safe renames for nine out of ten names the app is free to change. We count renames that rely on an agent’s promises separately. We also want every finding from a check to point to a real problem or a missing declaration.
 
+**Sora**: Would I find out which tests still call the old name?
+
+**Haru**: We want to point to the lines a change breaks before you run the tests. We have not measured how well we can do that yet. To include tests in a check, set `Sigfactory.check_tests = true` in `config/sigfactory.rb`. It is off by default. Knowing the receiver class alone cannot tell us whether a test will pass.
+
 ## 2. Who writes the type?
 
 **Sora**: Suppose I know the shop takes a gift message as text. Can sigfactory see that?

@@ -974,3 +974,33 @@ Related projects
 
 <a1>dialogue</a>: Turns a conversation written in Markdown into chat-style pages. It draws sigfactory's learning pages.
 <a1>dialogue</a>: Markdown で書いた会話を、チャット風のページにします。sigfactory の学習ページに使っています。
+
+Our goal covers your Rails app and its tests. Test checking is off by default.
+目標には Rails アプリ本体とテストの両方を含めています。テストのチェックは初期設定ではオフです。
+
+App code and tests
+アプリ本体とテスト
+
+We count places with a type in app code and calls with a known receiver class in tests. The two shares do not add up.
+本体は型がついた場所の割合、テストは受け手（receiver）のクラスが分かる呼び出しの割合です。数えるものが違うので合算しません。
+
+App
+アプリ
+
+App code · places
+本体の場所
+
+Tests · calls
+テストの呼び出し
+
+App code uses inference. Tests include examples and setup blocks. In <code>order.save</code>, the receiver is <code>order</code>.
+本体では型推論をオンにしました。テストでは、準備の処理やテストの例の中の呼び出しも数えます。<code>order.save</code> なら、受け手は <code>order</code> です。
+
+First test measurement · 26 December 2026 · <a1>b981288</a>. Ruby 4.1.0, scarp 0.4.8, pinned apps without handwritten types. Only <code>check_tests</code> was switched on. Template checks stayed on and inference stayed off.
+テストの 1 回目の計測 · 2026 年 12 月 26 日 · <a1>b981288</a>。Ruby 4.1.0 と scarp 0.4.8 を使い、各アプリの版を固定し、手書きの型を加えずに計測しました。設定を変えたのは <code>check_tests</code> をオンにしたことだけです。テンプレートのチェックはオン、型推論はオフのままです。
+
+Test checking is off by default. Our goal is to flag the test lines an app change breaks before you run the suite. We have not measured how well we can do that yet.
+テストのチェックは初期設定ではオフです。アプリを変えたとき、どのテストのどの行が壊れるかを実行前に知らせるのが目標です。どこまで知らせられるかはまだ測っていません。
+
+Include tests in the app. Track calls with a known receiver class in examples and setup blocks. When app code changes, aim to flag the test lines it breaks before the suite runs.
+アプリにはテストも含めます。準備の処理やテストの例の中も含めて、受け手のクラスが分かる呼び出しの割合を測ります。アプリの変更で壊れるテストの行を実行前に知らせることを目指します。

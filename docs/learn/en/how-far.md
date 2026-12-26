@@ -26,6 +26,10 @@ What counts as a place with a type? We read one official measurement and ask wha
 [Official run](https://github.com/meganemura/sigfactory/blob/targets/generation.jsonl) on 23 December 2026 (Japan time), commit [ccfd339](https://github.com/meganemura/sigfactory/commit/ccfd339a8f0aeb8b096812738948279a487d3ddd). We left out a partial run. See the [project page](../) for updates. A newer result marked preliminary still awaits review.
 :::
 
+**Sora**: Do tests count too?
+
+**Haru**: Yes. The table covers app code. In tests we count calls, including those in examples and setup blocks. In `order.save`, the receiver is `order`. Can we tell which class it belongs to? The [project page](../#generation) shows that share separately.
+
 ## 2. What the table leaves out
 
 **Sora**: If an agent writes a type for the price, does the percentage go up?
