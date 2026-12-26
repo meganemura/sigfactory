@@ -296,8 +296,9 @@ module Sigfactory
     # Follow written paths from the caller and the project root. Use
     # the real path so a directory link inside or outside a gem counts.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Array[String]
-    def stored_files: (Hash[String, String]) -> Array[String]
+    # @rbs stored: Array[String]
+    # : (Hash[String, String], Array[String]) -> Array[String]
+    def stored_files: (Hash[String, String], Array[String]) -> Array[String]
 
     # Reflect.library_folders reads each activated gem at its full path.
     # Only count a copy in this bundle's store, never the store itself,

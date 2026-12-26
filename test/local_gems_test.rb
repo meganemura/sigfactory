@@ -194,6 +194,12 @@ class LocalGemsTest < Minitest::Test
                               'File.join("vendor", ["cache", ["kit", "lib"]], "price.rb")',
                               '%w[vendor cache kit lib price.rb].join("/")',
                               '"vendor/cache/kit/" "lib/price.rb"', '"vendor/cache/kit/lib/price.rb"'])
+          expressions.concat(['File.join(%w[vendor cache] + %w[kit lib price.rb])',
+                              'File.join(*(%w[vendor cache] + %w[kit lib price.rb]))',
+                              '(%w[vendor cache] + %w[kit lib price.rb]).join("/")',
+                              'File.join(%w[vendor cache kit lib].push("price.rb"))',
+                              'File.join(%w[vendor cache kit lib] << "price.rb")',
+                              'File.join(%w[vendor cache kit lib price.rb].map(&:itself))'])
           missing = expressions.product(%w[load require_relative]).reject do |expr, method|
             File.write("app.rb", "#{method} #{expr}")
             Sigfactory::Workspace.new(root).other_texts([]).key?(cached)

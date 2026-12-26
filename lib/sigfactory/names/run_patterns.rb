@@ -131,7 +131,7 @@ module Sigfactory
         else
           return nil
         end
-        separator = node.name == :+ ? "" : "/"
+        separator = node.name == :+ && !receiver.is_a?(Prism::ArrayNode) ? "" : "/"
       else return nil
       end
       strings = parts.filter_map { written_path(_1, directory) }
