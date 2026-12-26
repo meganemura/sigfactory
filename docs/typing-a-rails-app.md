@@ -1,0 +1,49 @@
+# Add types to a Rails app with a coding agent
+
+Use this procedure when a Rails app already [runs sigfactory](../README.md#quick-start).
+Aim to leave the next maintainer as few signatures and assumptions to check as possible.
+
+1. **Make a repeatable copy.** Pin the app revision, Ruby, lockfile and checker.
+   Boot in the test environment. For unfamiliar code, use a disposable offline
+   environment with no secrets and prefetch the locked dependencies first.
+   Run the app's tests with a fixed seed and save the names of any failing tests.
+2. **Record what sigfactory can derive.** Enable
+   `Sigfactory.infer_types = true` in `config/sigfactory.rb`. Run
+   `bundle exec sigfactory rbs`, then `bundle exec sigfactory check`.
+   Save the diagnostics, generated signatures and the counts of typed and
+   untyped places. Keep any existing handwritten signatures in both runs.
+3. **Pick one missing type.** Run `bundle exec sigfactory untyped --lines`.
+   Start with a line that affects several callers. Read the implementation,
+   callers, defaults and rescue paths. Check unsaved records and omitted
+   blocks. A test can disprove a type, but it cannot tell you all the values
+   a method accepts.
+4. **State the smallest fact you need.** Prefer an existing conversion or
+   validation at the input boundary. If the fact belongs in RBS, put it in
+   `sig/hand/` and leave `sig/sigfactory/` to the generator. If callers only
+   need a few operations, consider an interface. Leave the place untyped
+   when you cannot justify a useful signature.
+
+   For example, the [shop's money type](../test/fixture/shop/app/models/money.rb)
+   accepts an integer or an existing amount in its cast method. Other inputs
+   fall through to nil. A signature for this method must allow that result.
+
+   ```rbs
+   class Money::Type
+     def cast: (top value) -> ::Money?
+   end
+   ```
+
+   Here every input is allowed because the method handles unmatched values.
+   An integer-only parameter would exclude a call with an existing amount.
+5. **Check what the type depends on.** Run `bundle exec sigfactory assumed`
+   and `bundle exec sigfactory assumed --leaks --json`. For each assumption,
+   record which value would break it and where to verify it. A row marked
+   `unread` is still open. Even with no rows, a signature can depend on
+   other signatures. A class check on an array says nothing about later
+   writes to its elements.
+6. **Compare the copies.** Regenerate, check and rerun the same tests.
+   Compare the types at each place and the failing test names. Separate
+   handwritten types from derived ones. If an unrelated type disappears,
+   halve the edits and repeat until you isolate the cause. Keep a guard only
+   when the app should reject the values it excludes. Remove any handwritten
+   type the checker can now derive without it.
