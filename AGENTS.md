@@ -24,7 +24,7 @@ Use the [repo-local sigfactory-lean-verification skill](.agents/skills/sigfactor
 The skill starts with a repeatable shop fixture run and links to the experiment-specific commands in [the verification notes](verification/README.md).
 
 A contract under `verification/` is keyed on premises about the library's code, never on a gem version, and no list of versions lives in the code.
-The rules, which the skill gives in full:
+The rules, with examples in the skill’s evidence reference:
 
 - A marker line names its method (`"Owner#name: line"`), and that method's body is on the reviewed list, `verification/metrics/premises.lock/`, with a claim: one sentence on what the contracts take from the method.
 - A changed body gets on the list only after someone read its diff against the claim (`verification/dependencies/method_review.rb`), with a note that says why the claim holds. Never add a body unread.
