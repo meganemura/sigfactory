@@ -63,7 +63,7 @@ wrote 638 files in sig/sigfactory
 wrote .sigfactory/baseline.json
 ```
 
-**ハル**: Shop アプリの出力を抜き出したよ。ファイルの数は使う gem によって変わるよ。
+**ハル**: Shop アプリの出力を抜き出したよ。ファイルの数は Ruby のバージョンや使う gem によって変わるよ。
 
 **ソラ**: 638 個もファイルができてる。読まなきゃだめ?
 

@@ -63,7 +63,7 @@ wrote 638 files in sig/sigfactory
 wrote .sigfactory/baseline.json
 ```
 
-**Haru**: These are excerpts from the sample shop app. File counts depend on the bundle.
+**Haru**: These are excerpts from the sample shop app. The file count can change with the Ruby version and the gems in the bundle.
 
 **Sora**: 638 files! Do I have to read them?
 
