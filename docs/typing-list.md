@@ -53,10 +53,18 @@ Keep the source files, Steepfile and inference settings fixed.
 ```sh
 work=$(mktemp -d)
 cp -R sig "$work/before"
-# Edit handwritten declarations, then regenerate.
+# Edit handwritten declarations. Check direct replacements first.
+bundle exec ruby /path/to/sigfactory/bin/typing-loss --draft "$work/before"
+# Repair any direct losses, then regenerate.
 bundle exec sigfactory rbs
 bundle exec ruby /path/to/sigfactory/bin/typing-loss "$work/before"
 ```
+
+Use `--draft` before regeneration. It uses the same temporary signature
+tree as `check-hand`. An old generated result can otherwise hide a missing
+result in a new handwritten declaration. The draft report is marked
+`"draft": true`. It cannot predict which other types will change during
+inference. Always repeat the comparison without the flag after regeneration.
 
 Exit 1 means at least one place is newly untyped. Read the JSON report
 even if the total improved. A parameter slot gives its kind and zero-based
