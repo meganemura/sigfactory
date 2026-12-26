@@ -51,6 +51,35 @@ class LeaksTest < Minitest::Test
     assert_equal before, written
   end
 
+  def test_a_guard_closes_only_the_call_that_passes_the_checked_value
+    signature = <<~RBS
+      class Desk
+        private def take: (String? v) -> void
+        def run: (String t) -> void
+      end
+    RBS
+    source = <<~RUBY
+      require "json"
+      class Desk
+        private def take(v) = v
+        def run(t)
+          value = JSON.parse(t)
+          raise TypeError unless NilClass === value || String === value
+          result = take(value) || nil
+        end
+      end
+    RUBY
+    subject = "v of Desk#take"
+    status, found, err, = leaks(source, signature)
+    assert_equal 0, status, err
+    refute_includes found.map(&:first), subject
+    [source.sub("String ===", "Integer ==="), source.sub("take(value)", "value = JSON.parse('1'); take(value)")].each do |broken|
+      status, found, err, = leaks(broken, signature)
+      assert_equal 0, status, err
+      assert_includes found.map(&:first), subject
+    end
+  end
+
   def test_a_computed_call_can_skip_initialize
     source = <<~RUBY
       class Desk
@@ -299,6 +328,32 @@ class LeaksRecordTest < Minitest::Test
     RUBY
     roots = Sigfactory::Leaks::Roots.new(calls, [], Set["Item"], records) { text }
     roots.of(Claim.new("result", "item", type), "desk.rb", 1)
+  end
+
+  def test_a_keyword_guard_inside_a_block
+    calls = [
+      Call.new("desk.rb", 3, "===", ["::Module#==="], "singleton(::Integer)", "bool"),
+      Call.new("desk.rb", 3, "raise", ["::Kernel#raise"], nil, "bot"),
+      Call.new("desk.rb", 4, "pair", ["::Desk#pair"], nil, "untyped")
+    ]
+    source = <<~RUBY
+      def run(n)
+        synchronize do
+          raise TypeError unless Integer === n
+          a, b = pair(offset: n, list: items)
+        end
+      end
+    RUBY
+    claim = Sigfactory::HandLines.claims("desk.rbs" => "class Desk\n  def pair: (offset: Integer, list: untyped) -> void\nend\n").first
+    check = lambda do |text|
+      roots = Sigfactory::Leaks::Roots.new(calls, [], Set.new, Set.new) { text }
+      roots.checked_argument?(claim, "desk.rb", 4)
+    end
+    assert check.call(source)
+    refute check.call(source.sub("offset: n", "offset: read"))
+    refute check.call(source.sub("list: items", "**items"))
+    refute check.call(source.sub("a, b", "n = read; a, b"))
+    refute check.call(source.sub("list: items)", "list: items); pair(offset: 0)"))
   end
 
   def test_only_the_generated_interface_relaxes_the_readers

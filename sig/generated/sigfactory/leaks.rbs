@@ -207,7 +207,16 @@ module Sigfactory
       # : (HandLines::Claim, String, Integer) -> Array[[String?, String]]
       def of: (HandLines::Claim, String, Integer) -> Array[[ String?, String ]]
 
+      # The argument must be the first thing evaluated after the guard.
+      # Another call, a splat, or another write may change which value
+      # reaches this parameter. A line with two calls is ambiguous.
+      # : (HandLines::Claim, String, Integer) -> bool
+      def checked_argument?: (HandLines::Claim, String, Integer) -> bool
+
       private
+
+      # : (Prism::Node, Symbol, String, String) -> bool
+      def accepts?: (Prism::Node, Symbol, String, String) -> bool
 
       # : (Prism::Node, String) -> bool
       def closed_case?: (Prism::Node, String) -> bool

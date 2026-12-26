@@ -140,6 +140,16 @@ module Sigfactory
         found.reject! { |kind, _, what| kind == "unread" && what == UNSEEN } if found.size > 1 || said.any? { |kind, _, what| %w[rule other].include?(kind) && (claim.kind != "argument" || what.match?(/no call the checker read|passe[sd]|leaves it to its default/)) }
         # Where the rule names the same call, its reason says the same twice.
         found.reject! { |kind, at, what| kind == "argument" && what.end_with?("passes `untyped`") && said.any? { |_, _, other| other.include?(at.to_s) } }
+        # The rule may have widened a checked local in the round without
+        # the handwritten signatures. Keep every other reason at that call.
+        if claim.kind == "argument"
+          said.reject! do |kind, place, what|
+            next false unless kind == "rule" && place && what == "the value passed at #{place} is untyped"
+
+            file, _, number = place.rpartition(":")
+            roots.checked_argument?(claim, file, number.to_i)
+          end
+        end
         found.concat(said)
         found.uniq.map do |kind, at, what|
           what = "#{what}. Check the argument at the call site" if kind == "argument"
@@ -312,6 +322,7 @@ module Sigfactory
         text = type.strip
         text = "#{text.delete_suffix("?").delete_prefix("(").delete_suffix(")")} | nil" if text.end_with?("?")
         Results.arms(text).flat_map do |arm|
+          next ["nil"] if arm == "::NilClass"
           next %w[true false] if arm.delete_prefix("(").delete_suffix(")") == "bool"
           next arms(arm.delete_suffix("?")) + ["nil"] if arm.end_with?("?")
           next ["String"] if arm.start_with?("\"")
@@ -353,6 +364,8 @@ module Sigfactory
       #: (HandLines::Claim, String, Integer) -> Array[[String?, String]]
       def of(claim, path, line)
         tree = Trees.of(@text.call(path) || "").value
+        return [] if claim.kind == "argument" && checked_argument?(claim, path, line)
+
         nodes, body = starts(claim, tree, line)
         return [["#{path}:#{line}", "the value there has no type, and its expression was not found"]] if nodes.empty?
 
@@ -379,7 +392,80 @@ module Sigfactory
         found.empty? ? [["#{path}:#{line}", "`#{short(given.first)}` has no type, for a reason not found"]] : found
       end
 
+      # The argument must be the first thing evaluated after the guard.
+      # Another call, a splat, or another write may change which value
+      # reaches this parameter. A line with two calls is ambiguous.
+      #: (HandLines::Claim, String, Integer) -> bool
+      def checked_argument?(claim, path, line)
+        return false unless @calls.fetch([path, line, claim.name], []).one?
+
+        tree = Trees.of(@text.call(path) || "").value
+        found = false
+        count = 0
+        walk(tree, tree) do |node, _|
+          count += 1 if node.is_a?(Prism::CallNode) && node.name.to_s == claim.name && (node.message_loc || node.location).start_line == line
+          next unless node.is_a?(Prism::StatementsNode)
+
+          node.body.each_cons(2) do |guard, statement|
+            next if statement.is_a?(Prism::MultiWriteNode) && !statement.lefts.all? { _1.is_a?(Prism::LocalVariableTargetNode) }
+            next if statement.is_a?(Prism::MultiWriteNode) && (statement.rest || !statement.rights.empty?)
+            next unless guard.is_a?(Prism::UnlessNode) && !guard.else_clause && raises?(guard.statements, path)
+
+            call = case statement
+                   when Prism::IfNode then statement.predicate
+                   when Prism::LocalVariableWriteNode, Prism::MultiWriteNode then statement.value
+                   else statement
+                   end
+            call = call.left if call.is_a?(Prism::OrNode)
+            next unless call.is_a?(Prism::CallNode) && call.name.to_s == claim.name && (call.message_loc || call.location).start_line == line
+            next unless call.receiver.nil? || call.receiver.is_a?(Prism::LocalVariableReadNode) || call.receiver.is_a?(Prism::SelfNode)
+
+            value = argument(call, claim)
+            next unless value.is_a?(Prism::LocalVariableReadNode)
+
+            first = call.arguments&.arguments&.first
+            if first.is_a?(Prism::KeywordHashNode)
+              next if claim.number
+              next unless first.elements.all? { |item| item.is_a?(Prism::AssocNode) && item.key.is_a?(Prism::SymbolNode) }
+              next unless first.elements.count { |item| item.is_a?(Prism::AssocNode) && item.key.is_a?(Prism::SymbolNode) && item.key.unescaped == claim.parameter } == 1
+
+              pair = first.elements.first
+              next unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) && pair.value == value
+            else
+              next unless claim.number == 0 && first == value
+            end
+            found = true if accepts?(guard.predicate, value.name, path, claim.type)
+          end
+        end
+        found && count == 1
+      end
+
       private
+
+      #: (Prism::Node, Symbol, String, String) -> bool
+      def accepts?(predicate, local, path, type)
+        checks = predicate.is_a?(Prism::OrNode) ? [predicate.left, predicate.right] : [predicate]
+        return false unless checks.all? do |test|
+          next false unless test.is_a?(Prism::CallNode) && test.name == :=== && !test.block
+          next false unless test.receiver.is_a?(Prism::ConstantReadNode) || test.receiver.is_a?(Prism::ConstantPathNode)
+
+          args = test.arguments&.arguments
+          read = args&.first
+          args&.one? && read.is_a?(Prism::LocalVariableReadNode) && read.name == local
+        end
+
+        arms = Results.arms(type).flat_map { |arm| arm.end_with?("?") ? [arm.delete_suffix("?"), "nil"] : [arm] }
+        lines = checks.map { _1.location.start_line }
+        lines.tally.all? do |line, count|
+          rows = @calls.fetch([path, line, "==="], [])
+          rows.size == count && rows.all? do |row|
+            name = row.receiver_type.to_s[/\Asingleton\(::([\w:]+)\)\z/, 1]
+            next false unless name && row.reached == ["::Module#==="] && !@records.include?("::#{name}")
+
+            arms.any? { |arm| arm.delete_prefix("::") == name || (arm == "nil" && name == "NilClass") }
+          end
+        end
+      end
 
       #: (Prism::Node, String) -> bool
       def closed_case?(body, path)
