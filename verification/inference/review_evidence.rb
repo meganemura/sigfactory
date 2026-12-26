@@ -2,7 +2,9 @@
 
 # Run with bundle exec ruby -Ilib verification/inference/review_evidence.rb
 # and one argument. Use the lib directory of the revision under review.
-# "claims" probes a stronger property than counting distinct subjects.
+# "claims" requires declaration-level evidence; "patch" and "heredocs"
+# need a revision with PatchLeaks. These probes deliberately fail when
+# a required link disappears. "rounds" only prints a synthetic example.
 require "tmpdir"
 
 def report(rows, declarations = [])
