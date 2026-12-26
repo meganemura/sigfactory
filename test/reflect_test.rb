@@ -37,6 +37,18 @@ class ReflectTest < Minitest::Test
     assert_equal %w[Helper], names.call(Set["Assertions"])
   end
 
+  def test_query_assertions_require_a_known_helper_preamble
+    preamble = "ENV[\"RAILS_ENV\"] ||= \"test\"\nrequire_relative \"../config/environment\"\n"
+    helper = "require \"rails/test_help\"\n"
+    reads = ->(text) { Sigfactory::Reflect.query_helper?(text) }
+    assert reads.call("# frozen_string_literal: true\n#{preamble}\n#{helper}class Later; end")
+    assert reads.call((preamble + helper).tr('"', "'"))
+    ['$LOAD_PATH.unshift(dir)', '$: << dir', '$LOADED_FEATURES.clear', 'require_relative "setup"', 'redirect_requires'].each do |before|
+      refute reads.call("#{preamble}#{before}\n#{helper}"), before
+    end
+    refute reads.call("if false\n#{preamble}#{helper}end")
+  end
+
   def test_the_query_helper_must_be_the_one_rails_would_require
     Dir.mktmpdir do |dir|
       feature = "example_queries"

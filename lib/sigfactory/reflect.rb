@@ -304,6 +304,9 @@ def self.check_scripts = @check_scripts
       roots = autoload_roots(root)
       views = view_roots(root)
       patterns = Inputs::FACTS + roots.map { "#{_1}/**/*.rb" } + views.map { "#{_1}/**/*" } + FactoryAttributes.patterns(root) + Inputs::SIGNATURES
+      # The order of the test helper's statements matters even if its
+      # literal requires stay the same (query_helper?).
+      patterns << QUERY_HELPER if File.file?(File.join(root, QUERY_HELPER))
       inputs = Inputs.read(root, patterns + required(root, patterns), rendering: Sigfactory.check_templates)
       # Before any model is asked for its columns.
       SchemaFile.install
@@ -1059,6 +1062,19 @@ def self.check_scripts = @check_scripts
       ActiveRecord::Base.singleton_class.prepend(refuse)
     end
 
+    QUERY_HELPER = "test/test_helper.rb" #: String
+
+    # The child never runs the helper. Only trust its search path for the
+    # ordinary Rails preamble. Any other code, including a relative require,
+    # could change how the helper or the assertions are loaded.
+    #: (String) -> bool
+    def self.query_helper?(text)
+      lines = text.each_line.map(&:strip).reject { _1.empty? || _1.start_with?("#") }
+      lines.shift if lines.first&.match?(/\AENV\[(["'])RAILS_ENV\1\] *(?:\|\|)?= *(["'])test\2\z/)
+      [%q[require_relative "../config/environment"], %q[require_relative '../config/environment']].include?(lines.first.to_s) &&
+        [%q[require "rails/test_help"], %q[require 'rails/test_help']].include?(lines[1].to_s)
+    end
+
     # Rails uses a feature name. An earlier load path entry or a feature
     # already loaded from elsewhere can give a different file.
     #: (String, String) -> bool
@@ -1080,8 +1096,8 @@ def self.check_scripts = @check_scripts
     # @rbs reader: Namespaces
     # @rbs declared: Set[String]
     # @rbs seen: Set[String]
-    #: (Namespaces, Set[String], Set[String]) -> Array[Hash[Symbol, untyped]]
-    def self.fixture_tests(reader, declared, seen)
+    #: (Namespaces, Set[String], Set[String], String) -> Array[Hash[Symbol, untyped]]
+    def self.fixture_tests(reader, declared, seen, helper_path)
       return [] unless defined?(::ActiveRecord::Base) && reader.holds?(FIXTURE_TEST)
 
       Object.const_get(FIXTURE_TEST).include(Object.const_get("ActiveRecord::TestFixtures"))
@@ -1090,7 +1106,7 @@ def self.check_scripts = @check_scripts
       # rails/test_help itself would also maintain the test database.
       rails = Gem.loaded_specs["railties"]
       record = Gem.loaded_specs["activerecord"]
-      if rails && record
+      if rails && record && helper_path == QUERY_HELPER && query_helper?(Inputs.text(File.join(Rails.root.to_s, helper_path)))
         helper = File.join(rails.full_gem_path, "lib/rails/test_help.rb")
         queries = File.join(record.full_gem_path, "lib/active_record/testing/query_assertions.rb")
         if fixture_feature?("rails/test_help", helper) && fixture_feature?("active_record/testing/query_assertions", queries)
@@ -1140,7 +1156,7 @@ def self.check_scripts = @check_scripts
         spec = Gem.loaded_specs.each_value.find { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
         next entry.merge(skipped: "it is no lib file of a gem in the app's bundle") unless spec
         if RAILS_GEMS.include?(spec.name)
-          fixtures = feature == "rails/test_help" ? fixture_tests(reader, declared, seen) : [] #: Array[Hash[Symbol, untyped]]
+          fixtures = feature == "rails/test_help" ? fixture_tests(reader, declared, seen, wanted.fetch("helper")) : [] #: Array[Hash[Symbol, untyped]]
           mixed = reader.mixed(declared) if fixtures.any?
           seen.merge(fixtures.map { _1.dig(:namespace, :name) })
           rows.concat(fixtures)
