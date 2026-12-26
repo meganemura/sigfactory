@@ -51,6 +51,13 @@ uses, aliases and calls through blocks. Check defaults, early returns,
 rescues, unsaved records and every write to an instance variable.
 A test can disprove a signature. Values observed in tests cannot justify it.
 
+Keep a note beside each proposed type with the reason it was missing and
+the evidence that answers that reason. For example, if the recorded reason
+names an untyped argument, follow it to its producer. If another definition
+can replace a method, inspect both definitions. Resolve a shared source
+once before writing promises for each caller. A successful draft check
+does not clear the original reason.
+
 Write declarations under `sig/hand/`. Copy each existing parameter,
 keyword, block and result that must survive. Tighten only the position
 you can explain. Prefer the interface a caller needs when the class is
@@ -92,6 +99,12 @@ time bundle exec sigfactory check --no-baseline --json > "$work/after.check"
 time bundle exec sigfactory stats --json > "$work/after.stats"
 ```
 
+```sh
+LC_ALL=C sort "$work/before.check" > "$work/old"
+LC_ALL=C sort "$work/after.check" > "$work/new"
+LC_ALL=C comm -13 "$work/old" "$work/new" > "$work/added.check"
+```
+
 Compare the full diagnostics with `before.check` by location, kind and
 message. A draft can change the types of other methods only after
 regeneration. Follow new errors back through changed results and their
@@ -108,9 +121,14 @@ loss simply because the total improved.
 ## 5. Close leaks and report what remains
 
 ```sh
-time bundle exec sigfactory assumed
-time bundle exec sigfactory assumed --leaks --json > "$work/leaks.jsonl"
+time bundle exec sigfactory assumed --roots --json --with-inputs > "$work/review.json"
 ```
+
+Read the `assumed`, `leaks` and `roots` arrays there. The command already
+ran both checks. On versions without `--with-inputs`, run
+`bundle exec sigfactory assumed --json` and
+`bundle exec sigfactory assumed --leaks --json` instead. A separate
+roots run repeats both checks.
 
 Even when the writer-alone count is zero, inspect leaks, including unread
 rows. Record which input would break each claim and where it is checked.
