@@ -50,6 +50,34 @@ class LocalGemsTest < Minitest::Test
     assert_empty apart("loader = Kernel; loader.load file")
   end
 
+  def test_indirect_dispatch_and_path_builders
+    ["send('lo' + 'ad', '#{CACHE}')", "Kernel.public_send(ENV.fetch('HOW'), '#{CACHE}')",
+     "method(name).call(file)", "__send__(*args)", "load Helper.expand_path('other.rb')",
+     "load helper.basename(file)", "load unknown"].each do |code|
+      refute_includes apart(code), CACHE, code
+    end
+  end
+
+  def test_a_link_can_give_a_library_another_name
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.dirname(File.join(root, CACHE)))
+      File.write(File.join(root, CACHE), "class Price; end")
+      File.symlink("vendor/cache/kit/lib", File.join(root, "jump"))
+      File.write(File.join(root, "app.rb"), "load 'jump/price.rb'")
+      app = Sigfactory::Workspace.new(root)
+      def app.local_gems = ["vendor/cache/kit/"]
+      assert_includes app.other_texts([]), CACHE
+    end
+  end
+
+  def test_a_dynamic_send_can_load_any_path_except_a_known_new_file
+    assert_empty apart("file = input; send(operation, file.path)")
+    assert_empty apart("Tempfile.create do |file|; file = input; send(operation, file.path); end")
+    assert_equal [CACHE, OTHER, PATH], apart("Tempfile.create do |file|; send(operation, file.path); end")
+    assert_equal [CACHE, OTHER, PATH], apart("true", "app/show.erb" => '<form method="post">')
+    assert_empty apart("true", "app/show.erb" => '<form method="post"><% send(name, file) %>')
+  end
+
   def test_installed_gems_and_their_direct_loads
     path = "vendor/bundle/ruby/4.0.0/gems/kit-1.0/lib/price.rb"
     files = [path]

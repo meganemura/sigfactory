@@ -52,6 +52,10 @@ module Sigfactory
     # : () -> Array[String]
     def patterns: () -> Array[String]
 
+    INDIRECT: Set[Symbol]
+
+    DISPATCH: Regexp
+
     # For gems keep every file on an unresolved load, even beside a
     # listing that might not be its source. A template may carry Ruby.
     # @rbs path: String
@@ -64,6 +68,12 @@ module Sigfactory
     def gem_patterns: (String) -> Array[String]
 
     private
+
+    # A path taken directly from the file that Tempfile.create yields
+    # names a new file. Restrict this to a single, unwritten block local.
+    # @rbs arg: Prism::Node
+    # : (Prism::Node) -> bool
+    def temporary_path?: (Prism::Node) -> bool
 
     # A single File.basename after a fixed directory cannot add another
     # path component. An arbitrary interpolation may introduce "..".

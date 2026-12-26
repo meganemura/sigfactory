@@ -623,6 +623,12 @@ module Sigfactory
         roots = local_gems | ToolFiles.locked(bundled)
         libraries, files = files.partition { _1.start_with?(*roots) }
         files.reject! { _1.match?(INSTALLED_GEMS) }
+        # A directory link gives a gem a second path that a load can
+        # spell. Keep the original texts when names are ambiguous.
+        if !libraries.empty? && files.any? { File.symlink?(File.join(@root, _1)) }
+          files.concat(libraries)
+          libraries.clear
+        end
         written = files.select { File.basename(_1) == CALLS }.flat_map { copies(File.dirname(_1)) }.to_set
         gone = @replaced
         files = files.reject { written.include?(_1) || (gone && _1.start_with?(gone)) }

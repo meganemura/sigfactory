@@ -82,19 +82,25 @@ module Sigfactory
       found.uniq.reject { _1.start_with?("gem:") }
     end
 
+    INDIRECT = %i[send __send__ public_send method public_method instance_method public_instance_method].to_set.freeze #: Set[Symbol]
+    DISPATCH = /\b(?:send|__send__|public_send|method|public_method|instance_method|public_instance_method)\b(?!:)/ #: Regexp
+
     # For gems keep every file on an unresolved load, even beside a
     # listing that might not be its source. A template may carry Ruby.
     # @rbs path: String
     # @rbs text: String
     #: (String, String) -> Array[String]
     def self.for_gems(path, text)
+      return [EVERY] if text.match?(/\bdef\s+(?:[\w:]+\.)?(?:basename|expand_path)\b|\bFile\s*=(?![=>~])/)
       # A binstub only identifies an executable where the app gives
       # Gem.bin_path no other meaning.
       return [EVERY] if text.include?("bin_path") && text.gsub(/\bload\b[ (]*Gem\.bin_path\(/, "").match?(/\bbin_path\b/)
-      return [] unless text.match?(LoadedFiles::WORDS)
+      return [] unless text.match?(LoadedFiles::WORDS) || text.match?(DISPATCH)
 
-      text = text.gsub(/<%#.*?%>/m, "") if path.end_with?(".erb")
-      return [] unless text.match?(LoadedFiles::WORDS)
+      if path.end_with?(".erb")
+        text = text.gsub(/<%#.*?%>/m, "").gsub(/(<form\s[^<>%]*)\bmethod\s*=/i, '')
+      end
+      return [] unless text.match?(LoadedFiles::WORDS) || text.match?(DISPATCH)
 
       parsed = Trees.of(text)
       return [EVERY] unless parsed.success?
@@ -113,6 +119,21 @@ module Sigfactory
 
           return [EVERY] if LoadedFiles::RUN_NAMES.include?(node.unescaped)
         when Prism::CallNode
+          if INDIRECT.include?(node.name)
+            args = node.arguments&.arguments || []
+            key = args.first
+            # A send needs both a method name and a path. A Method
+            # object can receive the path later, outside this text.
+            if key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)
+              return [EVERY] if INDIRECT.include?(key.unescaped.to_sym)
+              next
+            end
+            if %i[send __send__ public_send].include?(node.name)
+              next if args.size == 1 && !key.is_a?(Prism::SplatNode) && !key.is_a?(Prism::ForwardingArgumentsNode)
+              next if args.size == 2 && temporary_path?(args.fetch(1))
+            end
+            return [EVERY]
+          end
           next unless LoadedFiles::RUNS.include?(node.name) || LoadedFiles::TAKES.include?(node.name)
           # Kernel.load and Kernel.require are callable through any
           # alias of Kernel. Only discard a require for a group or key.
@@ -132,7 +153,7 @@ module Sigfactory
             found.concat(run(arg))
           elsif LoadedFiles::TAKES.include?(node.name) || EVALS.include?(node.name)
             return [EVERY]
-          elsif arg.is_a?(Prism::CallNode) && arg.name == :expand_path && (first = arg.arguments&.arguments&.first).is_a?(Prism::StringNode)
+          elsif arg.is_a?(Prism::CallNode) && arg.name == :expand_path && arg.receiver&.slice.to_s.delete_prefix("::") == "File" && (first = arg.arguments&.arguments&.first).is_a?(Prism::StringNode)
             found << first.unescaped.squeeze("/")
             found << File.basename(first.unescaped)
           elsif arg.is_a?(Prism::StringNode)
@@ -164,6 +185,31 @@ module Sigfactory
     end
 
     private
+
+    # A path taken directly from the file that Tempfile.create yields
+    # names a new file. Restrict this to a single, unwritten block local.
+    # @rbs arg: Prism::Node
+    #: (Prism::Node) -> bool
+    def temporary_path?(arg)
+      return false unless arg.is_a?(Prism::CallNode) && arg.name == :path && !arg.arguments
+
+      file = arg.receiver
+      return false unless file.is_a?(Prism::LocalVariableReadNode)
+      return false if @nodes.any? { _1.is_a?(Prism::LocalVariableTargetNode) && _1.name == file.name }
+      return false if @writes.key?(file.name)
+
+      blocks = @nodes.select do |node|
+        node.is_a?(Prism::BlockNode) && node.locals.include?(file.name) &&
+          node.location.start_offset < arg.location.start_offset && arg.location.end_offset < node.location.end_offset
+      end
+      block = blocks.first
+      return false unless blocks.size == 1 && block.is_a?(Prism::BlockNode)
+      return false unless block.parameters&.slice == "|#{file.name}|"
+
+      @nodes.any? do |n|
+        n.is_a?(Prism::CallNode) && n.block.equal?(block) && n.name == :create && n.receiver&.slice.to_s.delete_prefix("::") == "Tempfile"
+      end
+    end
 
     # A single File.basename after a fixed directory cannot add another
     # path component. An arbitrary interpolation may introduce "..".
