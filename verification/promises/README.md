@@ -68,7 +68,8 @@ Four more lines say when a variable has a value:
 | `whole` | `show` runs on finished objects alone, and not in the middle of `initialize` |
 
 These are promises like the others, and each has its place on the list.
-A tool can try them, since a wrong one makes the list longer and never makes a false type true.
+A tool can try them: a wrong one is on the list, at the call that shows it.
+That takes the call to be in the program. `ready` for a `show` that nothing here calls has no place on the list, and takes the read off it all the same. So each way that a library has into the code has to be written as a call (see the table below).
 With `leaves` and `ready`, the program above has one leak left, the signature of `User.find` (`a_callback_closes_the_read`).
 With `full` and `whole`, a class whose `initialize` writes the variable has none for its reads (`initialize_closes_the_read`).
 
@@ -144,6 +145,7 @@ A translator has to keep to these forms, since the proof cannot see where it doe
 
 | Ruby | In the model |
 | --- | --- |
+| Each way in from outside: an action, a `rescue_from` handler, a job, a method of a helper or a template, a public method that others call | A call in the main program, with an argument and a receiver of no type unless their types are shown, or an `unread` there. Without it, `takes`, `ready`, and `whole` are asked at no call. An action comes through its callbacks. A `rescue_from` handler runs on the same controller after any beginning of the callbacks and the action, so it is the handler of a `rescue` around them |
 | Code that nobody read, and a library method that may call back | `unread`. A plain call does nothing to the program only where no row of the table answers it |
 | A second name for a method, as with `alias` | A row for each name, with the same def (`another_name_is_listed`) |
 | A name that the class lacks, where it has a `method_missing` | A row for the name with the def of `method_missing`, whose own calls are then listed (`another_name_is_listed`) |
@@ -156,20 +158,22 @@ A translator has to keep to these forms, since the proof cannot see where it doe
 | `raise` on an object that has a `raise` of its own | A plain call, so what follows still runs |
 | A method in the table with no text, as one written in C | Nothing to do: it runs as `unread` |
 | A def where a local can change out of sight: code that gets its Binding (`eval`, `binding.local_variable_set`), a write in the body, the `rescue`, or the `ensure` of a `begin`, a loop, a second write | Each read of the local is an `outer` value with no type. `unread` does not write a local |
-| `User.new(x)` | The object, a call of `initialize` with x, then the object, where `new` is Ruby's own for that class. Else a call of the `new` that the class has |
+| `User.new(x)` | `new`, where `new` is Ruby's own for that class. Else a call of the `new` that the class has |
+| `new(x)` in `def self.build`, `page.class.new(x)` | A `branch` with one `new` for each class it may be, those below included, since each may have an `initialize` of its own. Where they are not shown, `unread` |
 | An argument that the call leaves out | The default as the argument of that call, or an `outer` value with no type where it reads the object |
 | `rescue` | `rescue`, with the body and the handler. The handler may start from any point of the body, with what was written up to there |
 | A loop, `retry` | A def on the same object that may call itself |
-| `ensure` | The clause stands behind the body, and again in a `rescue` in front of a raise |
+| `ensure` | The clause stands behind the body, and again in a `rescue` in front of a raise. A clause with a `return`, or a `break` or `next` that leaves it, ends the raise: a def with one runs as `unread` |
 | `@x`, `attr_reader`, `instance_variable_get(name)` | A `read`, of any variable where the name is not shown. `defined?(@x)` and `instance_variables` are values with no type |
-| `@x = value`, `attr_writer`, `instance_variable_set(name, value)`, `a, @x = pair` | A `store`, of any variable where the name is not shown |
+| `@x = value`, `attr_writer`, `instance_variable_set(name, value)`, `a, @x = pair`, `rescue => @x` | A `store`, of any variable where the name is not shown |
 | `@x += value`, `@x &&= value` | A `read`, the call or the test, and a `store` |
+| `remove_instance_variable`, also in code that was read, as to reset a memo | `unread` |
 | `@x` in a class body or in `def self.name` | A variable of the class as an object, which has a class of its own in the table. `@@x` is not in the model |
 | A library that writes a variable of the object, as Rails does with `@template` | A `store` in the main program ahead of the code that reads it, or `unread`. If neither is there, the read is listed |
 | A template that reads `@user` | The view is another object. Rails copies the variables, so a `store` on the view of a `read` on the controller |
 | `before_action`, `after_action` | A def on the controller that calls the one after the other. A condition is a `branch`, and so is a callback that stops the request |
 | `User.allocate` | `made`. It has its class as its type only where the class has no `full` line |
-| `dup`, `clone` | `made`, a `store` of each variable from a `read` of the first object, and the call of `initialize_copy`. Else `unread`, whose value has no type |
+| `dup`, `clone` | `made`, a `store` of each variable from a `read` of the first object, and the call of `initialize_dup` or `initialize_clone`, which a class may have of its own. Ruby's own calls `initialize_copy`. Else `unread`, whose value has no type |
 | `Marshal.load`, `YAML.load` | `unread`: such an object never ran `initialize`, and its variables hold anything |
 | `super` | A call by a name of its own, which the table gives to the method above |
 

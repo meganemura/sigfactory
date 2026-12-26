@@ -103,8 +103,8 @@ def Program.body (p : Program) (d : Def) : Expr := p.bodies[d]?.getD (.unread 0)
 
 /-- What is written by hand. A place with no line is not promised. The last
     four say which variables have a value when. A person seldom writes them:
-    they are there for a tool to try, and a wrong one only makes the list
-    longer. -/
+    they are there for a tool to try. A wrong one is on the list at the call
+    that shows it, so each way into the program has to be a call in it. -/
 structure Promises where
   takes : Def → Option Ty
   gives : Def → Option Ty
