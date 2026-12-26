@@ -18,6 +18,20 @@ class CIImpactTest < Minitest::Test
     refute CIImpact.full?(["lib/sigfactory/assigned.rb", "test/assigned_test.rb"])
   end
 
+  def test_support_files_do_not_hide_a_change_to_the_program
+    program = ["lib/sigfactory/assigned.rb"]
+    with_test = program + ["test/assigned_test.rb"]
+    support = %w[sig-deps/bundler.rbs .agents/skills/example/SKILL.md
+                 test/probes/safe-calls/README.md verification/leaks/run.rb
+                 verification/promises/Promises.lean verification/targets/keep_runs.rb]
+    assert CIImpact.full?(program + support)
+    refute CIImpact.full?(with_test + support)
+    %w[test/test_helper.rb lib/sigfactory/reflect.rb verification/contracts/contracts_test.rb
+       bin/probe test/probes/safe-calls/.probeignore].each do |input|
+      assert CIImpact.full?(with_test + support + [input]), input
+    end
+  end
+
   def test_test_selection_keeps_the_historical_regressions_even_on_an_unrelated_edit
     paths = %w[lib/sigfactory/interfaces.rb test/reflect_test.rb]
     files = %w[test/definitions_test.rb test/contract_types_test.rb test/interfaces_shop_test.rb test/reflect_test.rb test/booted_contracts_test.rb]

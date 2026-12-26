@@ -55,6 +55,7 @@ jobs:
     outputs:
       tests: ${{ steps.paths.outputs.tests }}
       probes: ${{ steps.paths.outputs.probes }}
+      smoke: ${{ steps.paths.outputs.smoke }}
       verified: ${{ steps.paths.outputs.verified }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -99,6 +100,17 @@ jobs:
               if ! grep -zqP "$verified_needed" "$paths"; then
                 verified=false
               fi
+              # Exercise checkout, caches, selection and the real probe
+              # command on one shard when only CI wiring changes. Neither
+              # side of the comparison has changed any probe input.
+              smoke=true
+              while IFS= read -r -d '' path; do
+                case "$path" in
+                  .github/workflows/ci.yml|test/ci_impact.rb|test/ci_impact_test.rb|AGENTS.md|.agents/skills/sigfactory-ci-speed/SKILL.md) ;;
+                  *) smoke=false; break ;;
+                esac
+              done < "$paths"
+              echo "smoke=$smoke" >> "$GITHUB_OUTPUT"
               # These reporting tools load the library. Neither the library
               # nor probes load them. On a tools-only PR run their tests on
               # this runner before changes can succeed. Keep the ordinary
@@ -298,7 +310,7 @@ jobs:
       fail-fast: false
       max-parallel: ${{ github.workflow == 'CI' && github.event_name == 'schedule' && 3 || 20 }}
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        shard: ${{ fromJSON(github.workflow == 'CI' && github.event_name == 'pull_request' && needs.changes.outputs.smoke == 'true' && '[0]' || '[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]') }}
     env:
       # A path with .. in it is one that actions/cache refuses with a warning.
       SIGFACTORY_PROBE_CACHE: ${{ github.workspace }}/tmp/probe-cache
