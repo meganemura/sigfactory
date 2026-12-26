@@ -260,13 +260,19 @@ module Sigfactory
       elements = value.elements
       prefix = elements.take_while { !_1.is_a?(Prism::SplatNode) }
       suffix = elements.reverse.take_while { !_1.is_a?(Prism::SplatNode) }
-      # The left targets take precedence if there are too few elements.
+      # If only one element remains for two trailing targets, it goes
+      # to the first of them. A splat of unknown length can shift it.
       remaining = [elements.size - left.size, 0].max
-      tail = suffix.take(remaining)
-      (left + right.reverse).each_with_index do |target, index|
-        part = index < left.size ? prefix.at(index) : tail.at(index - left.size)
-
-        CollectionFlow.ends(part).each do |source|
+      fixed = prefix.size == elements.size
+      (left + right).each_with_index do |target, index|
+        parts = if index < left.size
+                  [prefix.at(index)].compact
+                elsif fixed
+                  [elements.at(index + [remaining - right.size, 0].max)].compact
+                else
+                  suffix.take(right.size - (index - left.size))
+                end
+        parts.flat_map { CollectionFlow.ends(_1) }.each do |source|
           case target
           when Prism::LocalVariableTargetNode, Prism::InstanceVariableTargetNode
             pairs << [target.name.to_s, read_name(source)]
