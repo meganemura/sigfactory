@@ -27,6 +27,7 @@ module Sigfactory
   # prints. This file is the one place that knows that document.
   class ScarpProject < Project
     # @rbs!
+    #   type reports = Hash[[String, String, String, Array[String]], String]
     #   self.@available: bool
     #   self.@results_supported: bool
     #   self.@exact_joins_supported: bool
@@ -47,6 +48,12 @@ module Sigfactory
     # @rbs @checked_key: String?
     # @rbs @refusals: KeptRefusals
     # @rbs @overloads_key: String?
+
+    REPORT_BYTES = 32 * 1024 * 1024 #: Integer
+
+    # Only the two reads of the working copy within one comparison share
+    # reports. The merge base is read in a separate workspace.
+    attr_writer :round_checks #: reports?
 
     # Tells sigfactory which checker to use whatever is installed: "steep" or
     # "scarp".
@@ -1263,7 +1270,31 @@ module Sigfactory
       args << "--with-fixes" if self.class.with_fixes_supported?
       args << "--exact-joins" if @exact_joins && self.class.exact_joins_supported?
       args << "#{UNTYPED_ANSWERS}=#{@untyped_answers.map { |name, type| "#{name}:#{type}" }.join(",")}" if !@untyped_answers.empty? && self.class.untyped_answers_supported?
-      document = Tempfile.create(["sigfactory", ".json"]) do |output|
+      # The rounds for handwritten types can ask the same question again.
+      # Match the source and signature digest, Steepfile and checker flags.
+      # Keep the raw text because marking changes the parsed document.
+      reports = @round_checks
+      if reports && @exact_joins && results && !signatures
+        query = [@root, key, @steepfile, args] #: [String, String, String, Array[String]]
+        raw = reports.delete(query) || check_text(changed, args)
+        reports[query] = raw
+        reports.shift while reports.values.sum(&:bytesize) > REPORT_BYTES
+      else
+        raw = check_text(changed, args)
+      end
+      document = JSON.parse(raw)
+      @with_results = results
+      @with_signatures = signatures
+      @with_hints = hints
+      @checked_key = key
+      @files = read = document.fetch("files").to_h { [_1.fetch("path"), _1] } #: Hash[String, Hash[String, untyped]]
+      read.each { |path, file| mark_none_passed(path, file) } if results
+      read
+    end
+
+    #: (Hash[String, String], Array[String]) -> String
+    def check_text(changed, args)
+      Tempfile.create(["sigfactory", ".json"]) do |output|
         output.close
         _, err, status = in_checked_root(changed) { |dir| Open3.capture3(Scarp.command_env, Scarp.executable, *args, "--output=#{output.path}", chdir: dir) }
         unless [0, 1].include?(status.exitstatus)
@@ -1274,15 +1305,8 @@ module Sigfactory
           raise Failed, err.empty? ? "scarp check failed (#{status})" : err.chomp
         end
 
-        JSON.parse(File.read(output.path, encoding: "UTF-8"))
+        File.read(output.path, encoding: "UTF-8")
       end
-      @with_results = results
-      @with_signatures = signatures
-      @with_hints = hints
-      @checked_key = key
-      @files = read = document.fetch("files").to_h { [_1.fetch("path"), _1] } #: Hash[String, Hash[String, untyped]]
-      read.each { |path, file| mark_none_passed(path, file) } if results
-      read
     end
 
     # What a write of a variable is in the parser's tree.
