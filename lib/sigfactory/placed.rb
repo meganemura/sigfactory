@@ -61,16 +61,18 @@ module Sigfactory
     # second holds the last names of the constants that a text gives a value
     # (Outline.second_names), booted the full names of the classes and
     # modules whose links the booted app says, and known the mixers it ran,
-    # by path and offset.
+    # by path and offset. library says whether the signatures of a library
+    # declare a name.
     # @rbs texts: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs second: Set[String?]
     # @rbs booted: Set[String]
     # @rbs known: Hash[String, Set[Integer]]
     # @rbs templates: Hash[String, String]
-    #: (Hash[String, String], Receivers::Hierarchy, second: Set[String?], ?booted: Set[String], ?known: Hash[String, Set[Integer]], ?templates: Hash[String, String]) -> Scan
-    def self.scan(texts, hierarchy, second:, booted: Set.new, known: {}, templates: {})
-      found = Reader.new(texts, hierarchy, second, booted, known).scan
+    # @rbs library: ^(String) -> bool
+    #: (Hash[String, String], Receivers::Hierarchy, second: Set[String?], ?booted: Set[String], ?known: Hash[String, Set[Integer]], ?templates: Hash[String, String], ?library: ^(String) -> bool) -> Scan
+    def self.scan(texts, hierarchy, second:, booted: Set.new, known: {}, templates: {}, library: ->(_) { false })
+      found = Reader.new(texts, hierarchy, second, booted, known, library).scan
       # A template writes on its view, but in the block of a call that runs
       # it on another object.
       loose = found.loose.transform_values(&:dup)
@@ -216,14 +218,17 @@ module Sigfactory
       # @rbs @unsettled: Hash[String, String]
       # @rbs @sure: Set[String]
       # @rbs @below: Set[String]
+      # @rbs @library: ^(String) -> bool
+      # @rbs @missing: bool
 
       # @rbs texts: Hash[String, String]
       # @rbs hierarchy: Receivers::Hierarchy
       # @rbs second: Set[String?]
       # @rbs booted: Set[String]
       # @rbs known: Hash[String, Set[Integer]]
-      #: (Hash[String, String], Receivers::Hierarchy, Set[String?], Set[String], Hash[String, Set[Integer]]) -> void
-      def initialize(texts, hierarchy, second, booted, known)
+      # @rbs library: ^(String) -> bool
+      #: (Hash[String, String], Receivers::Hierarchy, Set[String?], Set[String], Hash[String, Set[Integer]], ^(String) -> bool) -> void
+      def initialize(texts, hierarchy, second, booted, known, library)
         @texts = texts
         @hierarchy = hierarchy
         @second = second
@@ -238,6 +243,8 @@ module Sigfactory
         # stray ones that name a superclass or are modules.
         @sure = booted.to_set { _1.split("::").last.to_s }
         @below = Set.new
+        @library = library
+        @missing = texts.each_value.any? { missing?(_1) }
       end
 
       #: () -> Scan
@@ -246,8 +253,11 @@ module Sigfactory
         @hierarchy.parents.each_key do |name|
           next if @booted.include?(name)
 
-          @unsettled[name] ||= "a constant write of #{name}" if @second.include?(nil) || @second.include?(name.split("::").last)
+          @unsettled[name] ||= "a constant write of #{name}" if second?(name)
         end
+        # A module statement under a second name opens a module of another
+        # name, whose hosts then run what stands in it.
+        @hierarchy.modules.each { |name| @mixed << [name, "a constant write of #{name}", nil] if !@booted.include?(name) && second?(name) }
         # A class that only stray statements open, all with no superclass and
         # under a name of its own, is a class apart, so its writes stay there.
         apart = ->(stray) { !stray.nil? && !@sure.include?(stray) && !@below.include?(stray) && !@second.include?(stray) && !@second.include?(nil) } #: ^(String?) -> bool
@@ -258,6 +268,29 @@ module Sigfactory
       end
 
       private
+
+      # Whether a constant write may give the namespace, or one around it,
+      # its name.
+      # @rbs name: String
+      #: (String) -> bool
+      def second?(name) = @second.include?(nil) || name.split("::").any? { @second.include?(_1) }
+
+      # Whether a text gives the method that Ruby asks for a constant it does
+      # not find.
+      # @rbs text: String
+      #: (String) -> bool
+      def missing?(text)
+        return false unless text.valid_encoding? && text.match?(/\bconst_missing\b/)
+
+        nodes = [Trees.parse(text).value] #: Array[Prism::Node]
+        nodes.any? do |node|
+          nodes.concat(node.compact_child_nodes)
+          case node
+          when Prism::DefNode then node.name == :const_missing
+          when Prism::SymbolNode, Prism::StringNode then node.unescaped.match?(/\bconst_missing\b/)
+          end
+        end
+      end
 
       # @rbs path: String
       # @rbs text: String
@@ -340,7 +373,7 @@ module Sigfactory
           if !constant?(argument)
             @mixed << [nil, place, spot.stray] unless argument.is_a?(Prism::SelfNode) || ClosedWorld::NOT_MODULES.any? { argument.is_a?(_1) }
           elsif spot.stray || !settled?(argument.slice, spot.nesting)
-            named = @second.include?(argument.slice.split("::").last) ? nil : argument.slice
+            named = @second.include?(argument.slice.split("::").last) || unfound?(argument.slice, spot.nesting) ? nil : argument.slice
             @mixed << [named, place, spot.stray]
           end
         end
@@ -355,7 +388,7 @@ module Sigfactory
       #: (String, Array[String]) -> bool
       def settled?(written, nesting)
         parts = written.delete_prefix("::").split("::")
-        return false if parts.any? { @second.include?(_1) }
+        return false if parts.any? { @second.include?(_1) } || unfound?(written, nesting)
         return true if written.start_with?("::")
 
         head = parts.first.to_s
@@ -372,6 +405,18 @@ module Sigfactory
           [@hierarchy.parents[name], *@hierarchy.mixins.fetch(name, [])].compact.each { queue << _1 if found.add?(_1) }
         end
         true
+      end
+
+      # Whether const_missing may give the constant: a text defines that
+      # method, and none declares the name where Ruby looks first.
+      # @rbs written: String
+      # @rbs nesting: Array[String]
+      #: (String, Array[String]) -> bool
+      def unfound?(written, nesting)
+        return false unless @missing
+
+        name = written.delete_prefix("::")
+        !@spaces.include?(name) && nesting.none? { @spaces.include?("#{_1}::#{name}") } && !@library.(name)
       end
 
       # Whether a def or a body on this object is one on the class around it

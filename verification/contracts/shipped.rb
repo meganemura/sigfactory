@@ -618,6 +618,12 @@ module Contracts
         keys = singleton && methods.any? { !_1.singleton } ? [*bodies, "#{written_in}##{name}@0"] : bodies
         [gem, path, written, Sigfactory::Bodies.of(source).any? { keys.include?(_1.key) }]
       end
+      # The key follows lexical nesting. The def that module_exec
+      # installs on RSpec::Matchers is inside Syntax.enable_expect.
+      # Definitions.running checks that the host reaches this same def.
+      if method == "RSpec::Matchers#expect" && row.fetch(:by).include?("RSpec::Expectations::Syntax#expect")
+        held = "RSpec::Expectations::Syntax#expect@0"
+      end
       found = compact(sources, written_in, held) if found.empty?
       raise Refused, "#{folder.name} gives #{method}, and no file it stands on in the shop's lock defines it" if found.empty?
       raise Refused, "#{folder.name} gives #{method}, which #{found.map { _2 }.join(' and ')} define: stand on one" if found.size > 1

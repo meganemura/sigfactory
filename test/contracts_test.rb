@@ -611,6 +611,7 @@ class ContractsTest < Minitest::Test
       railties/environment_reader: ActiveSupport::EnvironmentInquirer#production?
       railties/environment_reader: ActiveSupport::EnvironmentInquirer#test?
       railties/environment_reader: Rails::<<self#env
+      rspec-expectations/expect_targets: RSpec::Matchers#expect
       svg-graph/graph_data: SVG::Graph::Plot#add_data
       svg-graph/graph_data: SVG::Graph::TimeSeries#add_data
       turbo-rails/turbo_elements: Turbo::FramesHelper#turbo_frame_tag

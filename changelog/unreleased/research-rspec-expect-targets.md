@@ -1,0 +1,1 @@
+- With test checking enabled, Sigfactory follows RSpec `expect(value)` and `expect { ... }` to their respective expectation targets.
