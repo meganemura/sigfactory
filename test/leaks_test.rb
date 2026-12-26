@@ -818,6 +818,19 @@ class LeaksKeysTest < Minitest::Test
 end
 
 class LeaksGroupsTest < Minitest::Test
+  def test_file_summary_preserves_every_site_and_different_first_unknowns
+    rows = ["a.rb:1", "b.rb:1", "a.rb:2", "a.rb:3", "a.rb:4"].map.with_index do |at, i|
+      why = "the value passed at #{at} is untyped"
+      why += " (first unknown: helper.rb:#{i})" if i >= 3
+      Sigfactory::Leaks::Leak.new("desk.rbs", i + 1, "String", "item of Desk#draw", "rule", at, why)
+    end
+    assert_equal 5, Sigfactory::Leaks.groups(rows).size
+    groups = Sigfactory::Leaks.groups(rows, by_file: true)
+    assert_equal [[1, 3], [2], [4], [5]], groups
+    assert_equal "1,3", Sigfactory::Leaks.ranges(groups.first)
+    assert_equal rows, groups.flatten.sort.map { rows.fetch(_1 - 1) }
+  end
+
   def test_groups_retain_every_json_line_and_distinguish_unrelated_calls
     rows = (1..7).map do |n|
       at = "lib/example.rb:#{n}"

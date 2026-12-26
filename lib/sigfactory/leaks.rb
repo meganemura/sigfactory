@@ -60,8 +60,10 @@ module Sigfactory
     # Group by the reason the rule gives, keeping the original row numbers.
     # A generic refusal at a call or write has no identifying detail beyond
     # its location. A wider type alone says nothing about another promise.
-    #: (Array[Leak]) -> Array[Array[Integer]]
-    def self.groups(rows)
+    # For the human summary, repeated diagnostics within one source
+    # file share an example. Keep all other detail, including other sites.
+    #: (Array[Leak], ?by_file: bool) -> Array[Array[Integer]]
+    def self.groups(rows, by_file: false)
       groups = {} #: Hash[[String, String, String?], Array[Integer]]
       rows.each_with_index do |row, index|
         reason = row.what
@@ -70,6 +72,10 @@ module Sigfactory
           site = row.subject
         elsif reason.match?(/\A(?:the value (?:passed|written)|the check does not read the call|the block's parameter|the local |the parameter |the body |the empty hash|what the template)/)
           # These describe distinct sources, even when they share wording.
+          if by_file && site
+            reason = reason.gsub(PLACE) { |place| place == site ? "the reported location" : place }
+            site = site.sub(/:\d+\z/, "")
+          end
           site ||= row.subject
         else
           reason = reason.gsub(PLACE, "the reported location")
