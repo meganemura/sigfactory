@@ -1011,7 +1011,7 @@ module Sigfactory
           next base && known.call(base) && known.call(name) ? "singleton(::#{base}) & ::#{name}" : several.call(name)
         end
         model = writer.sole_class(name) || writer.patched_into(name)
-        next writer.instance(model) if model && known.call(model)
+        next writer.with_plain_params(model, name) if model && known.call(model)
 
         # A module that several models alone include runs on one of them.
         # As the union of those models, a call on self reaches each model's
@@ -1592,6 +1592,7 @@ module Sigfactory
       # @rbs @before_enumerable: Hash[String, Array[[String, String]]]
       # @rbs @asked: Hash[String, Array[String]]
       # @rbs @contracted: Hash[[String, String], String]
+      # @rbs @params_with_keys: Hash[String, Hash[String, String]]?
       # @rbs @answered: Hash[String, Array[String]]
       # @rbs @run_on_the_class: Hash[String, Array[String]] -- by model, what its relations run on it
       # @rbs @registered: Hash[[String, String], String]
@@ -1849,6 +1850,7 @@ module Sigfactory
         held.flat_map(&:tested_views).uniq.each { @contracted[[_1, TESTED_READER]] = "() -> ::#{TESTED_VIEW}" if tested_view?(_1) }
         @answered_names = answered_names(standing, outlines, merged.typed_methods)
         @guards = [] #: Array[Guards::Guard]
+        @params_with_keys = nil #: Hash[String, Hash[String, String]]?
         @guard_types = {} #: Hash[String, String]
         guarded(standing, merged.typed_methods)
         unfilled(contracts, expansions)
@@ -2255,6 +2257,30 @@ module Sigfactory
         count = @declared.type_params(name).size
         count.zero? ? "::#{name}" : "::#{name}[#{Array.new(count, "untyped").join(", ")}]"
       end
+
+      # The keys of a controller's params hold where its own defs read them,
+      # which are the reads that RouteReach follows to the routes. A def of
+      # the one module that only this class includes is none of them: an
+      # action with no such key may run it. So self there answers `params`
+      # with the module's own keys, or with none.
+      # @rbs name: String -- the class
+      # @rbs mod: String -- the module
+      #: (String, String) -> String
+      def with_plain_params(name, mod)
+        rows = params_with_keys
+        row = [name, *superclasses(name)].filter_map { rows[_1] }.first
+        return instance(name) if row.nil? || row == rows[mod]
+
+        "#{instance(name)} & ::#{PLAIN_PARAMS}#{rows[mod]&.fetch("parameters")&.split("::")&.last}"
+      end
+
+      # An interface in RBS alone, whose name goes on with the class of the
+      # keys where the module has some.
+      PLAIN_PARAMS = "Sigfactory::RouteParameters::_Plain" #: String
+
+      # The rows of the route parameters that the signatures write, by class.
+      #: () -> Hash[String, Hash[String, String]]
+      def params_with_keys = @params_with_keys ||= route_parameters.select { @contracted.key?([_1["controller"].to_s, "params"]) }.to_h { [_1["controller"].to_s, _1] }
 
       # Whether a class or module prepends the module named, so that a
       # concern's prepended block runs.
@@ -5858,7 +5884,7 @@ module Sigfactory
       # gives for any other.
       #: () -> String?
       def route_parameter_classes
-        rows = route_parameters.select { @contracted.key?([_1["controller"].to_s, "params"]) }
+        rows = params_with_keys.values
         return nil if rows.empty?
 
         # RBS reads a class only inside a namespace declared outside it.
@@ -5869,6 +5895,8 @@ module Sigfactory
             "            | (untyped key) -> untyped\n" \
             "    end"
         end
+        plain = [["", "::ActionController::Parameters"], *rows.reject { namespace_named(_1.fetch("controller"))&.kind == "class" }.map { |row| [row.fetch("parameters").split("::").last.to_s, "::#{row.fetch("parameters")}"] }]
+        body += plain.map { |name, type| "    interface _Plain#{name}\n      def params: () -> #{type}\n    end" }
         "module Sigfactory\n  module RouteParameters\n#{body.join("\n\n")}\n  end\nend\n"
       end
 
