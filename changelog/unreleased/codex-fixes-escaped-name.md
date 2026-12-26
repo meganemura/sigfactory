@@ -1,0 +1,1 @@
+- Account for a missing constant supplied by a method whose name contains an escape in a string or symbol literal.
