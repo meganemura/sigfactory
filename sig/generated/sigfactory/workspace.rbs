@@ -1340,11 +1340,11 @@ module Sigfactory
     # : (Array[String], Array[String], Facts) -> Hash[String, Set[String]]
     def own_writers: (Array[String], Array[String], Facts) -> Hash[String, Set[String]]
 
-    # A shared context can install a def directly on the example group.
-    # It then wins even when the DSL itself has its original reader.
-    # A module configured in a different file can also answer first.
-    # : (Hash[String, String], Array[Redefined::Definition]) -> String?
-    def self.page_override: (Hash[String, String], Array[Redefined::Definition]) -> String?
+    # A helper inherited from the outer group still runs on an instance
+    # of the innermost group. Its methods and memoized helpers, and those
+    # of modules mixed into it, can answer before the library does.
+    # : (Hash[String, String], Array[Redefined::Definition], String) -> String?
+    def self.group_override: (Hash[String, String], Array[Redefined::Definition], String) -> String?
 
     # The words that take a type away wherever a text of the app spells
     # them. `CachingKeyGenerator.new(own).generate_key(salt)` gives what

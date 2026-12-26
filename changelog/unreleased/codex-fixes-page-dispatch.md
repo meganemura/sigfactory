@@ -1,0 +1,1 @@
+- Leave the results of Capybara's `page` and RSpec's `expect` untyped when a nested example group can replace them. Also withdraw the session type when application code can replace Capybara's session readers or change its pool.
