@@ -239,6 +239,18 @@ module Sigfactory
     # : (Prism::Node?, ?Hash[Integer, Array[String]]) -> bool
     def self.computed?: (Prism::Node?, ?Hash[Integer, Array[String]]) -> bool
 
+    # Active Support runs an assertion string in the binding of its block.
+    # A bare name in the string can be a local of that frame even though
+    # Prism sees a call when it parses the string on its own.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Set[String]
+    def self.changed_lists: (Prism::CallNode) -> Set[String]
+
+    # @rbs body: Prism::Node
+    # @rbs lines: Set[Integer]
+    # : (Prism::Node, Set[Integer]) -> Integer?
+    def self.changed_read: (Prism::Node, Set[Integer]) -> Integer?
+
     # The defs of a text whose locals may be written so: each one that reads
     # a local where place says that any frame may be, or where an assertion of
     # the text runs a string in a frame of the text, and otherwise each one
