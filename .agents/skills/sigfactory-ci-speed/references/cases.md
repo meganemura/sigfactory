@@ -129,3 +129,16 @@ Measure each change alone. To compare two versions, run four copies of the shop 
 - A regular expression that finds declarations by their keyword can take a word of the comment above for the keyword and pass over the real one. Compare the lazy reader with the eager one on every method of the libraries (16,665 on the shop): that showed 491 wrong answers no test had.
 - `actions/download-artifact` with `merge-multiple` writes the artifacts side by side. Files of one name in two of them can end up as a mix of both. Download to a folder each and copy them in turn.
 - What a child of `SideBySide` remembers dies with it. `ClassesAbove` kept what it had looked up in the process, a cache was held to that record, and what the children had looked up was gone: the facts were the same, while the next boot could have taken stale answers. Compare `.sigfactory/cache/` of both runs too, not only the output.
+
+
+## 5. Prove the results did not change
+
+1. Compare the output of the reproduced run before and after the change: `diff -r` of `sig/sigfactory/`, and `diff -u` of `.sigfactory/results.json` (only the top-level `"key"` line changes when `lib/` changes, because `results_key` hashes `lib/sigfactory/`; every method, variable, and parameter entry must stay identical).
+2. Run the whole suite once: `bundle exec bin/test`.
+3. Run `bundle exec rbs-inline --output=sig/generated lib` and `bundle exec steep check`, and commit the regenerated `sig/generated/` with the change.
+
+## 6. Hand it on
+
+- One purpose for each pull request. Give the number before and after, the command, the Ruby, and the machine (cores and memory).
+- A speed-up a gem user can notice, such as a faster `sigfactory rbs`, adds a file under `changelog/unreleased/`. A change to CI alone adds none. `changelog/README.md` has the form.
+- A change that adds a cache in `lib/` lists every input its key reads, so a reviewer can check that nothing is left out.

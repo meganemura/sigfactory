@@ -53,3 +53,8 @@ Follow the README: one folder under `verification/contracts/gems/<gem>/<contract
 - One way to reach a job hides the others in a `SHOP` probe: a string `"arguments"`, or a call on a receiver of no known type, leaves every job of the file untyped, and a row that is untyped for another way's reason proves nothing. Run each new way in a file of its own first and read the reason it gives, then put together the ones that reach their own class alone, with a control that keeps its type.
 - A gate that lists the classes allowed to override a method is empty in most apps until it knows the gems': `Rack::Headers`, `Hashie::Mash`, and `Sinatra::IndifferentHash` each have a `reject`, and `GlobalID::Verifier` an `encode`. Ask each target which singleton classes answer the name (`ObjectSpace.each_object(Hash.singleton_class)`) before you write the gate, read those bodies, and name them in `by:`. A gem the shop's lock lacks goes in with `part: :gem_name, loaded: false, where_loaded: true`. Accept its body with a small `Gemfile.lock` of your own that names the gem and its line under `CHECKSUMS`.
 - Overloads that return different types cost something elsewhere: a def that calls the method with an untyped argument loses its result, whatever the call's value is used for. Compare the target's results before and after, both ways.
+
+## Interpreting the comparison
+
+- Compare the two `results.json` files with `bin/typediff BEFORE AFTER` to see which members gained a type, and check that none lost one or changed to a wider type.
+- A gain much smaller than the cause's count has a reason, usually the next call in the chain. Name it on the issue, so the next contract starts there.

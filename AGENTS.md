@@ -8,12 +8,17 @@ A procedure that recurs is a skill in `.agents/skills/<name>/SKILL.md`, which Co
 
 - [sigfactory-lean-verification](.agents/skills/sigfactory-lean-verification/SKILL.md): infer a Ruby or Rails contract, write a Lean model, measure generated RBS.
 - [sigfactory-ci-speed](.agents/skills/sigfactory-ci-speed/SKILL.md): make CI, the tests, or `sigfactory rbs` faster with the same results.
-- [sigfactory-rails-contracts](.agents/skills/sigfactory-rails-contracts/SKILL.md): type a method of Rails or another gem with a contract; the issues labeled `queue: contract` are the list of where to start.
-- [sigfactory-allowlist-rule](.agents/skills/sigfactory-allowlist-rule/SKILL.md): add a typing rule as an allowlist behind a default-off switch; the issues labeled `queue: rule` are the list.
+- [sigfactory-rails-contracts](.agents/skills/sigfactory-rails-contracts/SKILL.md): audit a shipped library contract in the contract queue.
+- [sigfactory-allowlist-rule](.agents/skills/sigfactory-allowlist-rule/SKILL.md): audit a switched application rule in the rule queue.
 - [sigfactory-soundness-hunt](.agents/skills/sigfactory-soundness-hunt/SKILL.md): find values a written type does not hold, and keep each as a case in `test/probes/`.
 - [sigfactory-runtime-review](.agents/skills/sigfactory-runtime-review/SKILL.md): check with sigtap that the types a merged change writes for a Rails app hold while its suite runs; the queue `runtime` of `bin/queue` is the list.
+- [sigfactory-verdict](.agents/skills/sigfactory-verdict/SKILL.md) — Deliver an independent exact-SHA CLEAR or HOLD with controls and limits.
+- [sigfactory-type-app](.agents/skills/sigfactory-type-app/SKILL.md) — Reach full method coverage in an authorized test copy. Verify handwritten types against leaks, checks and tests.
+- [sigfactory-premises](.agents/skills/sigfactory-premises/SKILL.md) — Reduce unsupported trust and reconcile the remaining ledger with pinned evidence.
+- [sigfactory-integration](.agents/skills/sigfactory-integration/SKILL.md) — Check ordering, exact-head reviews and CI. Leave integration to an authorized maintainer and verify main afterward.
+- [sigfactory-learning-pages](.agents/skills/sigfactory-learning-pages/SKILL.md) — Align both languages with shipped behavior and verify the built site and published links.
 
-Read the skill before a task it covers. After the task, improve the skill from what the run taught: correct a wrong or stale step, add a trap with its way out, remove a step that did not help ([Keep a skill current](.agents/skills/README.md#keep-a-skill-current)). Put that change in the work's pull request. A skill whose work comes as items names its queue of `bin/queue` and takes the next item until the queue is empty ([Work a queue](.agents/skills/README.md#work-a-queue)). A procedure you ran by hand that another agent will run again becomes a new skill, with a row here.
+Read the relevant skill first. Follow [Work a queue](.agents/skills/README.md#work-a-queue) for queued work. Fix broken commands and stale paths immediately. Record other observations under [Keep a skill current](.agents/skills/README.md#keep-a-skill-current). Register recurring jobs in both indexes after checking the evidence.
 
 ## Lean verification
 

@@ -92,3 +92,21 @@ Every counterexample becomes a case in `test/probes/`, also one that main still 
 - A writer typed `[Value] (Value) -> Value` prints as `Value`, and `bin/probe` calls that a hole even when it holds. Compare the run-time value with the argument the caller passes.
 - A shop initializer that names a constant of a framework part at boot (`Mail::Message`) can stop the boot; wrap it in `ActiveSupport.on_load(:action_mailer)`. A setter cannot be an endless def (`def x=(v) = ...` does not parse).
 - An action runs without its route too: `Controller.action(:name).call(env)`, `dispatch`, `process`. A rule that reads the routes must count those.
+
+
+## What counts
+
+sigfactory's rule is that what it writes about a value, a class or an interface, is true of every value the code can hold there, and the rest is `untyped`. A hole is a run-time value that the written type does not hold. A hole is worse than a miss: `untyped` is always sound, so a change that leaves more `untyped` is never a hole.
+
+`bin/probe` gives one verdict for each case and checker:
+
+| Verdict | Meaning |
+|---|---|
+| `ok` | the type holds the value |
+| `HOLE` | it does not: a counterexample |
+| `untyped` | nothing to check; sound |
+| `typed` | the case gives no expression to check with |
+| `raised` | the expression raised, so there is no value |
+| `error` | sigfactory failed or wrote no such target |
+
+A union with `nil` is sound when the run gives `nil`. Read the value before you call a row a hole.

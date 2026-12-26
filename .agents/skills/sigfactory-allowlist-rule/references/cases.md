@@ -89,3 +89,14 @@
 - A missing writer in the slot dependency table does not establish callback order. Trace the dependency back to its owner. A soundness correction from String to String | nil changes a signature while leaving the typed slot count unchanged.
 - When excluding a symbol occurrence, keep the selector and count every other use even on the same line. Match the reflected filter against the source. An unrelated opaque method generator can already prevent the positive control from firing. Check the inferred type in a minimal booted fixture, then put computed calls in a separate fixture.
 - For a page shared through inheritance, identify the controller that owns the directory and each receiver that can fall back to it. The reason about another action can name an ancestor. Check both the implicit end and an inherited explicit render, including a child override that returns early. Separate template output buffers from application stores.
+
+## Interpreting the comparison
+
+  ~~~sh
+  bin/typediff OFF/.sigfactory/results.json ON/.sigfactory/results.json
+  ruby verification/targets/slots.rb ON/.sigfactory/results.json /tmp/slots-on
+  ~~~
+
+  For a plain project, `bin/typediff --base main --head BRANCH DIR` with the switch exported does both sides.
+- Report typed slots per app before and after, the count of the cause before and after, and the next cause the freed slots stop at. A gain of zero is a result: say it on the issue before handing on, with the next cause, so the next rule starts there.
+- A switch can move a member it does not decide: the rounds read the previous round's types, so a new type changes the next round's input and the loop can stop on another round. Explain each such move, and check that the new type holds every write the code makes.
