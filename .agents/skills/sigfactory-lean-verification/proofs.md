@@ -51,6 +51,13 @@ normal result. Preserve any shared reads that must agree. Reuse a common
 source theorem when the model already records these choices or doing so
 removes a premise. A direct case split often suffices for a single lookup.
 
+## Two lookups in a checker
+
+In `Migration.compatible_implies_valid`, split on the operation once.
+For every branch, `split at h <;> simp_all` handles the model lookup, then
+the same step handles the column or association. Each miss contradicts
+success. This leaves the checks specific to the member that was found.
+
 ## Can a premise go?
 
 1. Check the theorem's binders, the constructors of the model, and the

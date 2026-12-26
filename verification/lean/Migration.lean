@@ -171,45 +171,12 @@ def checkCompatibility (old new : Schema) (op : Operation) : Option Breakage :=
 -- valid in the new schema.
 theorem compatible_implies_valid (old new : Schema) (op : Operation)
     (h : checkCompatibility old new op = none) : validIn new op = true := by
-  cases op with
-  | readColumn model col expectsNonNil =>
-      simp only [checkCompatibility, validIn] at h ⊢
-      cases hm : findModel new model with
-      | none => simp [hm] at h
-      | some mNew =>
-          simp only [hm] at h ⊢
-          cases hc : findColumn mNew.columns col with
-          | none => simp [hc] at h
-          | some cNew =>
-              simp only [hc] at h ⊢
-              cases expectsNonNil <;> cases hr : cNew.required <;> simp [hr] at h ⊢
-              split at h <;> simp_all
-  | writeColumn model col valueType passesNil =>
-      simp only [checkCompatibility, validIn] at h ⊢
-      cases hm : findModel new model with
-      | none => simp [hm] at h
-      | some mNew =>
-          simp only [hm] at h ⊢
-          cases hc : findColumn mNew.columns col with
-          | none => simp [hc] at h
-          | some cNew =>
-              simp only [hc] at h ⊢
-              by_cases hsc : cNew.scalar = valueType <;>
-                cases passesNil <;> cases hr : cNew.required <;> simp [hsc, hr] at h ⊢
-  | readAssociation model assoc expectedKind expectedTarget =>
-      simp only [checkCompatibility, validIn] at h ⊢
-      cases hm : findModel new model with
-      | none => simp [hm] at h
-      | some mNew =>
-          simp only [hm] at h ⊢
-          cases ha : findAssoc mNew.associations assoc with
-          | none => simp [ha] at h
-          | some aNew =>
-              simp only [ha] at h ⊢
-              cases hfk : hasColumn new aNew.keyTable aNew.foreignKey <;>
-                by_cases hk : aNew.kind = expectedKind <;>
-                by_cases ht : aNew.target = expectedTarget <;>
-                simp [hfk, hk, ht] at h ⊢
+  -- A missing model or member contradicts success. Only the checks on a found member remain.
+  cases op <;> simp only [checkCompatibility, validIn] at h ⊢
+  all_goals
+    split at h <;> simp_all
+    split at h <;> simp_all
+  all_goals split at h <;> simp_all <;> grind
 
 -- Completeness for writes and associations: if the operation is valid in the
 -- new schema, `checkCompatibility` returns none.
@@ -218,34 +185,17 @@ theorem valid_write_implies_compatible (old new : Schema)
     (h : validIn new (.writeColumn model col valueType passesNil) = true) :
     checkCompatibility old new (.writeColumn model col valueType passesNil) = none := by
   simp only [validIn, checkCompatibility] at h ⊢
-  cases hm : findModel new model with
-  | none => simp [hm] at h
-  | some mNew =>
-      simp only [hm] at h ⊢
-      cases hc : findColumn mNew.columns col with
-      | none => simp [hc] at h
-      | some cNew =>
-          simp only [hc] at h ⊢
-          by_cases hsc : cNew.scalar = valueType <;>
-            cases passesNil <;> cases hr : cNew.required <;> simp [hsc, hr] at h ⊢
+  split at h <;> simp_all
+  split at h <;> simp_all
+  grind
 
 theorem valid_assoc_implies_compatible (old new : Schema)
     (model assoc : String) (expectedKind : AssocKind) (expectedTarget : String)
     (h : validIn new (.readAssociation model assoc expectedKind expectedTarget) = true) :
     checkCompatibility old new (.readAssociation model assoc expectedKind expectedTarget) = none := by
   simp only [validIn, checkCompatibility] at h ⊢
-  cases hm : findModel new model with
-  | none => simp [hm] at h
-  | some mNew =>
-      simp only [hm] at h ⊢
-      cases ha : findAssoc mNew.associations assoc with
-      | none => simp [ha] at h
-      | some aNew =>
-          simp only [ha] at h ⊢
-          cases hfk : hasColumn new aNew.keyTable aNew.foreignKey <;>
-            by_cases hk : aNew.kind = expectedKind <;>
-            by_cases ht : aNew.target = expectedTarget <;>
-            simp [hfk, hk, ht] at h ⊢
+  split at h <;> simp_all
+  split at h <;> simp_all
 
 -- Completeness for reads when the column's scalar type did not change.
 theorem valid_read_same_type_implies_compatible (old new : Schema)
@@ -259,33 +209,9 @@ theorem valid_read_same_type_implies_compatible (old new : Schema)
       cOld.scalar = cNew.scalar) :
     checkCompatibility old new (.readColumn model col expectsNonNil) = none := by
   simp only [validIn, checkCompatibility] at h ⊢
-  cases hmNew : findModel new model with
-  | none => simp [hmNew] at h
-  | some mNew =>
-      simp only [hmNew] at h ⊢
-      cases hcNew : findColumn mNew.columns col with
-      | none => simp [hcNew] at h
-      | some cNew =>
-          simp only [hcNew] at h ⊢
-          have htb : (match findModel old model with
-            | some mOld =>
-                match findColumn mOld.columns col with
-                | some cOld =>
-                    if cOld.scalar != cNew.scalar then
-                      some (Breakage.columnTypeChanged model col cOld.scalar cNew.scalar)
-                    else none
-                | none => none
-            | none => none) = none := by
-            cases hmOld : findModel old model with
-            | none => rfl
-            | some mOld =>
-                cases hcOld : findColumn mOld.columns col with
-                | none => simp [hcOld]
-                | some cOld =>
-                    have heq := hsame mOld cOld mNew cNew hmOld hcOld hmNew hcNew
-                    simp [hcOld, heq]
-          rw [htb]
-          cases expectsNonNil <;> cases hr : cNew.required <;> simp [hr] at h ⊢
+  split at h <;> simp_all
+  split at h <;> simp_all
+  grind
 
 -- Tightening null: true -> null: false breaks nullable writes (`passesNil = true`),
 -- while preserving non-nil writes of the same scalar type.
