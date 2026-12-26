@@ -636,6 +636,8 @@ module Sigfactory
     # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[[String, Facts::Untyped]]
     def self.untyped: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[[ String, Facts::Untyped ]]
 
+    self.@guards: Array[[ [ Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], Hash[String, String] ], Array[Guards::Guard] ]]?
+
     # The guards of the contracts that stand in the app, each with the
     # interface the signatures write for it, for Guards to find the defs
     # that run after them.

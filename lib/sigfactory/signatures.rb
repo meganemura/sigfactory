@@ -783,6 +783,9 @@ module Sigfactory
     #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[[String, Facts::Untyped]]
     def self.untyped(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil) = Writer.new(facts, declared, outlines, contracts, decisions, written:, calls:).untyped
 
+    # @rbs!
+    #   self.@guards: Array[[[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], Hash[String, String]], Array[Guards::Guard]]]?
+
     # The guards of the contracts that stand in the app, each with the
     # interface the signatures write for it, for Guards to find the defs
     # that run after them.
@@ -795,7 +798,12 @@ module Sigfactory
     def self.guards(facts, declared, outlines, contracts, written: {})
       return [] if contracts.all? { _1.guards.empty? }
 
-      Writer.new(facts, declared, outlines, contracts, written:, files: false).guards
+      from = [facts, declared, outlines, contracts, written] #: [Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], Hash[String, String]]
+      held = @guards || [] #: Array[[[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], Hash[String, String]], Array[Guards::Guard]]]
+      same = held.find { |given, _| given[0].equal?(facts) && given[1].equal?(declared) && (given[2].equal?(outlines) || given[2] == outlines) && given[3].equal?(contracts) && given[4].equal?(written) }
+      return same.last if same
+
+      Writer.new(facts, declared, outlines, contracts, written:, files: false).guards.tap { @guards = [[from, _1], *held.first(1)] }
     end
 
     # @rbs!
@@ -814,7 +822,7 @@ module Sigfactory
     def self.reading(facts, declared, outlines, contracts)
       from = [facts, declared, outlines, contracts] #: [Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]]
       held = @reading || [] #: Array[[[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]], Writer]]
-      same = held.find { |given, _| given.zip(from).all? { |one, other| one.equal?(other) } }
+      same = held.find { |given, _| given[0].equal?(facts) && given[1].equal?(declared) && (given[2].equal?(outlines) || given[2] == outlines) && given[3].equal?(contracts) }
       return same.last if same
 
       Writer.new(facts, declared, outlines, contracts, files: false).tap { @reading = [[from, _1], *held.first(1)] }

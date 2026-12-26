@@ -1,0 +1,1 @@
+- Speed up `sigfactory rbs` by memoizing `Signatures.guards` and matching `Signatures.reading` outlines by value so repeated questions reuse the same `Signatures::Writer`.
