@@ -52,6 +52,17 @@ class ClassTestsTest < Minitest::Test
     end
   end
 
+  def test_a_class_question_can_read_a_different_constant
+    changes = ["module Tones; String = Integer; end", "class Q; const_set(:String, Integer); end",
+               'Q.const_set("String", Integer)', "Q.send(:const_set, :String, Integer)", "Q::String = Integer"]
+    changes.product(%w[is_a? kind_of? instance_of?]).each do |change, question|
+      other = { "b.rb" => change }
+      assert held?("v.#{question}(String)", others: other, stand_ins: [])
+      refute held?("v.#{question}(::String)", others: other, stand_ins: [])
+      refute held?("v.#{question}(Symbol)", others: other, stand_ins: [])
+    end
+  end
+
   def test_a_constant_that_a_text_gives_the_class
     assert held?("v.is_a?(Moment)", others: { "b.rb" => "Moment = ::Time" })
     assert held?("v.is_a?(Later)", others: { "b.rb" => "Moment = Time\nLater ||= Moment" })
