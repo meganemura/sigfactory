@@ -2158,6 +2158,22 @@ module Sigfactory
       templates.select { |path, _| path.end_with?(".erb") }.transform_values { |text| "Class.new do\n#{RouteReach.erb_code(text)}\nend" }
     end
 
+    # The files of other_texts for a reader that asks which names the texts
+    # spell or define. The written text of a template is no Ruby: in
+    # `<% raise TypeError %>` Ruby reads `% raise ` as the string "raise". So
+    # a template that the facts hold compiled is read as that Ruby alone. Any
+    # other keeps its text, since code may load what the template writes out,
+    # with the marks of its tags blanked and the Ruby in them in front.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    #: (Array[String], Facts) -> Hash[String, String]
+    def names_beside(checked, facts)
+      others, compiled, uncompiled = other_code(checked, facts)
+      tags = uncompiled_code(uncompiled)
+      written = uncompiled.to_h { |path, text| [path, tags.key?(path) ? "#{tags[path]}\n#{text.gsub(/<%[-=|#%]*|[-=]?%>/, "\n")}" : text] } #: Hash[String, String]
+      others.merge(by_own_names(compiled), written)
+    end
+
     # Every template as Ruby, by path. One that no handler gave the facts
     # code of, and that is no ERB, is a string that holds its text.
     # @rbs checked: Array[String]
@@ -3862,7 +3878,7 @@ module Sigfactory
       names = Raises::LIBRARY.map { _1.split("#").last.to_s }.select { |name| own.each_value.any? { _1.include?(name) } }
       return [] if names.empty?
 
-      Raises.free(other_texts(checked).merge(own), names) - facts.patches.flat_map { _1.defined_methods + _1.library_methods }.map(&:name) - facts.namespaces.flat_map(&:defined_methods).map(&:name)
+      Raises.free(names_beside(checked, facts).merge(own), names) - facts.patches.flat_map { _1.defined_methods + _1.library_methods }.map(&:name) - facts.namespaces.flat_map(&:defined_methods).map(&:name)
     end
 
     # The names of raise and fail that nothing in the app gives to a method,
@@ -3888,7 +3904,7 @@ module Sigfactory
       texts = checked.to_h { |path| [path, code_text(path)] }
       given = facts.patches.flat_map { _1.defined_methods + _1.library_methods }
       given += (facts.outside || []).map(&:namespace).select { _1.kind == "module" }.flat_map(&:defined_methods)
-      whole = other_texts(checked).merge(texts)
+      whole = names_beside(checked, facts).merge(texts)
       names = Raises.free(whole) - given.map(&:name)
       return [names, Set.new, texts, false] if names.empty?
 

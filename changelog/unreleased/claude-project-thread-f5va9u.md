@@ -8,3 +8,4 @@
   It only reads a line that is there: sigfactory writes no such line.
   `Customer === customer` stands on Ruby's own `===`, which the booted app shows; `is_a?` and `nil?` ask the value itself, and `sigfactory assumed` prints what that takes for granted, with the number of parameters.
 - A check ahead of `super` in the writer of an attribute of `ActiveSupport::CurrentAttributes` no longer takes the attribute's type away, nor the types that read it.
+- A tag of a template that opens with `raise` or `fail`, as `<% raise TypeError unless Order === order %>`, takes no types away any more. sigfactory read the written text of the template as Ruby, where `% raise ` is the string `"raise"`, and then took no call of `raise` in the app for Ruby's own, so each method with an exit that raises lost its type. A template now counts by the Ruby it compiles to, so one that really defines a `raise` still takes them.

@@ -45,6 +45,41 @@ class RaiseEndsTest < Minitest::Test
     end
   end
 
+  # Ruby reads `% raise ` in the written text of a page as the string "raise",
+  # which took the types from every exit that raises in the app. Each page is
+  # asked about alone, as the names that it leaves to Kernel.
+  GUARD = "<p>\n  <% raise TypeError unless Order === @order %>\n  <% fail if @order.nil? %>\n</p>\n"
+  PAGES = {
+    "app/views/orders/guard.html.erb" => [GUARD, %w[raise fail]],
+    "app/views/orders/made.html.erb" => ["#{GUARD}<% Order.define_method(:raise) { |*| 1 } %>\n", %w[fail]],
+    "app/views/orders/opened.html.erb" => ["#{GUARD}<% class Order; def fail(*) = 1; end %>\n", %w[raise]],
+    "app/views/orders/run.html.erb" => ["#{GUARD}<% Order.class_eval(\"attr_reader :raise\") %>\n", %w[fail]],
+    # No handler gives these their Ruby. Code may load what the first writes
+    # out, and an apostrophe in the second opens a string for Ruby.
+    "lib/written/order.rb.erb" => ["<% raise if ENV[\"PLAIN\"] %>\nclass Order\n  def fail(*) = 1\nend\n", %w[raise]],
+    "lib/written/note.txt.erb" => ["It isn't here\n<% Order.define_method(:raise) { |*| 1 } %>\n", %w[fail]],
+    "lib/written/guard.txt.erb" => [GUARD, %w[raise fail]]
+  }.freeze
+
+  def test_a_template_counts_by_the_ruby_in_it
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      PAGES.each { |path, (text, _)| write(dir, path, text) }
+      status, _, err = Shop.sigfactory(dir, "facts")
+      assert_equal 0, status, err
+      facts = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS))
+      assert_equal PAGES.keys.grep(/\Aapp/), facts.templates.select(&:code).map(&:path)
+      PAGES.each_key { File.delete(File.join(dir, _1)) }
+
+      PAGES.each do |path, (text, free)|
+        write(dir, path, text)
+        assert_equal free, Sigfactory::Raises.free(Sigfactory::Workspace.new(dir).names_beside([], facts)), path
+        File.delete(File.join(dir, path))
+      end
+    end
+  end
+
   # Active Record mixes a private module into each model, which nothing
   # declares. The booted app says whose raise the model answers, but not for
   # a class of a library that a text opens.
@@ -63,6 +98,11 @@ class RaiseEndsTest < Minitest::Test
   end
 
   private
+
+  def write(dir, path, text)
+    FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+    File.write(File.join(dir, path), text)
+  end
 
   # The type each method of Gate gets, by name.
   def results(files)
