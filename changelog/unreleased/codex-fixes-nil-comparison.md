@@ -1,0 +1,1 @@
+- Keep an application override of `NilClass#==` from making an unknown comparison look boolean or stopping the reader on a call it does not recognize.
