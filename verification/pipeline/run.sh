@@ -395,7 +395,7 @@ stage "validate"
 bundle exec rbs --no-collection -I "$output/application_surface.rbs" validate
 # The last stages read the standard libraries too, and a candidate may
 # return a class of one, so their signatures are validated with them.
-mapfile -t stage_libraries < <(bundle exec ruby -rjson -e 'puts JSON.parse(File.read(ARGV.fetch(0))).fetch("standard_libraries").fetch("libraries", [])' "$output/portable.json")
+mapfile -t stage_libraries < <(bundle exec ruby -rbundler/setup -rjson -e 'puts JSON.parse(File.read(ARGV.fetch(0))).fetch("standard_libraries").fetch("libraries", [])' "$output/portable.json")
 for stage in standard_libraries candidates; do
   if [[ -f "$output/$stage.rbs" ]]; then
     bundle exec rbs --no-collection "${stage_libraries[@]/#/-r}" -I "$output/$stage.rbs" validate
