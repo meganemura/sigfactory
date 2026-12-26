@@ -44,44 +44,24 @@ def eval (body : Nat → Body) (env : Env) : List Nat → Option Trace
 theorem project (body env slots ids)
     (p : path (continues body) slots = some ids) :
     run body env slots = eval body env ids := by
-  induction slots generalizing ids with
-  | nil => contradiction
-  | cons s rest ih =>
-    cases s with
-    | blocked => contradiction
-    | miss => exact ih _ p
-    | body i =>
-      cases h : body i <;> cases e : path (continues body) rest <;>
-        simp [path, continues, h, e] at p <;> subst ids <;>
-        simp [run, eval, h] <;> rw [ih _ e]
+  induction slots using run.induct body env generalizing ids <;>
+    simp [run, path, continues, *, Option.map] at p ⊢
+  all_goals try split at p <;> simp at p
+  all_goals subst ids; simp [eval, Option.map, *]
 
 theorem replay (body old fresh ids t)
     (done : eval body old ids = some t)
     (matchReads : ∀ k ∈ t.2, old k = fresh k) :
     eval body fresh ids = some t := by
-  induction ids generalizing t with
-  | nil => contradiction
-  | cons i rest ih =>
-    cases h : body i with
-    | delegate => simp [eval,h] at done ⊢; exact ih _ done matchReads
-    | terminal k =>
-      simp [eval,h] at done
-      subst t
-      simp [eval,h, matchReads k (by simp)]
-    | fallback k =>
-      cases g : truthy (old k) with
-      | true =>
-        simp [eval,h,g] at done
-        subst t
-        simp [eval,h, ← matchReads k (by simp),g]
-      | false =>
-        cases e : eval body old rest with
-        | none => simp [eval,h,g,e] at done
-        | some u =>
-          simp [eval,h,g,e] at done
-          subst t
-          have next := ih u e (fun j m => matchReads j (List.mem_cons_of_mem _ m))
-          simp [eval,h, ← matchReads k (by simp),g,next]
+  induction ids using eval.induct body old generalizing t <;>
+    simp [eval, *, Option.map] at done ⊢
+  all_goals try split at done <;> simp at done
+  all_goals first | solve_by_elim | subst t; rw [← matchReads _ List.mem_cons_self]
+  all_goals first | rw [ite_eq_left (by assumption)] | rw [ite_eq_right (by assumption)]
+  -- Only a failed fallback reads the tail.
+  rename_i ih _ u e
+  have tail := ih u e (fun j m => matchReads j (List.mem_cons_of_mem _ m))
+  rw [tail]
 
 theorem preserve (body old fresh before after t)
     (same : SuperInventory.agree (continues body) before after = true)

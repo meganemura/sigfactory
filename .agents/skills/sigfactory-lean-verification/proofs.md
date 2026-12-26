@@ -41,6 +41,14 @@ restricts the original write check to the first expression. For the next
 one, `safeAfter hstab1 hdom1 (List.subset_append_right ..)` first uses
 heap stability and domain preservation to recover the receiver’s class.
 
+## A recursive evaluator
+
+Use the induction principle Lean generates for the function. For example,
+`induction slots using run.induct body env generalizing ids` in
+`ExecutedSuper.actual` follows the guard that decides whether to call
+`super`. In `SuperResult.replay`, `induction ids using eval.induct body old
+generalizing t` follows the reads in the original environment.
+
 ## A result from one of several sources
 
 For a reader, a choice or a fallback, show which source supplied a returned
