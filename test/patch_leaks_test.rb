@@ -102,10 +102,22 @@ class PatchLeaksTest < Minitest::Test
       overridden = source.sub("    text\n", "    JSON.parse(text)\n").sub("  def size", "  def raise(*) = nil\n  def size")
       write.call("lib/desk.rb", overridden)
       code, out, err = Shop.sigfactory(root, "rbs", "--since", "HEAD")
-      assert_equal 0, code, out + err
+      assert_equal 1, code, out + err
       refute_includes out, "::Kernel.raise("
       assert_includes err, "may redefine raise"
       assert_includes err, "1 new leak"
+
+      write.call("lib/desk.rb", source.sub("    text\n", "    nil\n"))
+      code, out, err = Shop.sigfactory(root, "rbs", "--since", "HEAD")
+      assert_equal 1, code, out + err
+      assert_includes out, "Desk#title"
+      assert_includes out, "sig/hand.rbs:2"
+      assert_includes out, "nil"
+      refute_includes err, "touches no method"
+      assert system("git", "-C", root, "-c", "user.name=Shop", "-c", "user.email=shop@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "existing leak", "--", "lib/desk.rb")
+      code, out, err = Shop.sigfactory(root, "rbs", "--since", "HEAD")
+      assert_equal 0, code, out + err
+      refute_includes out, "new leak"
     end
   end
 end

@@ -1,3 +1,3 @@
 - Run `sigfactory rbs --since REF` to see the signatures of edited methods
   and the signatures that changed outside the edit. It exits 1 when it
-  suggests a rewrite for a new untyped result or a new leak.
+  finds a new leak or suggests a rewrite for a new untyped result.

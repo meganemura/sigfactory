@@ -64,16 +64,19 @@ Read the callers listed below the diff. If a method can now return `nil`,
 check how those callers handle it. A changed type alone leaves the exit
 status at 0.
 
-- **1** means there is a suggested edit. Check that the rewrite preserves
+- **1** means a new leak was found or a new untyped result has a suggested
+  rewrite. For a leak without a rewrite, read the reason alongside the
+  handwritten type. Fix the value at its source and rerun the command.
+  For a suggested edit, check that the rewrite preserves
   the intended behavior. For a text query, `params[:q].to_s` treats a
   missing query as an empty string. For a computed method name, a `case`
   can make the possible calls explicit. Rerun the command and check the
   resulting types as well as the exit status.
 - **2** means the comparison could not run. Check the ref, the generated
   signatures at the merge base and the app's setup.
-- **0** means there is no suggested edit. The command counts new untyped
-  results it cannot explain and leaks for which it has no concrete fix.
-  Review those counts before opening the pull request.
+- **0** means the comparison found no new leaks and has no suggested edit.
+  Existing leaks can remain. Review the count of new untyped results that
+  have no known rewrite before opening the pull request.
 
 A leak is a place where a value may break a handwritten type under `sig/`.
 Both sides use the current app's boot facts, project configuration and
@@ -91,7 +94,7 @@ value
 Run the app's tests. A guard changes what happens on bad input. Keep the
 promised type precise and handle invalid input at the boundary.
 If the app may redefine `raise`, the checker cannot confirm that a guard
-stops execution. The command counts the leak and explains why it has
+stops execution. The command reports the new leak, exits 1 and explains why it has
 withheld the guard.
 
 #### GitHub Actions

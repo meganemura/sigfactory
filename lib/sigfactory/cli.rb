@@ -315,7 +315,7 @@ module Sigfactory
       rows = PatchedSignatures.rows(before: change.ruby_before(texts), after: texts, signed_before: change.signatures, signed_after: signatures, added: change.added, decisions: @decisions || Results::NONE)
       rows = rows.reject { _1.path.start_with?(*NO_APP_CODE) }
       if rows.empty?
-        @err.puts "sigfactory: the change since #{ref} touches no method and alters no signature"
+        @err.puts "sigfactory: no generated method signatures to show since #{ref}"
         return leaks_since(change, facts, texts)
       end
 
@@ -357,21 +357,30 @@ module Sigfactory
 
       after = patch_entries(facts) or return 2
       fresh, fixed = PatchLeaks.compare(before, after)
-      messages = fresh.filter_map { PatchLeaks.advice(_1) }
+      messages = fresh.map { PatchLeaks.advice(_1) }
       # A guard the checker cannot trust leaves the same leak on a rerun.
-      unless messages.empty?
+      if messages.any?
         names = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
         replaced = Interfaces.replaced(Redefined.definitions(texts), texts, names)
         if replaced.call(:raise)
           @err.puts "sigfactory: no guard suggested because the app may redefine raise"
-          messages.clear
+          messages = fresh.map { nil }
         end
       end
-      messages.uniq.each { @out.puts _1 }
+      fresh.each_with_index do |entry, index|
+        if (message = messages[index])
+          @out.puts message
+        else
+          leak = entry.leak
+          claim = "#{leak.path}:#{leak.line}"
+          location = leak.at ? "#{leak.at} (declared at #{claim})" : claim
+          @out.puts "#{location}: new leak for #{leak.subject}. Expected #{leak.type}, but #{leak.what}."
+        end
+      end
       @err.puts "sigfactory: #{count(fixed, "leak")} removed" if fixed.positive?
-      other = fresh.size - messages.size
+      other = messages.count(nil)
       @err.puts "sigfactory: #{count(other, "new leak")} without a known rewrite" if other.positive?
-      messages.empty? ? 0 : 1
+      fresh.empty? ? 0 : 1
     end
 
     # The folders whose code is not the app's own to a reader of a patch.
