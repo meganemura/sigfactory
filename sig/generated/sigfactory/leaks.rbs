@@ -25,8 +25,8 @@ module Sigfactory
     # A missing superclass in an outline can mean either Object or an
     # expression the outline cannot name. Keep the distinction for dispatch.
     # A class opened without a parent may also have been assigned earlier.
-    # : (Hash[String, String?], Array[String], Set[String]) -> [Hash[String, String?], Set[String]]
-    def self.entry_classes: (Hash[String, String?], Array[String], Set[String]) -> [ Hash[String, String?], Set[String] ]
+    # : (Hash[String, String?], Array[String], Set[String]) -> [Hash[String, String?], Set[String], Set[String]?]
+    def self.entry_classes: (Hash[String, String?], Array[String], Set[String]) -> [ Hash[String, String?], Set[String], Set[String]? ]
 
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
@@ -34,6 +34,8 @@ module Sigfactory
       attr_reader parents(): Hash[String, String?]
 
       attr_reader nested(): Set[String]
+
+      attr_reader unmixed(): Set[String]?
 
       attr_reader inventory(): Array[Redefined::Definition]
 
@@ -59,12 +61,12 @@ module Sigfactory
 
       attr_reader rounds(): Integer
 
-      def self.new: (Hash[String, String?] parents, Set[String] nested, Array[Redefined::Definition] inventory, Hash[[ String, Integer ], String] named, bool other_each, Inputs? inputs, Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
-                  | (parents: Hash[String, String?], nested: Set[String], inventory: Array[Redefined::Definition], named: Hash[[ String, Integer ], String], other_each: bool, inputs: Inputs?, decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
+      def self.new: (Hash[String, String?] parents, Set[String] nested, Set[String]? unmixed, Array[Redefined::Definition] inventory, Hash[[ String, Integer ], String] named, bool other_each, Inputs? inputs, Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
+                  | (parents: Hash[String, String?], nested: Set[String], unmixed: Set[String]?, inventory: Array[Redefined::Definition], named: Hash[[ String, Integer ], String], other_each: bool, inputs: Inputs?, decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
 
-      def self.members: () -> [ :parents, :nested, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
+      def self.members: () -> [ :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
 
-      def members: () -> [ :parents, :nested, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
+      def members: () -> [ :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
     end
 
     # One way a wrong value may come to a written line. at is the place in the
@@ -277,6 +279,8 @@ module Sigfactory
     class Roots
       @text: ^(String) -> String?
 
+      @unmixed: Set[String]?
+
       @nested: Set[String]
 
       @classes: Set[String]
@@ -294,8 +298,8 @@ module Sigfactory
       # @rbs calls: Array[Parameters::Call]
       # @rbs results: Array[Results::Result]
       # @rbs &text: (String) -> String?
-      # : (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?, ?Set[String]) { (String) -> String? } -> void
-      def initialize: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?, ?Set[String]) { (String) -> String? } -> void
+      # : (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?, ?Set[String], ?Set[String]?) { (String) -> String? } -> void
+      def initialize: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?, ?Set[String], ?Set[String]?) { (String) -> String? } -> void
 
       # @rbs claim: HandLines::Claim
       # @rbs path: String
@@ -348,8 +352,8 @@ module Sigfactory
       # : (Prism::Node, Symbol) -> bool
       def message?: (Prism::Node, Symbol) -> bool
 
-      # : (Prism::Node, Symbol, String, String, ?initialization: bool) -> bool
-      def accepts?: (Prism::Node, Symbol, String, String, ?initialization: bool) -> bool
+      # : (Prism::Node, Symbol, String, String, ?initialization: bool, ?owner: String?) -> bool
+      def accepts?: (Prism::Node, Symbol, String, String, ?initialization: bool, ?owner: String?) -> bool
 
       # : (Prism::Node, String) -> bool
       def closed_case?: (Prism::Node, String) -> bool

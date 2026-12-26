@@ -106,6 +106,41 @@ class LeaksTest < Minitest::Test
     assert_includes err, "1 parameter checked at entry"
   end
 
+  def test_a_reopened_class_can_have_a_parent_from_evaluated_text
+    source = "class Desk\n  def take(item)\n    raise unless String === item\n    item\n  end\nend\n"
+    signature = "class Desk\n  def take: (String item) -> void\nend\n"
+    ["Small = Class.new(Desk)", "class Small < Desk; end"].each do |code|
+      status, rows, err, = leaks(source + "eval(#{code.inspect})\nclass Small; def take(item) = item; end", signature)
+      assert_equal 0, status, err
+      assert_includes rows.map(&:first), "item of Desk#take"
+    end
+  end
+
+  def test_a_mixin_can_supply_a_constant_before_the_top_level
+    source = <<~RUBY
+      class Status; end
+      class Desk
+        def take(item)
+          raise unless Status === item
+          item
+        end
+      end
+    RUBY
+    signature = "class Status\nend\nclass Desk\n  def take: (Status item) -> void\nend\n"
+    ["Desk.include(Process)", "[Desk].each { |k| k.include(Process) }"].each do |code|
+      status, rows, err, = leaks(source, signature) do |dir|
+        FileUtils.mkdir_p(File.join(dir, "test"))
+        File.write(File.join(dir, "test/setup.rb"), code)
+      end
+      assert_equal 0, status, err
+      assert_includes rows.map(&:first), "item of Desk#take"
+    end
+    status, rows, err, = leaks(source.sub("Status ===", "::Status ===") + "class Desk; include Process; end", signature)
+    assert_equal 0, status, err
+    refute_includes rows.map(&:first), "item of Desk#take"
+    assert_includes err, "1 parameter checked at entry"
+  end
+
   def test_a_guard_on_a_module_cannot_speak_for_its_host
     source = <<~RUBY
       module Tray

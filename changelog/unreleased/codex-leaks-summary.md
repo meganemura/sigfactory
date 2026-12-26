@@ -5,3 +5,4 @@
 - Entry checks can appear together and include the rejected argument’s `inspect` in an exception message. Reports keep warnings for competing definitions, indirect local writes and replaced rest argument iteration.
 - Entry checks keep warnings when a subclass or a module can replace a method or constructor, or when a nested constant can shadow the class used by a guard.
 - Guarded parameters keep their warnings when a competing definition has an uncertain superclass or appears in an unchecked script or test. Guards also need an unambiguous class name.
+- Entry checks keep warnings for classes that evaluated text may have created and for short constant names that mixed-in modules may shadow. Use an absolute name such as `::String` to check the top-level class.

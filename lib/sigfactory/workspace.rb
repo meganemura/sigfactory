@@ -6680,10 +6680,10 @@ module Sigfactory
         # limits inference to the checked directories.
         sources = plain? ? other_texts(whole.keys).merge(whole) : whole
         inventory = Redefined.definitions(sources)
-        parents, nested = Leaks.entry_classes(hierarchy.parents, sources.values, nested)
+        parents, nested, unmixed = Leaks.entry_classes(hierarchy.parents, sources.values, nested)
         class_tests = ClassTests.new(sources, facts.stand_ins, Interfaces.replaced(inventory, sources, held_names))
         other_each = Interfaces.replaced_on_lists(inventory, sources, facts.namespaces).call(:each)
-        @judged = Leaks::Judged.new(parents:, nested:, inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
+        @judged = Leaks::Judged.new(parents:, nested:, unmixed:, inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
         return Settled.new(decisions:, rounds:, touched: [], bounded:)
       end
       project.locals_at({})
