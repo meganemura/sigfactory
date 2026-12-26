@@ -22,3 +22,7 @@ Give the form files with their full path. `MISSED` is a broken line with no row.
 All 50 forms of `forms.rb` and 42 of 43 of `arguments.rb` are named, the last one by its own name. `fills.rb` has 39 more ways to put a value into a list or a hash after the line, and lists of procs whose parentheses count: all named. Many stand on the rule's own word alone, with no place.
 
 `checked.rb` has 62 lines whose value a check in the code seems to settle, and three controls where it does. At 9f645a6d5 two of them are missed: an `attr_writer` that a class below replaces, and an argument checked by a `===` that the code replaced. Both have a row at f9cff5c20.
+
+## At bce4af1f7
+
+`named.rb` has 31 more lines for a parameter that no call reaches, or that something calls by its name. All 30 that Ruby breaks are named, and the one that holds has no row. The four older files answer as they did at 92b0f154f. The one row that goes away for a parameter with no caller, "what else the rule says ... was not asked", gives way to one that names the def.
