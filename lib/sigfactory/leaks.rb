@@ -33,6 +33,7 @@ module Sigfactory
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
     Judged = Data.define(
+      :inputs, #: Inputs?
       :decisions, #: Results::Decisions
       :more, #: Hash[[String, String, String], Array[String]]
       :seen, #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]
@@ -56,6 +57,53 @@ module Sigfactory
     )
 
     PLACE = /(?<![\w\/.])([\w\/.\-]+\.\w+):(\d+)/ #: Regexp
+    # Group by the reason the rule gives, keeping the original row numbers.
+    # A generic refusal at a call or write has no identifying detail beyond
+    # its location. A wider type alone says nothing about another promise.
+    #: (Array[Leak]) -> Array[Array[Integer]]
+    def self.groups(rows)
+      groups = {} #: Hash[[String, String, String?], Array[Integer]]
+      rows.each_with_index do |row, index|
+        reason = row.what
+        site = row.at
+        if row.kind == "other" || row.kind == "fill"
+          site = row.subject
+        elsif reason.match?(/\A(?:the value (?:passed|written)|the check does not read the call|the block's parameter|the local |the parameter |the body |the empty hash|what the template)/)
+          # These describe distinct sources, even when they share wording.
+          site ||= row.subject
+        else
+          reason = reason.gsub(PLACE, "the reported location")
+          site = nil
+        end
+        (groups[[row.kind, reason, site]] ||= []) << index + 1
+      end
+      groups.values.sort_by { |lines| [-lines.size, lines.first] }
+    end
+
+    # These are one-based line numbers in the ungrouped JSON stream.
+    #: (Array[Integer]) -> String
+    def self.ranges(lines)
+      lines.chunk_while { |a, b| b == a + 1 }.map do |part|
+        part.one? ? part.first.to_s : "#{part.first}-#{part.last}"
+      end.join(",")
+    end
+
+    # Replaying the rule without a call must also remove it from the
+    # independent list of possible sites. Otherwise the replay reports the
+    # very call just removed as one that the checker failed to read.
+    #: (Hash[[String, bool], UnsharedObjects::Kept], String, bool, Set[[String, Integer]]) -> Hash[[String, bool], UnsharedObjects::Kept]
+    def self.remaining(held, owner, singleton, gone)
+      return held if gone.empty?
+
+      key = [owner, singleton] #: [String, bool]
+      sites = held.fetch(key, nil)
+      return held unless sites
+
+      calls = sites.calls.reject { gone.include?([_1, _2]) }.to_set
+      maybe = sites.maybe.reject { gone.include?([_1, _2]) }.to_set
+      { key => sites.with(calls:, maybe:) }
+    end
+
 
     # Every reason that keeps a method's parameters untyped, one after the
     # other: what the first one names is taken away and the rule is asked
@@ -66,14 +114,14 @@ module Sigfactory
     # @rbs method: Parameters::Method
     # @rbs names: Array[Parameters::Name]
     # @rbs calls: Array[Parameters::Call]
-    # @rbs &decide: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool unread) -> Array[Parameters::Decision]
-    #: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
+    # @rbs &decide: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool unread, Set[[String, Integer]] gone) -> Array[Parameters::Decision]
+    #: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[String, Integer]]) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
     def self.behind(method, names, calls, limit: 40)
       found = Hash.new { |all, key| all[key] = [] } #: Hash[String, Array[String]]
       gone = Set.new #: Set[[String, Integer]]
       unread = true
       limit.times do
-        rows = yield(method, names.reject { gone.include?([_1.path, _1.line]) }, calls.reject { gone.include?([_1.path, _1.line]) }, unread)
+        rows = yield(method, names, calls, unread, gone)
         fresh = Set.new #: Set[[String, Integer]]
         left = rows.filter_map do |row|
           reason = row.reason or next
@@ -92,6 +140,8 @@ module Sigfactory
           method = method.with(open: nil)
         elsif !fresh.empty?
           gone.merge(fresh)
+          names = names.reject { fresh.include?([_1.path, _1.line]) }
+          calls = calls.reject { fresh.include?([_1.path, _1.line]) }
         elsif unread
           unread = false
         else
@@ -108,6 +158,85 @@ module Sigfactory
     # The rule stops at a reason that nothing here can take away.
     HIDDEN = "what else the rule says behind the reason above was not asked" #: String
 
+    Inputs = Data.define(
+      :mutations, #: Hash[String, Array[String]]
+      :fillings, #: Hash[[String, String], Array[String]]
+      :accessors, #: Array[Redefined::Definition]
+      :methods, #: Array[Results::Method]
+      :results, #: Array[Results::Result]
+      :writes, #: Array[Results::Assignment]
+      :settled #: Array[[String, String]]
+    )
+
+    # Once the first refusal agrees with the rule, remove just that value
+    # and ask again. The type left over can itself exceed the written type.
+    # A refusal from a different stage still needs the unread row.
+    class Inputs
+      #: (String, String, bool, String) -> [Array[String], String?]?
+      def exits(owner, name, singleton, first)
+        method = methods.find { _1.owner == owner && _1.name == name && _1.singleton == singleton }
+        return unless method
+
+        defs = results.select { _1.owner == owner && _1.name == name && _1.singleton == singleton }
+        return unless defs.one?
+
+        body = defs.first
+        found = [] #: Array[String]
+        # Keep the uncertainty about whether the block runs, then ask
+        # what this implementation would return if it did run.
+        if first.start_with?("it is defined in a block at ")
+          _, reason = Results.verdict(method, [body], Set["#{body.path}:#{body.line}"])
+          return unless reason == first
+
+          found << first
+        end
+        loop do
+          type, reason = Results.verdict(method, [body], Set.new)
+          return if found.empty? && reason != first
+          return [found, type] unless reason
+          return unless reason.start_with?("the value its body ends with", "a value it returns")
+
+          found << reason
+          if reason.start_with?("the value its body ends with")
+            return if body.body == "bot"
+
+            body = body.with(body: "bot")
+          else
+            rest = body.returns.dup
+            at = rest.index { |value| Results.unwritten(value, selfs: true) }
+            return unless at
+
+            rest.delete_at(at)
+            body = body.with(returns: rest)
+          end
+          return [found, nil] if body.body == "bot" && body.returns.empty?
+        end
+      end
+
+      #: (String, String, String) -> [Array[String], String?]?
+      def stores(owner, name, first)
+        left = writes.select { _1.name == name }
+        # A mixin or a subclass may share this variable. Without the
+        # rule's family table we cannot tell which writes reach it.
+        return if left.empty? || left.any? { _1.owner != owner }
+
+        found = [] #: Array[String]
+        ready = settled.include?([owner, name])
+        loop do
+          type, reason = Results.variable(left, false, ready)
+          return if found.empty? && reason != first
+          return [found, type] unless reason
+
+          write = left.find { Results.write_reason(_1) == reason }
+          return unless write
+
+          found << reason
+          left.delete(write)
+          return [found, ready ? nil : "nil"] if left.empty?
+        end
+      end
+    end
+
     Early = Data.define(
       :variables, #: Array[Assigned::Variable]
       :openings #: Hash[String, String]
@@ -118,9 +247,10 @@ module Sigfactory
     # @rbs &text: (String) -> String?
     #: (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
     def self.of(signatures, judged, early, &text)
-      claims = HandLines.claims(signatures)
+      claims = HandLines.claims(signatures, true)
       roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, judged.class_tests, &text)
       seen = HandLines.of(signatures, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column], _1] }
+      guards = roots.guarded_sites(judged.seen[1])
       rules = Rules.new(judged, early)
       # HandLines goes by the method that a call reached. One that the checker
       # refused, or whose receiver has no type, reached none.
@@ -131,14 +261,18 @@ module Sigfactory
           # Only the result follows from the parameter. Keep every caller.
           next [] if inputs.one? && inputs.first.type == claim.type
         end
-        line = seen[[claim.path, claim.line, claim.column]]
+        # The comparison at the attribute's column concerns storage only.
+        accessor = %w[reader writer].include?(claim.kind)
+        line = seen[[claim.path, claim.line, claim.column]] unless accessor
+        role = claim.kind
+        claim = claim.with(kind: role == "reader" ? "result" : "argument") if accessor
         found = [] #: Array[[String, String?, String]]
         found.concat(values(claim, line, roots)) if line
-        found << ["unread", nil, UNSEEN] if (line.nil? || (line.agree.zero? && line.open.empty?)) && claim.kind != "other"
+        found << ["unread", nil, UNSEEN] if (line.nil? || (line.agree.zero? && line.open.empty?)) && !%w[other relation yield].include?(claim.kind)
         found.concat(unmatched.fetch(claim.name, []).filter_map { |call| missed(claim, call) }) if claim.kind == "argument"
-        said = rules.of(claim, line)
+        said = claim.kind == "yield" ? roots.yields(claim) : rules.of(claim, line)
         # The rule names why no value was seen, where it says anything.
-        found.reject! { |kind, _, what| kind == "unread" && what == UNSEEN } if found.size > 1 || said.any? { |kind, _, what| %w[rule other].include?(kind) && (claim.kind != "argument" || what.match?(/no call the checker read|passe[sd]|leaves it to its default/)) }
+        found.reject! { |kind, _, what| kind == "unread" && what == UNSEEN } if (accessor && !said.empty?) || found.size > 1 || said.any? { |kind, _, what| %w[rule other].include?(kind) && (claim.kind != "argument" || what.match?(/no call the checker read|passe[sd]|leaves it to its default/)) }
         # Where the rule names the same call, its reason says the same twice.
         found.reject! { |kind, at, what| kind == "argument" && what.end_with?("passes `untyped`") && said.any? { |_, _, other| other.include?(at.to_s) } }
         # The rule may have widened a checked local in the round without
@@ -151,15 +285,50 @@ module Sigfactory
             roots.checked_argument?(claim, file, number.to_i)
           end
         end
+        # Even a compatible value at an unresolved call is only a candidate.
+        # Give the reader its location without treating it as a reached call.
+        if claim.kind == "argument" && found.any? { _1.last == UNSEEN }
+          candidates = unmatched.fetch(claim.name, []).select do |call|
+            claim.name != "initialize" || call.receiver_type == "singleton(::#{claim.owner})"
+          end
+          unless candidates.empty?
+            found.reject! { _1.last == UNSEEN }
+            candidates.each do |call|
+              place = "#{call.path}:#{call.line}".sub(TEMPLATE, "\\1")
+              found << ["unread", place, "check whether this call of `#{call.name}` reaches the declared method and supplies this parameter"]
+            end
+          end
+        end
+        if claim.kind == "store" && claim.singleton && said.any? { _1.first == "unread" }
+          writes = judged.seen[2].select { _1.singleton && _1.owner == "::#{claim.owner}" && _1.name == claim.name }
+          unless writes.empty?
+            said.reject! { _1.last == NO_WRITE }
+            writes.each do |write|
+              found << ["unread", "#{write.path}:#{write.line}", "check this write of `#{write.type}` on the class object and reads before initialization"]
+            end
+          end
+        end
         found.concat(said)
+        key = claim.name == "initialize" ? "::#{claim.owner}.new" : "::#{claim.owner}#{claim.singleton ? "." : "#"}#{claim.name}"
+        guards.fetch([claim.kind, key], []).each do |at|
+          found << ["unread", at, "check which constant Ruby finds for this class test before relying on the narrowed type"]
+        end
         found.uniq.map do |kind, at, what|
+          if kind == "rule" && what.start_with?("the value written at ", "the value passed at ") && what.include?("is untyped")
+            model = claim.type.split(" & ").first.to_s.delete_prefix("::")
+            if judged.records.include?("::#{model}") && claim.type == Signatures.unsaved(model)
+              what = "#{what}. Unsaved records are allowed. Check for a #{model} test on the same value, with no reassignment before this site"
+            end
+          end
+          what = "#{role} #{claim.name}: #{what}" if accessor
           what = "#{what}. Check the argument at the call site" if kind == "argument"
           Leak.new(path: claim.path, line: claim.line, type: claim.type, subject: claim.subject, kind:, at:, what:)
         end
       end
-      [claims, leaks]
+      [claims.reject { %w[reader writer].include?(_1.kind) }, leaks]
     end
 
+    NO_WRITE = "no write of it was read, so a read of it may give nil" #: String
     UNSEEN = "no value was compared with it" #: String
 
     # What a call that reached no method may still bring to a parameter: nil
@@ -178,7 +347,7 @@ module Sigfactory
 
         given = "untyped"
       end
-      return if (Rules.arms(given) - Rules.arms(claim.type)).empty?
+      return if Rules.outside(given, claim.type).empty?
 
       at = "#{call.path}:#{call.line}".sub(TEMPLATE, "\\1")
       why = ["", "untyped"].include?(receiver) ? "a call of `#{call.name}` that the checker follows to no method" : "the checker refuses the call of `#{call.name}` on `#{receiver}`, which"
@@ -235,13 +404,54 @@ module Sigfactory
               when "result" then @methods.fetch([claim.owner, claim.name, claim.singleton], nil)
               when "store" then @variables.fetch([claim.owner, claim.singleton ? "self.#{claim.name}" : claim.name], nil)
               when "argument" then @parameters.fetch([claim.owner, method, claim.parameter.to_s], nil)
+              when "relation"
+                why = case claim.parameter
+                      when "class alias", "module alias" then "check that #{claim.owner} and #{claim.type} name the same Ruby object"
+                      when "block self" then "check the receiver at calls that run the block with another self, including instance_exec and instance_eval"
+                      when "superclass" then "check the superclass in the Ruby class declaration"
+                      when "self type" then "check every object that can receive this module's methods"
+                      when "interface member" then "check each implementation of this interface member"
+                      else "check whether Ruby supplies the declared #{claim.parameter} and its methods"
+                      end
+                return [["unread", "#{claim.path}:#{claim.line}", why]]
               else return [["unread", nil, "a line of this form is not asked about"]]
               end
         return [["unread", nil, unasked(claim)]] unless row
         return wider(claim, row.type, line) if row.type
 
         reasons = claim.kind == "argument" ? @judged.more.fetch([claim.owner, method, claim.parameter.to_s], []) : [] #: Array[String]
-        reasons = [row.reason.to_s] if reasons.empty?
+        first = row.reason.to_s
+        owner = "::#{claim.owner}"
+        inputs = @judged.inputs
+        more = if claim.kind == "store"
+                 inputs&.stores(owner, claim.name, first)
+               elsif claim.kind == "result"
+                 if (reader = first.match(/\A(it is Ruby's attribute reader of (@\w+), which stays untyped: )(.*)\z/))
+                   sites = inputs&.fillings&.fetch([owner, reader[2].to_s], [])
+                   values = if sites && sites.include?(reader[3].to_s.delete_suffix(", so sigfactory leaves its parameters untyped"))
+                              [sites, nil]
+                            else
+                              inputs&.stores(owner, reader[2].to_s, reader[3].to_s)
+                            end #: [Array[String], String?]?
+                   [values[0].map { |why| "#{reader[1]}#{why}" }, values[1]] if values
+                 else
+                   if inputs && (changes = inputs.mutations[first])
+                     [changes, nil]
+                   elsif inputs && first.start_with?("the checker read no def")
+                     sites = inputs.accessors.select { _1.owners&.include?(claim.owner) && _1.names&.include?(claim.name) && (_1.singleton.nil? || _1.singleton == claim.singleton) }
+                     unless sites.empty?
+                       sources = sites.map { |site| "#{site.label} at #{site.path}:#{site.line} reads @@#{claim.name}, whose initial value and later writes through #{claim.name}= must satisfy the result type" }
+                       @judged.seen[1].each do |call|
+                         sources << "a call of #{call.name} at #{call.path}:#{call.line} may replace @@#{claim.name}" if call.name == "#{claim.name}="
+                       end
+                       [sources, nil]
+                     end
+                   else
+                     inputs&.exits(owner, claim.name, claim.singleton, first)
+                   end
+                 end
+               end #: [Array[String], String?]?
+        reasons = more ? more[0] : [first] if reasons.empty?
         told = (line&.open || []).to_set { _1.sub(TEMPLATE, "\\1") }
         rows = reasons.filter_map do |reason|
           next ["unread", nil, HIDDEN] if reason == HIDDEN
@@ -254,8 +464,8 @@ module Sigfactory
         # Such calls all bring one value, the default's, so one row says it.
         left, rows = rows.partition { _1.last.match?(DEFAULTED) }
         rows.concat(left.first(1).map { |kind, at, what| [kind, at, left.size > 1 ? "#{what}, as #{left.size - 1} more do" : what] })
-        # Results gives its first reason alone.
-        rows << ["unread", nil, HIDDEN] if claim.kind != "argument" && !rows.empty?
+        rows.concat(wider(claim, more[1], line)) if more && more[1]
+        rows << ["unread", nil, HIDDEN] if !more && claim.kind != "argument" && !rows.empty?
         rows
       end
 
@@ -263,7 +473,7 @@ module Sigfactory
       #: (HandLines::Claim) -> String
       def unasked(claim)
         case claim.kind
-        when "store" then "no write of it was read, so a read of it may give nil"
+        when "store" then NO_WRITE
         when "argument" then "no rule follows the callers of this parameter"
         else "no rule was asked about it"
         end
@@ -277,7 +487,7 @@ module Sigfactory
       def wider(claim, type, line)
         return [] if type == "void"
 
-        open, extra = (self.class.arms(type) - self.class.arms(claim.type)).partition { _1.match?(/\buntyped\b/) }
+        open, extra = self.class.outside(type, claim.type).partition { _1.match?(/\buntyped\b/) }
         # A value with no type is asked for where it comes to the line. What
         # is put into a list or a hash later comes to no line, and only the
         # rule tells of it.
@@ -317,18 +527,45 @@ module Sigfactory
         rows << ["fill", nil, "the rules give `#{type}`: code may change what it holds in a way that is not followed"]
       end
 
+      # A class covers its literals. The converse would hide a different
+      # literal of the same class, or a value known only by its class.
+      #: (String, String) -> Array[String]
+      def self.outside(given, written)
+        allowed = arms(written)
+        (arms(given) - allowed).reject do |arm|
+          case arm
+          when /\A["']/ then allowed.include?("String")
+          when /\A:(?!:)/ then allowed.include?("Symbol")
+          when /\A-?\d+\z/ then allowed.include?("Integer")
+          else false
+          end
+        end
+      end
+
       # @rbs type: String
       #: (String) -> Array[String]
       def self.arms(type)
         text = type.strip
+        # An escaped quote can hide a bar inside a literal. Let the RBS
+        # parser find the alternatives before comparing their spellings.
+        if text.include?("\\")
+          begin
+            parsed = RBS::Parser.parse_type(text)
+            case parsed
+            when RBS::Types::Union then return parsed.types.flat_map { arms(_1.to_s) }
+            when RBS::Types::Optional then return arms(parsed.type.to_s) + ["nil"]
+            else return [text]
+            end
+          rescue RBS::ParsingError
+            return [text]
+          end
+        end
         text = "#{text.delete_suffix("?").delete_prefix("(").delete_suffix(")")} | nil" if text.end_with?("?")
         Results.arms(text).flat_map do |arm|
           next ["nil"] if arm == "::NilClass"
           next %w[true false] if arm.delete_prefix("(").delete_suffix(")") == "bool"
           next arms(arm.delete_suffix("?")) + ["nil"] if arm.end_with?("?")
-          next ["String"] if arm.start_with?("\"")
-          next ["Symbol"] if arm.start_with?(":") && !arm.start_with?("::")
-          next ["Integer"] if arm.match?(/\A-?\d+\z/)
+          next [arm] if arm.start_with?('"', "'") || (arm.start_with?(":") && !arm.start_with?("::"))
 
           # What sigfactory adds to a class with & makes it narrower. One checker
           # writes a union in a list with parentheses and a person without.
@@ -369,12 +606,25 @@ module Sigfactory
         tree = Trees.of(@text.call(path) || "").value
         return [] if claim.kind == "argument" && checked_argument?(claim, path, line)
 
+        places = [] #: Array[[String?, String]]
+        if claim.kind == "store"
+          walk(tree, tree) do |node, _|
+            next unless node.is_a?(Prism::MultiWriteNode)
+
+            node.lefts.each_with_index do |target, index|
+              next unless target.is_a?(Prism::InstanceVariableTargetNode) && target.name.to_s == claim.name && target.location.start_line == line
+
+              places << ["#{path}:#{line}", "check value #{index + 1} assigned to #{claim.name} by `#{short(node.value)}`, including nil if too few values are supplied"]
+            end
+          end
+        end
         nodes, body = starts(claim, tree, line)
+        return places if nodes.empty? && !places.empty?
         return [["#{path}:#{line}", "the value there has no type, and its expression was not found"]] if nodes.empty?
 
         # A way that raises gives no value.
         given = nodes.reject { _1.is_a?(Prism::CallNode) && _1.receiver.nil? && %i[raise fail].include?(_1.name) }
-        return [] if given.empty?
+        return places if given.empty?
 
         if claim.kind == "result" && given.one? && checked?(given.first, body, claim.type, path)
           return []
@@ -391,8 +641,108 @@ module Sigfactory
 
           given = other unless other.empty?
         end
-        found = given.flat_map { follow(_1, path, body, []) }.uniq
+        found = places | given.flat_map { follow(_1, path, body, []) }
+        # The checker can give the final call a precise type from a
+        # signature yet leave the whole body untyped. Name the dependency
+        # at that call. The separate refusal for the body still stands.
+        if found.empty? && claim.kind == "result" && given.one? && (last = given.first).is_a?(Prism::CallNode)
+          number = (last.message_loc || last.location).start_line
+          calls = @calls.fetch([path, number, last.name.to_s], [])
+          if calls.one? && (type = calls.first.gives) && !calls.first.reached.empty?
+            return leaf("#{path}:#{number}", "the body is untyped even though #{calls.first.reached.join(" or ")} gives `#{type}` at `#{short(last)}`")
+          end
+        end
+        if found.empty? && given.one?
+          value = given.first
+          case value
+          when Prism::HashNode, Prism::KeywordHashNode
+            why = value.elements.empty? ? "the empty hash supplies no key or value types" : "check the keys and values supplied by `#{short(value)}`"
+            return leaf("#{path}:#{value.location.start_line}", "#{why}, including later writes through aliases")
+          when Prism::LocalVariableReadNode
+            walk(body, body) do |node, _|
+              next unless node.is_a?(Prism::LocalVariableWriteNode) && node.name == value.name
+
+              found << ["#{path}:#{node.location.start_line}", "check the assignment of `#{short(node.value)}` to `#{value.name}` and later changes before line #{line}"]
+            end
+          end
+        end
         found.empty? ? [["#{path}:#{line}", "`#{short(given.first)}` has no type, for a reason not found"]] : found
+      end
+
+      # A block can also be forwarded, captured or called in another
+      # method. Direct yields supply concrete places to check, without
+      # certifying that those are all the calls of the block.
+      #: (HandLines::Claim) -> Array[[String, String?, String]]
+      def yields(claim)
+        found = [] #: Array[[String, String?, String]]
+        @results.each_value do |result|
+          next unless result.owner == "::#{claim.owner}" && result.name == claim.name && result.singleton == claim.singleton
+
+          root = Trees.of(@text.call(result.path) || "").value
+          walk(root, root) do |node, _|
+            next unless node.is_a?(Prism::DefNode) && node.location.start_line == result.line && node.name.to_s == claim.name
+            pending = node.compact_child_nodes #: Array[Prism::Node]
+            pending.each do |child|
+              next if child.is_a?(Prism::DefNode) || child.is_a?(Prism::ClassNode) || child.is_a?(Prism::ModuleNode)
+
+              pending.concat(child.compact_child_nodes)
+              if child.is_a?(Prism::YieldNode)
+                found << ["unread", "#{result.path}:#{child.location.start_line}", "check the values passed to the block by `#{short(child)}` against `#{claim.type}`"]
+              elsif (child.is_a?(Prism::LocalVariableReadNode) && child.name == node.parameters&.block&.name) ||
+                    (child.is_a?(Prism::CallNode) && %i[binding eval local_variable_get].include?(child.name)) ||
+                    child.is_a?(Prism::ForwardingArgumentsNode) || child.is_a?(Prism::ForwardingSuperNode) ||
+                    child.is_a?(Prism::SuperNode) || (child.is_a?(Prism::BlockArgumentNode) && !child.expression)
+                found << ["unread", "#{result.path}:#{child.location.start_line}", "check calls through the captured or forwarded block here, including later calls through another name"]
+              end
+            end
+          end
+        end
+        found << ["unread", nil, "check the arguments of the block, including calls through a forwarded block"] if found.empty?
+        found
+      end
+
+      # A checker may have narrowed a local already. Its apparent agreement
+      # with a handwritten result or parameter then rests on the constant
+      # in the test naming the expected class at run time.
+      #: (Array[Parameters::Call]) -> Hash[[String, String], Array[String]]
+      def guarded_sites(calls)
+        sites = {} #: Hash[[String, String], Array[String]]
+        paths = calls.group_by(&:path)
+        (paths.keys | @results.keys.map(&:first)).each do |path|
+          text = @text.call(path) || ""
+          next unless text.match?(/===|\b(?:when|in|is_a|kind_of|instance_of)\b/)
+
+          rows = paths.fetch(path, [])
+          tree = Trees.of(text).value
+          walk(tree, tree) do |node, body|
+            tests = case node
+                    when Prism::WhenNode then node.conditions
+                    when Prism::InNode then [node.pattern]
+                    when Prism::CallNode
+                      if node.name == :=== then [node.receiver]
+                      elsif ClassTests::ASKS.include?(node.name) then node.arguments&.arguments || []
+                      else next
+                      end
+                    else next
+                    end
+            next unless tests.any? { |test| (test.is_a?(Prism::ConstantReadNode) || test.is_a?(Prism::ConstantPathNode)) && @class_tests&.shadowed?(test) }
+
+            line = node.location.start_line
+            place = "#{path}:#{line}"
+            result = @results[[path, body.location.start_line]]
+            if result
+              key = "#{result.owner}#{result.singleton ? "." : "#"}#{result.name}"
+              (sites[["result", key]] ||= []) << place
+            end
+            rows.each do |call|
+              # A multiline call can begin before the guard in its argument.
+              next unless call.line.between?(body.location.start_line, body.location.end_line)
+
+              call.reached.each { |key| (sites[["argument", key]] ||= []) << place }
+            end
+          end
+        end
+        sites
       end
 
       # The argument must be the first thing evaluated after the guard.
@@ -485,6 +835,8 @@ module Sigfactory
 
       #: (Prism::StatementsNode?, String) -> bool
       def raises?(statements, path)
+        return false if @class_tests&.raise_replaced?
+
         stop = statements&.body
         call = stop&.first
         return false unless stop&.one? && call.is_a?(Prism::CallNode) && call.receiver.nil? && call.name == :raise && !call.block
@@ -632,12 +984,18 @@ module Sigfactory
         when Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode then local(node, path, body, on)
         when Prism::InstanceVariableReadNode then leaf(at, "`#{node.name}` has no type")
         when Prism::ConstantReadNode, Prism::ConstantPathNode then leaf(at, "the constant `#{node.slice}` has no type")
+        when Prism::IndexOrWriteNode
+          leaf(at, "check both the previous entry of `#{short(node.receiver)}` and the fallback `#{short(node.value)}`") + follow(node.value, path, body, on)
+        when Prism::NumberedReferenceReadNode
+          leaf(at, "check capture `#{node.slice}` of the last match, including nil for a missing group")
         when Prism::SuperNode, Prism::ForwardingSuperNode then leaf(at, "what `super` gives has no type")
         when Prism::YieldNode then leaf(at, "what the block gives has no type")
         when Prism::ArrayNode then node.elements.flat_map { follow(_1, path, body, on) }
         when Prism::HashNode, Prism::KeywordHashNode then node.elements.flat_map { |one| one.is_a?(Prism::AssocNode) ? follow(one.value, path, body, on) : leaf(at, "a splat in `#{short(node)}` has no type") }
         when Prism::SplatNode then follow(node.expression, path, body, on)
-        when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::ImplicitNode then follow(node.value, path, body, on)
+        when Prism::LocalVariableOrWriteNode, Prism::InstanceVariableOrWriteNode
+          leaf(at, "check the previous value of `#{node.name}` when truthy and the fallback `#{short(node.value)}` otherwise") + follow(node.value, path, body, on)
+        when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode, Prism::ImplicitNode then follow(node.value, path, body, on)
         when Prism::IfNode, Prism::UnlessNode, Prism::CaseNode, Prism::CaseMatchNode, Prism::BeginNode, Prism::ParenthesesNode, Prism::StatementsNode, Prism::AndNode, Prism::OrNode
           ends(node).flat_map { follow(_1, path, body, on) }
         when Prism::SelfNode, Prism::RangeNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedRegularExpressionNode, Prism::XStringNode then []

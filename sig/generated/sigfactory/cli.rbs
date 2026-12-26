@@ -1038,6 +1038,12 @@ module Sigfactory
     # : (Project, Array[Diagnostic], Facts) -> Array[Diagnostic]
     def missed_nils: (Project, Array[Diagnostic], Facts) -> Array[Diagnostic]
 
+    # A trace callback in another file may change a parameter between
+    # its truth test and its read, even where the method has no block.
+    # @rbs facts: Facts
+    # : (Facts) -> SettledLocals
+    def settled_locals: (Facts) -> SettledLocals
+
     # Whether the app may define a method of a name, on an object of the
     # class where that is given. A def in the body of another model is none of
     # a model that does not descend from it.

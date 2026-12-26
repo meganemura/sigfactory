@@ -2083,3 +2083,305 @@ end Sigfactory.Promises
 #print axioms Sigfactory.Promises.Page.needs_store_by_a_computed_name
 #print axioms Sigfactory.Promises.Page.needs_no_removal
 #print axioms Sigfactory.Promises.Page.needs_unbuilt
+
+/-! ### Shared containers and calls with several values
+
+This second instruction language describes the data crossing a boundary.
+It keeps object identity across assignments. The input table is supplied
+only to execution, never to the list of leaks. Classes are exact here,
+with 0 for nil and 1 for false. A union includes its subclasses explicitly.
+-/
+namespace Sigfactory.Promises.Flow
+
+/-- A slot in a signature. Collection and class variable slots are keyed
+    by storage identity, even when accessed by different names. -/
+inductive Slot where
+  | item (object : Nat)
+  | key (object : Nat)
+  | value (object : Nat)
+  | argument (d : Def) (index : Nat)
+  | yielded (d : Def) (index : Nat)
+  | returned (d : Def)
+  | fieldRead (d : Def) (field : Var)
+  | shared (owner : Cls) (field : Var)
+  deriving DecidableEq, Repr
+
+abbrev Lines := Slot → Option Ty
+abbrev Names := Var → Nat
+abbrev Inputs := Nat → Cls
+
+inductive Source where
+  | known (c : Cls)
+  | outside (n : Nat)
+  /-- An input that gives nil or an instance of c. -/
+  | optional (n : Nat) (c : Cls)
+  deriving Repr
+
+def read (input : Inputs) : Source → Cls
+  | .known c => c
+  | .outside n => input n
+  | .optional n c => if input n = 0 then 0 else c
+
+def truth (c : Cls) : Bool := 1 < c
+
+structure Place where
+  site : Site
+  slot : Slot
+  deriving DecidableEq, Repr
+
+structure Transfer where
+  place : Place
+  source : Source
+  /-- Only the tested read itself is narrowed. -/
+  tested : Bool := false
+
+structure Arrival where
+  place : Place
+  cls : Cls
+  deriving DecidableEq, Repr
+
+inductive Op where
+  | aliasOf (dest src : Var)
+  | push (site : Site) (list : Var) (v : Source)
+  | put (site : Site) (dict : Var) (key value : Source)
+  | call (site : Site) (d : Def) (args : List Source)
+  | block (site : Site) (d : Def) (args : List Source) (result : Source)
+  | ifRead (site : Site) (d : Def) (field : Var) (v : Source)
+  | classWrite (site : Site) (owner : Cls) (field : Var) (v : Source)
+
+def nextNames (names : Names) : Op → Names
+  | .aliasOf dest src => fun x => if x = dest then names src else names x
+  | _ => names
+
+def numbered (site : Site) (slot : Nat → Slot) (args : List Source) : List Transfer :=
+  args.zipIdx.map fun (v, i) => ⟨⟨site, slot i⟩, v, false⟩
+
+def transfers (names : Names) : Op → List Transfer
+  | .aliasOf .. => []
+  | .push site x v => [⟨⟨site, .item (names x)⟩, v, false⟩]
+  | .put site x k v => [⟨⟨site, .key (names x)⟩, k, false⟩, ⟨⟨site, .value (names x)⟩, v, false⟩]
+  | .call site d args => numbered site (.argument d) args
+  | .block site d args result =>
+      numbered site (.yielded d) args ++ [⟨⟨site, .returned d⟩, result, false⟩]
+  | .ifRead site d field v => [⟨⟨site, .fieldRead d field⟩, v, true⟩]
+  | .classWrite site owner field v => [⟨⟨site, .shared owner field⟩, v, false⟩]
+
+def plan (names : Names) : List Op → List Transfer
+  | [] => []
+  | op :: rest => transfers names op ++ plan (nextNames names op) rest
+
+def deliver (input : Inputs) (t : Transfer) : List Arrival :=
+  let c := read input t.source
+  if t.tested && !truth c then [] else [⟨t.place, c⟩]
+
+/-- Execution does not inspect the signatures. The history of pushes on
+    one object, filtered by identity, gives its contents in order. -/
+def run (input : Inputs) (names : Names) : List Op → List Arrival
+  | [] => []
+  | op :: rest => (transfers names op).flatMap (deliver input) ++ run input (nextNames names op) rest
+
+def items (object : Nat) (trace : List Arrival) : List Cls :=
+  trace.filterMap fun e => if e.place.slot = .item object then some e.cls else none
+
+def keeps (lines : Lines) (a : Arrival) : Prop :=
+  ∀ t, lines a.place.slot = some t → a.cls ∈ t
+
+def risky (lines : Lines) (t : Transfer) : Bool :=
+  match lines t.place.slot with
+  | none => false
+  | some ty =>
+    let bad := fun c => (!t.tested || truth c) && !ty.contains c
+    match t.source with
+    | .known c => bad c
+    | .outside _ => true
+    | .optional _ c => bad 0 || bad c
+
+def leaks (lines : Lines) (names : Names) (code : List Op) : List Place :=
+  ((plan names code).filter (risky lines)).map Transfer.place
+
+theorem execution (input : Inputs) (names : Names) (code : List Op) :
+    run input names code = (plan names code).flatMap (deliver input) := by
+  induction code generalizing names with
+  | nil => rfl
+  | cons op rest ih => simp [run, plan, ih]
+
+theorem transfer_complete {lines : Lines} {input : Inputs} {t : Transfer} {e : Arrival}
+    (arrives : e ∈ deliver input t) (bad : ¬ keeps lines e) :
+    risky lines t = true ∧ t.place = e.place := by
+  unfold deliver at arrives
+  simp only at arrives
+  split at arrives
+  · simp at arrives
+  next live =>
+    simp only [List.mem_singleton] at arrives
+    subst e
+    refine ⟨?_, rfl⟩
+    unfold keeps at bad
+    cases t with
+    | mk place src tested =>
+      cases h : lines place.slot with
+      | none => simp [h] at bad
+      | some ty =>
+        simp [h] at bad
+        cases src <;> cases tested <;> simp_all [risky, read] <;> split at bad <;> simp_all [truth]
+
+theorem complete {lines : Lines} {input : Inputs} {names : Names} {code : List Op} {e : Arrival}
+    (seen : e ∈ run input names code) (bad : ¬ keeps lines e) :
+    e.place ∈ leaks lines names code := by
+  rw [execution] at seen
+  obtain ⟨t, member, arrives⟩ := List.mem_flatMap.mp seen
+  obtain ⟨risk, same⟩ := transfer_complete arrives bad
+  exact List.mem_map.mpr ⟨t, List.mem_filter.mpr ⟨member, risk⟩, same⟩
+
+end Sigfactory.Promises.Flow
+
+namespace Sigfactory.Promises.Flow
+
+/-- Restrict the general theorem to any family of places. This also
+    covers a mix of operations, including assignments between writes. -/
+def Covers (family : Slot → Prop) : Prop :=
+  ∀ (lines : Lines) (input : Inputs) (names : Names) (code : List Op) (e : Arrival),
+    family e.place.slot → e ∈ run input names code → ¬ keeps lines e →
+    e.place ∈ leaks lines names code
+
+theorem covers (family : Slot → Prop) : Covers family :=
+  fun _ _ _ _ _ _ seen bad => complete seen bad
+
+theorem fills_complete : Covers (fun slot => ∃ o, slot = .item o) := covers _
+theorem hash_complete : Covers (fun slot => ∃ o, slot = .key o ∨ slot = .value o) := covers _
+theorem block_complete : Covers (fun slot => ∃ d, slot = .returned d ∨ ∃ i, slot = .yielded d i) :=
+  covers _
+theorem arguments_complete : Covers (fun slot => ∃ d i, slot = .argument d i) := covers _
+theorem tested_read_complete : Covers (fun slot => ∃ d x, slot = .fieldRead d x) := covers _
+theorem class_variable_complete : Covers (fun slot => ∃ c x, slot = .shared c x) := covers _
+
+/-- The list is empty after the named place is removed, yet an actual
+    arrival there violates its type. No other leak could cover it. -/
+def Needs (code : List Op) (place : Place) : Prop :=
+  let lines : Lines := fun _ => some [2]
+  let trace := run (fun _ => 3) id code
+  leaks lines id code = [place] ∧
+    (leaks lines id code).erase place = [] ∧
+    ∃ e ∈ trace, e.place = place ∧ ¬ keeps lines e
+
+private theorem witness {code : List Op} {p : Place}
+    (one : leaks (fun _ => some [2]) id code = [p])
+    (bad : (⟨p, 3⟩ : Arrival) ∈ run (fun _ => 3) id code) : Needs code p := by
+  refine ⟨one, ?_, ⟨p, 3⟩, bad, rfl, ?_⟩
+  · simp [one]
+  · intro h
+    exact (by decide : 3 ∉ ([2] : Ty)) (h [2] rfl)
+
+def later : List Op :=
+  [.push 1 8 (.known 2), .aliasOf 9 8, .push 2 9 (.outside 0)]
+
+/-- Rebinding the local leaves the pushes on the original object intact. -/
+theorem shared_items :
+    items 8 (run (fun _ => 3) id (later ++ [.aliasOf 9 7, .push 3 9 (.known 2)])) = [2, 3] := by
+  decide
+
+theorem needs_fill : Needs later ⟨2, .item 8⟩ := witness (by decide) (by decide)
+theorem needs_hash_key : Needs [.aliasOf 9 8, .put 2 9 (.outside 0) (.known 2)] ⟨2, .key 8⟩ :=
+  witness (by decide) (by decide)
+theorem needs_hash_value : Needs [.aliasOf 9 8, .put 2 9 (.known 2) (.outside 0)] ⟨2, .value 8⟩ :=
+  witness (by decide) (by decide)
+theorem needs_second_argument :
+    Needs [.call 2 4 [.known 2, .outside 0, .known 2]] ⟨2, .argument 4 1⟩ :=
+  witness (by decide) (by decide)
+theorem needs_yield :
+    Needs [.block 2 4 [.known 2, .outside 0] (.known 2)] ⟨2, .yielded 4 1⟩ :=
+  witness (by decide) (by decide)
+theorem needs_block_result :
+    Needs [.block 2 4 [.known 2] (.outside 0)] ⟨2, .returned 4⟩ :=
+  witness (by decide) (by decide)
+theorem needs_tested_read :
+    Needs [.ifRead 2 4 8 (.optional 0 3)] ⟨2, .fieldRead 4 8⟩ :=
+  witness (by decide) (by decide)
+theorem needs_class_variable :
+    Needs [.classWrite 1 4 8 (.known 2), .classWrite 2 4 8 (.outside 0)] ⟨2, .shared 4 8⟩ :=
+  witness (by decide) (by decide)
+
+theorem truth_removes_nil :
+    leaks (fun _ => some [2]) id [.ifRead 2 4 8 (.optional 0 2)] = [] := by decide
+
+end Sigfactory.Promises.Flow
+
+#print axioms Sigfactory.Promises.Flow.complete
+#print axioms Sigfactory.Promises.Flow.fills_complete
+#print axioms Sigfactory.Promises.Flow.hash_complete
+#print axioms Sigfactory.Promises.Flow.block_complete
+#print axioms Sigfactory.Promises.Flow.arguments_complete
+#print axioms Sigfactory.Promises.Flow.tested_read_complete
+#print axioms Sigfactory.Promises.Flow.class_variable_complete
+#print axioms Sigfactory.Promises.Flow.shared_items
+#print axioms Sigfactory.Promises.Flow.needs_fill
+#print axioms Sigfactory.Promises.Flow.needs_hash_key
+#print axioms Sigfactory.Promises.Flow.needs_hash_value
+#print axioms Sigfactory.Promises.Flow.needs_second_argument
+#print axioms Sigfactory.Promises.Flow.needs_yield
+#print axioms Sigfactory.Promises.Flow.needs_block_result
+#print axioms Sigfactory.Promises.Flow.needs_tested_read
+#print axioms Sigfactory.Promises.Flow.needs_class_variable
+#print axioms Sigfactory.Promises.Flow.truth_removes_nil
+
+namespace Sigfactory.Promises
+
+/-- A translation may interleave the two sorts of events. Erasing the
+    transfers must leave a run of the original program, and erasing the
+    original events must leave the transfers executed by the instructions. -/
+abbrev Observation := Sum Event Flow.Arrival
+
+def ordinary (trace : List Observation) : List Event :=
+  trace.filterMap fun e => match e with
+    | .inl a => some a
+    | .inr _ => none
+
+def crossing (trace : List Observation) : List Flow.Arrival :=
+  trace.filterMap fun e => match e with
+    | .inl _ => none
+    | .inr a => some a
+
+def location : Observation → Sum Leak Flow.Place
+  | .inl a => .inl a.place
+  | .inr a => .inr a.place
+
+def respects (p : Program) (pr : Promises) (lines : Flow.Lines) : Observation → Prop
+  | .inl a => Keeps p pr a
+  | .inr a => Flow.keeps lines a
+
+def combined (p : Program) (pr : Promises) (lines : Flow.Lines)
+    (names : Flow.Names) (code : List Flow.Op) : List (Sum Leak Flow.Place) :=
+  (leaks p pr).map Sum.inl ++ (Flow.leaks lines names code).map Sum.inr
+
+theorem first_break_in_combined {p : Program} {pr : Promises} {lines : Flow.Lines}
+    {names : Flow.Names} {code : List Flow.Op} {input : Flow.Inputs}
+    {before after : List Observation} {e : Observation}
+    (ord : ordered p = true) (ran : Did p (ordinary (before ++ e :: after)))
+    (sent : crossing (before ++ e :: after) = Flow.run input names code)
+    (safe : ∀ a ∈ before, respects p pr lines a)
+    (broken : ¬ respects p pr lines e) :
+    location e ∈ combined p pr lines names code := by
+  cases e with
+  | inl a =>
+    have h : AllKeep p pr (ordinary before) := by
+      intro b mem
+      obtain ⟨v, hv, eq⟩ := List.mem_filterMap.mp mem
+      cases v with
+      | inl x =>
+        change some x = some b at eq
+        cases eq
+        exact safe (.inl b) hv
+      | inr => contradiction
+    have step : Did p (ordinary before ++ a :: ordinary after) := by
+      simpa [ordinary] using ran
+    exact List.mem_append_left _ (List.mem_map.mpr
+      ⟨a.place, first_break_is_listed ord step h broken, rfl⟩)
+  | inr a =>
+    have seen : a ∈ Flow.run input names code := by
+      rw [← sent]
+      simp [crossing]
+    exact List.mem_append_right _ (List.mem_map.mpr ⟨a.place, Flow.complete seen broken, rfl⟩)
+
+end Sigfactory.Promises
+
+#print axioms Sigfactory.Promises.first_break_in_combined
