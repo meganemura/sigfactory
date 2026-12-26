@@ -60,8 +60,10 @@ module Sigfactory
     # Group by the reason the rule gives, keeping the original row numbers.
     # A generic refusal at a call or write has no identifying detail beyond
     # its location. A wider type alone says nothing about another promise.
-    #: (Array[Leak]) -> Array[Array[Integer]]
-    def self.groups(rows)
+    # For the human summary, repeated diagnostics within one source
+    # file share an example. Keep all other detail, including other sites.
+    #: (Array[Leak], ?by_file: bool) -> Array[Array[Integer]]
+    def self.groups(rows, by_file: false)
       groups = {} #: Hash[[String, String, String?], Array[Integer]]
       rows.each_with_index do |row, index|
         reason = row.what
@@ -70,6 +72,10 @@ module Sigfactory
           site = row.subject
         elsif reason.match?(/\A(?:the value (?:passed|written)|the check does not read the call|the block's parameter|the local |the parameter |the body |the empty hash|what the template)/)
           # These describe distinct sources, even when they share wording.
+          if by_file && site
+            reason = reason.gsub(PLACE) { |place| place == site ? "the reported location" : place }
+            site = site.sub(/:\d+\z/, "")
+          end
           site ||= row.subject
         else
           reason = reason.gsub(PLACE, "the reported location")
@@ -91,9 +97,9 @@ module Sigfactory
     # Replaying the rule without a call must also remove it from the
     # independent list of possible sites. Otherwise the replay reports the
     # very call just removed as one that the checker failed to read.
-    #: (Hash[[String, bool], UnsharedObjects::Kept], String, bool, Set[[String, Integer]]) -> Hash[[String, bool], UnsharedObjects::Kept]
-    def self.remaining(held, owner, singleton, gone)
-      return held if gone.empty?
+    #: (Hash[[String, bool], UnsharedObjects::Kept], String, bool, Set[[String, Integer]], ?except: String?) -> Hash[[String, bool], UnsharedObjects::Kept]
+    def self.remaining(held, owner, singleton, gone, except: nil)
+      return held if gone.empty? && !except
 
       key = [owner, singleton] #: [String, bool]
       sites = held.fetch(key, nil)
@@ -101,7 +107,8 @@ module Sigfactory
 
       calls = sites.calls.reject { gone.include?([_1, _2]) }.to_set
       maybe = sites.maybe.reject { gone.include?([_1, _2]) }.to_set
-      { key => sites.with(calls:, maybe:) }
+      named = except ? sites.named - [except] : sites.named
+      { key => sites.with(calls:, maybe:, named:) }
     end
 
 
@@ -170,7 +177,8 @@ module Sigfactory
 
     # Once the first refusal agrees with the rule, remove just that value
     # and ask again. The type left over can itself exceed the written type.
-    # A refusal from a different stage still needs the unread row.
+    # Keep a refusal from an earlier stage alongside the exits. A lost
+    # hash shape is reported only after the rule has visited every exit.
     class Inputs
       #: (String, String, bool, String) -> [Array[String], String?]?
       def exits(owner, name, singleton, first)
@@ -192,7 +200,8 @@ module Sigfactory
         end
         loop do
           type, reason = Results.verdict(method, [body], Set.new)
-          return if found.empty? && reason != first
+          found << first if found.empty? && reason != first
+          return [found + [reason], nil] if reason && reason.include?(Results::KEYS_LOST)
           return [found, type] unless reason
           return unless reason.start_with?("the value its body ends with", "a value it returns")
 

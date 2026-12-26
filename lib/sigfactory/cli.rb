@@ -946,14 +946,16 @@ module Sigfactory
       if json
         found.each { @out.puts JSON.generate(_1.to_h) }
       else
-        groups = Leaks.groups(found)
+        groups = Leaks.groups(found, by_file: true)
         groups.each do |lines|
           row = found.fetch(lines.fetch(0) - 1)
           reason = row.what == Leaks::HIDDEN ? "further reasons behind this refusal were not checked" : row.what
           example = "#{row.path}:#{row.line}: #{row.kind} to #{row.subject}: #{reason}#{" (#{row.at})" if row.at}"
-          @out.puts(lines.one? ? example : "#{lines.size} leaks, for example #{example} [--json lines #{Leaks.ranges(lines)}]")
+          places = lines.filter_map { found.fetch(_1 - 1).at }.uniq.size
+          across = places > 1 ? " at #{places} places" : ""
+          @out.puts(lines.one? ? example : "#{lines.size} leaks#{across}, for example #{example} [--json lines #{Leaks.ranges(lines)}]")
         end
-        @err.puts "#{count(groups.size, "cause")} shown, largest groups first" if groups.size < found.size
+        @err.puts "#{count(groups.size, "group")} shown, largest groups first" if groups.size < found.size
       end
       open = found.map { [_1.path, _1.line, _1.subject] }.uniq.size
       @err.puts "#{count(claims.size, "type")} written by hand; #{open} with a leak, #{count(found.size, "leak")} at #{count(found.filter_map(&:at).uniq.size, "place")}; #{count(answer.rounds, "round")}"
