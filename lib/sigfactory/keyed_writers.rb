@@ -225,6 +225,8 @@ module Sigfactory
     # @rbs @counts: Hash[place, Integer]
     # @rbs @fills: Hash[place, String?] -- with the class the call stands in, nil where the text does not say one
     # @rbs @nesting: Array[String]
+    # @rbs @builders: Hash[String, Set[String]]
+    # @rbs @sent_builders: Hash[place, Set[String]]
     # @rbs @around: String?
     # @rbs @modules: Set[String]
     # @rbs @mixed: Set[String]
@@ -238,6 +240,7 @@ module Sigfactory
     # @rbs @defined: Set[String]
     # @rbs @built: Array[String]? -- the names that the factories build by, nil where a text does not show them all
     # @rbs @inside: bool -- in a method of a class of the app, outside every block
+    # @rbs @other_names: Hash[String, Set[String]]
     # @rbs @assigned: Set[String]
     # @rbs @records: bool -- a factory takes a record that an association gives
     # @rbs @nested: Set[String]? -- the last names of the classes whose hash writes to another record too, nil where a text does not show them
@@ -298,6 +301,8 @@ module Sigfactory
       @handed = nil
       @swaps = nil
       @fills = {}
+      @builders = {}
+      @sent_builders = {}
       @merged = []
       @added = []
       @open_requests = nil
@@ -318,6 +323,7 @@ module Sigfactory
       @builds = optioned || texts.any? { |_, text| text.match?(BUILDERS) }
       @defines = texts.values.flat_map { |text| text.scan(DEFINES).flatten }.tally
       @defined = @defines.keys.to_set
+      @other_names = {}
       @assigned = Set.new
       @assigned << ANY if texts.any? { |_, text| text.match?(/[:"'](?:const_set|stub_const)\b/) }
       @inside = false
@@ -557,7 +563,7 @@ module Sigfactory
       return false if asked && own_new?(asked) && !nested?(asked.split("::").last.to_s) && kin.none? { _1.split("::").last == asked.split("::").last }
 
       calls.fetch(place) { return true }.any? do |call|
-        next false unless call.kind != "typed" || makes?(place[2], family) || on?(call, @fills[place], above, family)
+        next false unless call.kind != "typed" || makes?(place[2], family) || sent_builder?(place, call, family) || on?(call, @fills[place], above, family)
 
         next true if @sure.include?(place)
 
@@ -584,6 +590,22 @@ module Sigfactory
 
         [*call.arguments.map(&:last), *call.keywords.values_at("**").compact, call.spread].compact.any? { hash?(_1) }
       end
+    end
+
+    # With send the checker names the dispatcher and the class of the
+    # parent. The generated builder writes a record on the other side.
+    # @rbs place: place
+    # @rbs call: Parameters::Call
+    # @rbs family: Array[String]
+    #: (place, Parameters::Call, Array[String]) -> bool
+    def sent_builder?(place, call, family)
+      names = @sent_builders[place] or return false
+      return true if names.any? { makes?(_1, family) }
+
+      return false unless names.include?("")
+
+      owner = call.receiver_type&.delete_prefix("::") || @fills[place]
+      !owner.nil? && !!@builders[owner]&.any? { makes?("build_#{_1}", family) }
     end
 
     # Whether the call may make a record of the family for an association, as
@@ -673,7 +695,28 @@ module Sigfactory
     # @rbs family: Array[String]
     #: (String?, Array[String]) -> bool
     def own?(around, family)
-      around.nil? || nested?(around.split("::").last.to_s) || family.include?(around) || (@modules.include?(around) && !@mixed.include?(around))
+      # A class opened through a second constant may be the very record
+      # whose writer is in question, even when its name is different.
+      around.nil? || second_name?(around, family) || nested?(around.split("::").last.to_s) || family.include?(around) || (@modules.include?(around) && !@mixed.include?(around))
+    end
+
+    # A direct second name of a known record does not put a writer
+    # of an unrelated record in reach. A computed or reassigned name may.
+    # @rbs name: String
+    # @rbs family: Array[String]
+    #: (String, Array[String]) -> bool
+    def second_name?(name, family)
+      targets = @other_names[name] or return false
+      targets.any? { |target| target.empty? || !record_class?(target) || family.any? { _1.split("::").last == target } || nested?(target) }
+    end
+
+    # @rbs name: String
+    # @rbs value: Prism::Node?
+    #: (String, ?Prism::Node?) -> void
+    def assign(name, value = nil)
+      @assigned << name
+      target = value.is_a?(Prism::ConstantReadNode) || value.is_a?(Prism::ConstantPathNode) ? value.slice.delete_prefix("::") : ""
+      (@other_names[name] ||= Set.new) << target.split("::").last.to_s
     end
 
     # Whether a hash given to an object of the class writes to other records
@@ -773,11 +816,11 @@ module Sigfactory
       when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::IndexTargetNode
         @added << [path, line, "[]="] unless (node.arguments&.arguments || []).all? { name?(_1) }
       when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode
-        @assigned << [*@nesting, node.name].join("::") unless data?(node.value) || struct?(node.value)
-      when Prism::ConstantTargetNode, Prism::ConstantOperatorWriteNode then @assigned << [*@nesting, node.name].join("::")
+        assign([*@nesting, node.name].join("::"), node.value) unless data?(node.value) || struct?(node.value)
+      when Prism::ConstantTargetNode, Prism::ConstantOperatorWriteNode then assign([*@nesting, node.name].join("::"))
       when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode
-        @assigned << node.target.slice.delete_prefix("::")
-      when Prism::ConstantPathTargetNode then @assigned << node.slice.delete_prefix("::")
+        assign(node.target.slice.delete_prefix("::"), node.is_a?(Prism::ConstantPathOperatorWriteNode) ? nil : node.value)
+      when Prism::ConstantPathTargetNode then assign(node.slice.delete_prefix("::"))
       when Prism::ConstantReadNode, Prism::ConstantPathNode
         # A constant of FactoryBot's, or FactoryBot itself handed on, may reach
         # what makes its objects.
@@ -799,7 +842,7 @@ module Sigfactory
         (@pairs[node.name.to_s] ||= []) << node.block if @builds && node.receiver.nil? && node.arguments.nil? && node.block
         if %i[const_set stub_const].include?(node.name)
           names = (node.arguments&.arguments || []).first(2).filter_map { _1.unescaped if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
-          @assigned << (names.first || ANY)
+          assign(names.first || ANY)
         end
         called(node, path)
         factory(node) if node.name == :factory
@@ -1085,6 +1128,9 @@ module Sigfactory
     #: (Prism::CallNode, String) -> void
     def called(node, path)
       given = node.arguments&.arguments || []
+      if (owner = @around) && %i[has_one belongs_to].include?(node.name) && ((key = given.first).is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode))
+        (@builders[owner] ||= Set.new) << key.unescaped
+      end
       line = node.location.start_line
       if NAMED.include?(node.name.to_s)
         first = given.first
@@ -1197,6 +1243,7 @@ module Sigfactory
       elsif rest.all? { spelled?(_1) }
         return
       end
+      (@sent_builders[place] ||= Set.new) << (word || "")
       @fills[place] = @around
     end
 

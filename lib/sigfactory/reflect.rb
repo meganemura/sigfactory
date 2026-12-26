@@ -9010,7 +9010,12 @@ def self.check_scripts = @check_scripts
                 next unless method
 
                 file = method.source_location&.first
-                next unless anywhere || (app ? !file.nil? && app_file?(file) : own_file?(file))
+                # A singleton alias of a C method has no source file. If
+                # it hides a method from a mixin, omitting it exposes that
+                # method's return type to callers of the alias.
+                hides = singleton && !app && !file && method.original_name != name && Reflect.same?(method.owner, holder) &&
+                        Reflect.ask(holder, :ancestors).any? { |ancestor| !(Class === ancestor) && Reflect.ask(ancestor, :method_defined?, name) }
+                next unless anywhere || hides || (app ? !file.nil? && app_file?(file) : own_file?(file))
 
                 entry = {
                   name: name.to_s, singleton: singleton, visibility: visibility.to_s,
