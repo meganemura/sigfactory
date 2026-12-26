@@ -60,6 +60,21 @@ class PatchLeaksTest < Minitest::Test
     assert_equal [[other], 1], Sigfactory::PatchLeaks.compare([entry], [other])
   end
 
+  def test_identical_occurrences_are_consumed_once_before_renames
+    original = entry
+    second = entry(line: 6)
+    moved = entry(line: 14)
+    renamed = entry(name: "label", input: "raw")
+    duplicate = entry(name: "copy", line: 8)
+    changed = entry(parser: "YAML", line: 9)
+    before = [original, second]
+    after = [renamed, changed, moved, duplicate]
+    assert_equal [[changed, duplicate], 0], Sigfactory::PatchLeaks.compare(before, after)
+    assert_equal [[], 1], Sigfactory::PatchLeaks.compare(before, [renamed])
+    assert_equal [original, second], before
+    assert_equal [renamed, changed, moved, duplicate], after
+  end
+
   def test_switching_arguments_is_a_new_leak
     first, second = %w[first second].map do |name|
       leak = entry(input: name, line: 3).leak

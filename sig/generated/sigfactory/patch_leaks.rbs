@@ -60,6 +60,12 @@ module Sigfactory
     # : (Array[Entry], Array[Entry], ?renames: Hash[String, String]) -> [Array[Entry], Integer]
     def self.compare: (Array[Entry], Array[Entry], ?renames: Hash[String, String]) -> [ Array[Entry], Integer ]
 
+    # : (Entry) -> [String, String, String, String]
+    def self.key: (Entry) -> [ String, String, String, String ]
+
+    # : (Entry, ?Hash[String, String]?) -> [String, String, bool, String, String]?
+    def self.rename_key: (Entry, ?Hash[String, String]?) -> [ String, String, bool, String, String ]?
+
     # : (Entry) -> String
     def self.reason: (Entry) -> String
 

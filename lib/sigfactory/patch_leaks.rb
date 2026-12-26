@@ -130,28 +130,48 @@ module Sigfactory
     # so a second copy cannot consume the evidence for the original.
     #: (Array[Entry], Array[Entry], ?renames: Hash[String, String]) -> [Array[Entry], Integer]
     def self.compare(before, after, renames: {})
-      left = before.dup
-      fresh = after.dup
-      [false, true].each do |rename|
-        fresh.delete_if do |item|
-          index = left.index do |old|
-            next false unless old.leak.kind == item.leak.kind && old.leak.type == item.leak.type
+      # One queue per key keeps identical occurrences in their original
+      # order. Only the unmatched entries need their Ruby source lexed.
+      exact = before.group_by { key(_1) }
+      fresh = after.reject { exact[key(_1)]&.shift }
+      left = exact.values.flatten(1)
+      unless fresh.empty? || left.empty?
+        remaining = left.filter_map { rename_key(_1, renames) }.tally
+        fresh = fresh.reject do |item|
+          name = rename_key(item)
+          next false unless name && remaining.fetch(name, 0).positive?
 
-            if rename && !old.leak.at && !item.leak.at
-              prefix, separator, name = old.leak.subject.rpartition(" of ")
-              renamed = renames[name]
-              renamed && !separator.empty? && item.leak.subject == prefix + separator + renamed && reason(old) == reason(item)
-            elsif rename
-              !item.source.empty? && shape(old) == shape(item) &&
-                reason(old).sub(old.source, "<source>") == reason(item).sub(item.source, "<source>")
-            else
-              old.leak.subject == item.leak.subject && reason(old) == reason(item)
-            end
-          end
-          index ? !!left.delete_at(index) : false
+          remaining[name] -= 1
+          true
         end
       end
-      [fresh, left.size]
+      [fresh, before.size - (after.size - fresh.size)]
+    end
+
+    #: (Entry) -> [String, String, String, String]
+    def self.key(entry)
+      leak = entry.leak
+      [leak.kind, leak.type, leak.subject, reason(entry)]
+    end
+
+    #: (Entry, ?Hash[String, String]?) -> [String, String, bool, String, String]?
+    def self.rename_key(entry, renames = nil)
+      leak = entry.leak
+      if leak.at
+        return if entry.source.empty?
+
+        [leak.kind, leak.type, true, shape(entry), reason(entry).sub(entry.source, "<source>")]
+      else
+        subject = leak.subject
+        if renames
+          prefix, separator, name = subject.rpartition(" of ")
+          renamed = renames[name]
+          return unless renamed && !separator.empty?
+
+          subject = prefix + separator + renamed
+        end
+        [leak.kind, leak.type, false, subject, reason(entry)]
+      end
     end
 
     #: (Entry) -> String
