@@ -31,14 +31,18 @@ module Sigfactory
 
       attr_reader seen(): [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ]
 
+      attr_reader classes(): Set[String]
+
+      attr_reader writers(): Set[[ String, String, bool ]]
+
       attr_reader rounds(): Integer
 
-      def self.new: (Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Integer rounds) -> instance
-                  | (decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], rounds: Integer) -> instance
+      def self.new: (Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] classes, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
+                  | (decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], classes: Set[String], writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
 
-      def self.members: () -> [ :decisions, :more, :seen, :rounds ]
+      def self.members: () -> [ :decisions, :more, :seen, :classes, :writers, :rounds ]
 
-      def members: () -> [ :decisions, :more, :seen, :rounds ]
+      def members: () -> [ :decisions, :more, :seen, :classes, :writers, :rounds ]
     end
 
     # One way a wrong value may come to a written line. at is the place in the
@@ -166,6 +170,8 @@ module Sigfactory
     class Roots
       @text: ^(String) -> String?
 
+      @classes: Set[String]
+
       @results: Hash[[ String, Integer ], Results::Result]
 
       @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
@@ -173,8 +179,8 @@ module Sigfactory
       # @rbs calls: Array[Parameters::Call]
       # @rbs results: Array[Results::Result]
       # @rbs &text: (String) -> String?
-      # : (Array[Parameters::Call], Array[Results::Result]) { (String) -> String? } -> void
-      def initialize: (Array[Parameters::Call], Array[Results::Result]) { (String) -> String? } -> void
+      # : (Array[Parameters::Call], Array[Results::Result], Set[String]) { (String) -> String? } -> void
+      def initialize: (Array[Parameters::Call], Array[Results::Result], Set[String]) { (String) -> String? } -> void
 
       # @rbs claim: HandLines::Claim
       # @rbs path: String
@@ -183,6 +189,11 @@ module Sigfactory
       def of: (HandLines::Claim, String, Integer) -> Array[[ String?, String ]]
 
       private
+
+      # Accept only the very read tested on the returning path. A call
+      # repeated after a test may give a different value.
+      # : (Prism::Node, Prism::Node, String, String) -> bool
+      def checked?: (Prism::Node, Prism::Node, String, String) -> bool
 
       # The expressions of the claim at the line, with the def around them.
       # @rbs claim: HandLines::Claim

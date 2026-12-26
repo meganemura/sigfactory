@@ -1,0 +1,1 @@
+- `sigfactory assumed --leaks` recognizes a local returned immediately after a class check, a class returning itself beside an unchecked branch, and attribute writers that return their input.

@@ -6613,7 +6613,10 @@ module Sigfactory
             end.each { |parameter, why| more[[method.owner.delete_prefix("::"), method.name, parameter]] = why }
           end
         end
-        @judged = Leaks::Judged.new(decisions:, more:, seen: asked, rounds:)
+        # A gem's callers may rely on contextual typing, so its published
+        # signature stays unchanged. Here we need only the writer's behavior.
+        writers = plain? ? KeptArguments.decide(methods, late, open: Set.new, ancestors: ancestors) : kept_arguments
+        @judged = Leaks::Judged.new(classes:, writers:, decisions:, more:, seen: asked, rounds:)
         return Settled.new(decisions:, rounds:, touched: [], bounded:)
       end
       project.locals_at({})

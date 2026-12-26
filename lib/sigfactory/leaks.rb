@@ -36,6 +36,8 @@ module Sigfactory
       :decisions, #: Results::Decisions
       :more, #: Hash[[String, String, String], Array[String]]
       :seen, #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]
+      :classes, #: Set[String]
+      :writers, #: Set[[String, String, bool]]
       :rounds #: Integer
     )
 
@@ -110,13 +112,18 @@ module Sigfactory
     #: (Hash[String, String], Judged) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
     def self.of(signatures, judged, &text)
       claims = HandLines.claims(signatures)
-      roots = Roots.new(judged.seen[1], judged.seen[0], &text)
+      roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, &text)
       seen = HandLines.of(signatures, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column], _1] }
       rules = Rules.new(judged)
       # HandLines goes by the method that a call reached. One that the checker
       # refused, or whose receiver has no type, reached none.
       unmatched = judged.seen[1].select { _1.reached.empty? }.group_by { _1.name == "new" ? "initialize" : _1.name }
       leaks = claims.flat_map do |claim|
+        if claim.kind == "result" && judged.writers.include?(["::#{claim.owner}", claim.name, claim.singleton])
+          inputs = claims.select { |other| other.kind == "argument" && other.owner == claim.owner && other.name == claim.name && other.singleton == claim.singleton && other.number == 0 }
+          # Only the result follows from the parameter. Keep every caller.
+          next [] if inputs.one? && inputs.first.type == claim.type
+        end
         line = seen[[claim.path, claim.line, claim.column]]
         found = [] #: Array[[String, String?, String]]
         found.concat(values(claim, line, roots)) if line
@@ -304,13 +311,15 @@ module Sigfactory
     class Roots
       # @rbs @calls: Hash[[String, Integer, String], Array[Parameters::Call]]
       # @rbs @results: Hash[[String, Integer], Results::Result]
+      # @rbs @classes: Set[String]
       # @rbs @text: ^(String) -> String?
 
       # @rbs calls: Array[Parameters::Call]
       # @rbs results: Array[Results::Result]
       # @rbs &text: (String) -> String?
-      #: (Array[Parameters::Call], Array[Results::Result]) { (String) -> String? } -> void
-      def initialize(calls, results, &text)
+      #: (Array[Parameters::Call], Array[Results::Result], Set[String]) { (String) -> String? } -> void
+      def initialize(calls, results, classes, &text)
+        @classes = classes
         @calls = calls.group_by { [_1.path, _1.line, _1.name] }
         @results = results.to_h { [[_1.path, _1.line], _1] }
         @text = text
@@ -329,11 +338,60 @@ module Sigfactory
         given = nodes.reject { _1.is_a?(Prism::CallNode) && _1.receiver.nil? && %i[raise fail].include?(_1.name) }
         return [] if given.empty?
 
+        if claim.kind == "result" && given.one? && checked?(given.first, body, claim.type, path)
+          return []
+        end
+
+        # Only drop a known class when another branch still accounts
+        # for the open result. Never discard the last explanation.
+        if claim.kind == "result" && given.size > 1
+          arms = Results.arms(claim.type).map { _1.sub("singleton(::", "singleton(") }
+          other = given.reject do |item|
+            item.is_a?(Prism::ConstantReadNode) && @classes.include?(item.slice) && arms.include?("singleton(#{item.slice})")
+          end
+          given = other unless other.empty?
+        end
         found = given.flat_map { follow(_1, path, body, []) }.uniq
         found.empty? ? [["#{path}:#{line}", "`#{short(given.first)}` has no type, for a reason not found"]] : found
       end
 
       private
+
+      # Accept only the very read tested on the returning path. A call
+      # repeated after a test may give a different value.
+      #: (Prism::Node, Prism::Node, String, String) -> bool
+      def checked?(read, body, type, path)
+        return false unless read.is_a?(Prism::LocalVariableReadNode) && body.is_a?(Prism::DefNode) && body.body.is_a?(Prism::StatementsNode)
+
+        return false if @results[[path, body.location.start_line]]&.returns&.any?
+
+        statements = body.body.body
+        branch = statements.last
+        if branch.is_a?(Prism::IfNode) && !branch.subsequent && branch.statements&.body == [read]
+          return false unless type.end_with?("?")
+          test = branch.predicate
+        elsif branch == read && (guard = statements[-2]).is_a?(Prism::UnlessNode) && !guard.else_clause
+          stop = guard.statements&.body
+          call = stop&.first
+          return false unless stop&.one? && call.is_a?(Prism::CallNode) && call.receiver.nil? && call.name == :raise && !call.block
+          raises = @calls.fetch([path, call.location.start_line, "raise"], [])
+          return false unless raises.one? && raises.first.reached == ["::Kernel#raise"] && raises.first.gives == "bot"
+
+          test = guard.predicate
+        else
+          return false
+        end
+        return false unless test.is_a?(Prism::CallNode) && test.name == :=== && !test.block && (test.receiver.is_a?(Prism::ConstantReadNode) || test.receiver.is_a?(Prism::ConstantPathNode))
+
+        argument = test.arguments&.arguments
+        value = argument&.first
+        return false unless argument&.size == 1 && value.is_a?(Prism::LocalVariableReadNode) && value.name == read.name
+
+        # The receiver may be a shadowing constant, or have its own ===.
+        tests = @calls.fetch([path, (test.message_loc || test.location).start_line, "==="], [])
+        name = type.delete_suffix("?").delete_prefix("::")
+        tests.one? && tests.first.reached == ["::Module#==="] && tests.first.receiver_type == "singleton(::#{name})"
+      end
 
       # The expressions of the claim at the line, with the def around them.
       # @rbs claim: HandLines::Claim

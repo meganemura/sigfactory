@@ -33,6 +33,60 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_only_the_tested_value_is_known
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      require "json"
+      class Desk
+        attr_writer :raw, :wrong
+
+        def checked(t)
+          kept = JSON.parse(t)
+          raise TypeError unless String === kept
+          kept
+        end
+
+        def optional(t)
+          kept = JSON.parse(t)
+          kept if String === kept
+        end
+
+        def changed(t)
+          kept = JSON.parse(t)
+          raise TypeError unless String === kept
+          kept = JSON.parse("1")
+          kept
+        end
+
+        def repeated(t)
+          JSON.parse("1") if String === JSON.parse(t)
+        end
+
+        def choose(t)
+          case t
+          when "desk" then Desk
+          else JSON.parse(t)
+          end
+        end
+      end
+    RUBY
+      class Desk
+        def raw=: (String t) -> String
+        def wrong=: (Integer t) -> String
+        def checked: (String t) -> String
+        def optional: (String t) -> String?
+        def changed: (String t) -> String
+        def repeated: (String t) -> String?
+        def choose: (String t) -> singleton(Desk)
+      end
+    RBS
+    assert_equal 0, status, err
+    results = found.select { _1.first.start_with?("the result of") }
+    assert_equal %w[changed choose repeated wrong=], results.map { _1.first.split("#").last }.uniq.sort
+    choices = results.select { _1.first.end_with?("#choose") }
+    assert_equal 1, choices.size
+    assert_includes choices.first.last, "JSON.parse(t)"
+  end
+
   def test_a_value_with_no_type_is_followed_to_the_call_that_gives_it
     status, found, err, written = leaks(<<~RUBY, <<~RBS)
       require "json"
