@@ -27,6 +27,7 @@ module Contracts
     # The place before the old stage, after the surface of the models.
     after "model_surface"
 
+    at_run_time "Capybara::DSL constant lookup", assumed: "No code replaces the library constant used by page under a hidden name."
     at_run_time "Capybara.current_driver, session_name, app and specified_session", assumed: "The supplied session or the session pool entry for this driver, name and app is a Capybara session."
     at_run_time "Capybara.threadsafe and config.default_max_wait_time", free: "The setting selects where the wait time is saved and restored. It does not change the value returned by the block."
     at_run_time "session_options.default_max_wait_time and predicates_wait", free: "Timing affects whether a match is found. The predicates still return true or false."
@@ -95,6 +96,8 @@ module Contracts
     stands_on "capybara",
       "lib/capybara.rb" => [
         "def current_session",
+        "Capybara::<<self#session_pool: hash[name] = Capybara::Session.new(current_driver, app)",
+        "Capybara::<<self#specified_session: Thread.current.thread_variable_get :capybara_specified_session",
         'specified_session || session_pool["#{current_driver}:#{session_name}:#{app.object_id}"]'
       ],
       "lib/capybara/node/element.rb" => [
@@ -140,6 +143,9 @@ module Contracts
       "page" => "() -> ::Capybara::Session",
       "using_session" => "(*untyped) { (*untyped) -> untyped } -> untyped"
     ).freeze
+    gives "Capybara::DSL#page", DSL_EXACT.fetch("page"), makes: ["Capybara::Session"],
+      by: ["Capybara::DSL#page", "Capybara::<<self#current_session", "Capybara::<<self#specified_session", "Capybara::<<self#session_pool"]
+
     ELEMENT_EXACT = { "text" => SESSION_EXACT.fetch("text") }.freeze
     # The names the class bodies write as aliases, each with the method it
     # names. A name whose alias the locked body does not write stays out of
