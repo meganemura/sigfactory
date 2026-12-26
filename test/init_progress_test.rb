@@ -13,6 +13,29 @@ class InitProgressTest < Minitest::Test
     assert_empty err.string
   end
 
+  def test_a_closed_reader_preserves_the_status_and_the_original_exception
+    reader, writer = IO.pipe
+    reader.close
+    attempts = Queue.new
+    workspace = Object.new
+    workspace.define_singleton_method(:inference_round) { attempts << true; nil }
+    progress = Sigfactory::InitProgress.new(writer, workspace)
+    assert_equal 0, progress.watch(interval: 0.01) {
+      assert attempts.pop(timeout: 5)
+      0
+    }
+    failure = ArgumentError.new("original failure")
+    caught = assert_raises(ArgumentError) do
+      progress.watch(interval: 0.01) do
+        assert attempts.pop(timeout: 5)
+        raise failure
+      end
+    end
+    assert_same failure, caught
+  ensure
+    writer.close
+  end
+
   def test_reports_even_when_the_stage_does_not_change
     assert_reports(nil, "reading app facts", "reading app facts")
     assert_reports(2, "generating signatures", "generating signatures, round 2")
