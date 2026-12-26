@@ -1,0 +1,128 @@
+# Type a Rails app in batches
+
+Work from the app root. Use a sigfactory checkout matching the bundle.
+The tools in `bin/` below live in that checkout. Keep the report directory
+private and outside the app. Reports contain application code.
+
+## 1. Establish the baseline once
+
+Start with a disposable offline copy that already [runs sigfactory](../README.md#quick-start).
+Pin the app revision, Ruby, dependencies, checker and test seed. Prefetch
+dependencies and keep gems and caches outside the project. Never copy a
+dependency's source into the app. Use the test environment with no secrets.
+Run the suite and record failures by name. Record active time separately
+from time waiting for commands. Use a single clock for overlapping work.
+
+Read the Steepfile. Include the intended application folders, usually
+`check "app", "lib"`, and `signature "sig"`. Use the same scope throughout.
+Keep the Steepfile produced for a rename check inside its own output directory.
+Enable `Sigfactory.infer_types = true` in `config/sigfactory.rb`.
+
+```sh
+export RAILS_ENV=test
+tools=/path/to/sigfactory/bin
+work=$(mktemp -d)
+time bundle exec sigfactory rbs
+cp -R sig "$work/before"
+time bundle exec sigfactory check --no-baseline --json > "$work/before.check"
+time bundle exec sigfactory stats --json > "$work/before.stats"
+time bundle exec ruby "$tools/check-hand" > "$work/before.draft"
+time bundle exec ruby "$tools/typing-list" > "$work/list.json"
+```
+
+Inspect every command's status. Record the wall time of the full run and
+the checks. Look for gem copies in `.sigfactory/results.json`. If a folder
+was missed or a cache was counted, correct the setup and start over.
+Keep the whole generated tree, including interfaces the drafts may use.
+Save an untouched copy of this baseline for comparisons.
+
+## 2. Draft all supportable signatures by file
+
+Open `list.json`. Its `counts.untyped` must match `types.untyped` in
+`before.stats`. Start with files containing methods used in many places.
+If you already have output from `bundle exec sigfactory untyped --lines --json`
+for the baseline, pass that file to `typing-list`. The estimated number of
+affected calls is an upper bound. Avoid rerunning `untyped --lines` for
+each batch. A changed lockfile can trigger another full computation.
+
+For each method, read the body, the reason inference stopped and the
+possible callers. Confirm each receiver. Search separately for indirect
+uses, aliases and calls through blocks. Check defaults, early returns,
+rescues, unsaved records and every write to an instance variable.
+A test can disprove a signature. Values observed in tests cannot justify it.
+
+Write declarations under `sig/hand/`. Copy each existing parameter,
+keyword, block and result that must survive. Tighten only the position
+you can explain. Prefer the interface a caller needs when the class is
+unknown. Leave a gap open if you cannot justify a useful type. Never fill
+gaps with broad types such as `Object?` just to move the count.
+
+## 3. Check each batch without regenerating
+
+```sh
+time bundle exec ruby "$tools/check-hand" > "$work/after.draft"
+diff -u "$work/before.draft" "$work/after.draft"
+```
+
+The checker substitutes drafts in a temporary signature tree and checks
+bodies and callers together. Compare against the same draft command.
+Its diagnostics differ from the full check. Read the summary on stderr.
+For `check-hand`, exit 1 includes existing diagnostics. Exit 2 indicates
+a setup or parsing problem. Exit 3 means no diagnostics but incomplete
+evidence. Treat any unexpected exit or missing summary as a failed run.
+If a file was skipped or the checker stopped, fix that first.
+
+Resolve argument and return mismatches. Investigate every untracked value,
+even with a clean diff. Dynamic calls, untyped receivers and declarations
+with no body can hide errors. Keep an uncertain draft outside `sig/` until
+you can support it. Repeat the draft check after edits. Avoid
+`check --frozen` here because a changed declaration can trigger inference.
+
+## 4. Regenerate and compare individual places
+
+Budget the remaining time using your baseline timings. In a four-hour
+trial aim for one baseline, one combined run, a repair run if needed and
+a final confirmation. Reserve enough time for leak checks and the suite.
+Count actual inference runs, including those triggered by other commands.
+
+```sh
+time bundle exec sigfactory rbs
+time bundle exec ruby "$tools/typing-loss" "$work/before"
+time bundle exec sigfactory check --no-baseline --json > "$work/after.check"
+time bundle exec sigfactory stats --json > "$work/after.stats"
+```
+
+Compare the full diagnostics with `before.check` by location, kind and
+message. A draft can change the types of other methods only after
+regeneration. Follow new errors back through changed results and their
+callers, even when the draft comparison was clean. A stable number of
+diagnostics can hide one new error and one resolved error.
+
+Exit 1 from `typing-loss` means at least one newly untyped place.
+If a place lost its type, inspect the reported hand line. Restore just the
+missing part of its earlier declaration. The tool tries replacements in
+memory. An unresolved loss needs a smaller comparison in a fresh copy.
+Split the suspected edits and retain independent changes. Never accept a
+loss simply because the total improved.
+
+## 5. Close leaks and report what remains
+
+```sh
+time bundle exec sigfactory assumed
+time bundle exec sigfactory assumed --leaks --json > "$work/leaks.jsonl"
+```
+
+Even when the writer-alone count is zero, inspect leaks, including unread
+rows. Record which input would break each claim and where it is checked.
+Use [premise roots](premise-roots.md) to find shared assumptions. Check
+circular support and later writes to collections. Only add a guard if
+the application should reject the excluded values. Remove redundant
+promises. After corrections repeat full generation, comparisons and leak
+checks. Run the same tests with the original seed and compare failing names.
+
+Report `types.total - types.untyped` over the fixed `types.total` before
+and after, with separate class, interface and void counts. The
+`type_coverage` field measures method results alone. Separate handwritten
+from derived types. Include gains, losses, active and waiting time, full
+runs, known wrong types, unchecked places and remaining assumptions.
+Never present an unverified draft as a confirmed gain.
