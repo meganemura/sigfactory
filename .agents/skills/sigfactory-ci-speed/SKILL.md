@@ -106,6 +106,7 @@ Shapes that gave real gains before:
 - The same text under a new String object in each round. `Trees.of` knows a text by its object, so a reader that reads the file again (`Project#own_text`) or writes the same notes again (`GenericTails.rewrite`) gives the object it gave before while the text is the same. With that, and `Trees.of` in the dozen rules of the rounds that still called `Prism.parse`, a whole run on Campfire went from 885 s to 748 s, both side by side on 4 cores.
 
 - A search that a new rule brought back. In one day `rbs` on the shop grew by 18%: `who_runs` searched all the booted app's answers for each call of 1,000 new contract members (3.2 s), `held_lines` made a writer of its own for each question (5 s), and `Compiled` took 330,000 words out of the gems' compiled files to look up 82 (2.4 s). An index, `Signatures.reading`, and a search for the 82 took them back. To find such a growth, profile the same app on both commits, and sort the methods by the seconds they gained.
+- `Signatures.guards` rebuilt `Signatures::Writer` on every call (4 times per Shop `rbs` run with the same inputs), and `Signatures.reading` compared `outlines` by `equal?` only, missing 4 times when an equal `Array` was passed anew. Memoizing `Signatures.guards` and comparing `outlines` by `equal? || ==` cut Shop `rbs` CPU time by 1.16 s (-2.3%, 50.11 s to 48.95 s in 4-way ABBA).
 - More machines for the probes. One is ready in 45 seconds, so 20 in place of 12 split the same 270 minutes of a round for about 6 minutes more. In the pull requests of the day after, a round took 27 to 31 minutes, and up to 50 where several ran at once: the cases had grown to 410 minutes. The jobs of all rounds share one limit (38 ran side by side at most, 2026-12-25), so a round has to stay below it.
 
 Measured and dropped (2026-12-25), so do not try them again without a new reason:
@@ -114,6 +115,7 @@ Measured and dropped (2026-12-25), so do not try them again without a new reason
 - Only the cases whose code a change touches: 21 of 22 merges changed a method that every run on the shop executes.
 - Stopping the probes when another job is red, or running them only on a last round: 45% of their minutes went to heads that were replaced, but 7 of 41 such rounds had red probes too, and a last round runs the tests again.
 - An index of the texts' writes built on demand (all of them are asked for in the end), and one environment of the libraries' signatures for three readers (1 s at most).
+- Replacing `Dir.glob` in `ScarpProject#checked_inputs` with `files_of(@steep)` and skipping `File.read` via `@read_texts`: +0.36 s (+0.9%) in 4-way ABBA on the shop (2026-12-26).
 
 Measure each change alone. To compare two versions, run four copies of the shop at once with one version, then the other, in the order ABBA, and compare user and system time: one run differs by up to 25% from the next. Drop one that does not move the number, even if it looks faster.
 
