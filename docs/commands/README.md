@@ -38,6 +38,90 @@ git add .sigfactory/.gitignore
 
 Writes `sig/sigfactory/` from the facts and the app's own signature files.
 
+### Before a pull request
+
+Run `bundle exec sigfactory rbs --since origin/main` from the app root.
+Use a ref whose merge base with HEAD contains the generated files under
+`sig/sigfactory/`. Fetch the branch and its history first. Turn on
+`Sigfactory.infer_types = true` in `config/sigfactory.rb` for results from
+method bodies and for the comparison of handwritten types.
+
+The command writes the current signatures. It compares the merge base with
+the files on disk, including staged, unstaged and untracked Ruby files that
+Git does not ignore. The first diff shows edited methods. A second diff shows
+methods whose signatures changed while their bodies stayed the same. For
+example, changing how a price is displayed in the shop could give this diff.
+
+```diff
+# app/models/price_label.rb
+ class PriceLabel
+-  def amount: () -> Integer
++  def amount: () -> String
+ end
+```
+
+Read the callers listed below the diff. If a method can now return `nil`,
+check how those callers handle it. A changed type alone leaves the exit
+status at 0.
+
+- **1** means there is a suggested edit. Check that the rewrite preserves
+  the intended behavior. For a text query, `params[:q].to_s` treats a
+  missing query as an empty string. For a computed method name, a `case`
+  can make the possible calls explicit. Rerun the command and check the
+  resulting types as well as the exit status.
+- **2** means the comparison could not run. Check the ref, the generated
+  signatures at the merge base and the app's setup.
+- **0** means there is no suggested edit. The command counts new untyped
+  results it cannot explain and leaks for which it has no concrete fix.
+  Review those counts before opening the pull request.
+
+A leak is a place where a value may break a handwritten type under `sig/`.
+Both sides use the current app's boot facts, project configuration and
+libraries. The comparison cannot reconstruct a previous schema, template
+environment or dependency behavior. Run `sigfactory assumed --leaks` to
+inspect the current promises. Test each value once. For example, to enforce
+a promised `String` result, assign the parsed value to a fresh local.
+
+```ruby
+value = JSON.parse(text)
+::Kernel.raise(::TypeError) unless ::String === value
+value
+```
+
+Run the app's tests. A guard changes what happens on bad input. Keep the
+promised type precise and handle invalid input at the boundary.
+
+#### GitHub Actions
+
+This example assumes the app uses SQLite, includes sigfactory in its bundle
+and commits its generated signatures. Adapt the database step to the app.
+The command prints source locations and snippets, so use a job whose logs
+are visible only to people who may read the app.
+
+```yaml
+name: Review changed types
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  signatures:
+    runs-on: ubuntu-latest
+    env:
+      RAILS_ENV: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b
+        with:
+          bundler-cache: true
+      - run: bin/rails db:prepare
+      - run: bundle exec sigfactory rbs --since "$BASE"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+```
+
 ### When it boots the app
 
 It reads the app again only when a file the facts depend on changed since they were written: `db/schema.rb` or `db/structure.sql`, a Ruby file the app's autoloaders load, `config/sigfactory.rb`, `config/application.rb`, or `Gemfile.lock`.
