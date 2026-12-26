@@ -1,0 +1,12 @@
+diff --git a/lib/sigfactory/parameters.rb b/lib/sigfactory/parameters.rb
+index d935647f3..2ca31eb58 100644
+--- a/lib/sigfactory/parameters.rb
++++ b/lib/sigfactory/parameters.rb
+@@ -1240,4 +1240,7 @@ module Sigfactory
+       when Prism::IntegerNode then "::Integer"
+       when Prism::FloatNode then "::Float"
++      when Prism::ArrayNode then "::Array[untyped]" if node.elements.empty?
++      when Prism::HashNode then "::Hash[untyped, untyped]" if node.elements.empty?
++      when Prism::RegularExpressionNode then "::Regexp"
+       end
+     end

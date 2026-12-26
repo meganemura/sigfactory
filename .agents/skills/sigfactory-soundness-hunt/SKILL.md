@@ -120,6 +120,7 @@ Tell the author of the rule, with each hole: the case name and file, the source,
 - `--base main` reads your local `main` branch. Update it first (`git fetch origin main && git branch -f main origin/main`), or the base is stale and old holes look new.
 - `--ref` with an old commit and a `SHOP` file can fail, because the shop case loads this checkout's `test/test_helper.rb` with the old `lib/`. Test an old commit from a worktree (`bin/worktree REF`) with the new `bin/probe` copied in and a fresh `SIGFACTORY_PROBE_CACHE`.
 - The row cache sits in `~/.cache/sigfactory/probe` by default. Keep it on the local disk: a cache of many small files on a network folder is slow and can hit the folder's file limit.
+- A copied lib under the same checkout can resolve the parent HEAD and share its probe cache. Use a separate SIGFACTORY_PROBE_CACHE per uncommitted copy when checking mutations with --sigfactory.
 - A `SHOP` case finds its row by `Owner#name`. Rows that sigfactory names itself, such as an RSpec group, take a `*` in the owner (`Sigfactory::Specs::Group*L8#y`, the group opened on line 8).
 - `--ref` also fails on a `SHOP` file when the branch changes the facts format, since the copied shop's facts no longer parse. Run `bin/probe` in a worktree of that branch instead.
 - A `SHOP` file runs all its cases in one copy of the shop, so one case that triggers a whole-suite bailout (such as `@__memoized` in a spec file) turns every other case in that file `untyped`. Keep suite-wide bailout checks in a separate file.
