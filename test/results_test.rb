@@ -67,6 +67,15 @@ class ResultsTest < Minitest::Test
     assert_nil R.decide([single], [memo.with(singleton: true)], memos:, variables: [variable]).first.type
   end
 
+  def test_single_arms_keep_trimming_and_unwrapping_without_splitting_nested_types
+    assert_equal ["::String"], R.arms(" (( ::String )) ")
+    assert_equal ["Array[(Integer | String)]", "nil"], R.arms("(Array[(Integer | String)] | nil)")
+    assert_equal ['"a|b"'], R.arms('"a|b"')
+    assert_equal ["^() -> String | nil"], R.arms("^() -> String | nil")
+    assert_equal ["Array[Integer]"], R.arms_of_arguments("Array[ Array[Integer] ]")
+    assert_equal ["Hash[String, Integer]", "nil"], R.arms_of_arguments("[Hash[String, Integer], nil]")
+  end
+
   def test_a_method_gets_the_union_of_its_body_and_its_returns
     assert_equal [["weight", "::Integer", nil], ["label", "::String | ::Symbol | nil", nil], ["lookup", "::Parcel", nil]],
                  decide([method_of("weight"), method_of("label"), method_of("lookup", singleton: true)],
