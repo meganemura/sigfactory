@@ -1856,9 +1856,13 @@ module Sigfactory
         place = sources.sort.find { |_, text| text.match?(words) }&.first
         found[member.method_name] ||= place if place
       end
-      if facts.check_tests && typed.any? { _1.method_name == "Capybara::DSL#page" }
-        place = Workspace.page_override(whole, definitions)
-        found["Capybara::DSL#page"] ||= place if place
+      if facts.check_tests
+        typed.each do |member|
+          next unless %w[Capybara::DSL#page RSpec::Matchers#expect].include?(member.method_name)
+
+          place = Workspace.group_override(whole, definitions, member.name)
+          found[member.method_name] ||= place if place
+        end
       end
       typed.select { CONFIGURATION_READERS.include?(_1.method_name) }.each do |member|
         place = sources.find { |_, text| Workspace.configures?(text) }&.first
@@ -3249,22 +3253,34 @@ module Sigfactory
       writers.to_h { |writer| [writer, groups.select { |_, group| group.all? { answers_itself?(_1, writer, spaces) } }.keys.to_set] }
     end
 
-    # A shared context can install a def directly on the example group.
-    # It then wins even when the DSL itself has its original reader.
-    # A module configured in a different file can also answer first.
-    #: (Hash[String, String], Array[Redefined::Definition]) -> String?
-    def self.page_override(texts, definitions)
-      places = definitions.select { ClosedWorld.gives?(_1, "page") }
+    # A helper inherited from the outer group still runs on an instance
+    # of the innermost group. Its methods and memoized helpers, and those
+    # of modules mixed into it, can answer before the library does.
+    #: (Hash[String, String], Array[Redefined::Definition], String) -> String?
+    def self.group_override(texts, definitions, name)
+      places = definitions.select { ClosedWorld.gives?(_1, name) }
+      modules = places.flat_map { _1.owners || [] }.map { _1.split("::").last }.to_set
       texts.each do |path, text|
-        if text.match?(/\b(?:shared_context|shared_examples(?:_for)?|ExampleGroup)\b/) &&
-           (places.any? { _1.path == path } || Outline.spelled_in(text, ["page"]).any?)
-          return path
-        end
-        next unless text.include?("configure")
+        shared = text.match?(/\b(?:shared_context|shared_examples(?:_for)?|\w*ExampleGroup)\b/)
+        next unless shared || text.include?("configure") || Specs::GROUPS.any? { text.include?(_1) }
 
-        Specs.included(Trees.parse(text).value).each do |included|
-          name = included.path.split("::").last
-          return path if places.any? { |place| place.owners&.any? { _1.split("::").last == name } }
+        nodes = Trees.nodes(Trees.of(text).value)
+        if shared || nodes.any? { Specs.group?(_1) }
+          return path if places.any? { _1.path == path } || (shared && Outline.spelled_in(text, [name]).any?)
+          return path if nodes.any? do |node|
+            next false unless node.is_a?(Prism::CallNode) && Specs::LETS.include?(node.name.to_s)
+
+            argument = node.arguments&.arguments&.first or next false
+            literal = CollectionFlow.literal_name(argument)
+            literal.nil? || literal.to_s == name
+          end
+        end
+        next if modules.empty?
+
+        nodes.each do |node|
+          next unless node.is_a?(Prism::CallNode) && %i[include prepend extend].include?(node.name)
+
+          return path if node.arguments&.arguments&.any? { modules.include?(Specs.constant(_1)&.split("::")&.last) }
         end
       end
       nil
@@ -3298,7 +3314,7 @@ module Sigfactory
         | \bCapybara\b(?:\s|\\\n|\#[^\n]*\n)*(?:[,)]|in\b|\|\|=|&&=|=(?!=))
         | (?<!:)[:'"]Capybara\b
         | \bCapybara\s*::\s*DSL\s*(?:\.|::|&\.)
-        | \bcapybara_specified_session\b | @(?:session_pool|specified_session)\b
+        | \b(?:capybara_specified_session|current_session|session_pool|specified_session)\b
       /x,
       "Rails::<<self#env" => /\bEnvironmentInquirer\b/
     }.freeze #: Hash[String, Regexp]

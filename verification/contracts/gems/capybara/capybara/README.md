@@ -51,3 +51,10 @@ A shared context can define a reader on an example group after boot.
 A reader on the example group's base class or a configured module can
 also answer before the DSL. The generated contract withdraws its result
 when it sees these competing definitions.
+
+A memoized helper in an outer group runs on the inner group's instance.
+An inner `let`, named subject, method or mixin can therefore change the
+answer to `page` inside an inherited helper. The same applies to
+`expect`. A visible reference to `current_session`, `specified_session`
+or `session_pool` also withdraws the session type, since code after boot
+can replace a reader or write through the pool.
