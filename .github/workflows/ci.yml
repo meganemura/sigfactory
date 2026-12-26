@@ -66,26 +66,33 @@ jobs:
           probes=true
           verified=true
           if [ "$EVENT" = pull_request ]; then
-            paths=$(git diff --name-only --no-renames HEAD^1 HEAD)
-            printf '%s\n' "$paths"
-            if [ -n "$paths" ]; then
+            # git quotes a name such as "docs/caf\303\251.rb" unless -z is given,
+            # and no rule below would know the quoted one, so each name ends with
+            # a NUL here and in grep -z. In the C locale, grep reads a name as
+            # bytes, so one that is no UTF-8 matches too. The names go to a file,
+            # since a pipe would hide that git failed.
+            export LC_ALL=C
+            paths="$RUNNER_TEMP/paths"
+            git diff -z --name-only --no-renames HEAD^1 HEAD > "$paths"
+            tr '\0' '\n' < "$paths"
+            if [ -s "$paths" ]; then
               # No test reads another workflow than this one.
               unread='^(docs|verification)/|\.md$|^\.github/workflows/(?!ci\.yml$)'
-              if ! grep -qvP "$unread" <<< "$paths"; then
+              if ! grep -zqvP "$unread" "$paths"; then
                 tests=false
               fi
               # Probes are skipped only when every changed file is known not to
               # reach them. bin/probe loads test_helper.rb and what that file
               # requires, so under test/ the test files alone are known.
               probes_unread='^(docs|verification|changelog|\.agents)/|^[^/]+\.md$|^\.github/workflows/(?!ci\.yml$)|^test/(?!probes/|fixture/).*_test\.rb$'
-              if ! grep -qvP "$probes_unread" <<< "$paths"; then
+              if ! grep -zqvP "$probes_unread" "$paths"; then
                 probes=false
               fi
               # A push to main that changes verification/ or docs/ alone starts no
               # run (paths-ignore above), so what the job reads there is checked
               # here or not before the night.
               verified_needed='^lib/sigfactory/(signatures|contracts)|^verification/|^test/fixture/|^docs/learn/examples/|^Gemfile(\.lock)?$|^\.github/(workflows/ci\.yml|actions/shop-bundle/)'
-              if ! grep -qP "$verified_needed" <<< "$paths"; then
+              if ! grep -zqP "$verified_needed" "$paths"; then
                 verified=false
               fi
             fi
